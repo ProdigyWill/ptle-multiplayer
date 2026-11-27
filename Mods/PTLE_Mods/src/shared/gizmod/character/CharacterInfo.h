@@ -2,7 +2,12 @@
 
 #include <stdint.h>
 
+#define NUM_HARRY_BONES 76
+
 struct Transform;
+class Matrix4f;
+class EAnimController;
+class ERCharacter;
 
 
 class CharacterInfo
@@ -21,6 +26,13 @@ public:
 	int findCharBoneID(int harryBoneID) const;
 
 	void calcInversePose();
+
+	// Loads the character's skeleton (ERCharacter asset).
+	ERCharacter* loadCharacter() const;
+
+	// Computes Harry's pose (his anim controller), mapped onto this character's skeleton.
+	// Replaces EAnimController::ComputeModelPose() for Harry.
+	void computeHarryPose( EAnimController* anim, Matrix4f* root, ERCharacter* character ) const;
 
 
 	uint32_t m_modelCRC;      // ERModel asset.
