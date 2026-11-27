@@ -427,16 +427,11 @@ void PushLocalSnapshot( EIHarry* harry )
 	KeepUndrawnItem( harry );
 	SendLocalSnapshot();   // The previous one, complete now.
 
-	int worn = 0;
-	for ( int i = 1; i < NUM_OUTFITS; i++ ) {
-		if ( harry->m_modelCRC == OUTFITS[i].model ) {
-			worn = i;
-			break;
-		}
-	}
+	int worn = OutfitOfModel( harry->m_modelCRC );
 	if ( worn != g_myWornOutfit || !g_haveLocal ) mp_log( "[MP] Harry wears the %s outfit (model 0x%.8X; chosen : %s).\n", OUTFITS[worn].name, harry->m_modelCRC, g_myOutfit < 0 ? "Default" : OUTFITS[g_myOutfit].name );
 	g_myWornOutfit = worn;
 	ApplyMyOutfit();
+	LoadOutfitCharacter( worn );
 
 	PlayerSnapshot& s = g_local;
 	s.time          = NetNowMs();
@@ -471,6 +466,7 @@ void PushLocalSnapshot( EIHarry* harry )
 		int nbones = 0;
 		Matrix4f* pose = GetPose( &harry->m_animController, &nbones );
 		if ( pose && nbones > 0 && nbones <= MAX_CHAR_BONES ) {
+			nbones = HarryPoseBones( nbones );   // Another character's pose : its bones only (see Outfits.cpp).
 			MatsMul( pose, nbones, inverse, s.pose );
 			s.bones = nbones;
 		}

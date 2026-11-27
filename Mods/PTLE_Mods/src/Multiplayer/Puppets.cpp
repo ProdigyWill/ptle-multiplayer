@@ -668,13 +668,16 @@ static void ApplyPuppetItem( EIEvilHarryP* p )
 // the item keys, etc.), which mirroring his main clip alone can't. Done right
 // before the puppet renders, and marked posed for this frame so the game doesn't
 // pose it over them. (The mirrored clip still runs underneath.)
+// In another character's outfit, the pose has that character's bones (see the
+// Characters section in Outfits.cpp) : not copied if it hasn't the ones the puppet shows.
 int g_puppetPoseCopies = 0;          // For the autotest.
 
-static void ApplyPuppetPose( EIEvilHarryP* p, const PlayerSnapshot* t )
+static void ApplyPuppetPose( EIEvilHarryP* p, const PlayerSnapshot* t, int outfit )
 {
 	EAnimController* animCtrl = &p->m_animController;
 	int bones = 0;
 	Matrix4f* pose = GetPose( animCtrl, &bones );
+	bones = OutfitPoseBones( outfit, bones );
 	if ( !pose || !t->bones || bones != t->bones ) return;
 	MatsMul( t->pose, bones, p->m_transformMatrix, pose );
 	animCtrl->m_frameStamp = *RENDER_FRAME;
@@ -913,9 +916,11 @@ static void __stdcall _EIEvilHarryP_Render_Hook( EIEvilHarryP* self, void* conte
 	if ( g_networked && !t ) return;
 	if ( g_levelLeaving ) return;   // The old level, still shown (NoteLevelLeaving).
 	bool viewer = IsViewerPeer( peer );   // No pose copy, name tag or items : just the clip.
-	if ( t && !ForcedClip(peer) ) ApplyPuppetPose( self, t );
+	if ( t && !ForcedClip(peer) ) ApplyPuppetPose( self, t, peer->shownOutfit );
 
+	ERCharacter* ownSkeleton = WearOutfitSkeleton( self, peer->shownOutfit );
 	EIBeast_Render( self, context, arg );
+	if ( ownSkeleton ) self->m_animController.m_characterResource = ownSkeleton;
 
 	if ( t && !viewer ) NoteNameTag( peer, self );
 	if ( t && !viewer && t->drawnSlot >= 0 ) DrawPuppetItem( peer, t->drawnSlot, context, arg );

@@ -5,6 +5,12 @@ title; players with another version are marked on its Players page.
 
 ## Unreleased (0.4.0)
 
+### Added
+
+- New outfits : Leech, Bittenbinder and Micay (F1 menu, Appearance). Harry moves
+  as usual, and the others see you as that character. Players with an older
+  version of the mod see you as Harry.
+
 ## 0.3.1 (2026-11-25)
 
 ### Fixed
