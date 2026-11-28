@@ -323,6 +323,8 @@ void InstallHarryModelHook()
 // skeleton or the other way round, while the outfit news (about once a second) catches
 // up with a change, and older versions of the mod show such a player as Harry, with
 // his own clip, rather than twisted.
+//
+// Their shadows are drawn with their own mesh (see ShadowCaster_Hook).
 // --------------------------------------------------------------------------------
 static const CharacterInfo* const CHARACTERS[NUM_CHARACTERS] = { 0, new CharacterLeech(), new CharacterBittenbinder(), new CharacterMicay() };
 static ERCharacter* g_characterSkeletons[NUM_CHARACTERS];   // Loaded when first worn.
@@ -365,10 +367,22 @@ int HarryPoseBones( int harryBones )
 	return g_harryPoseCharacter == CHARACTER_NONE ? harryBones : CHARACTERS[g_harryPoseCharacter]->m_numBones;
 }
 
+// EAnimController::ComputeFinalPose( root, frame ) : blends the clips (for the bones of
+// the skeleton it has), then poses it (ComputeModelPose) ; once a frame.
+GET_METHOD( 0x61A970, void, EAnimController_ComputeFinalPose, EAnimController*, Matrix4f*, uint32_t );
+static const uint32_t* const RENDER_FRAME = (const uint32_t*) 0x91779C;   // Global frame counter.
+
 ERCharacter* WearOutfitSkeleton( EICharacter* c, int outfit )
 {
 	int character = ReadyCharacter( outfit );
 	if ( character == CHARACTER_NONE ) return 0;
+
+	// Posed first, with Harry's skeleton, so that all his bones are blended (the
+	// render's own call, wearing the character's, then has nothing to do). (EICharacter's
+	// render 0x60FA40 makes that call on this+0xB4, with this+0x160.)
+	static_assert( offsetof(EICharacter, m_animController) == 0xB4 && offsetof(EICharacter, m_transformMatrix) == 0x160, "EICharacter's layout" );
+	EAnimController_ComputeFinalPose( &c->m_animController, &c->m_transformMatrix, *RENDER_FRAME );
+
 	ERCharacter* own = c->m_animController.m_characterResource;
 	c->m_animController.m_characterResource = g_characterSkeletons[character];
 	g_characterRenders++;
@@ -383,19 +397,21 @@ static const uint32_t COMPUTE_MODEL_POSE_SLOT = 0x8A5888;
 static const uint32_t COMPUTE_MODEL_POSE = 0x61B860;
 static ComputeModelPoseFunc g_origComputeModelPose = 0;
 
-static void __stdcall _ComputeModelPose_Hook( EAnimController* self, Matrix4f* root )
+// The character the anim controller's owner wears (our Harry, or a puppet) : CHARACTER_NONE if none.
+static int CharacterOf( EAnimController* anim )
 {
 	EIHarry* harry = Gizmod::getHarry();
-	bool isHarry = harry && self == &harry->m_animController;
-	int outfit = -1;
-	if ( isHarry ) outfit = OutfitOfModel( harry->m_modelCRC );
-	else {
-		for ( int i = 0; i < MAX_PEERS; i++ )
-			if ( g_peers[i].beast && self == &g_peers[i].beast->m_animController ) outfit = g_peers[i].shownOutfit;
-	}
+	if ( harry && anim == &harry->m_animController ) return ReadyCharacter( OutfitOfModel(harry->m_modelCRC) );
+	for ( int i = 0; i < MAX_PEERS; i++ )
+		if ( g_peers[i].beast && anim == &g_peers[i].beast->m_animController ) return ReadyCharacter( g_peers[i].shownOutfit );
+	return CHARACTER_NONE;
+}
 
-	int c = ReadyCharacter( outfit );
-	if ( isHarry ) g_harryPoseCharacter = c;
+static void __stdcall _ComputeModelPose_Hook( EAnimController* self, Matrix4f* root )
+{
+	int c = CharacterOf( self );
+	EIHarry* harry = Gizmod::getHarry();
+	if ( harry && self == &harry->m_animController ) g_harryPoseCharacter = c;
 	if ( c == CHARACTER_NONE ) {
 		g_origComputeModelPose( self, root );
 		return;
@@ -404,6 +420,22 @@ static void __stdcall _ComputeModelPose_Hook( EAnimController* self, Matrix4f* r
 	g_characterPoses++;
 }
 MAKE_THISCALL_WRAPPER( ComputeModelPose_Hook, _ComputeModelPose_Hook );
+
+// Shadows : the shadow renderer (0x57FB50) draws each caster into a texture, with a
+// model of its own (+0x258 : Harry's, whatever the outfit) skinned with the caster's
+// pose (0x61E150 at 0x57FE33). A character's pose is no fit for Harry's mesh : the
+// character's own is drawn instead.
+static const uint32_t SHADOW_CASTER_DRAW = 0x57FE33;
+GET_METHOD( 0x61E150, void, EAnimController_DrawSkinned, EAnimController*, void*, void*, Matrix4f*, uint32_t );
+
+static void __stdcall _ShadowCaster_Hook( EAnimController* anim, void* context, void* model, Matrix4f* root, uint32_t flags )
+{
+	static_assert( offsetof(EICharacter, m_model) == 0x1B4, "EICharacter's layout" );
+	EICharacter* owner = (EICharacter*) ((uint8_t*) anim - offsetof(EICharacter, m_animController));
+	if ( CharacterOf(anim) != CHARACTER_NONE && owner->m_model ) model = owner->m_model;
+	EAnimController_DrawSkinned( anim, context, model, root, flags );
+}
+MAKE_THISCALL_WRAPPER( ShadowCaster_Hook, _ShadowCaster_Hook );
 
 // Harry's render : with the skeleton of the character he wears.
 typedef void (__thiscall *RenderFunc)( void* self, void* context, void* arg );
@@ -431,5 +463,6 @@ void InstallCharacterHooks()
 
 	injector::WriteMemory( COMPUTE_MODEL_POSE_SLOT, &ComputeModelPose_Hook );
 	injector::WriteMemory( harryRender, &EIHarry_Render_Hook );
+	injector::MakeCALL( SHADOW_CASTER_DRAW, &ShadowCaster_Hook );
 	g_characterHooks = true;
 }
