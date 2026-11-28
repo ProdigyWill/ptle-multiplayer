@@ -372,6 +372,65 @@ int HarryPoseBones( int harryBones )
 GET_METHOD( 0x61A970, void, EAnimController_ComputeFinalPose, EAnimController*, Matrix4f*, uint32_t );
 static const uint32_t* const RENDER_FRAME = (const uint32_t*) 0x91779C;   // Global frame counter.
 
+// A character model's mesh is drawn in chunks, each with a palette of up to 4 bones
+// (its vertices weighted between them). Each chunk is a command list : opcode 0x0C
+// (2 dwords) names a palette entry, the bone's matrix slot (0x91AA40 + 64 x bone,
+// where the pose is uploaded); opcode 0x28 (12 dwords) draws the chunk; 0x12 (2
+// dwords) comes between. The lists hang off the model's parts (model +0x14 : 16-byte
+// entries, items and their count), whose items (0x24 bytes) hold the geometry at +4
+// (its list at +0x1C) and the chunk count at +0xC.
+// Two of Bittenbinder's face chunks weight some vertices to his pelvis. His own
+// animations never move his head far from his hips; Harry's do, and those vertices
+// then stretched down to them (a dark spike out of his collar, or his face). A chunk
+// that also uses the head gets the head in place of the pelvis. (Looked at on each
+// render wearing it : the models are loaded again with each level. Once done there's
+// nothing left to change.)
+static const uint32_t POSE_CONSTANTS = 0x91AA40;   // The pose's matrix slots, 64 bytes a bone.
+
+static int FindBone( const ERCharacter* sk, const char* name )
+{
+	for ( int i = 0; i < sk->m_numBones; i++ )
+		if ( sk->m_boneList[i].m_name && strcmp( sk->m_boneList[i].m_name, name ) == 0 ) return i;
+	return -1;
+}
+
+static void FixHeadChunks( void* model, const ERCharacter* sk, const char* who )
+{
+	const int head = FindBone( sk, "Bip01 Head" ), pelvis = FindBone( sk, "Bip01 Pelvis" );
+	if ( head < 0 || pelvis < 0 ) return;
+	const uint32_t headSlot = POSE_CONSTANTS + head * 64, pelvisSlot = POSE_CONSTANTS + pelvis * 64;
+
+	int changed = 0;
+	const uint32_t* parts = FIELD( model, const uint32_t*, 0x14 );
+	const int numParts = FIELD( model, int, 0x18 );
+	for ( int pi = 0; parts && pi < numParts; pi++ ) {
+		uint32_t* items = (uint32_t*) parts[pi * 4];
+		const int numItems = (int) parts[pi * 4 + 1];
+		for ( int it = 0; items && it < numItems; it++ ) {
+			const uint32_t* item = &items[it * 9];
+			const uint32_t* geometry = (const uint32_t*) item[1];
+			if ( !geometry ) continue;
+			uint32_t* cmd = (uint32_t*) geometry[0x1C / 4];
+			const int numChunks = (int) item[3];
+			uint32_t* palette[4]; int n = 0;
+			for ( int chunks = 0, guard = 0; cmd && chunks < numChunks && guard < 100000; guard++ ) {
+				const uint8_t op = (uint8_t) *cmd;
+				if ( op == 0x0C ) { if ( n < 4 ) palette[n++] = cmd + 1; cmd += 2; }
+				else if ( op == 0x12 ) cmd += 2;
+				else if ( op == 0x28 ) {
+					bool usesHead = false;
+					for ( int k = 0; k < n; k++ ) usesHead |= *palette[k] == headSlot;
+					for ( int k = 0; usesHead && k < n; k++ )
+						if ( *palette[k] == pelvisSlot ) { *palette[k] = headSlot; changed++; }
+					n = 0; chunks++; cmd += 12;
+				}
+				else break;   // Not what we know : leave the rest alone.
+			}
+		}
+	}
+	if ( changed ) mp_log( "[MP] %s : %d face chunk bone(s) moved from the pelvis to the head.\n", who, changed );
+}
+
 ERCharacter* WearOutfitSkeleton( EICharacter* c, int outfit )
 {
 	int character = ReadyCharacter( outfit );
@@ -382,6 +441,8 @@ ERCharacter* WearOutfitSkeleton( EICharacter* c, int outfit )
 	// render 0x60FA40 makes that call on this+0xB4, with this+0x160.)
 	static_assert( offsetof(EICharacter, m_animController) == 0xB4 && offsetof(EICharacter, m_transformMatrix) == 0x160, "EICharacter's layout" );
 	EAnimController_ComputeFinalPose( &c->m_animController, &c->m_transformMatrix, *RENDER_FRAME );
+
+	if ( c->m_model ) FixHeadChunks( c->m_model, g_characterSkeletons[character], OUTFITS[outfit].name );
 
 	ERCharacter* own = c->m_animController.m_characterResource;
 	c->m_animController.m_characterResource = g_characterSkeletons[character];
@@ -396,6 +457,70 @@ typedef void (__thiscall *ComputeModelPoseFunc)( EAnimController* self, Matrix4f
 static const uint32_t COMPUTE_MODEL_POSE_SLOT = 0x8A5888;
 static const uint32_t COMPUTE_MODEL_POSE = 0x61B860;
 static ComputeModelPoseFunc g_origComputeModelPose = 0;
+
+// Harry's pose retargeted onto a character's skeleton, in model space. The game
+// first poses Harry (his own skeleton) : each pose matrix is a bone's skinning
+// matrix, rest pose to posed, for row vectors (translation in the last row). Each
+// character bone then turns as the Harry bone it maps to turns from its rest pose,
+// about the character's own joint : the pelvis (and the root bones) where Harry's
+// would take a point there, every other joint at its parent's, plus the rest
+// offset between them, turned as the parent turns. Unmapped bones turn with their
+// parent.
+// (The pose's input, the Transform buffer, holds each bone's local rotation, not an
+// offset from its rest pose : copying Harry's onto bones resting otherwise, as
+// PlayAsAnyone does, bends them wrong : Micay leaned back as she started crouching.)
+static void RetargetHarryPose( EAnimController* anim, Matrix4f* root, int c )
+{
+	if ( anim->m_characterResource == g_characterSkeletons[c] ) {   // Not Harry's skeleton (not expected : see WearOutfitSkeleton).
+		CHARACTERS[c]->computeHarryPose( anim, root, g_characterSkeletons[c] );
+		return;
+	}
+	g_origComputeModelPose( anim, root );   // Harry's pose.
+
+	const ERCharacter* sk = g_characterSkeletons[c];
+	const int* map = CHARACTERS[c]->m_bonesMap;
+	const int n = sk->m_numBones < NUM_HARRY_BONES ? sk->m_numBones : NUM_HARRY_BONES;
+	static Matrix4f harry[NUM_HARRY_BONES];
+	memcpy( harry, anim->m_pose, sizeof(harry) );
+
+	static float rot[NUM_HARRY_BONES][9], pos[NUM_HARRY_BONES][3];
+	for ( int i = 0; i < n; i++ ) {
+		const CharacterBoneInfo& b = sk->m_boneList[i];
+		const float rest[3] = { b.m_translation.x, b.m_translation.y, b.m_translation.z };
+		const int h = map[i];
+		const int parent = b.m_parentBoneIndex >= 0 && b.m_parentBoneIndex < i ? b.m_parentBoneIndex : -1;
+
+		// The turn.
+		if ( h >= 0 && h < NUM_HARRY_BONES ) {
+			const float* m = &harry[h].data[0][0];
+			for ( int r = 0; r < 3; r++ ) for ( int k = 0; k < 3; k++ ) rot[i][r * 3 + k] = m[r * 4 + k];
+		}
+		else if ( parent >= 0 ) memcpy( rot[i], rot[parent], sizeof(rot[i]) );
+		else { static const float ID[9] = { 1, 0, 0, 0, 1, 0, 0, 0, 1 }; memcpy( rot[i], ID, sizeof(ID) ); }
+
+		// The joint.
+		if ( parent < 0 || (h >= 0 && h <= 2) ) {   // The root bones and the pelvis : where Harry's takes it.
+			const float* m = &harry[h >= 0 ? h : 0].data[0][0];
+			for ( int k = 0; k < 3; k++ ) pos[i][k] = rest[0] * m[k] + rest[1] * m[4 + k] + rest[2] * m[8 + k] + m[12 + k];
+		}
+		else {
+			const CharacterBoneInfo& pb = sk->m_boneList[parent];
+			const float d[3] = { rest[0] - pb.m_translation.x, rest[1] - pb.m_translation.y, rest[2] - pb.m_translation.z };
+			const float* pr = rot[parent];
+			for ( int k = 0; k < 3; k++ ) pos[i][k] = pos[parent][k] + d[0] * pr[k] + d[1] * pr[3 + k] + d[2] * pr[6 + k];
+		}
+
+		// Skinning matrix : rest point p goes to p R + (joint - rest R).
+		float* out = &anim->m_pose[i].data[0][0];
+		for ( int r = 0; r < 3; r++ ) {
+			for ( int k = 0; k < 3; k++ ) out[r * 4 + k] = rot[i][r * 3 + k];
+			out[r * 4 + 3] = 0.0F;
+		}
+		for ( int k = 0; k < 3; k++ ) out[12 + k] = pos[i][k] - (rest[0] * rot[i][k] + rest[1] * rot[i][3 + k] + rest[2] * rot[i][6 + k]);
+		out[15] = 1.0F;
+	}
+	// The rest of the array keeps Harry's bones, for whatever reads them by his numbering.
+}
 
 // The character the anim controller's owner wears (our Harry, or a puppet) : CHARACTER_NONE if none.
 static int CharacterOf( EAnimController* anim )
@@ -416,7 +541,7 @@ static void __stdcall _ComputeModelPose_Hook( EAnimController* self, Matrix4f* r
 		g_origComputeModelPose( self, root );
 		return;
 	}
-	CHARACTERS[c]->computeHarryPose( self, root, g_characterSkeletons[c] );
+	RetargetHarryPose( self, root, c );
 	g_characterPoses++;
 }
 MAKE_THISCALL_WRAPPER( ComputeModelPose_Hook, _ComputeModelPose_Hook );
