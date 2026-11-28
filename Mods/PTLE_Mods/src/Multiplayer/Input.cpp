@@ -301,12 +301,32 @@ uint8_t KeyToDIK( WORD vk )
 }
 
 
+// Keys and buttons held while the input was blocked, or down at the first poll after,
+// stay hidden from the game until they're let go : otherwise the Esc (or B) that
+// closes the menu reaches the game as a press the moment it closes (and Esc opens the
+// pause book). (The menu may close before the game polls the key that closed it.)
+static bool g_keyHeldBlocked[DIRECTINPUT_NUM_KEYS];
+static bool g_buttonHeldBlocked[128];
+
+static void HideHeldKeys( uint8_t* keys, bool* held, int count, bool* wasBlocked )
+{
+	for ( int i = 0; i < count; i++ ) {
+		bool down = (keys[i] & 0x80) != 0;
+		if ( g_inputBlocked || *wasBlocked ) held[i] = down;
+		else if ( !down ) held[i] = false;
+		if ( held[i] ) keys[i] = 0;
+	}
+	*wasBlocked = g_inputBlocked;
+}
+
 static const auto POLL_KEYBOARD_ORIGINAL = (void (*)()) 0x6E8A80;
 static void PollKeyboard_Hook()
 {
 	if ( !TestPollKeyboard(POLL_KEYBOARD_ORIGINAL, g_directInputKeysCurrent, g_directInputKeysLast) )
 		POLL_KEYBOARD_ORIGINAL();
 
+	static bool keysWereBlocked = false;
+	HideHeldKeys( g_directInputKeysCurrent, g_keyHeldBlocked, DIRECTINPUT_NUM_KEYS, &keysWereBlocked );
 	if ( g_inputBlocked ) {
 		memset( g_directInputKeysCurrent, 0, DIRECTINPUT_NUM_KEYS );
 	}
@@ -326,6 +346,8 @@ static DIJOYSTATE2* __cdecl PollGamepad_Hook( int index )
 	memcpy( &g_gamepadSeen, state, sizeof(DIJOYSTATE2) );
 	g_padSeenAny = true;
 
+	static bool buttonsWereBlocked = false;
+	HideHeldKeys( state->rgbButtons, g_buttonHeldBlocked, (int) sizeof(state->rgbButtons), &buttonsWereBlocked );
 	if ( g_inputBlocked ) {
 		return 0;
 	}

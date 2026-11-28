@@ -5,6 +5,10 @@ title; players with another version are marked on its Players page.
 
 ## Unreleased (0.4.0)
 
+### Fixed
+
+- Closing the F1 menu with Esc no longer opens the game's pause menu too.
+
 ## 0.3.1 (2026-11-25)
 
 ### Fixed

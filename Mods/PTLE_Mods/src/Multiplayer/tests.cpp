@@ -1736,14 +1736,17 @@ static void AutotestStep( EIHarry* harry )
 			Local::Check( "Clicking a row changes it (name tags back on)", g_showTags );
 			RequestSnapshot( "menu_4_mouse" );
 			g_testMouse.active = false;
+			SendKey( VK_ESCAPE, true );   // Still held as the menu closes : the game mustn't take it (the pause book).
 			InterlockedIncrement( &g_menuKeys[MK_BACK] ); step++; phaseStart = now; break;
 		case 12:
+			if ( t < 500 ) break;
+			SendKey( VK_ESCAPE, false );
 			if ( t < 1000 ) break;
 			Local::Check( "Esc closes it", !g_menu.IsOpen() );
 			from = harry->m_position; Local::HoldW(); step++; phaseStart = now; break;
 		case 13:
 			if ( t < 1800 ) break;
-			Local::Check( "Harry walks again once it's closed", Local::Moved( harry, from ) > 1.0F );
+			Local::Check( "Harry walks again once it's closed (no pause book from its Esc)", Local::Moved( harry, from ) > 1.0F );
 			RequestSnapshot( "menu_5_closed" );
 			g_delayIndex = START_DELAY;
 			g_tagFadeFrom = START_FADE;
