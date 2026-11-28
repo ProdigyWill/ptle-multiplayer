@@ -11,6 +11,10 @@ title; players with another version are marked on its Players page.
   as usual, and the others see you as that character. Players with an older
   version of the mod see you as Harry.
 
+### Fixed
+
+- Closing the F1 menu with Esc no longer opens the game's pause menu too.
+
 ## 0.3.1 (2026-11-25)
 
 ### Fixed
