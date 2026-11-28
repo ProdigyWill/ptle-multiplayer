@@ -9,10 +9,14 @@
 #include "tests.h"
 
 #include "gizmod/Gizmod.h"
+#include "gizmod/character/Bittenbinder.h"
+#include "gizmod/character/Leech.h"
+#include "gizmod/character/Micay.h"
 #include "injector/injector.hpp"
 
 #include "ptle/EIHarry.h"
 #include "ptle/EIEvilHarryP.h"
+#include "ptle/ERCharacter.h"
 #include "utils/func.h"
 
 #include <Windows.h>
@@ -257,8 +261,9 @@ void ApplyPuppetOutfit( EIEvilHarryP* p, Peer* peer )
 
 	uint32_t model = OUTFITS[outfit].model;
 	p->m_modelCRC = model;
-	p->m_characterCRC = model;
+	p->m_characterCRC = OUTFITS[outfit].character ? OUTFITS[0].model : model;   // Another character : still animated as Harry.
 	EICharacter_SetModel( p, model );
+	LoadOutfitCharacter( outfit );
 
 	mp_log( "[MP] Player %d's puppet wears the %s outfit.\n", peer->id, OUTFITS[outfit].name );
 	peer->shownOutfit = outfit;
@@ -301,4 +306,174 @@ void InstallHarryModelHook()
 		injector::MakeNOP( HARRY_MODEL_STORE + 5, 1 );
 	}
 	else mp_log( "[MP] Harry's model isn't stored where we expect : no Snowy Harry outfit for us.\n" );
+}
+
+
+
+
+// --------------------------------------------------------------------------------
+// Characters. Leech, Bittenbinder and Micay have skeletons of their own (61 to 65
+// bones; Harry's has 76). Dave's PlayAsAnyone maps Harry's pose onto them (in shared,
+// gizmod/character) : whoever wears one of them (our Harry, or a puppet) is posed that
+// way, and drawn with that skeleton (only while it renders : the game animates Harry's).
+//
+// Our snapshots then hold that character's pose, with its bones only. A puppet copies
+// a pose only if it has the bones of the outfit the puppet shows : otherwise it plays
+// its own clip (mapped the same way). So no puppet shows Harry's pose on Leech's
+// skeleton or the other way round, while the outfit news (about once a second) catches
+// up with a change, and older versions of the mod show such a player as Harry, with
+// his own clip, rather than twisted.
+//
+// Their shadows are drawn with their own mesh (see ShadowCaster_Hook).
+// --------------------------------------------------------------------------------
+static const CharacterInfo* const CHARACTERS[NUM_CHARACTERS] = { 0, new CharacterLeech(), new CharacterBittenbinder(), new CharacterMicay() };
+static ERCharacter* g_characterSkeletons[NUM_CHARACTERS];   // Loaded when first worn.
+static bool g_characterHooks = false;
+static int g_harryPoseCharacter = CHARACTER_NONE;   // The character our Harry's last pose was mapped onto.
+int g_characterPoses = 0, g_characterRenders = 0;   // For the autotest.
+
+int OutfitOfModel( uint32_t model )
+{
+	for ( int i = 1; i < NUM_OUTFITS; i++ )
+		if ( OUTFITS[i].model == model ) return i;
+	return 0;
+}
+
+// The character an outfit is, if it can be shown as one (CHARACTER_NONE : Harry's skeleton).
+static int ReadyCharacter( int outfit )
+{
+	if ( outfit < 0 || outfit >= NUM_OUTFITS || !g_characterHooks ) return CHARACTER_NONE;
+	int c = OUTFITS[outfit].character;
+	return g_characterSkeletons[c] ? c : CHARACTER_NONE;
+}
+
+void LoadOutfitCharacter( int outfit )
+{
+	if ( outfit < 0 || outfit >= NUM_OUTFITS ) return;
+	int c = OUTFITS[outfit].character;
+	if ( c == CHARACTER_NONE || g_characterSkeletons[c] ) return;
+	g_characterSkeletons[c] = CHARACTERS[c]->loadCharacter();
+	mp_log( "[MP] %s's skeleton : %s.\n", OUTFITS[outfit].name, g_characterSkeletons[c] ? "loaded" : "NOT FOUND" );
+}
+
+int OutfitPoseBones( int outfit, int harryBones )
+{
+	int c = ReadyCharacter( outfit );
+	return c == CHARACTER_NONE ? harryBones : CHARACTERS[c]->m_numBones;
+}
+
+int HarryPoseBones( int harryBones )
+{
+	return g_harryPoseCharacter == CHARACTER_NONE ? harryBones : CHARACTERS[g_harryPoseCharacter]->m_numBones;
+}
+
+ERCharacter* WearOutfitSkeleton( EICharacter* c, int outfit )
+{
+	int character = ReadyCharacter( outfit );
+	if ( character == CHARACTER_NONE ) return 0;
+
+	// Posed first, with Harry's skeleton, so that his pose gets retargeted (the
+	// render's own call, wearing the character's, then has nothing to do).
+	CharacterInfo::poseWithOwnSkeleton( c );
+
+	// (Bittenbinder's face chunks. The models are loaded again with each level.)
+	int fixed = CharacterInfo::fixModel( c->m_model, g_characterSkeletons[character] );
+	if ( fixed ) mp_log( "[MP] %s : %d face chunk bone(s) moved from the pelvis to the head.\n", OUTFITS[outfit].name, fixed );
+
+	ERCharacter* own = c->m_animController.m_characterResource;
+	c->m_animController.m_characterResource = g_characterSkeletons[character];
+	g_characterRenders++;
+	return own;
+}
+
+
+// EAnimController::ComputeModelPose (its vtable's slot) : mapped onto the skeleton of
+// the character worn, for our Harry and the puppets.
+typedef void (__thiscall *ComputeModelPoseFunc)( EAnimController* self, Matrix4f* root );
+static const uint32_t COMPUTE_MODEL_POSE_SLOT = 0x8A5888;
+static const uint32_t COMPUTE_MODEL_POSE = 0x61B860;
+static ComputeModelPoseFunc g_origComputeModelPose = 0;
+
+// Harry's pose retargeted onto a character's skeleton, in model space (see
+// CharacterInfo::retargetPose()). The pose is Harry's, from whatever poses him.
+static void RetargetHarryPose( EAnimController* anim, Matrix4f* root, int c )
+{
+	if ( anim->m_characterResource == g_characterSkeletons[c] ) {   // Not Harry's skeleton (not expected : see WearOutfitSkeleton).
+		CHARACTERS[c]->computeHarryPose( anim, root, g_characterSkeletons[c] );
+		return;
+	}
+	g_origComputeModelPose( anim, root );
+	CHARACTERS[c]->retargetPose( anim->m_pose, g_characterSkeletons[c] );
+}
+
+// The character the anim controller's owner wears (our Harry, or a puppet) : CHARACTER_NONE if none.
+static int CharacterOf( EAnimController* anim )
+{
+	EIHarry* harry = Gizmod::getHarry();
+	if ( harry && anim == &harry->m_animController ) return ReadyCharacter( OutfitOfModel(harry->m_modelCRC) );
+	for ( int i = 0; i < MAX_PEERS; i++ )
+		if ( g_peers[i].beast && anim == &g_peers[i].beast->m_animController ) return ReadyCharacter( g_peers[i].shownOutfit );
+	return CHARACTER_NONE;
+}
+
+static void __stdcall _ComputeModelPose_Hook( EAnimController* self, Matrix4f* root )
+{
+	int c = CharacterOf( self );
+	EIHarry* harry = Gizmod::getHarry();
+	if ( harry && self == &harry->m_animController ) g_harryPoseCharacter = c;
+	if ( c == CHARACTER_NONE ) {
+		g_origComputeModelPose( self, root );
+		return;
+	}
+	RetargetHarryPose( self, root, c );
+	g_characterPoses++;
+}
+MAKE_THISCALL_WRAPPER( ComputeModelPose_Hook, _ComputeModelPose_Hook );
+
+// Shadows : the shadow renderer (0x57FB50) draws each caster into a texture, with a
+// model of its own (+0x258 : Harry's, whatever the outfit) skinned with the caster's
+// pose (0x61E150 at 0x57FE33). A character's pose is no fit for Harry's mesh : the
+// character's own is drawn instead.
+static const uint32_t SHADOW_CASTER_DRAW = 0x57FE33;
+typedef void (__thiscall *DrawSkinnedFunc)( EAnimController* self, void* context, void* model, Matrix4f* root, uint32_t flags );
+static DrawSkinnedFunc g_origShadowCasterDraw = 0;   // 0x61E150, or another mod's hook (PlayAsAnyone has one).
+
+static void __stdcall _ShadowCaster_Hook( EAnimController* anim, void* context, void* model, Matrix4f* root, uint32_t flags )
+{
+	static_assert( offsetof(EICharacter, m_model) == 0x1B4, "EICharacter's layout" );
+	EICharacter* owner = (EICharacter*) ((uint8_t*) anim - offsetof(EICharacter, m_animController));
+	if ( CharacterOf(anim) != CHARACTER_NONE && owner->m_model ) model = owner->m_model;
+	g_origShadowCasterDraw( anim, context, model, root, flags );
+}
+MAKE_THISCALL_WRAPPER( ShadowCaster_Hook, _ShadowCaster_Hook );
+
+// Harry's render : with the skeleton of the character he wears.
+typedef void (__thiscall *RenderFunc)( void* self, void* context, void* arg );
+static RenderFunc g_origHarryRender = 0;
+
+static void __stdcall _EIHarry_Render_Hook( EIHarry* self, void* context, void* arg )
+{
+	ERCharacter* own = WearOutfitSkeleton( self, OutfitOfModel(self->m_modelCRC) );
+	g_origHarryRender( self, context, arg );
+	if ( own ) self->m_animController.m_characterResource = own;
+}
+MAKE_THISCALL_WRAPPER( EIHarry_Render_Hook, _EIHarry_Render_Hook );
+
+// Installed at Harry's first tick, once every mod has installed its own hooks : ours
+// call theirs for everybody else.
+void InstallCharacterHooks()
+{
+	if ( g_characterHooks ) return;
+
+	const uint32_t harryRender = EIHarry::VTABLE + VTABLE_SLOT_RENDER;
+	g_origComputeModelPose = injector::ReadMemory<ComputeModelPoseFunc>( COMPUTE_MODEL_POSE_SLOT );
+	g_origHarryRender = injector::ReadMemory<RenderFunc>( harryRender );
+	if ( (uint32_t) g_origComputeModelPose != COMPUTE_MODEL_POSE )
+		mp_log( "[MP] Another mod poses characters too (PlayAsAnyone ?) : its disguise shows on our Harry, but the others see him twisted.\n" );
+
+	injector::WriteMemory( COMPUTE_MODEL_POSE_SLOT, &ComputeModelPose_Hook );
+	injector::WriteMemory( harryRender, &EIHarry_Render_Hook );
+	g_origShadowCasterDraw = (DrawSkinnedFunc) (SHADOW_CASTER_DRAW + 5 + injector::ReadMemory<int32_t>( SHADOW_CASTER_DRAW + 1 ));   // The call's target.
+	injector::MakeCALL( SHADOW_CASTER_DRAW, &ShadowCaster_Hook );
+	g_characterHooks = true;
 }

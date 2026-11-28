@@ -282,6 +282,7 @@ static void __stdcall _EIHarry_Tick_Hook( EIHarry* self )
 	EIHarry_Tick( self );
 
 	HookGameWindowProc();
+	InstallCharacterHooks();   // Once every mod is in (see Outfits.cpp).
 
 	g_harryTickAt = GetTickCount();
 	if ( InterlockedIncrement(&g_harryTicks) == 1 ) {

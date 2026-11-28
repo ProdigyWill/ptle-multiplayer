@@ -1471,14 +1471,24 @@ static void AutotestStep( EIHarry* harry )
 	// Outfits : the puppet wears each in turn; then ours, which a level load puts on Harry.
 	case 700: {
 		static int failures = 0;
+		static int counted = -1, rendersAt = 0, posesAt = 0, copiesAt = 0;   // At the start of the step.
+		static uint32_t startLevel = 0;   // The test's level (not snowy, no intro to watch).
 		DWORD t = now - phaseStart;
 		EIEvilHarryP* b = MainPeer()->beast;
+		if ( step != counted ) { counted = step; rendersAt = g_characterRenders; posesAt = g_characterPoses; copiesAt = g_puppetPoseCopies; }
 		if ( step < NUM_OUTFITS ) {
 			if ( !b ) { InterlockedExchange( &g_autotestDone, 2 ); break; }
 			g_testOutfit = step;
 			if ( t < 2500 ) break;
 
 			bool ok = MainPeer()->shownOutfit == step && b->m_modelCRC == OUTFITS[step].model;
+			if ( OUTFITS[step].character ) {
+				// Another character : drawn with its skeleton, and its own clip mapped onto it (the
+				// snapshots replay our Harry, in Harry's pose : not copied).
+				int renders = g_characterRenders - rendersAt, poses = g_characterPoses - posesAt, copies = g_puppetPoseCopies - copiesAt;
+				mp_log( "[AT] Outfit : %s : %d renders with its skeleton, %d poses mapped, %d Harry poses copied.\n", OUTFITS[step].name, renders, poses, copies );
+				ok = ok && renders > 30 && poses > 30 && copies == 0;
+			}
 			mp_log( "[AT] Outfit : the puppet as %s : %s\n", OUTFITS[step].name, ok ? "ok" : "WRONG" );
 			if ( !ok ) failures++;
 			char name[40];
@@ -1488,6 +1498,7 @@ static void AutotestStep( EIHarry* harry )
 			step++; phaseStart = now;
 		}
 		else if ( step == NUM_OUTFITS ) {   // Ours : Retro, then the level again.
+			startLevel = Gizmod::getCurrentLevelCRC();
 			g_testOutfit = -1;
 			g_myOutfit = 3;
 			ApplyMyOutfit();
@@ -1526,6 +1537,42 @@ static void AutotestStep( EIHarry* harry )
 		}
 		else if ( step == 103 ) {
 			if ( t < 1000 ) break;
+			g_myOutfit = 5;   // Then Leech, back in the test's level : another character's skeleton.
+			ApplyMyOutfit();
+			ScheduleWorldLoad( (void*) 0x917028, startLevel, false );
+			step = 105; phaseStart = now;
+		}
+		else if ( step == 105 ) {
+			if ( t < 12000 ) break;
+			int poses = g_characterPoses - posesAt;
+			bool ok = g_myWornOutfit == 5 && harry->m_modelCRC == OUTFITS[5].model && poses > 100 && HarryPoseBones( 76 ) == 63;
+			mp_log( "[AT] Outfit : Leech chosen, after the level loaded again (model 0x%.8X, %d poses mapped, %d bones sent) : %s\n",
+				harry->m_modelCRC, poses, HarryPoseBones( 76 ), ok ? "ok" : "WRONG" );
+			if ( !ok ) failures++;
+			SpawnPuppet( MainPeer() );   // It replays us : Leech too, in our pose.
+			step = 106; phaseStart = now;
+		}
+		else if ( step == 106 ) {
+			if ( t < 3000 ) break;
+			int renders = g_characterRenders - rendersAt, copies = g_puppetPoseCopies - copiesAt;
+			bool ok = b && MainPeer()->shownOutfit == 5 && renders > 60 && copies > 30;
+			mp_log( "[AT] Outfit : the puppet that replays us, as Leech (%d renders with his skeleton, %d of our poses copied) : %s\n", renders, copies, ok ? "ok" : "WRONG" );
+			if ( !ok ) failures++;
+			RequestSnapshot( "outfit_9_ours_leech" );
+			InterlockedExchange( &g_holdMs, 2500 ); InterlockedExchange( &g_holdKey, 'W' );
+			step = 107; phaseStart = now;
+		}
+		else if ( step == 107 ) {
+			if ( t < 2000 ) break;
+			RequestSnapshot( "outfit_10_ours_leech_walking" );
+			int copies = g_puppetPoseCopies - copiesAt;
+			bool ok = copies > 30;
+			mp_log( "[AT] Outfit : walking as Leech, the puppet copies our poses (%d) : %s\n", copies, ok ? "ok" : "WRONG" );
+			if ( !ok ) failures++;
+			step = 108; phaseStart = now;
+		}
+		else if ( step == 108 ) {
+			if ( t < 1500 ) break;
 			InterlockedExchange( &g_autotestDone, failures ? 2 : 1 );
 		}
 		else if ( step == NUM_OUTFITS + 1 ) {
@@ -1736,14 +1783,17 @@ static void AutotestStep( EIHarry* harry )
 			Local::Check( "Clicking a row changes it (name tags back on)", g_showTags );
 			RequestSnapshot( "menu_4_mouse" );
 			g_testMouse.active = false;
+			SendKey( VK_ESCAPE, true );   // Still held as the menu closes : the game mustn't take it (the pause book).
 			InterlockedIncrement( &g_menuKeys[MK_BACK] ); step++; phaseStart = now; break;
 		case 12:
+			if ( t < 500 ) break;
+			SendKey( VK_ESCAPE, false );
 			if ( t < 1000 ) break;
 			Local::Check( "Esc closes it", !g_menu.IsOpen() );
 			from = harry->m_position; Local::HoldW(); step++; phaseStart = now; break;
 		case 13:
 			if ( t < 1800 ) break;
-			Local::Check( "Harry walks again once it's closed", Local::Moved( harry, from ) > 1.0F );
+			Local::Check( "Harry walks again once it's closed (no pause book from its Esc)", Local::Moved( harry, from ) > 1.0F );
 			RequestSnapshot( "menu_5_closed" );
 			g_delayIndex = START_DELAY;
 			g_tagFadeFrom = START_FADE;

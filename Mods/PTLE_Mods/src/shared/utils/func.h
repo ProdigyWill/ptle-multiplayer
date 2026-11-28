@@ -15,10 +15,13 @@
 // ---
 // The "this" parameter is passed in ECX, which we forward to the custom function as
 // a regular stack parameter.
+// The return address is pushed again, and its old slot gets "this". It used to go
+// through EDI, which callers expect kept : one that doesn't save it itself (the game's
+// EAnimController::ComputeFinalPose, calling a ComputeModelPose hook) passed the garbage
+// on to its own caller, and an optimized mod that kept a pointer in EDI crashed.
 #define MAKE_THISCALL_WRAPPER( funcName, funcPtr ) \
 	static __declspec(naked) void funcName() { \
-		__asm pop edi \
-		__asm push ecx \
-		__asm push edi \
+		__asm push dword ptr [esp] \
+		__asm mov dword ptr [esp + 4], ecx \
 		__asm jmp dword ptr funcPtr \
 	}

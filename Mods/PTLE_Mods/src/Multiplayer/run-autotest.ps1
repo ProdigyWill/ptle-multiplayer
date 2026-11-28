@@ -60,6 +60,8 @@ foreach ($mod in 'Multiplayer', 'WindowedMode', 'CheatLab') {
 if (Test-Path $shotsDir) { Remove-Item (Join-Path $shotsDir '*') -Force }
 
 $vars = @{ PTLE_MP_AUTOTEST = '1'; PTLE_MP_NETSIM = $NetSim }
+# The Default outfit, whatever the player chose in Multiplayer.ini (the checks expect it).
+if (-not $env:PTLE_MP_OUTFIT) { $vars.PTLE_MP_OUTFIT = '-1' }
 if ($Survey) { $vars.PTLE_MP_SURVEY = if ($env:PTLE_MP_SURVEY) { $env:PTLE_MP_SURVEY } else { '1' } }
 if ($Server) {
 	$vars.PTLE_MP_SERVER = $Server

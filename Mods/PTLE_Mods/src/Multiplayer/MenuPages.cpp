@@ -339,7 +339,8 @@ Menu g_menu;
 
 static const char MENU_OUTFIT_DESC[] =
 	"What you look like, to you and to the others. Changes the next time you go to another area. "
-	"Default : as in the game, jungle or snowy clothes as the area has it. Harry : always the jungle clothes.";
+	"Default : as in the game, jungle or snowy clothes as the area has it. Harry : always the jungle clothes. "
+	"Leech, Bittenbinder, Micay : players with an older version of the mod see Harry.";
 
 static const char MENU_PLAYBACKDELAY_DESC[] =
 	"How far behind the others are shown. Shorter : closer to live, but jerkier on a bad connection.";
@@ -591,7 +592,7 @@ void DrawMenu( float sw, float sh, float h )
 	}
 	g_menu.EndGroup();
 	if ( g_menu.Page("Appearance") ) {
-		static const int ORDER[NUM_OUTFITS + 1] = { OUTFIT_DEFAULT, 0, SNOWY_OUTFIT, 1, 2, RETRO_OUTFIT };   // Default, Harry, Snowy Harry, Nicole, Native, Retro Harry.
+		static const int ORDER[NUM_OUTFITS + 1] = { OUTFIT_DEFAULT, 0, SNOWY_OUTFIT, 1, 2, RETRO_OUTFIT, 5, 6, 7 };   // Default, Harry, Snowy Harry, Nicole, Native, Retro Harry, Leech, Bittenbinder, Micay.
 		static const char* names[NUM_OUTFITS + 1];
 		int choice = 0;
 		for ( int i = 0; i <= NUM_OUTFITS; i++ ) {
