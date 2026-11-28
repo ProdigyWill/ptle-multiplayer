@@ -85,12 +85,34 @@ Functions:
   - `unknown2` is the rest rotation as a matrix; `unknown3` is its inverse.
   - With Hamilton quaternions (x, y, z, w), `unknown2` = R(q)^T: the engine uses row vectors, and translation goes in row 3.
   (verified on Bittenbinder's and Harry's skeletons)
-- The Transform buffer `0x917940` (48 bytes a bone: quaternion, position, pad, scale, pad), which `EAnimController::ComputeModelPose` (`0x61B860`, vtable slot `0x8A5888`) works from, holds each bone's offset **from its rest pose**, not from its parent. Identity means "at rest": Harry's untouched end bones are always identity there. (verified)
+- The Transform buffer `0x917940` (48 bytes a bone: quaternion, position, pad, scale, pad) is what `EAnimController::ComputeModelPose` (`0x61B860`, vtable slot `0x8A5888`) works from. It holds each bone's **local rotation**, not an offset from the rest pose. Identity is not "at rest": with Micay's pelvis set to identity she lies flat, since the pelvis rests at about (0.707, 0, 0.707, 0) in model space. Harry's untouched end bones are identity there only because their local rest rotation is. (verified)
 - Render chain:
   1. `EIHarry` render (vtable +0x34 = `0x4B42E0`) calls the character render `0x60FA40`.
   2. That calls `ComputeFinalPose` (`0x61A970`), then the skinned draw `0x61E150` (anim controller, the model at `+0x1B4`).
   3. The skinned draw passes the anim controller's `+0x4` and `[anim+0x18]+0x18` to the model's draw `0x622630`.
   (read)
+- `EAnimController::ComputeFinalPose(root, frame)` = `0x61A970` (thiscall, ret 8). Once a frame (stamp at anim `+0x24`):
+  1. blends the clips into the Transform buffer;
+  2. calls ComputeModelPose (vtable +4);
+  3. then an optional callback `[anim+0x5C](anim+0x60, root, skeleton, m_pose)`;
+  4. then `0x61C0B0` scales every bone matrix by the float at anim `+0x50` (when it isn't 1).
+  `EICharacter`'s render `0x60FA40` calls it on `this+0xB4` (the anim controller) with `this+0x160` (the transform matrix).
+  (read)
+- The pose array (`m_pose`, anim `+4`) is new every frame. ComputeModelPose's first call `0x61AB30` (once a frame, stamp at anim `+0x20`) points it at `m_poseBuffers[[0x917798]]` if set, or else allocates (skeleton bones x 64 bytes, 16-aligned) from the per-frame arena: `0x6F5350(arena, size, align)` with arena = `0x923620 + 12 * [0x923638]`. The pose matrices are skinning matrices in world space (translation = world position). (read, verified)
+- The skinned draw `0x61E150` (thiscall on the anim controller: context, model, root, flags) calls ComputeFinalPose, then passes the **value** of `m_pose` and the skeleton's bone count to the model draw `0x622630` (thiscall on the model: context, pose, bones, flags). (read)
+- The body isn't drawn during the render call: `0x60FA40` (with flag 4) only queues render items (`EICharacter +0x1B0`, set up in `0x60F540`). Their draw callback (at item `+0x24`) runs later, when the scene is drawn: `0x60FCF0(context, character, flags)` for a skinned model, which calls `0x61E150` with the character's current `m_pose`. (read, verified: pointing `m_pose` elsewhere just for the render call changed nothing for the body)
+- **Shadows** ("qualityshadows" in the game's config sets `byte 0x940D91`): a shadow renderer (constructor `0x57F790`, 64x64 render target) draws each caster into a texture in `0x57FB50`. There it skins **a model of its own** (`+0x258`, Harry's whatever outfit he wears) with the caster's pose: `0x61E150` on `[this+0x25C]+0xB4` at `0x57FE33`. That's why every outfit casts Harry's shadow. The ground decal is drawn by callback `0x5807D0`. (read, verified by redirecting that call)
+- **Skinned model layout** (`ERModel`):
+  - `+0x14` / `+0x18`: parts, 16-byte entries `{ items, item count, ?, bone }`. With bone = -1 the part is drawn skinned by `0x6AE950`.
+  - Each item is 0x24 bytes: `+0` material, `+4` geometry, `+0xC` chunk count. Each item is drawn by `0x62D400`, which goes through context vtable `+0x50` → `+0x4C` (`0x6CDBC0`, records a draw command).
+  - Geometry `+0x1C` points to a command list, one block per chunk:
+    - opcode `0x0C` (2 dwords): palette entry n (byte 1), then the bone's matrix slot `0x91AA40 + 64 × bone`;
+    - opcode `0x12` (2 dwords);
+    - opcode `0x28` (12 dwords): draws the chunk. It holds the vertex count (high word of its 3rd dword), a weights pointer, the stride (0x30 rigid, 0x40 weighted), the vertex buffer and CPU copies of the positions (float4), UVs and normals.
+  - A chunk has up to 4 bones; one bone means rigid. The pose is uploaded as one block keyed at `0x91AA40` (`0x6228D0` → context vtable `+0xD0`).
+  - The vertex buffers are D3DPOOL_DEFAULT, WRITEONLY.
+  - (read, verified by patching: Bittenbinder's model 0x8874E1AE has two face chunks that list `Bip01 Pelvis` (slot `0x91AAC0`) with the head. Repointing that slot at the head removed the spike.)
+- `EIHarry +0x19B4` is another object with a mesh of its own (asset `0xC51DB329`), skinned with Harry's anim controller by its draw callback `0x4EBCE0` (at object `+0x3C`, set in `0x4EB570`). It is **not** his shadow: skipping it changed nothing visible. (read, verified)
 - Both the body and Harry's shadow read the pose array **after** the render call returns (deferred).
   - The shadow uses Harry's own skeleton or mesh whatever model is set: keeping another character's skeleton on all frame didn't change it.
   - Putting Harry's own pose back after the render fixed the shadow but broke the body.
