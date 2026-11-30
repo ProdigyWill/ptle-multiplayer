@@ -8,6 +8,9 @@ title; players with another version are marked on its Players page.
 ### Fixed
 
 - Closing the F1 menu with Esc no longer opens the game's pause menu too.
+- Hide and seek : a hider can't be caught for 3 seconds after going through a
+  loadzone or respawning, so a seeker following them can't tag them while Harry
+  plays his arrival animation.
 
 ## 0.3.1 (2026-11-25)
 

@@ -18,6 +18,12 @@ static const float CATCH_DISTANCE = 3.5F;
 static const int CAUGHT_SENDS = 5;             // The CAUGHT packet, this many times...
 static const uint32_t CAUGHT_RESEND_MS = 200;  // ...this far apart.
 
+// Safe : a hider can't be caught for this long after Harry arrives in a level (a
+// loadzone, or a respawn, which walks him out of the last loadzone). Harry sometimes
+// plays an animation on arrival, and a seeker following him through could tag him
+// before he can move (issue #6).
+static const uint32_t SAFE_ARRIVAL_MS = 3000;
+
 
 extern int g_hsMyRole;
 extern uint32_t g_hsMyHideMs;
@@ -39,6 +45,8 @@ void HsResetHideTime();
 void HsReceiveCaught( int player, int seeker, int seq, int me );
 
 void HsUpdate( EIHarry* context );
+void HsLevelLoaded();     // A level has loaded : a hider is safe for a moment, from Harry's next tick.
+uint32_t HsArrivedAt();   // When Harry last arrived (GetTickCount; for the autotest).
 
 void HsEnter();
 void HsExit();

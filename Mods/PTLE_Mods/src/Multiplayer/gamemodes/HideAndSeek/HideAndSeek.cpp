@@ -97,12 +97,54 @@ void HsReceiveCaught( int player, int seeker, int seq, int me )
 	}
 }
 
+static bool g_levelJustLoaded = false;
+static uint32_t g_arrivedAt = 0;   // GetTickCount when the last safe time began.
+
+void HsLevelLoaded()
+{
+	g_levelJustLoaded = true;
+}
+
+uint32_t HsArrivedAt()
+{
+	return g_arrivedAt;
+}
+
+// True for SAFE_ARRIVAL_MS after Harry arrives somewhere : a level loaded (a loadzone,
+// or a respawn : the game loads the same level again, and Harry's world may stay the
+// same), his world changed (the load events don't cover every way in), or he's alive
+// again after a death. Counted from his first tick after, so the loading screen
+// doesn't use any of it up.
+static bool JustArrived( EIHarry* harry )
+{
+	static ERLevel* lastWorld = 0;
+	static bool wasDead = false;
+	static uint32_t safeUntil = 0;
+
+	const uint32_t now = GetTickCount();
+	const bool dead = harry->m_healthValue <= 0;
+
+	const char* how = g_levelJustLoaded ? "level loaded" : harry->m_world != lastWorld ? "new world" : wasDead && !dead ? "alive again" : 0;
+	if ( how ) {
+		g_arrivedAt = now;
+		safeUntil = now + SAFE_ARRIVAL_MS;
+		mp_log( "[HS] Arrived (%s) : a hider is safe from seekers for %u ms.\n", how, SAFE_ARRIVAL_MS );
+	}
+	g_levelJustLoaded = false;
+	lastWorld = harry->m_world;
+	wasDead = dead;
+
+	return (int32_t) (safeUntil - now) > 0;   // (Signed : GetTickCount wraps.)
+}
+
 // A hider touched by a seeker (their puppet, as we show it) : Harry dies the game's
 // way (he comes back at the last loadzone), and we're a seeker from now on.
 static void CheckCaught( EIHarry* harry )
 {
 	int me = g_transport ? g_transport->PlayerId() : -1;
 
+	// Note : JustArrived first, so it sees every tick whatever the role.
+	if ( JustArrived(harry) ) return;
 	if ( !PlayingHs() || g_hsMyRole != ROLE_HIDER || me < 0 || harry->m_healthValue <= 0 ) return;
 
 	for ( int i = 0; i < MAX_PEERS; i++ ) {

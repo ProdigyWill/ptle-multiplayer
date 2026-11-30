@@ -705,6 +705,7 @@ public:
 	virtual void onLevelLoaded( LevelLoadedEvent& e )
 	{
 		ForgetPuppets();
+		HsLevelLoaded();
 	}
 };
 
