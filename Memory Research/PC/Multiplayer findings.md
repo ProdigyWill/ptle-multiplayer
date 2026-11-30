@@ -118,6 +118,12 @@ Functions:
   - Putting Harry's own pose back after the render fixed the shadow but broke the body.
   (verified)
 
+## Levels, deaths and respawns
+
+- Dying loads the **same level again**: Gizmod's `LoadLevelEvent` fires with the current level's CRC, then `LevelLoadedEvent`. Harry's world (`EInstance::m_world`) can stay the same pointer through it, so a world change alone misses a respawn. (verified, Multiplayer autotest HSTEST 6)
+- On a respawn, Harry's `m_healthValue` is back above 0 on his first tick after the load, about 60 ms before Harry's first tick after `LevelLoadedEvent`. Harry doesn't tick during the loading screen. (verified, same test)
+- A loadzone to another level changes `m_world`, and the load events fire as usual. (verified)
+
 ## Mod loader 0.4.0
 
 - Loads `mods\*.dll`. 0.3.0 loaded `*.asi`. (read)
