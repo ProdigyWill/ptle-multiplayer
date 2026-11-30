@@ -1412,7 +1412,54 @@ static void AutotestStep( EIHarry* harry )
 			lastLog = now;
 			mp_log( "[AT] HS %5u ms : %s, %u ms hidden, health %d, nearest seeker %.1f\n", t, g_hsMyRole == ROLE_HIDER ? "hider" : "seeker", g_hsMyHideMs, harry->m_healthValue, g_testNearestSeeker );
 		}
-		if ( g_hsTest == 2 || g_hsTest == 5 ) {
+		// Safe on arrival : 6 hides, then dies and comes back where the level starts, onto 7 (a
+		// seeker standing there). 80 s : dying restarts the network counts, and the duo wants
+		// 1000 snapshots after.
+		if ( g_hsTest == 6 ) {
+			static DWORD diedAt = 0, arrivedAt = 0;
+			static float minNear = -1.0F;
+			if ( step == 0 && t >= 12000 ) { mp_log( "[AT] HS : running off.\n" ); InterlockedExchange( &g_holdMs, 2500 ); InterlockedExchange( &g_holdKey, 'W' ); step = 1; }
+			else if ( step == 1 && t >= 17000 ) { HsSetRole( ROLE_HIDER ); step = 2; }
+			else if ( step == 2 && t >= 20000 ) {
+				Local::Check( "hiding, away from the seeker", g_hsMyRole == ROLE_HIDER && g_testNearestSeeker > CATCH_DISTANCE );
+				mp_log( "[AT] HS : dying, to come back onto the seeker.\n" );
+				diedAt = now;
+				harry->m_healthValue = 0;
+				step = 3;
+			}
+			else if ( step == 3 && harry->m_healthValue > 0 && (int32_t) (HsArrivedAt() - diedAt) > 0 ) {
+				arrivedAt = HsArrivedAt();
+				mp_log( "[AT] HS : back, %u ms after dying.\n", arrivedAt - diedAt );
+				step = 4;
+			}
+			else if ( step == 3 && t >= 50000 ) { Local::Check( "arrived again", false ); step = 6; }
+			else if ( step == 4 ) {
+				if ( g_testNearestSeeker >= 0.0F && (minNear < 0.0F || g_testNearestSeeker < minNear) ) minNear = g_testNearestSeeker;
+				if ( g_hsMyRole != ROLE_HIDER ) { Local::Check( "not caught right after arriving", false ); step = 6; }
+				else if ( now - arrivedAt >= SAFE_ARRIVAL_MS - 300 ) {
+					mp_log( "[AT] HS : nearest the seeker came while safe : %.2f\n", minNear );
+					Local::Check( "the seeker was close while we were safe", minNear >= 0.0F && minNear < CATCH_DISTANCE );
+					Local::Check( "not caught right after arriving", true );
+					RequestSnapshot( "hs_7_safe" );
+					step = 5;
+				}
+			}
+			else if ( step == 5 && g_hsMyRole == ROLE_SEEKER ) {
+				mp_log( "[AT] HS : caught %u ms after arriving.\n", now - arrivedAt );
+				Local::Check( "caught once the safe time is up", now - arrivedAt >= SAFE_ARRIVAL_MS );
+				step = 6;
+			}
+			else if ( step == 5 && now - arrivedAt >= 15000 ) { Local::Check( "caught once the safe time is up", false ); step = 6; }
+			else if ( step == 6 && t >= 80000 ) InterlockedExchange( &g_autotestDone, failures ? 2 : 1 );
+		}
+		else if ( g_hsTest == 7 ) {   // The seeker for 6 : stays where the level starts.
+			if ( step == 0 && t >= 75000 ) {
+				Local::Check( "we hear that we caught them", g_testCaughtBy == me && g_testCaughtHider >= 0 && g_testCaughtHider != me );
+				step = 1;
+			}
+			else if ( step == 1 && t >= 80000 ) InterlockedExchange( &g_autotestDone, failures ? 2 : 1 );
+		}
+		else if ( g_hsTest == 2 || g_hsTest == 5 ) {
 			if ( step == 0 && t >= 12000 ) { mp_log( "[AT] HS : running off.\n" ); InterlockedExchange( &g_holdMs, 2500 ); InterlockedExchange( &g_holdKey, 'W' ); step = 1; }
 			else if ( step == 1 && t >= 17000 ) {
 				startHealth = harry->m_healthValue;
@@ -1736,14 +1783,17 @@ static void AutotestStep( EIHarry* harry )
 			Local::Check( "Clicking a row changes it (name tags back on)", g_showTags );
 			RequestSnapshot( "menu_4_mouse" );
 			g_testMouse.active = false;
+			SendKey( VK_ESCAPE, true );   // Still held as the menu closes : the game mustn't take it (the pause book).
 			InterlockedIncrement( &g_menuKeys[MK_BACK] ); step++; phaseStart = now; break;
 		case 12:
+			if ( t < 500 ) break;
+			SendKey( VK_ESCAPE, false );
 			if ( t < 1000 ) break;
 			Local::Check( "Esc closes it", !g_menu.IsOpen() );
 			from = harry->m_position; Local::HoldW(); step++; phaseStart = now; break;
 		case 13:
 			if ( t < 1800 ) break;
-			Local::Check( "Harry walks again once it's closed", Local::Moved( harry, from ) > 1.0F );
+			Local::Check( "Harry walks again once it's closed (no pause book from its Esc)", Local::Moved( harry, from ) > 1.0F );
 			RequestSnapshot( "menu_5_closed" );
 			g_delayIndex = START_DELAY;
 			g_tagFadeFrom = START_FADE;

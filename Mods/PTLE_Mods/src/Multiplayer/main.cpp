@@ -439,6 +439,25 @@ static void ReadNetConfig( NetConfig* c )
 		if ( GetFileAttributesA( own ) != INVALID_FILE_ATTRIBUTES ) strcpy_s( ini, own );
 		mp_log( "[NET] Settings : %s.\n", ini );
 	}
+	// The autotests : the default settings, written afresh each run to autotest.ini in
+	// the data folder, so the player's own choices (name tags off...) don't change them.
+	// Each game of a duo has its own (autotest-<instance>.ini) : they start together.
+	char autotestIni[MAX_PATH];
+	if ( autotestRun && GetDataDir( autotestIni ) ) {
+		if ( instanceLength > 0 && instanceLength < sizeof(instance) ) {
+			strcat_s( autotestIni, "\\autotest-" );
+			strcat_s( autotestIni, instance );
+			strcat_s( autotestIni, ".ini" );
+		}
+		else strcat_s( autotestIni, "\\autotest.ini" );
+		FILE* f = 0;
+		if ( fopen_s( &f, autotestIni, "wb" ) == 0 && f ) {
+			fwrite( DEFAULT_INI, 1, sizeof(DEFAULT_INI) - 1, f );
+			fclose( f );
+			strcpy_s( ini, autotestIni );
+		}
+		mp_log( "[NET] Settings : %s (the autotests' own).\n", ini );
+	}
 	strcpy_s( g_iniPath, ini );
 	{
 		char name[32] = { 0, };
@@ -705,6 +724,7 @@ public:
 	virtual void onLevelLoaded( LevelLoadedEvent& e )
 	{
 		ForgetPuppets();
+		HsLevelLoaded();
 	}
 };
 
