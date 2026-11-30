@@ -520,7 +520,7 @@ static void AutotestStep( EIHarry* harry )
 			if ( g_pitTest == 5 && step == 1 && t >= 26000 ) { RequestSnapshot( "pit_w2_eaten" ); step = 2; }
 			if ( step == 2 && t >= 40000 ) { RequestSnapshot( "pit_w3_back" ); drawsAt = g_puppetPoseCopies; ticksAt = MainPeer()->ticks; step = 3; }
 			if ( g_pitTest == 4 && step == 1 && t >= 40000 ) step = 3;
-			if ( step == 3 && t >= (g_pitTest == 4 ? 60000u : 45000u) ) {   // (The eater stays a while : the watcher checks while it's still here.)
+			if ( step == 3 && t >= (g_pitTest == 4 ? 55000u : 45000u) ) {   // (The eater stays a while : the watcher checks while it's still here.)
 				EIEvilHarryP* b = MainPeer()->beast;
 				const PlayerSnapshot* tg = GetPuppetTarget( MainPeer() );
 				float d = 999.0F;
@@ -1400,9 +1400,15 @@ static void AutotestStep( EIHarry* harry )
 	case 1210: {   // Hide and seek, two games : 2 runs off and hides; 3 (a seeker) makes the same run later, into 2 : caught.
 		static int failures = 0;
 		static uint32_t hiddenAt = 0, caughtMs = 0;
-		static DWORD lastLog = 0, caughtAt = 0;
+		static DWORD lastLog = 0, caughtAt = 0, heardAt = 0;
 		static int startHealth = 0;
 		DWORD t = now - phaseStart;
+		// The last step : finished a little after it's reached (the other game may still be checking).
+		struct Finish { static void After( DWORD now, int failures ) {
+			static DWORD at = 0;
+			if ( !at ) at = now;
+			else if ( now - at >= 3000 ) InterlockedExchange( &g_autotestDone, failures ? 2 : 1 );
+		} };
 		g_puppetOffset.x = 0.0F;   // Puppets where the players are, as in play (not beside them).
 		g_gameMode = g_hsTest == 4 ? MODE_OFF : MODE_HIDE_AND_SEEK;   // 4 : the "seeker" isn't playing.
 		bool expectCatch = g_hsTest == 2;
@@ -1413,8 +1419,7 @@ static void AutotestStep( EIHarry* harry )
 			mp_log( "[AT] HS %5u ms : %s, %u ms hidden, health %d, nearest seeker %.1f\n", t, g_hsMyRole == ROLE_HIDER ? "hider" : "seeker", g_hsMyHideMs, harry->m_healthValue, g_testNearestSeeker );
 		}
 		// Safe on arrival : 6 hides, then dies and comes back where the level starts, onto 7 (a
-		// seeker standing there). 80 s : dying restarts the network counts, and the duo wants
-		// 1000 snapshots after.
+		// seeker standing there).
 		if ( g_hsTest == 6 ) {
 			static DWORD diedAt = 0, arrivedAt = 0;
 			static float minNear = -1.0F;
@@ -1450,14 +1455,14 @@ static void AutotestStep( EIHarry* harry )
 				step = 6;
 			}
 			else if ( step == 5 && now - arrivedAt >= 15000 ) { Local::Check( "caught once the safe time is up", false ); step = 6; }
-			else if ( step == 6 && t >= 80000 ) InterlockedExchange( &g_autotestDone, failures ? 2 : 1 );
+			else if ( step == 6 ) Finish::After( now, failures );
 		}
 		else if ( g_hsTest == 7 ) {   // The seeker for 6 : stays where the level starts.
-			if ( step == 0 && t >= 75000 ) {
+			if ( step == 0 && (g_testCaughtBy >= 0 || t >= 60000) ) {
 				Local::Check( "we hear that we caught them", g_testCaughtBy == me && g_testCaughtHider >= 0 && g_testCaughtHider != me );
 				step = 1;
 			}
-			else if ( step == 1 && t >= 80000 ) InterlockedExchange( &g_autotestDone, failures ? 2 : 1 );
+			else if ( step == 1 ) Finish::After( now, failures );
 		}
 		else if ( g_hsTest == 2 || g_hsTest == 5 ) {
 			if ( step == 0 && t >= 12000 ) { mp_log( "[AT] HS : running off.\n" ); InterlockedExchange( &g_holdMs, 2500 ); InterlockedExchange( &g_holdKey, 'W' ); step = 1; }
@@ -1486,13 +1491,13 @@ static void AutotestStep( EIHarry* harry )
 				step = 4;
 			}
 			else if ( step == 3 && t >= 45000 ) { Local::Check( "caught once the seeker came", false ); step = 5; }
-			else if ( step == 4 && now - caughtAt >= 15000 ) {
+			else if ( step == 4 && now - caughtAt >= 10000 ) {   // (Back in about 4 s.)
 				Local::Check( "back after dying, health full again", harry->m_healthValue > 0 && harry->m_healthValue >= startHealth );
 				Local::Check( "a caught hider's time stops", g_hsMyHideMs == caughtMs );
 				RequestSnapshot( "hs_5_back" );
 				step = 5;
 			}
-			else if ( step == 5 && t >= 65000 ) InterlockedExchange( &g_autotestDone, failures ? 2 : 1 );
+			else if ( step == 5 ) Finish::After( now, failures );
 		}
 		else {   // 3 : the seeker. Both games start on the same spot, facing the same way : the same run ends where 2 is.
 			if ( step == 0 && t >= 30000 ) {
@@ -1502,7 +1507,9 @@ static void AutotestStep( EIHarry* harry )
 				RequestSnapshot( "hs_6_seeker_view" );
 				mp_log( "[AT] HS : seeking (the hider's run).\n" ); InterlockedExchange( &g_holdMs, 2500 ); InterlockedExchange( &g_holdKey, 'W' ); step = 1;
 			}
-			else if ( step == 1 && t >= 60000 ) {
+			else if ( step == 1 && g_testCaughtBy >= 0 && !heardAt ) heardAt = now;
+			// 3 : a second after the catch is heard (60 s at most); 4 : the run is long over (no catch to hear).
+			else if ( step == 1 && (g_hsTest == 4 ? t >= 45000 : (heardAt && now - heardAt >= 1000) || t >= 60000) ) {
 				if ( g_hsTest == 4 ) Local::Check( "not playing : no catch", g_testCaughtBy < 0 );
 				else {
 					Local::Check( "we hear that we caught them", g_testCaughtBy == me && g_testCaughtHider >= 0 && g_testCaughtHider != me );
@@ -1511,7 +1518,7 @@ static void AutotestStep( EIHarry* harry )
 				}
 				step = 2;
 			}
-			else if ( step == 2 && t >= 65000 ) InterlockedExchange( &g_autotestDone, failures ? 2 : 1 );
+			else if ( step == 2 ) Finish::After( now, failures );
 		}
 		break;
 	}

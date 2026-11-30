@@ -37,12 +37,25 @@ static uint32_t g_lastCatchHeard[MAX_PEERS];   // Each hider's last catch number
 
 // Names : printable ASCII only (the font has nothing else), never empty.
 // The hide time's file : %LOCALAPPDATA%\PTLE Multiplayer\hide-time.txt, the total in
-// milliseconds (the autotests keep theirs in hide-time-autotest.txt).
+// milliseconds (the autotests keep theirs in hide-time-autotest.txt, or
+// hide-time-autotest-<instance>.txt : several test games can run at once).
 void HideTimePath( char* path )
 {
 	path[0] = 0;
-	if ( GetDataDir(path) )
-		strcat_s( path, MAX_PATH, g_autotest ? "\\hide-time-autotest.txt" : "\\hide-time.txt" );
+	if ( !GetDataDir(path) ) return;
+	if ( !g_autotest ) {
+		strcat_s( path, MAX_PATH, "\\hide-time.txt" );
+		return;
+	}
+
+	char instance[32];
+	DWORD n = GetEnvironmentVariableA( "PTLE_MP_INSTANCE", instance, sizeof(instance) );
+	strcat_s( path, MAX_PATH, "\\hide-time-autotest" );
+	if ( n > 0 && n < sizeof(instance) ) {
+		strcat_s( path, MAX_PATH, "-" );
+		strcat_s( path, MAX_PATH, instance );
+	}
+	strcat_s( path, MAX_PATH, ".txt" );
 }
 
 static bool g_hideTimeLoaded = false;

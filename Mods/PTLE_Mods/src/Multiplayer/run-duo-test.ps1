@@ -5,14 +5,18 @@
 #
 #   powershell -ExecutionPolicy Bypass -File run-duo-test.ps1 [-Server 127.0.0.1:27777] [-Players 2] [-TimeoutSec 480]
 #       [-PlayerEnv 'PTLE_MP_PITTEST=4|PTLE_MP_PITTEST=5']   (more settings for each game, in order, between | : NAME=value;NAME=value)
+#       [-Prefix hs67-]   (instances hs67-a, hs67-b... instead of a, b... With a prefix, other
+#                          games may be running : several duos at once, each in its own room.)
 #
-# Results : %LOCALAPPDATA%\PTLE Multiplayer\logs\a\, logs\b\... (log + screenshots).
+# Results : %LOCALAPPDATA%\PTLE Multiplayer\logs\a\, logs\b\... (log + screenshots), or
+# logs\<prefix>a\...
 
 param(
 	[string] $Server = '127.0.0.1:27777',
 	[ValidateRange(2, 8)] [int] $Players = 2,
 	[int] $TimeoutSec = 480,
-	[string] $PlayerEnv = ''
+	[string] $PlayerEnv = '',
+	[string] $Prefix = ''
 )
 
 $ErrorActionPreference = 'Stop'
@@ -21,7 +25,7 @@ $gameDir = 'C:\Program Files (x86)\Aspyr\PITFALL The Lost Expedition\Game'
 $gameExe = Join-Path $gameDir 'PITFALL The Lost Expedition.exe'
 $logDir  = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) 'PTLE Multiplayer\logs'
 
-if (Get-Process -Name 'PITFALL The Lost Expedition' -ErrorAction SilentlyContinue) {
+if (-not $Prefix -and (Get-Process -Name 'PITFALL The Lost Expedition' -ErrorAction SilentlyContinue)) {
 	throw 'The game is already running. Close it first.'
 }
 
@@ -29,10 +33,10 @@ $names = @('a', 'b', 'c', 'd', 'e', 'f', 'g', 'h')[0..($Players - 1)]
 $room = "duo-$PID"
 $procs = @{}
 foreach ($name in $names) {
-	$dir = Join-Path $logDir $name
+	$dir = Join-Path $logDir "$Prefix$name"
 	if (Test-Path (Join-Path $dir 'shots')) { Remove-Item (Join-Path $dir 'shots\*') -Force }
 	$vars = @{
-		PTLE_MP_AUTOTEST = '1'; PTLE_MP_INSTANCE = $name; GIZMOD_NO_CONSOLE = '1'; GIZMOD_BACKGROUND = '1'
+		PTLE_MP_AUTOTEST = '1'; PTLE_MP_INSTANCE = "$Prefix$name"; GIZMOD_NO_CONSOLE = '1'; GIZMOD_BACKGROUND = '1'
 		PTLE_MP_SERVER = $Server; PTLE_MP_ROOM = $room; PTLE_MP_NAME = "player-$name"; PTLE_MP_ECHO = '0'
 		# The first two as Retro Harry, each in their own colours (hair, skin, shirt, trousers); the others in another outfit each.
 		PTLE_MP_OUTFIT = "$(@(3, 3, 1, 2, 0, 1, 2, 0)[[array]::IndexOf($names, $name)])"
@@ -49,6 +53,8 @@ foreach ($name in $names) {
 	} finally {
 		foreach ($k in $vars.Keys) { Remove-Item "Env:$k" }
 	}
+	# A test suite stopping early stops these. (Other runners may be writing it at the same moment : a few tries.)
+	if ($env:PTLE_MP_PIDFILE) { for ($i = 0; $i -lt 10; $i++) { try { Add-Content -Path $env:PTLE_MP_PIDFILE -Value $procs[$name].Id; break } catch { Start-Sleep -Milliseconds 100 } } }
 	Write-Host "== Started game $name (pid $($procs[$name].Id)) in room $room on $Server"
 	Start-Sleep -Seconds 3   # Not all loading at the very same moment.
 }
@@ -64,7 +70,7 @@ foreach ($name in $names) {
 
 Add-Type -AssemblyName System.Drawing
 foreach ($name in $names) {
-	$shots = Join-Path $logDir "$name\shots"
+	$shots = Join-Path $logDir "$Prefix$name\shots"
 	if (Test-Path $shots) {
 		Get-ChildItem $shots -Filter *.bmp | ForEach-Object {
 			$img = [System.Drawing.Image]::FromFile($_.FullName)
@@ -74,30 +80,41 @@ foreach ($name in $names) {
 		}
 	}
 	Write-Host "== Game $name"
-	Get-Content (Join-Path $logDir "$name\multiplayer.log") | Select-String 'Joined|Showing|left|forgetting|spawned \(|Sent [0-9]+ snapshots|  Player \d+ :' | Select-Object -Last (4 + 2 * $Players)
+	Get-Content (Join-Path $logDir "$Prefix$name\multiplayer.log") | Select-String 'Joined|Showing|left|forgetting|spawned \(|Sent [0-9]+ snapshots|  Player \d+ :' | Select-Object -Last (4 + 2 * $Players)
 }
 
 # Each game must have heard every other player, kept receiving from them and spawned
 # a puppet for each. (The autotest's own item checks fail here : they expect Evil
 # Harry to replay the local player, and the other games run a few seconds apart.)
 $ok = $true
-# (The pit tests last a minute, not the usual few.)
-$minReceived = $(if ($PlayerEnv) { 1000 } else { 2500 })
+# Kept receiving : snapshots come about 26 a second. Measured between the stats lines (every
+# 10 s), so it doesn't depend on how long the test runs; the counts start again when the
+# game loads a level (a death too), so each fall in the count starts a new stretch.
+$minRate     = 15     # Snapshots a second, at least.
+$minReceived = 200    # In all the stretches together : a few stats lines' worth.
 foreach ($name in $names) {
-	$log = @(Get-Content (Join-Path $logDir "$name\multiplayer.log"))
+	$log = @(Get-Content (Join-Path $logDir "$Prefix$name\multiplayer.log"))
 	$me = ($log | Select-String 'Joined room .* as player (\d+)' | Select-Object -Last 1).Matches.Groups[1].Value
-	# The stats lines (every 10 s, one per player heard) : the most received from each
-	# other player, and whether their puppet was ever shown. (The games finish at
-	# different times : the last lines may have forgotten the ones that quit.)
+	# The stats lines (one per player heard) : for each other player, how many came between
+	# lines and over how long, the most lost in a stretch, and whether their puppet was ever
+	# shown. (The games finish at different times : the last lines may have forgotten the
+	# ones that quit.)
 	$byPlayer = @{}
-	foreach ($l in @($log | Select-String '\[NET\]   Player (\d+) : received (\d+), lost (\d+).*Puppet (.*)\.$')) {
+	foreach ($l in @($log | Select-String '^(\d\d):(\d\d):(\d\d)\.(\d\d\d) \[NET\]   Player (\d+) : received (\d+), lost (\d+).*Puppet (.*)\.$')) {
 		$g = $l.Matches.Groups
-		if ($g[1].Value -eq $me) { continue }
-		$id = $g[1].Value
-		if (-not $byPlayer.ContainsKey($id)) { $byPlayer[$id] = @{ received = 0; lost = 0; shown = $false } }
+		if ($g[5].Value -eq $me) { continue }
+		$id = $g[5].Value
+		$sec = [int] $g[1].Value * 3600 + [int] $g[2].Value * 60 + [int] $g[3].Value + [int] $g[4].Value / 1000.0
+		$received = [int] $g[6].Value
+		if (-not $byPlayer.ContainsKey($id)) { $byPlayer[$id] = @{ received = 0; seconds = 0.0; lost = 0; seen = 0; shown = $false; lastSec = $null; lastReceived = 0 } }
 		$e = $byPlayer[$id]
-		if ([int] $g[2].Value -ge $e.received) { $e.received = [int] $g[2].Value; $e.lost = [int] $g[3].Value }
-		if ($g[4].Value -eq 'shown') { $e.shown = $true }
+		if ($e.lastSec -ne $null -and $received -ge $e.lastReceived -and $sec -gt $e.lastSec) {
+			$e.received += $received - $e.lastReceived
+			$e.seconds  += $sec - $e.lastSec
+		}
+		$e.lastSec = $sec; $e.lastReceived = $received
+		if ($received -ge $e.seen) { $e.seen = $received; $e.lost = [int] $g[7].Value }   # The longest stretch's losses.
+		if ($g[8].Value -eq 'shown') { $e.shown = $true }
 	}
 	$others = @($byPlayer.Keys | Sort-Object)
 	$good = $me -ne $null -and $others.Count -eq ($Players - 1)
@@ -109,8 +126,9 @@ foreach ($name in $names) {
 	if ($missing.Count -ne 0) { $good = $false }
 	foreach ($id in $others) {
 		$e = $byPlayer[$id]
-		$fine = $e.received -gt $minReceived -and $e.lost -lt $e.received / 20 -and $e.shown
-		Write-Host ("== Game {0} (player {1}) : player {2} received {3}, lost {4}, puppet shown {5} : {6}" -f $name, $me, $id, $e.received, $e.lost, $e.shown, $(if ($fine) { 'ok' } else { 'WRONG' }))
+		$rate = $(if ($e.seconds -gt 0) { $e.received / $e.seconds } else { 0 })
+		$fine = $e.received -ge $minReceived -and $rate -ge $minRate -and $e.lost -lt $e.seen / 20 -and $e.shown
+		Write-Host ("== Game {0} (player {1}) : player {2} received {3} in {4:0} s ({5:0.0} a second), lost {6} of {7}, puppet shown {8} : {9}" -f $name, $me, $id, $e.received, $e.seconds, $rate, $e.lost, $e.seen, $e.shown, $(if ($fine) { 'ok' } else { 'WRONG' }))
 		if (-not $fine) { $good = $false }
 	}
 	Write-Host ("== Game {0} : heard {1} of {2} other players : {3}" -f $name, $others.Count, ($Players - 1), $(if ($good) { 'ok' } else { 'WRONG' }))
