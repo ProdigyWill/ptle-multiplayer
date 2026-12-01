@@ -689,7 +689,9 @@ static void KeysPage()
 			"Hold it for the emote wheel, point the mouse or the arrows at an emote (or press 1 - 8) and let go to play it. Tab : the next wheel. "
 			"Enter, then press the key to use." ) ) StartBinding( BIND_KEY, &g_emoteKey );
 	}
-	g_menu.Info( "F10", "Animation viewer ( [ ] \\ ' and F11 inside it)" );
+#ifdef PTLE_MP_DEVTOOLS
+	g_menu.Info( "F10", "Animation viewer ( [ ] \\ ' and F11 inside it)", Menu::DIM );
+#endif
 }
 
 // The menu's pages. Each setting is one row here.

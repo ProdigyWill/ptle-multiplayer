@@ -495,7 +495,7 @@ bool PlaceNameTag( const Peer& peer, IDirect3DDevice9* dev, float* x, float* y, 
 }
 
 // --------------------------------------------------------------------------------
-// The overlay : name tags over the other players, the player list (F9), and
+// The overlay : name tags over the other players, the player list (F1, Display), and
 // "joined" / "left" messages.
 // --------------------------------------------------------------------------------
 

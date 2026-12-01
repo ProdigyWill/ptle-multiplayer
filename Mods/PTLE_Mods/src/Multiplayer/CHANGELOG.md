@@ -16,6 +16,8 @@ title; players with another version are marked on its Players page.
 ### Removed
 
 - F7 (the next playback delay) : the delay is in F1, Display.
+- F10, the animation viewer : a tool for working on the mod (finding Harry's
+  animations for the emote wheel), now only in developers' builds.
 
 ## 0.3.2 (2026-11-30)
 

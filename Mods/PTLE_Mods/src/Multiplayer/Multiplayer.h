@@ -8,6 +8,7 @@
 
 #ifdef _DEBUG
 #	define PTLE_MP_EMBEDTESTS   // The autotests (tests.h).
+#	define PTLE_MP_DEVTOOLS     // Tools for working on the mod : the animation viewer (F10).
 #endif
 
 
