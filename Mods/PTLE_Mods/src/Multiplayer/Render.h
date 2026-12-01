@@ -48,6 +48,7 @@ extern bool g_showList;   // The player list stays on screen while playing.
 typedef HRESULT (__stdcall *PresentFunc)( IDirect3DDevice9*, const RECT*, const RECT*, HWND, const RGNDATA* );
 
 extern PresentFunc g_origPresent;
+extern uint32_t g_presentCount;   // Frames presented so far.
 
 bool HookPresent();
 
@@ -57,7 +58,6 @@ bool HookPresent();
 extern volatile LONG g_cropPending;   // A cropped grab, taken in Present.
 extern char g_cropName[64];
 extern RECT g_crop;
-extern uint32_t g_presentCount;
 extern uint32_t g_cameraSite;   // The call that built it.
 extern int g_cameraSiteCount[NUM_CAMERA_LOOKAT_CALLS];
 extern TagDiag g_tagDiag;

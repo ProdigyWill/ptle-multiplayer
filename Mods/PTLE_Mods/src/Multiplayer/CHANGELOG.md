@@ -5,6 +5,12 @@ title; players with another version are marked on its Players page.
 
 ## Unreleased (0.4.0)
 
+### Fixed
+
+- Retro Harry's colours no longer flash back to the game's when the game stutters
+  (it happened a lot on some setups, like Proton with DXVK). Two Retro players
+  standing close together keep their own colours too.
+
 ## 0.3.3 (2026-12-03)
 
 ### New
