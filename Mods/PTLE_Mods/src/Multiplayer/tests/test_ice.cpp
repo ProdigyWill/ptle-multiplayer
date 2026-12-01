@@ -4,6 +4,7 @@
 
 #ifdef PTLE_MP_EMBEDTESTS
 
+static bool g_puppetCubeSeen = false;   // ICETEST=2 : the puppet's ice cube was in the level, or frozen, at a step.
 
 void StepIce( EIHarry* harry, DWORD now )
 {
@@ -37,6 +38,7 @@ void StepIce( EIHarry* harry, DWORD now )
 				RequestSnapshot( name );
 				uint8_t* pc = (uint8_t*) b->m_playerIceCube;
 				uint8_t* hc = (uint8_t*) Gizmod::getHarry()->m_playerIceCube;
+				if ( pc && (*(uint32_t*) (pc + 0xC) || pc[0x2F5]) ) g_puppetCubeSeen = true;   // In the level, or frozen.
 				mp_log( "[AT] Ice %d : puppet at (%.1f, %.1f, %.1f) in state %d, freezes stopped %ld; puppet's cube 0x%.8X (world 0x%.8X, frozen %d, parent 0x%.8X), Harry's 0x%.8X (world 0x%.8X, frozen %d, parent 0x%.8X), clip 0x%.8X.\n", step,
 					b->EIBeast::m_position.x, b->EIBeast::m_position.y, b->EIBeast::m_position.z, b->m_stateIndexCurrent, g_puppetFreezesStopped,
 					(uint32_t) pc, pc ? *(uint32_t*) (pc + 0xC) : 0, pc ? pc[0x2F5] : -1, pc ? *(uint32_t*) (pc + 0x1B4) : 0,
@@ -44,10 +46,14 @@ void StepIce( EIHarry* harry, DWORD now )
 					MainPeer()->target ? MainPeer()->target->clipCRC : 0 );
 				step++; phaseStart = now;
 			}
-			else {   // Harry's freeze also put the puppet in "thrown from water" (the pool alone doesn't) : it must have been stopped, its cube kept out of the level.
-				uint8_t* pc = (uint8_t*) b->m_playerIceCube;
-				bool ok = g_allowPuppetFreeze || g_iceTest == 3 || (g_puppetFreezesStopped > 0 && (!pc || (!*(uint32_t*) (pc + 0xC) && !pc[0x2F5])));
-				mp_log( "[AT] Ice : the puppet kept out of the ice : %s\n", ok ? "ok" : "WRONG" );
+			else {
+				// The puppet's ice cube must never have been in the level, nor frozen. Harry's
+				// freeze sometimes puts the puppet in "thrown from water" too (the pool alone
+				// doesn't), and sometimes not (seen about half the time, nothing else changed) :
+				// so whether a freeze was stopped is only logged. ICETEST=1 forces that state and
+				// checks it's stopped every time.
+				bool ok = g_allowPuppetFreeze || g_iceTest == 3 || !g_puppetCubeSeen;
+				mp_log( "[AT] Ice : the puppet kept out of the ice (the game tried to freeze it %ld times) : %s\n", g_puppetFreezesStopped, ok ? "ok" : "WRONG" );
 				InterlockedExchange( &g_autotestDone, ok ? 1 : 2 );
 			}
 			break;
