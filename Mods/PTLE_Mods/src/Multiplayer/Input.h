@@ -37,7 +37,7 @@ extern bool g_inputBlocked;   // Should all input to the game be blocked (e.g. w
 void InstallInputHooks();
 
 
-#ifdef PTLE_MP_EMBEDTESTS   // For the tests (tests.cpp).
+#ifdef PTLE_MP_EMBEDTESTS   // For the tests (tests/).
 
 void AddTyped( char c );
 uint8_t KeyToDIK( WORD vk );

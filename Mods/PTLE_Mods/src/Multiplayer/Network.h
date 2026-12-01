@@ -45,7 +45,7 @@ void PushLocalSnapshot( EIHarry* harry );
 const PlayerSnapshot* GetPuppetTarget( const Peer* peer );
 
 
-#ifdef PTLE_MP_EMBEDTESTS   // For the tests (tests.cpp).
+#ifdef PTLE_MP_EMBEDTESTS   // For the tests (tests/).
 
 extern NetStats g_netStats;
 

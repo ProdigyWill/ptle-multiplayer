@@ -25,7 +25,7 @@ void SyncMenuOpen();
 void SetMenuOpen( bool open );
 
 
-#ifdef PTLE_MP_EMBEDTESTS   // For the tests (tests.cpp).
+#ifdef PTLE_MP_EMBEDTESTS   // For the tests (tests/).
 
 extern int g_ringSlot;   // Its slot the ring points at.
 extern bool g_chooser;   // Choosing an emote for that slot.

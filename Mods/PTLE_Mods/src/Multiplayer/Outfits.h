@@ -43,7 +43,7 @@ void ApplyMyOutfit();
 void InstallHarryModelHook();
 
 
-#ifdef PTLE_MP_EMBEDTESTS   // For the tests (tests.cpp).
+#ifdef PTLE_MP_EMBEDTESTS   // For the tests (tests/).
 
 extern int g_retroSwaps;   // Pieces drawn with a player's palette (for the autotest).
 extern int g_retroMatched, g_retroUnmatched;   // For the autotest.

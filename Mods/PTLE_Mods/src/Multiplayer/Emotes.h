@@ -102,7 +102,7 @@ void Emote_Keyboard( uint8_t* keys );
 void DrawWheel( float sw, float sh, float h );
 
 
-#ifdef PTLE_MP_EMBEDTESTS   // For the tests (tests.cpp).
+#ifdef PTLE_MP_EMBEDTESTS   // For the tests (tests/).
 
 int FindEmoteByName( const char* name );
 

@@ -17,8 +17,9 @@ struct PlayerSnapshot;
 
 
 // The autotests (Debug builds only, PTLE_MP_EMBEDTESTS : see Multiplayer.h). Their
-// scripts are in tests.cpp. The mod calls the hooks below where the tests watch or
-// steer the game; in Release builds they do nothing (and g_autotest is false).
+// scripts are in tests/ : autotest.cpp, and test_<name>.cpp for each test. The mod
+// calls the hooks below where the tests watch or steer the game; in Release builds
+// they do nothing (and g_autotest is false).
 
 
 #ifdef PTLE_MP_EMBEDTESTS

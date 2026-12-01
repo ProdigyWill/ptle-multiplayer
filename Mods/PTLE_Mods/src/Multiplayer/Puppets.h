@@ -42,7 +42,7 @@ void InstallFadeHooks();
 void InstallPuppetTickHook();
 
 
-#ifdef PTLE_MP_EMBEDTESTS   // For the tests (tests.cpp).
+#ifdef PTLE_MP_EMBEDTESTS   // For the tests (tests/).
 
 extern bool g_allowPuppetFreeze;
 extern volatile LONG g_puppetFreezesStopped;   // Puppets kept out of the ice cube (ThrownFromWater_Hook).

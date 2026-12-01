@@ -144,7 +144,7 @@ void SaveSettings();
 typedef VOID (WINAPI *ExitProcessFunc)( UINT );
 
 
-#ifdef PTLE_MP_EMBEDTESTS   // For the tests (tests.cpp).
+#ifdef PTLE_MP_EMBEDTESTS   // For the tests (tests/).
 
 extern ExitProcessFunc g_origExitProcess;
 

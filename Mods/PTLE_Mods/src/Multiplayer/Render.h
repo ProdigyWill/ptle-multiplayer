@@ -52,7 +52,7 @@ extern PresentFunc g_origPresent;
 bool HookPresent();
 
 
-#ifdef PTLE_MP_EMBEDTESTS   // For the tests (tests.cpp).
+#ifdef PTLE_MP_EMBEDTESTS   // For the tests (tests/).
 
 extern volatile LONG g_cropPending;   // A cropped grab, taken in Present.
 extern char g_cropName[64];
