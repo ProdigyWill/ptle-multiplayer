@@ -378,14 +378,15 @@ static void GetEnvOverride( const char* var, char* value, int size )
 	if ( n > 0 && n < sizeof(buf) ) strncpy_s( value, size, buf, _TRUNCATE );
 }
 
-static void ReadNetConfig( NetConfig* c )
+// Where the settings are : config\Multiplayer\Multiplayer.ini in the game folder (this
+// plugin is in its mods folder), like the other mods' settings, written with the
+// defaults the first time. It used to be mods\Multiplayer.ini : that one is still read
+// if it's the only one there. Another copy of the game, or an autotest, has its own.
+static void FindSettingsFile( char (&ini)[MAX_PATH] )
 {
-	// config\Multiplayer\Multiplayer.ini in the game folder (this plugin is in its
-	// mods folder), like the other mods' settings. It used to be mods\Multiplayer.ini :
-	// that one is still read if it's the only one there.
-	char ini[MAX_PATH] = { 0, }, old[MAX_PATH] = { 0, }, dir[MAX_PATH] = { 0, };
+	char old[MAX_PATH] = { 0, }, dir[MAX_PATH] = { 0, };
 	HMODULE self = 0;
-	GetModuleHandleExA( GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR) &ReadNetConfig, &self );
+	GetModuleHandleExA( GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCSTR) &FindSettingsFile, &self );
 	GetModuleFileNameA( self, dir, MAX_PATH );
 	char* slash = strrchr( dir, '\\' );
 	if ( slash ) *slash = 0;                                    // ...\Game\mods
@@ -458,7 +459,12 @@ static void ReadNetConfig( NetConfig* c )
 		}
 		mp_log( "[NET] Settings : %s (the autotests' own).\n", ini );
 	}
-	strcpy_s( g_iniPath, ini );
+}
+
+// The menu's settings : the game mode, the keys, the emote wheels, the outfit and Retro
+// Harry's colors, and the display. (Some tests set them with environment variables.)
+static void ReadSettings( const char* ini )
+{
 	{
 		char name[32] = { 0, };
 		GetPrivateProfileStringA( "Gamemodes", "Mode", "Off", name, sizeof(name), ini );
@@ -497,6 +503,12 @@ static void ReadNetConfig( NetConfig* c )
 	g_tagFadeFrom = max( 0, min( g_tagFadeFrom, TAG_FADE_MAX - TAG_FADE_STEP ) );
 	g_tagFadeTo = max( g_tagFadeFrom + TAG_FADE_STEP, min( g_tagFadeTo, TAG_FADE_MAX ) );
 	g_showList = GetPrivateProfileIntA( "Display", "PlayerList", 0, ini ) != 0;
+}
+
+// The relay, the room, our name, the echo and the playback delay. The autotests choose
+// their own, with environment variables.
+static void ReadNetSettings( NetConfig* c, const char* ini )
+{
 	GetPrivateProfileStringA( "Network", "Server", "", c->server, sizeof(c->server), ini );
 	GetPrivateProfileStringA( "Network", "Room", "default", c->room, sizeof(c->room), ini );
 	GetPrivateProfileStringA( "Network", "Name", "Harry", c->name, sizeof(c->name), ini );
@@ -518,6 +530,15 @@ static void ReadNetConfig( NetConfig* c )
 	GetEnvOverride( "PTLE_MP_DELAY", delay, sizeof(delay) );
 	c->delayMs = atoi( delay );
 	c->echo = echo[0] == '1';
+}
+
+static void ReadNetConfig( NetConfig* c )
+{
+	char ini[MAX_PATH] = { 0, };
+	FindSettingsFile( ini );
+	strcpy_s( g_iniPath, ini );
+	ReadSettings( ini );
+	ReadNetSettings( c, ini );
 }
 
 
