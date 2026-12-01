@@ -280,17 +280,18 @@ static const char* WhyNoEmote( EIHarry* harry )
 	return 0;
 }
 
-void EmoteTick( EIHarry* harry )
+// Since when Harry has stood still (emotes start only then).
+static void TrackStillness( EIHarry* harry, uint32_t now )
 {
-	const uint32_t now = NetNowMs();
-	EAnimController* ctrl = &harry->m_animController;
 	Vector3f at = harry->m_position;
-	float dx = at.x - g_stillAt.x, dy = at.y - g_stillAt.y, dz = at.z - g_stillAt.z;
+	const float dx = at.x - g_stillAt.x, dy = at.y - g_stillAt.y, dz = at.z - g_stillAt.z;
 	if ( !g_stillSince || dx * dx + dy * dy + dz * dz > 0.05F * 0.05F ) { g_stillAt = at; g_stillSince = now; }
+}
 
-	EmoteState& s = g_emoteState;
-
-	// The last one blending out.
+// The last emote blending out.
+static void FadeLastEmote( EIHarry* harry, uint32_t now )
+{
+	EAnimController* ctrl = &harry->m_animController;
 	if ( g_emoteFade.on ) {
 		AnimLayer* layer = GetAnimLayer( harry, g_emoteFade.layer );
 		uint32_t gone = now - g_emoteFade.since;
@@ -300,8 +301,12 @@ void EmoteTick( EIHarry* harry )
 			SetEmoteWeights( harry, g_emoteFade.layer, 1.0F - (float) gone / (float) g_emoteFade.ms );
 		}
 	}
+}
 
-	// Catch requested emote, reset it and play its clip.
+// A requested emote (the wheel, a key) : started, or refused with the reason why.
+static void TakeEmoteRequest( EIHarry* harry )
+{
+	EmoteState& s = g_emoteState;
 	if ( g_emoteRequest >= 0 ) {
 		int e = g_emoteRequest;
 		g_emoteRequest = -1;
@@ -315,14 +320,17 @@ void EmoteTick( EIHarry* harry )
 			StartEmote( harry, e );
 		}
 	}
-	if ( !s.active ) return;
-	const EmoteDef& d = EMOTES[s.emote];
+}
 
-	// Over : a button or a key, Harry moved (pushed, fell), an item came out, he got hurt.
+// Is it over : a button or a key, Harry moved (pushed, fell), an item came out, he got
+// hurt ? Then its ending, the rest of its clip, or it stops. True : stopped.
+static bool EndEmoteIfOver( EIHarry* harry, EmoteState& s, const EmoteDef& d )
+{
 	const char* over = g_emoteCancel;
 	bool byYou = over != 0;
 	g_emoteCancel = 0;
-	dx = at.x - s.where.x; dy = at.y - s.where.y; dz = at.z - s.where.z;
+	const Vector3f& at = harry->m_position;
+	const float dx = at.x - s.where.x, dy = at.y - s.where.y, dz = at.z - s.where.z;
 	if ( !over && dx * dx + dy * dy + dz * dz > EMOTE_MOVE * EMOTE_MOVE ) over = "moved";
 	if ( !over && !harry->m_onGround ) over = "off the ground";
 	if ( !over && GetHeldItem( harry ) >= 0 ) over = "an item";
@@ -344,53 +352,74 @@ void EmoteTick( EIHarry* harry )
 		}
 		else {
 			StopEmote( harry, over, held && byYou ? EMOTE_SKIP_FADE_MS : EMOTE_FADE_MS );
-			return;
+			return true;
 		}
 	}
+	return false;
+}
 
-	if ( s.started ) {
-		AnimLayer* mine = GetAnimLayer( harry, EMOTE_LAYERS[s.slot] );
-		if ( mine ) {
-			float frame = mine->m_frame;
-			if ( HasHold( d ) && s.clip == d.clip && s.ending < 0 && !s.finishing ) {
-				// Its hold : from its first frame on, it stays (between the two frames, again and again).
-				ERAnim* clip = mine->m_anim;
-				float last = clip ? (float) (clip->m_frames - 1) : 0.0F;
-				float a = d.hold[0] < 0.0F ? last : d.hold[0], b = d.hold[1] < 0.0F ? last : d.hold[1];
-				if ( frame >= a ) {
-					if ( !s.holding ) { s.holding = true; s.holdSince = now; mp_log( "[EM] %s : held (frame %.0f).\n", d.name, frame ); }
-					if ( b > a ) {
-						// There and back (a clip has no loop of its own : jumping back shows), easing in and out
-						// at each end (at its fastest, as fast as the clip plays).
-						float fps = mine->m_fps;
-						float half = fps > 0.0F ? (b - a) / fps * 1.5707963F : 1.0F;   // Seconds, a to b.
-						float phase = (float) (now - s.holdSince) / 1000.0F / half;
-						mine->m_speed = 0.0F;
-						mine->m_frame = frame = a + (b - a) * 0.5F * (1.0F - cosf( 3.1415927F * phase ));
-						s.plays = 1 + (int) (phase / 2.0F);
-					}
-					else if ( a < last ) { mine->m_speed = 0.0F; mine->m_frame = frame = a; }
+// Its clip playing : a hold kept, a loop counted, the next clip started, its last one
+// blended out as it finishes. True : stopped.
+static bool FollowEmoteClips( EIHarry* harry, EmoteState& s, const EmoteDef& d, uint32_t now )
+{
+	AnimLayer* mine = GetAnimLayer( harry, EMOTE_LAYERS[s.slot] );
+	if ( mine ) {
+		float frame = mine->m_frame;
+		if ( HasHold( d ) && s.clip == d.clip && s.ending < 0 && !s.finishing ) {
+			// Its hold : from its first frame on, it stays (between the two frames, again and again).
+			ERAnim* clip = mine->m_anim;
+			float last = clip ? (float) (clip->m_frames - 1) : 0.0F;
+			float a = d.hold[0] < 0.0F ? last : d.hold[0], b = d.hold[1] < 0.0F ? last : d.hold[1];
+			if ( frame >= a ) {
+				if ( !s.holding ) { s.holding = true; s.holdSince = now; mp_log( "[EM] %s : held (frame %.0f).\n", d.name, frame ); }
+				if ( b > a ) {
+					// There and back (a clip has no loop of its own : jumping back shows), easing in and out
+					// at each end (at its fastest, as fast as the clip plays).
+					float fps = mine->m_fps;
+					float half = fps > 0.0F ? (b - a) / fps * 1.5707963F : 1.0F;   // Seconds, a to b.
+					float phase = (float) (now - s.holdSince) / 1000.0F / half;
+					mine->m_speed = 0.0F;
+					mine->m_frame = frame = a + (b - a) * 0.5F * (1.0F - cosf( 3.1415927F * phase ));
+					s.plays = 1 + (int) (phase / 2.0F);
 				}
+				else if ( a < last ) { mine->m_speed = 0.0F; mine->m_frame = frame = a; }
 			}
-			else if ( s.loop ) {   // The game loops it : count the plays.
-				if ( frame < s.lastFrame ) s.plays++;
-			}
-			else {
-				bool intro = d.intro && s.clip == d.intro;
-				bool more = intro || (s.ending == 0 && d.ending[1]);
-				float left = ClipSecondsLeft( mine );
-				if ( !more && left <= EMOTE_FADE_MS / 1000.0F ) {   // Its last clip : blended out as it finishes.
-					StopEmote( harry, "played", left > 0.05F ? (uint32_t) (left * 1000.0F) : 50 );
-					return;
-				}
-				if ( mine->m_ended ) {   // The next clip, right away.
-					if ( intro ) BeginEmoteAnim( d.clip, true );
-					else if ( s.ending == 0 ) { s.ending = 1; BeginEmoteAnim( d.ending[1], false ); }
-				}
-			}
-			s.lastFrame = frame;
 		}
+		else if ( s.loop ) {   // The game loops it : count the plays.
+			if ( frame < s.lastFrame ) s.plays++;
+		}
+		else {
+			bool intro = d.intro && s.clip == d.intro;
+			bool more = intro || (s.ending == 0 && d.ending[1]);
+			float left = ClipSecondsLeft( mine );
+			if ( !more && left <= EMOTE_FADE_MS / 1000.0F ) {   // Its last clip : blended out as it finishes.
+				StopEmote( harry, "played", left > 0.05F ? (uint32_t) (left * 1000.0F) : 50 );
+				return true;
+			}
+			if ( mine->m_ended ) {   // The next clip, right away.
+				if ( intro ) BeginEmoteAnim( d.clip, true );
+				else if ( s.ending == 0 ) { s.ending = 1; BeginEmoteAnim( d.ending[1], false ); }
+			}
+		}
+		s.lastFrame = frame;
 	}
+	return false;
+}
+
+void EmoteTick( EIHarry* harry )
+{
+	const uint32_t now = NetNowMs();
+	EAnimController* ctrl = &harry->m_animController;
+	TrackStillness( harry, now );
+	FadeLastEmote( harry, now );
+	TakeEmoteRequest( harry );
+
+	EmoteState& s = g_emoteState;
+	if ( !s.active ) return;
+	const EmoteDef& d = EMOTES[s.emote];
+	if ( EndEmoteIfOver( harry, s, d ) ) return;
+	if ( s.started && FollowEmoteClips( harry, s, d, now ) ) return;
+
 	int key = EMOTE_LAYERS[s.slot];
 	if ( !s.started ) {
 		EAnimController_SetClip( ctrl, key, s.clip );
