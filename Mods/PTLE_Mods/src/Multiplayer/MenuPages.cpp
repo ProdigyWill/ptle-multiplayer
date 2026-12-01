@@ -186,7 +186,7 @@ static void OpenChooser()
 }
 
 
-int BuildPlayerRows( char left[][96], char right[][64], uint32_t* colors, const char* lastRight )
+int BuildPlayerRows( char left[][96], char right[][64], uint32_t* colors, const char* lastRight, bool delays )
 {
 	int rows = 0;
 	int me = g_transport ? g_transport->PlayerId() : -1;
@@ -221,6 +221,11 @@ int BuildPlayerRows( char left[][96], char right[][64], uint32_t* colors, const 
 		if ( HiddenFromMe( i ) ) sprintf_s( right[rows], 64, "hiding" );
 		else if ( info.level && info.level == here ) sprintf_s( right[rows], 64, "here" );
 		else sprintf_s( right[rows], 64, "%s", LevelName( info.level ) );
+		if ( delays && g_peers[i].heard && g_peers[i].delayMs > 0 ) {   // (Shown since we've had their moves.)
+			char shown[64];
+			sprintf_s( shown, "%s, %d ms behind", right[rows], g_peers[i].delayMs );
+			strcpy_s( right[rows], 64, shown );
+		}
 		colors[rows++] = sameVersion ? 0xFFFFFFFF : 0xFFFFA040;
 	}
 	int ping = g_transport ? g_transport->RoundTripMs() : -1;
@@ -342,7 +347,8 @@ static const char MENU_OUTFIT_DESC[] =
 	"Default : as in the game, jungle or snowy clothes as the area has it. Harry : always the jungle clothes.";
 
 static const char MENU_PLAYBACKDELAY_DESC[] =
-	"How far behind the others are shown. Shorter : closer to live, but jerkier on a bad connection.";
+	"How far behind the others are shown. Auto : each as their connection needs, so they move smoothly "
+	"(the Players page shows it). Shorter : closer to live, but jerkier on a bad connection.";
 
 static const char MENU_NAMETAGSFADE_DESC[] =
 	"Distance from the camera where the others' names start to fade. The players themselves stay in view.";
@@ -640,11 +646,10 @@ static void AppearancePage()
 // Name tags, the player list and the playback delay.
 static void DisplayPage()
 {
-	static const char* const DELAYS[] = { "133 ms", "250 ms", "500 ms", "1 s", "1.5 s", "3 s" };
 	bool changed = false;
 	changed |= g_menu.Toggle( "Name tags", &g_showTags, "Names above the other players." );
 	changed |= g_menu.Toggle( "Player list while playing", &g_showList, "Keeps the player list in the corner of the screen." );
-	changed |= g_menu.Choice( "Playback delay", &g_delayIndex, DELAYS, countof(DELAYS), MENU_PLAYBACKDELAY_DESC );
+	changed |= g_menu.Choice( "Playback delay", &g_delayIndex, DELAY_NAMES, countof(DELAY_NAMES), MENU_PLAYBACKDELAY_DESC );
 	if ( g_menu.Slider("Name tags start fading at", &g_tagFadeFrom, 0, TAG_FADE_MAX - TAG_FADE_STEP, TAG_FADE_STEP, MENU_NAMETAGSFADE_DESC) ) {
 		if ( g_tagFadeTo < g_tagFadeFrom + TAG_FADE_STEP )
 			g_tagFadeTo = g_tagFadeFrom + TAG_FADE_STEP;
@@ -685,8 +690,6 @@ static void KeysPage()
 			"Enter, then press the key to use." ) ) StartBinding( BIND_KEY, &g_emoteKey );
 	}
 	g_menu.Info( "F10", "Animation viewer ( [ ] \\ ' and F11 inside it)" );
-	g_menu.Section( "For testing" );
-	g_menu.Info( "F7", "Next playback delay", Menu::DIM );
 }
 
 // The menu's pages. Each setting is one row here.
@@ -697,7 +700,7 @@ void DrawMenu( float sw, float sh, float h )
 
 	static char left[MAX_LIST_ROWS][96], right[MAX_LIST_ROWS][64];
 	static uint32_t colors[MAX_LIST_ROWS];
-	int rows = BuildPlayerRows( left, right, colors, "" );
+	int rows = BuildPlayerRows( left, right, colors, "", true );
 
 	if ( !g_menu.IsOpen() ) g_binding = BIND_NONE;
 	if ( g_binding != BIND_NONE ) {   // Waiting for a key or a button : the menu doesn't get them.

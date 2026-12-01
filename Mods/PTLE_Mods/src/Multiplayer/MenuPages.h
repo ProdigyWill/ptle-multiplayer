@@ -13,7 +13,7 @@ void EmotePreviewTick( EIHarry* harry );
 // The player list's rows : the room, us, the others, the ping.
 static const int MAX_LIST_ROWS = MAX_PEERS + 3;
 
-int BuildPlayerRows( char left[][96], char right[][64], uint32_t* colors, const char* lastRight );
+int BuildPlayerRows( char left[][96], char right[][64], uint32_t* colors, const char* lastRight, bool delays );   // delays : how far behind each is shown.
 const char* KeyName( int dik );
 
 extern Menu g_menu;

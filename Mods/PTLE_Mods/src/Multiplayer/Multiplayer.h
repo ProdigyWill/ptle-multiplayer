@@ -46,6 +46,7 @@ struct Peer
 	// presence saying they go on can come before their first snapshot).
 	RemotePlayer remote;
 	const PlayerSnapshot* target;      // What their puppet shows this tick (see NetUpdate).
+	int delayMs;                       // How far behind they're shown (the playback delay; Auto : their own).
 
 	// Their puppet.
 	EIEvilHarryP* beast;

@@ -67,8 +67,8 @@ bool g_haveLocal = false;
 Peer g_peers[MAX_PEERS];
 PlayerInfo g_players[MAX_PEERS];
 
-// The peer being ticked or drawn. Between those : the main peer, the one F5, F6, F8
-// and the autotest work on (the first player heard from).
+// The peer being ticked or drawn. Between those : the main peer, the one the autotest
+// works on (the first player heard from).
 static int g_mainId = -1;
 
 Peer* MainPeer()
@@ -136,6 +136,7 @@ static void ResetPeer( Peer* p, int id )   // Forgets them (their puppet is left
 {
 	p->id = id;
 	p->heard = false;
+	p->delayMs = 0;
 	p->lastHeard = 0;
 	p->lastLevel = 0;
 	p->keptPaused = false;
@@ -150,7 +151,7 @@ static void ResetPeer( Peer* p, int id )   // Forgets them (their puppet is left
 
 
 
-int g_delayIndex = 1;          // 250 ms (Multiplayer.ini : Delay).
+int g_delayIndex = DELAY_AUTO;   // Multiplayer.ini : Delay.
 
 // The network side.
 Transport* g_transport = 0;
@@ -162,6 +163,7 @@ static uint32_t g_sendSequence = 0;
 static const uint32_t SEND_INTERVAL_MS = 33 - 8;
 static uint32_t g_lastSentTime = 0;
 static const uint32_t REMOTE_SILENT_MS = 5000; // Then : forget them.
+static const uint32_t NET_STALL_MS = 100;      // Not read for this long (every tick, normally) : we stalled.
 NetStats g_netStats;
 
 // The local snapshot written last : Harry's item draws (after his tick) add to it.
@@ -206,15 +208,15 @@ void LogNetStats()
 	const NetStats& n = g_netStats;
 	int shown = 0;
 	for ( int i = 0; i < MAX_PEERS; i++ ) if ( g_peers[i].heard ) shown++;
-	mp_log( "[NET] Sent %u snapshots (avg %u bytes, max %u, %u too big). Bad %u. Ping %d ms. Max packing error %.4f. Delay %d ms. %d player(s) :\n",
+	mp_log( "[NET] Sent %u snapshots (avg %u bytes, max %u, %u too big). Bad %u. Ping %d ms. Max packing error %.4f. Delay %s. %d player(s) :\n",
 		n.sent, n.sent ? n.sentBytes / n.sent : 0, n.maxBytes, n.tooBig, n.badPackets,
-		g_transport ? g_transport->RoundTripMs() : -1, n.maxPackingError, DELAY_CHOICES[g_delayIndex], shown );
+		g_transport ? g_transport->RoundTripMs() : -1, n.maxPackingError, DELAY_NAMES[g_delayIndex], shown );
 	for ( int i = 0; i < MAX_PEERS; i++ ) {
 		const Peer& p = g_peers[i];
 		if ( !p.heard ) continue;
 		const RemotePlayer& r = p.remote;
-		mp_log( "[NET]   Player %d : received %u, lost %u, late %u, reordered %u. Playback : blended %u, held %u. Puppet %s.\n",
-			p.id, r.received, r.Lost(), r.late, r.reordered, r.blended, r.held,
+		mp_log( "[NET]   Player %d : received %u, lost %u, late %u, reordered %u. Playback : blended %u, held %u, delay %d ms. Puppet %s.\n",
+			p.id, r.received, r.Lost(), r.late, r.reordered, r.blended, r.held, p.delayMs,
 			p.beast ? "shown" : p.target ? "not spawned" : "not here" );
 	}
 }
@@ -227,6 +229,9 @@ void NetUpdate()
 	int length;
 	uint32_t now = NetNowMs();
 	if ( !g_transport ) return;
+	// A while since we last read (a level loading, the game paused) : what's waiting
+	// piled up, so it doesn't count as having come late (the Auto playback delay).
+	const bool timely = !g_lastNetUpdate || now - g_lastNetUpdate <= NET_STALL_MS;
 	g_lastNetUpdate = now;
 	g_transport->Update();
 	int me = g_transport->PlayerId();
@@ -326,14 +331,14 @@ void NetUpdate()
 				peer->heard = true;
 				mp_log( "[NET] Showing player %d.\n", h.player );
 				if ( g_mainId < 0 ) {
-					// A puppet spawned before anyone was heard from (F5, the autotest) is
+					// A puppet spawned before anyone was heard from (the autotest) is
 					// peer 0's : it now shows this player.
 					Peer* first = &g_peers[0];
 					if ( h.player != 0 && first->beast && !first->heard && !peer->beast && !PeerInLimbo(peer) ) MovePuppet( first, peer );
 					g_mainId = h.player;
 				}
 			}
-			peer->remote.Add( incoming, h.sequence );
+			peer->remote.Add( incoming, h.sequence, now, timely );
 			peer->lastHeard = now;
 			peer->lastLevel = incoming.level;
 			if ( peer->keptPaused ) {
@@ -409,7 +414,9 @@ void NetUpdate()
 			mp_log( "[NET] Nothing from player %d for %u s : forgetting them.\n", i, REMOTE_SILENT_MS / 1000 );
 			ResetPeer( peer, i );
 		}
-		peer->target = peer->remote.Update( now, DELAY_CHOICES[g_delayIndex] );
+		const int autoMs = peer->remote.AutoDelayMs( now );   // Followed even when not chosen : ready when it is.
+		peer->delayMs = g_delayIndex == DELAY_AUTO ? autoMs : DELAY_CHOICES[g_delayIndex];
+		peer->target = peer->remote.Update( now, peer->delayMs );
 		if ( peer->target && peer->target->level != level ) peer->target = 0;   // Another level : not shown.
 	}
 

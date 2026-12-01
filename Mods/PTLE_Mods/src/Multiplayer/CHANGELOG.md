@@ -5,6 +5,18 @@ title; players with another version are marked on its Players page.
 
 ## Unreleased (0.4.0)
 
+### New
+
+- Playback delay **Auto**, the new default : each player is shown as far behind
+  as their connection needs, so they move smoothly without lagging more than they
+  must. It goes up as soon as a connection gets bumpy and comes back down slowly.
+  The F1 menu's Players page shows how far behind each one is. If you already had
+  a delay saved, it's kept : choose Auto in F1, Display.
+
+### Removed
+
+- F7 (the next playback delay) : the delay is in F1, Display.
+
 ## 0.3.2 (2026-11-30)
 
 ### Fixed

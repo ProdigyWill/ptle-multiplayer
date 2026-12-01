@@ -10,6 +10,16 @@ static const double DRIFT_PULL = 1.0 / 32.0; // Else : close this part of the ga
 static const uint32_t MAX_BLEND_GAP_MS = 250; // Snapshots further apart (lost packets) : no blend.
 static const float TELEPORT_DISTANCE = 20.0F; // Moved further between two snapshots : no blend.
 
+// The "Auto" playback delay (AutoDelayMs). A snapshot is late when it comes later after
+// the one before than it was sent after it (a pause or a level load on their side
+// delays both : not late). The delay is the latest any came in the last few seconds,
+// plus AUTO_BASE_MS (a snapshot's interval and a lost one or two) and a margin.
+static const int AUTO_BASE_MS = 100;
+static const int AUTO_MARGIN_MS = 30;
+static const int AUTO_START_MS = 250;           // Before any is measured (the old default).
+static const uint32_t AUTO_CALM_MS = 30000;     // On time this long : it may come down...
+static const int AUTO_DOWN_PER_S = 20;          // ...this many ms a second.
+
 static void BlendMatrix( const Matrix4f& a, const Matrix4f& b, float f, Matrix4f* out )
 {
 	if ( IsSaneMatrix( a ) && IsSaneMatrix( b ) ) BlendAffine( a, b, f, out );
@@ -74,10 +84,39 @@ void RemotePlayer::Reset()
 	m_playTime = 0.0;
 	m_lastNow = 0;
 	received = late = reordered = blended = held = 0;
+	m_lateFrom = false;
+	m_lateFromTime = m_lateFromArrival = 0;
+	for ( int i = 0; i < LATE_SECONDS; i++ ) {
+		m_worstLate[i] = 0;
+		m_lateSecond[i] = 0;
+	}
+	m_autoDelay = AUTO_START_MS;
+	m_autoCalmSince = 0;
+	m_autoLastNow = 0;
 }
 
-void RemotePlayer::Add( const PlayerSnapshot& s, uint32_t sequence )
+void RemotePlayer::Add( const PlayerSnapshot& s, uint32_t sequence, uint32_t nowMs, bool timely )
 {
+	// How late it came (only the newest : an older one coming late changes nothing shown).
+	if ( !m_any || (int32_t) (sequence - m_newestSequence) > 0 ) {
+		if ( !timely ) m_lateFrom = false;   // Read late by us : measure from the next one.
+		else {
+			if ( m_lateFrom ) {
+				int lateMs = (int) (int32_t) ((nowMs - m_lateFromArrival) - (s.time - m_lateFromTime));
+				if ( lateMs > AUTO_DELAY_MAX_MS ) lateMs = AUTO_DELAY_MAX_MS;
+				int k = (int) ((nowMs / 1000) % LATE_SECONDS);
+				if ( m_lateSecond[k] != nowMs / 1000 ) {   // A new second in this slot.
+					m_lateSecond[k] = nowMs / 1000;
+					m_worstLate[k] = 0;
+				}
+				if ( lateMs > m_worstLate[k] ) m_worstLate[k] = lateMs;
+			}
+			m_lateFrom = true;
+			m_lateFromTime = s.time;
+			m_lateFromArrival = nowMs;
+		}
+	}
+
 	if ( m_any ) {
 		if ( m_clockStarted && (int32_t) (sequence - m_shownSequence) <= 0 ) { late++; return; }
 		if ( (int32_t) (sequence - m_newestSequence) < 0 ) reordered++;
@@ -161,6 +200,33 @@ const PlayerSnapshot* RemotePlayer::Update( uint32_t nowMs, int delayMs )
 	BlendSnapshots( a, b, f, &m_blend );
 	blended++;
 	return &m_blend;
+}
+
+int RemotePlayer::AutoDelayMs( uint32_t nowMs )
+{
+	// The latest a snapshot came in the last LATE_SECONDS seconds.
+	int worst = 0;
+	for ( int i = 0; i < LATE_SECONDS; i++ ) {
+		if ( nowMs / 1000 - m_lateSecond[i] < (uint32_t) LATE_SECONDS && m_worstLate[i] > worst ) worst = m_worstLate[i];
+	}
+	int need = AUTO_BASE_MS + worst + AUTO_MARGIN_MS;
+	if ( need < AUTO_DELAY_MIN_MS ) need = AUTO_DELAY_MIN_MS;
+	if ( need > AUTO_DELAY_MAX_MS ) need = AUTO_DELAY_MAX_MS;
+
+	// (Signed : our clock wraps, and a step back mustn't look like a long wait.)
+	const int32_t elapsed = m_autoLastNow ? (int32_t) (nowMs - m_autoLastNow) : 0;
+	m_autoLastNow = nowMs;
+	if ( !m_autoCalmSince ) m_autoCalmSince = nowMs;
+
+	if ( need > m_autoDelay ) {   // Up at once (the puppet pauses a moment, rather than stop and start again).
+		m_autoDelay = need;
+		m_autoCalmSince = nowMs;
+	}
+	else if ( (int32_t) (nowMs - m_autoCalmSince) >= (int32_t) AUTO_CALM_MS && elapsed > 0 ) {   // Down slowly : the puppet catches up smoothly.
+		m_autoDelay -= elapsed * AUTO_DOWN_PER_S / 1000.0;
+		if ( m_autoDelay < need ) m_autoDelay = need;
+	}
+	return (int) (m_autoDelay + 0.5);
 }
 
 uint32_t RemotePlayer::Lost() const

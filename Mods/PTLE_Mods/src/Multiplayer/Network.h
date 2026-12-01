@@ -28,8 +28,12 @@ const char* LevelName( uint32_t crc );
 Peer* FindPeerFromBeast( const EIEvilHarryP* beast );
 void InitPeers();
 
-static const int DELAY_CHOICES[] = { 133, 250, 500, 1000, 1500, 3000 };   // Playback delay (ms).
-extern int g_delayIndex;   // 250 ms (Multiplayer.ini : Delay).
+// The playback delay's choices (ms). 0 : Auto, each player's own, as their connection
+// needs it (RemotePlayer::AutoDelayMs).
+static const int DELAY_CHOICES[] = { 0, 133, 250, 500, 1000, 1500, 3000 };
+static const char* const DELAY_NAMES[] = { "Auto", "133 ms", "250 ms", "500 ms", "1 s", "1.5 s", "3 s" };
+static const int DELAY_AUTO = 0;   // Its index.
+extern int g_delayIndex;   // Auto (Multiplayer.ini : Delay).
 extern bool g_networked;   // Through a server (not the loopback).
 
 struct NetStats

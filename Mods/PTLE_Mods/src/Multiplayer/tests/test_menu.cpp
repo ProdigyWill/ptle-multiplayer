@@ -123,7 +123,7 @@ void StepMenu( EIHarry* harry, DWORD now )
 			InterlockedIncrement( &g_menuKeys[MK_RIGHT] ); step++; phaseStart = now; break;
 		case 6:   // Down, right : name tags start fading further away.
 			if ( t < 500 ) break;
-			Local::Check( "Right changes the playback delay", g_delayIndex == (START_DELAY + 1) % 6 );
+			Local::Check( "Right changes the playback delay", g_delayIndex == (START_DELAY + 1) % countof(DELAY_CHOICES) );
 			InterlockedIncrement( &g_menuKeys[MK_DOWN] ); step = 61; phaseStart = now; break;
 		case 61:
 			if ( t < 300 ) break;

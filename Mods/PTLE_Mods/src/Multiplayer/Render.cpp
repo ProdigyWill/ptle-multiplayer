@@ -549,7 +549,7 @@ static void DrawOverlay( IDirect3DDevice9* dev )
 	if ( g_showList && !g_menu.IsOpen() ) {
 		char left[MAX_LIST_ROWS][96], right[MAX_LIST_ROWS][64];
 		uint32_t colors[MAX_LIST_ROWS];
-		int rows = BuildPlayerRows( left, right, colors, "F1 : menu" );
+		int rows = BuildPlayerRows( left, right, colors, "F1 : menu", false );
 
 		float wl = 0.0F, wr = 0.0F;
 		for ( int r = 0; r < rows; r++ ) {

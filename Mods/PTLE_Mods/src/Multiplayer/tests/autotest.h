@@ -112,5 +112,6 @@ void StepRaft( EIHarry* harry, DWORD now );
 void StepHideAndSeek( EIHarry* harry, DWORD now );
 void StepPause( EIHarry* harry, DWORD now );
 void StepEmotes( EIHarry* harry, DWORD now );
+void StepPlayback( EIHarry* harry, DWORD now );
 
 #endif // PTLE_MP_EMBEDTESTS

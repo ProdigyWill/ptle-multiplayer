@@ -10,7 +10,6 @@
 
 extern int g_swapButton;   // DirectInput button : the fifth, L1 / LB.
 extern int g_swapKey;   // DirectInput key code : Left Shift.
-extern volatile LONG g_reqDelay;
 extern volatile LONG g_reqMenu;
 
 enum { MK_UP, MK_DOWN, MK_LEFT, MK_RIGHT, MK_ACCEPT, MK_BACK, MK_NEXT, MK_PREV, MK_DELETE, MK_PGUP, MK_PGDN, MK_SLEFT, MK_SRIGHT, MK_COUNT };
