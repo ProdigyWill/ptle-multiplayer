@@ -36,6 +36,7 @@ void TestAfterHarryTick( EIHarry* harry );
 bool TestSpawnsPuppet( const Peer* peer );          // The test spawns this one itself (not when its player arrives).
 void TestMovePuppetTarget( Vector3f* position );    // Pinned where the test wants it, or beside Harry.
 int  TestPuppetOutfit();                            // Every puppet wears this one (-1 : their own).
+uint32_t TestPuppetCharacter();                     // And this character, with it (0 : none).
 bool TestStallsPuppet( EIEvilHarryP* puppet );      // Its tick is skipped (as if a pitfall caught it).
 bool TestSkipsPuppetAI();                           // No AI, no animation : the puppet is only placed.
 bool TestHidesHarryItem( EItemBase* item );         // Harry's item isn't drawn (as with the camera in his head).
@@ -68,6 +69,7 @@ static inline void TestAfterHarryTick( EIHarry* ) { }
 static inline bool TestSpawnsPuppet( const Peer* ) { return false; }
 static inline void TestMovePuppetTarget( Vector3f* ) { }
 static inline int  TestPuppetOutfit() { return -1; }
+static inline uint32_t TestPuppetCharacter() { return 0; }
 static inline bool TestStallsPuppet( EIEvilHarryP* ) { return false; }
 static inline bool TestSkipsPuppetAI() { return false; }
 static inline bool TestHidesHarryItem( EItemBase* ) { return false; }

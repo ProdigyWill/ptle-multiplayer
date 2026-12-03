@@ -88,6 +88,7 @@
     <ClCompile Include="Input.cpp" />
     <ClCompile Include="MenuPages.cpp" />
     <ClCompile Include="Network.cpp" />
+    <ClCompile Include="Characters.cpp" />
     <ClCompile Include="Outfits.cpp" />
     <ClCompile Include="PuppetAnims.cpp" />
     <ClCompile Include="PuppetFixes.cpp" />
@@ -133,6 +134,7 @@
     <ClInclude Include="Input.h" />
     <ClInclude Include="MenuPages.h" />
     <ClInclude Include="Network.h" />
+    <ClInclude Include="Characters.h" />
     <ClInclude Include="Outfits.h" />
     <ClInclude Include="PuppetAnims.h" />
     <ClInclude Include="PuppetFixes.h" />

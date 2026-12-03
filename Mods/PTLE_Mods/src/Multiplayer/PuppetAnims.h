@@ -39,8 +39,9 @@ void InitLocomotion( EIEvilHarryP* p, EIHarry* harry, Peer* peer );
 void UpdateLocomotion( EIEvilHarryP* p, Peer* peer );
 void ApplyLocomotionAnim( EIEvilHarryP* p, Peer* peer );
 
-	/// Puts Harry's pose from the snapshot on the puppet, right before it renders.
-void ApplyPuppetPose( EIEvilHarryP* p, const PlayerSnapshot* t );
+	/// Puts Harry's pose from the snapshot on the puppet, right before it renders. "character" :
+	/// the one it's dressed as (0 : none), whose bones the pose must have.
+void ApplyPuppetPose( EIEvilHarryP* p, const PlayerSnapshot* t, uint32_t character );
 
 
 #ifdef PTLE_MP_EMBEDTESTS   // For the tests (tests/).
