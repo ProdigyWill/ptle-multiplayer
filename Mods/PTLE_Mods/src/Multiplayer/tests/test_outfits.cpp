@@ -1,10 +1,21 @@
 // Outfits (PTLE_MP_SKINTEST=1) : the puppet wears each in turn; then ours, Retro Harry's colours too.
+// With PlayAsAnyone installed, PlayAsAnyone's characters as well : the puppet as Leech, Bittenbinder
+// and Micay, then our Harry as Leech (and the puppet that replays us).
 
 #include "tests/autotest.h"
 
 #ifdef PTLE_MP_EMBEDTESTS
 
 GET_METHOD( 0x5EBA90, void, ScheduleWorldLoad, void*, uint32_t, bool );
+
+
+// PlayAsAnyone's character of that name (its model; 0 : none).
+static uint32_t FindCharacter( const char* name )
+{
+	for ( int i = 0; i < CharacterCount(); i++ )
+		if ( strcmp( CharacterName( CharacterAt(i) ), name ) == 0 ) return CharacterAt( i );
+	return 0;
+}
 
 
 void StepOutfits( EIHarry* harry, DWORD now )
@@ -18,6 +29,10 @@ void StepOutfits( EIHarry* harry, DWORD now )
 	// Outfits : the puppet wears each in turn; then ours, which a level load puts on Harry.
 	case 700: {
 		static int failures = 0;
+		static bool charactersDone = false;
+		static const char* const CHARACTERS[] = { "Leech", "Bittenbinder", "Micay" };
+		static const int NUM_CHARACTERS = sizeof(CHARACTERS) / sizeof(CHARACTERS[0]);
+		static int poseCopies = 0;
 		DWORD t = now - phaseStart;
 		EIEvilHarryP* b = MainPeer()->beast;
 		if ( step < NUM_OUTFITS ) {
@@ -33,6 +48,56 @@ void StepOutfits( EIHarry* harry, DWORD now )
 			for ( char* c = name; *c; c++ ) if ( *c == ' ' ) *c = '_';
 			RequestSnapshot( name );
 			step++; phaseStart = now;
+		}
+		else if ( step == NUM_OUTFITS && HavePlayAsAnyone() && !charactersDone ) {   // PlayAsAnyone's characters first.
+			mp_log( "[AT] Outfit : PlayAsAnyone is here, %d characters.\n", CharacterCount() );
+			step = 200; phaseStart = now;
+		}
+		else if ( step >= 200 && step < 200 + NUM_CHARACTERS ) {   // The puppet as each.
+			if ( !b ) { InterlockedExchange( &g_autotestDone, 2 ); break; }
+			const char* name = CHARACTERS[step - 200];
+			uint32_t character = FindCharacter( name );
+			g_testOutfit = 0;
+			g_testCharacter = character;
+			if ( t < 2500 ) break;
+
+			bool ok = character && MainPeer()->shownCharacter == character && b->m_modelCRC == character;
+			mp_log( "[AT] Outfit : the puppet as PlayAsAnyone's %s (model 0x%.8X) : %s\n", name, b->m_modelCRC, ok ? "ok" : "WRONG" );
+			if ( !ok ) failures++;
+			char shot[40];
+			sprintf_s( shot, "character_%d_%s", step - 200, name );
+			RequestSnapshot( shot );
+			step++; phaseStart = now;
+		}
+		else if ( step == 200 + NUM_CHARACTERS ) {   // Ours : Leech, then the level again.
+			g_testOutfit = -1;
+			g_testCharacter = 0;
+			ChooseCharacter( FindCharacter("Leech") );
+			ApplyMyOutfit();
+			ScheduleWorldLoad( (void*) 0x917028, Gizmod::getCurrentLevelCRC(), false );
+			step = 210; phaseStart = now;
+		}
+		else if ( step == 210 ) {
+			if ( t < 9000 ) break;
+			uint32_t leech = FindCharacter( "Leech" );
+			bool ok = harry->m_modelCRC == leech && g_myWornCharacter == leech && g_myWornOutfit == 0 && g_local.bones == CharacterBones( leech );
+			mp_log( "[AT] Outfit : Harry as Leech after the level loaded again (model 0x%.8X, %d bones sent) : %s\n", harry->m_modelCRC, g_local.bones, ok ? "ok" : "WRONG" );
+			if ( !ok ) failures++;
+			RequestSnapshot( "character_3_ours" );
+			SpawnPuppet( MainPeer() );   // It replays us : Leech too.
+			poseCopies = g_puppetPoseCopies;
+			step = 211; phaseStart = now;
+		}
+		else if ( step == 211 ) {
+			if ( t < 3000 ) break;
+			uint32_t leech = FindCharacter( "Leech" );
+			bool ok = b && MainPeer()->shownCharacter == leech && b->m_modelCRC == leech && g_puppetPoseCopies > poseCopies + 30;
+			mp_log( "[AT] Outfit : the puppet that replays us, as Leech (%d poses copied) : %s\n", g_puppetPoseCopies - poseCopies, ok ? "ok" : "WRONG" );
+			if ( !ok ) failures++;
+			RequestSnapshot( "character_4_ours_replayed" );
+			ChooseCharacter( 0 );   // Back to Harry : the Retro outfit next.
+			charactersDone = true;
+			step = NUM_OUTFITS; phaseStart = now;
 		}
 		else if ( step == NUM_OUTFITS ) {   // Ours : Retro, then the level again.
 			g_testOutfit = -1;

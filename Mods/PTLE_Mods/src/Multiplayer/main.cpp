@@ -57,6 +57,7 @@ Do NOT remove them, I use these to Ctrl+F locations that require my attention.
 #include "Network.h"
 #include "Puppets.h"
 #include "Render.h"
+#include "Characters.h"
 #include "Outfits.h"
 #include "Input.h"
 #include "MenuPages.h"
@@ -303,6 +304,7 @@ static void __stdcall _EIHarry_Tick_Hook( EIHarry* self )
 		mp_log( "[MP] Harry tick hook is running (this 0x%.8X, global Harry 0x%.8X).\n", self, Gizmod::getHarry() );
 		if ( !g_autotest )
 			Toast( "F1 : multiplayer menu" );
+		FindPlayAsAnyone();   // Every mod is loaded by now.
 	}
 
 	// TODO: this is useless at the moment. Though we might spawn actual Harrys in the future.

@@ -5,6 +5,18 @@ title; players with another version are marked on its Players page.
 
 ## Unreleased (0.4.0)
 
+### New
+
+- With Dave's PlayAsAnyone mod installed, its characters (Leech, Bittenbinder,
+  Micay...) are outfits too (F1 menu, Appearance), and the others see you as
+  that character. Players without PlayAsAnyone, or with an older version of this
+  mod, see Harry. Picking a character in either mod changes it in both.
+
+### Fixed
+
+- With PlayAsAnyone set to a character, the game could crash as another
+  player appeared.
+
 ## 0.3.4 (2026-12-03)
 
 ### Fixed
