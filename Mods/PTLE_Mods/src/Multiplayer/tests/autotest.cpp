@@ -121,6 +121,7 @@ static bool g_skinTest = false;                  // PTLE_MP_SKINTEST=1 : the aut
 static bool g_menuTest = false;                  // PTLE_MP_MENUTEST=1 : the autotest drives the menu (F1).
 static bool g_viewerTest = false;                // PTLE_MP_VIEWERTEST=1 : the autotest drives the animation viewer.
 static bool g_deathTest = false;                 // PTLE_MP_DEATHTEST=1 : the autotest kills Harry beside his puppet.
+static bool g_delayTest = false;                 // PTLE_MP_DELAYTEST=1 : the Auto playback delay.
 
 uint8_t g_testPad[PAD_STATE_SIZE];
 bool g_testPadOn = false;
@@ -315,6 +316,7 @@ static void AutotestStep( EIHarry* harry )
 		if ( g_distTest ) { phase = 500; phaseStart = now; step = 0; break; }
 		if ( g_aimTest ) { phase = 900; phaseStart = now; step = 0; break; }
 		if ( g_deathTest ) { phase = 400; phaseStart = now; step = 0; break; }
+		if ( g_delayTest ) { phase = 1400; phaseStart = now; step = 0; break; }
 		if ( g_pitTest ) { phase = 1000; phaseStart = now; step = 0; break; }
 		if ( g_iceTest ) { phase = 800; phaseStart = now; step = 0; break; }
 		if ( g_raftTest ) { phase = 1100; phaseStart = now; step = 0; break; }
@@ -376,6 +378,9 @@ static void AutotestStep( EIHarry* harry )
 		break;
 	case 1300:
 		StepEmotes( harry, now );
+		break;
+	case 1400:
+		StepPlayback( harry, now );
 		break;
 	}
 }
@@ -758,6 +763,10 @@ void EnableTests()
 	if ( GetEnvironmentVariableA( "PTLE_MP_DEATHTEST", env, sizeof(env) ) && env[0] == '1' ) {
 		g_deathTest = true;
 		mp_log( "[AT] Death test.\n" );
+	}
+	if ( GetEnvironmentVariableA( "PTLE_MP_DELAYTEST", env, sizeof(env) ) && env[0] == '1' ) {
+		g_delayTest = true;
+		mp_log( "[AT] Playback delay test.\n" );
 	}
 	if ( GetEnvironmentVariableA( "PTLE_MP_AIMTEST", env, sizeof(env) ) && (env[0] == '1' || env[0] == '2') ) {
 		g_aimTest = env[0] - '0';

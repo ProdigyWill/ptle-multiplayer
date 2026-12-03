@@ -15,7 +15,6 @@
 //
 // Hotkeys (only while the game window has focus) :
 //   F1 : the menu (players, display settings, keys).
-//   F7 : cycle the playback delay (0.13s .. 3s).
 // --------------------------------------------------------------------------------
 
 
@@ -265,14 +264,8 @@ static LONG CALLBACK CrashLogger( EXCEPTION_POINTERS* e )
 
 static void HandleHotkeys( EIHarry* harry )
 {
-	bool f7 = InterlockedExchange( &g_reqDelay, 0 ) != 0;
 	HandleAnimViewer( harry );
 	EmotePreviewTick( harry );
-
-	if ( f7 ) {
-		g_delayIndex = (g_delayIndex + 1) % (sizeof(DELAY_CHOICES) / sizeof(DELAY_CHOICES[0]));
-		mp_log( "[MP] Playback delay : %d ms.\n", DELAY_CHOICES[g_delayIndex] );
-	}
 }
 
 static void __stdcall _EIHarry_Tick_Hook( EIHarry* self )
@@ -352,13 +345,13 @@ struct NetConfig
 	char room[64];
 	char name[64];
 	bool echo;
-	int delayMs;   // Playback delay, 0 : the default.
+	int delayMs;   // Playback delay, 0 : Auto.
 };
 
 static const char DEFAULT_INI[] =
 	"; Multiplayer mod settings.\r\n"
 	"[Network]\r\n"
-	"; Relay server (host:port). Empty : no network, Evil Harry (F5) replays you.\r\n"
+	"; Relay server (host:port). Empty : no network.\r\n"
 	"Server=\r\n"
 	"; Players in the same room see each other.\r\n"
 	"Room=default\r\n"
@@ -366,10 +359,10 @@ static const char DEFAULT_INI[] =
 	"; 1 : the server sends your own moves back to you (Evil Harry replays you\r\n"
 	"; through the internet, to test alone).\r\n"
 	"Echo=0\r\n"
-	"; How far behind the other players are shown (ms) : 133, 250, 500, 1000, 1500\r\n"
-	"; or 3000 (F7 cycles through them). Shorter : closer to where they really are,\r\n"
-	"; but they stutter when the connection does.\r\n"
-	"Delay=250\r\n";
+	"; How far behind the other players are shown : Auto (each one as their connection\r\n"
+	"; needs), or 133, 250, 500, 1000, 1500 or 3000 (ms).\r\n"
+	"; Shorter : closer to where they really are, but they stutter when the connection does.\r\n"
+	"Delay=Auto\r\n";
 
 static void GetEnvOverride( const char* var, char* value, int size )
 {
@@ -528,7 +521,7 @@ static void ReadNetSettings( NetConfig* c, const char* ini )
 	char delay[16] = { 0, };
 	GetPrivateProfileStringA( "Network", "Delay", "", delay, sizeof(delay), ini );
 	GetEnvOverride( "PTLE_MP_DELAY", delay, sizeof(delay) );
-	c->delayMs = atoi( delay );
+	c->delayMs = _stricmp( delay, "Auto" ) == 0 ? 0 : atoi( delay );   // Not there : Auto too.
 	c->echo = echo[0] == '1';
 }
 
@@ -588,7 +581,8 @@ void SaveSettings()
 	WritePrivateProfileStringA( "Appearance", "RetroTrousers", 0, g_iniPath );
 	WritePrivateProfileStringA( "Display", "TagFade", 0, g_iniPath );
 	char delay[16];
-	sprintf_s( delay, "%d", DELAY_CHOICES[g_delayIndex] );
+	if ( g_delayIndex == DELAY_AUTO ) strcpy_s( delay, "Auto" );
+	else sprintf_s( delay, "%d", DELAY_CHOICES[g_delayIndex] );
 	WritePrivateProfileStringA( "Display", "NameTags", g_showTags ? "1" : "0", g_iniPath );
 	char fade[16];
 	sprintf_s( fade, "%d", g_tagFadeFrom );
@@ -694,14 +688,16 @@ public:
 		}
 		strncpy_s( g_roomName, config.room, _TRUNCATE );
 		if ( !HookGameExitProcess() ) mp_log( "[NET] Couldn't hook the game's exit : the others drop us after a timeout.\n" );
-		if ( config.delayMs > 0 ) {   // The nearest choice.
+		g_delayIndex = DELAY_AUTO;
+		if ( config.delayMs > 0 ) {   // The nearest of the fixed choices.
+			g_delayIndex = DELAY_AUTO + 1;
 			const int n = countof(DELAY_CHOICES);
-			for ( int i = 0; i < n; i++ ) {
+			for ( int i = DELAY_AUTO + 1; i < n; i++ ) {
 				if ( abs(DELAY_CHOICES[i] - config.delayMs) < abs(DELAY_CHOICES[g_delayIndex] - config.delayMs) )
 					g_delayIndex = i;
 			}
 		}
-		mp_log( "[NET] Playback delay : %d ms.\n", DELAY_CHOICES[g_delayIndex] );
+		mp_log( "[NET] Playback delay : %s.\n", DELAY_NAMES[g_delayIndex] );
 		if ( config.server[0] ) {
 			g_networked = true;
 			g_transport = CreateUdpTransport( config.server, config.room, config.name, config.echo );
@@ -725,7 +721,7 @@ public:
 
 		EnableTests();
 
-		mp_log( "[MP] Hooked ticks. F1 menu, F7 delay.\n" );
+		mp_log( "[MP] Hooked ticks. F1 menu.\n" );
 	}
 
 	virtual void onHarryDeath( HarryDeathEvent& e )

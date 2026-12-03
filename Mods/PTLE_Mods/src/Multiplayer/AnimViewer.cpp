@@ -21,8 +21,10 @@
 
 
 // --------------------------------------------------------------------------------
-// Animation viewer (F10) : a puppet pinned beside Harry plays one clip at a time,
-// for going through Harry's animations and noting what they are.
+// Animation viewer (F10, Debug builds only : PTLE_MP_DEVTOOLS) : a puppet pinned beside
+// Harry plays one clip at a time, for going through Harry's animations and noting
+// what they are (anim-notes.txt; make-emotes.py makes the emote list from it). The
+// emote preview (F1, Emotes) uses the same puppet, in every build.
 // --------------------------------------------------------------------------------
 
 bool g_animViewer = false;

@@ -8,6 +8,7 @@
 
 #ifdef _DEBUG
 #	define PTLE_MP_EMBEDTESTS   // The autotests (tests.h).
+#	define PTLE_MP_DEVTOOLS     // Tools for working on the mod : the animation viewer (F10).
 #endif
 
 
@@ -46,6 +47,7 @@ struct Peer
 	// presence saying they go on can come before their first snapshot).
 	RemotePlayer remote;
 	const PlayerSnapshot* target;      // What their puppet shows this tick (see NetUpdate).
+	int delayMs;                       // How far behind they're shown (the playback delay; Auto : their own).
 
 	// Their puppet.
 	EIEvilHarryP* beast;

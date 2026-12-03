@@ -1,0 +1,113 @@
+// The Auto playback delay (PTLE_MP_DELAYTEST=1) : first made-up arrivals given to a
+// RemotePlayer (no network), then the puppet over a jittery connection
+// (PTLE_MP_NETSIM, set by the suite) : Auto covers it, and the puppet rarely stops.
+
+#include "tests/autotest.h"
+
+#ifdef PTLE_MP_EMBEDTESTS
+
+static int g_playbackFailures = 0;
+
+static void CheckPlayback( const char* what, bool ok )
+{
+	mp_log( "[AT] Delay : %s : %s\n", what, ok ? "ok" : "WRONG" );
+	if ( !ok ) g_playbackFailures++;
+}
+
+// Made-up arrivals : a snapshot every 25 ms (their clock), read as it comes (ours),
+// as the game does each tick. lateMs : the first one comes that much later, and the
+// ones after it too (they were behind it), each the usual 25 ms after the one before.
+static RemotePlayer g_fake;
+static PlayerSnapshot g_fakeSnapshot;
+static uint32_t g_fakeSequence, g_fakeSent, g_fakeNow;
+
+static void FakeArrivals( uint32_t forMs, int lateMs = 0, bool timely = true )
+{
+	for ( uint32_t t = 0; t < forMs; t += 25 ) {
+		g_fakeSent += 25;
+		g_fakeNow += 25 + lateMs;
+		lateMs = 0;
+		g_fakeSnapshot.time = g_fakeSent;
+		g_fake.Add( g_fakeSnapshot, ++g_fakeSequence, g_fakeNow, timely );
+		g_fake.AutoDelayMs( g_fakeNow );
+	}
+}
+
+static void CheckAutoDelayRules()
+{
+	g_fake.Reset();
+	ZeroMemory( &g_fakeSnapshot, sizeof(g_fakeSnapshot) );
+	g_fakeSequence = 0;
+	g_fakeSent = 1000;
+	g_fakeNow = 50000;
+
+	FakeArrivals( 5000 );
+	CheckPlayback( "before 30 s on time, still where it started (250 ms)", g_fake.AutoDelayMs( g_fakeNow ) == 250 );
+	FakeArrivals( 40000 );
+	CheckPlayback( "on time for 45 s : down to the shortest (133 ms)", g_fake.AutoDelayMs( g_fakeNow ) == AUTO_DELAY_MIN_MS );
+
+	FakeArrivals( 1000, 300 );
+	int d = g_fake.AutoDelayMs( g_fakeNow );
+	mp_log( "[AT] Delay : after one snapshot 300 ms late : %d ms.\n", d );
+	CheckPlayback( "one snapshot 300 ms late : up at once (100 + 300 + 30)", d == 430 );
+	FakeArrivals( 20000 );
+	CheckPlayback( "20 s later, still up (it comes down after 30 s on time)", g_fake.AutoDelayMs( g_fakeNow ) == 430 );
+	FakeArrivals( 15000 );
+	d = g_fake.AutoDelayMs( g_fakeNow );
+	mp_log( "[AT] Delay : 35 s after : %d ms.\n", d );
+	CheckPlayback( "35 s after : coming down, slowly", d < 430 && d > AUTO_DELAY_MIN_MS );
+	FakeArrivals( 20000 );
+	CheckPlayback( "55 s after : the shortest again", g_fake.AutoDelayMs( g_fakeNow ) == AUTO_DELAY_MIN_MS );
+
+	// Their pause : nothing sent for 2 s, so nothing came (not late).
+	g_fakeSent += 2000;
+	g_fakeNow += 2000;
+	FakeArrivals( 1000 );
+	CheckPlayback( "they paused 2 s : no change", g_fake.AutoDelayMs( g_fakeNow ) == AUTO_DELAY_MIN_MS );
+
+	// Our stall : 1.5 s without reading, then all of it at once.
+	g_fakeNow += 1500;
+	FakeArrivals( 25, 0, false );
+	FakeArrivals( 1000 );
+	CheckPlayback( "we stalled 1.5 s : no change", g_fake.AutoDelayMs( g_fakeNow ) == AUTO_DELAY_MIN_MS );
+}
+
+void StepPlayback( EIHarry* harry, DWORD now )
+{
+	// The step state the tests share (autotest.h).
+	DWORD& phaseStart = g_phaseStart;
+	int&   step       = g_step;
+
+	switch ( g_phase )
+	{
+	case 1400: {
+		static uint32_t heldAt = 0, blendedAt = 0;
+		DWORD t = now - phaseStart;
+		Peer* p = MainPeer();
+		if ( step == 0 ) {
+			CheckAutoDelayRules();
+			step = 1;
+		}
+		else if ( step == 1 && t >= 5000 ) {   // Auto has seen the jitter for a while : walk.
+			heldAt = p->remote.held;
+			blendedAt = p->remote.blended;
+			mp_log( "[AT] Delay : walking, the puppet %d ms behind.\n", p->delayMs );
+			InterlockedExchange( &g_holdMs, 10000 ); InterlockedExchange( &g_holdKey, 'W' );
+			step = 2; phaseStart = now;
+		}
+		else if ( step == 2 && t >= 10000 ) {
+			uint32_t held = p->remote.held - heldAt, blended = p->remote.blended - blendedAt;
+			float stopped = held + blended ? 100.0F * held / (held + blended) : 100.0F;
+			mp_log( "[AT] Delay : over 10 s of walking, %u frames blended, %u held (%.1f%%); delay %d ms.\n", blended, held, stopped, p->delayMs );
+			CheckPlayback( "Auto covers the jitter (300 ms at most here)", p->delayMs >= 300 && p->delayMs <= 600 );
+			CheckPlayback( "the puppet rarely stops (under 3% of frames)", stopped < 3.0F );
+			RequestSnapshot( "delay_walked" );
+			step = 3; phaseStart = now;
+		}
+		else if ( step == 3 && t >= 1000 ) InterlockedExchange( &g_autotestDone, g_playbackFailures ? 2 : 1 );
+		break;
+	}
+	}
+}
+
+#endif // PTLE_MP_EMBEDTESTS

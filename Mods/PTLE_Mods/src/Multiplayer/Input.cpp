@@ -27,7 +27,6 @@ int g_swapKey = 0x2A;            // DirectInput key code : Left Shift.
 // Keys are polled on our own thread (independent of the game's tick rate and of
 // which window the game thinks it owns), and turned into requests the game
 // thread consumes in HandleHotkeys().
-volatile LONG g_reqDelay = 0;
 volatile LONG g_reqMenu = 0;
 
 volatile LONG g_menuKeys[MK_COUNT];          // Presses, from the hotkey thread.
@@ -188,12 +187,19 @@ volatile LONG g_harryTicks = 0;
 
 static void ProcessHotkey( int vk )
 {
-	// The animation viewer's keys ([ ] \ ') only matter while it's open.
-	static const int NUM_KEYS = 8;
-	const int keys[NUM_KEYS] = { VK_F7, VK_F1, VK_F10, VK_F11, VK_OEM_4, VK_OEM_6, VK_OEM_5, VK_OEM_7 };
-	const char* names[NUM_KEYS] = { "F7", "F1", "F10", "F11", "[", "]", "\\", "'" };
-	volatile LONG* reqs[NUM_KEYS] = { &g_reqDelay, &g_reqMenu,
+#ifdef PTLE_MP_DEVTOOLS
+	// The animation viewer's keys (F10 opens it; F11 [ ] \ ' only matter while it's open).
+	static const int NUM_KEYS = 7;
+	const int keys[NUM_KEYS] = { VK_F1, VK_F10, VK_F11, VK_OEM_4, VK_OEM_6, VK_OEM_5, VK_OEM_7 };
+	const char* names[NUM_KEYS] = { "F1", "F10", "F11", "[", "]", "\\", "'" };
+	volatile LONG* reqs[NUM_KEYS] = { &g_reqMenu,
 		&g_reqViewer, &g_reqStar, &g_reqPrev, &g_reqNext, &g_reqReplay, &g_reqStarredOnly };
+#else
+	static const int NUM_KEYS = 1;   // (The animation viewer is for Debug builds only.)
+	const int keys[NUM_KEYS] = { VK_F1 };
+	const char* names[NUM_KEYS] = { "F1" };
+	volatile LONG* reqs[NUM_KEYS] = { &g_reqMenu };
+#endif
 
 	for ( int i = 0; i < NUM_KEYS; i++ ) {
 		if ( keys[i] != vk ) continue;
@@ -204,9 +210,9 @@ static void ProcessHotkey( int vk )
 			if ( shift && req == &g_reqPrev ) req = &g_reqPrev10;
 			if ( shift && req == &g_reqNext ) req = &g_reqNext10;
 			InterlockedIncrement( req );
-			if ( i <= 6 ) mp_log( "[MP] %s pressed (Harry ticks so far : %ld).\n", names[i], g_harryTicks );
+			if ( i <= 5 ) mp_log( "[MP] %s pressed (Harry ticks so far : %ld).\n", names[i], g_harryTicks );
 		}
-		else if ( i <= 6 ) {
+		else if ( i <= 5 ) {
 			mp_log( "[MP] %s ignored : game window not focused.\n", names[i] );
 		}
 	}
