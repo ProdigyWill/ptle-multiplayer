@@ -5,6 +5,11 @@ title; players with another version are marked on its Players page.
 
 ## Unreleased (0.4.0)
 
+### Fixed
+
+- 0.3.3 didn't start : no F1 menu and no other players (the mod stopped right
+  after the game loaded).
+
 ## 0.3.3 (2026-12-03)
 
 ### New

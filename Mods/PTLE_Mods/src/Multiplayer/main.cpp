@@ -268,11 +268,33 @@ static void HandleHotkeys( EIHarry* harry )
 	EmotePreviewTick( harry );
 }
 
+// The game's tick, called so that the registers a caller expects kept (EBX, ESI, EDI,
+// EBP) really are. Note : the game's tick runs other mods' hooks, and one made with an
+// older MAKE_THISCALL_WRAPPER (shared/utils/func.h) changes EDI, which the game's tick
+// doesn't save. 0.3.3's optimized hook below kept "self" in EDI across the call, read a
+// return address instead of Harry, and skipped all its work (no F1 menu, no network).
+static __declspec(naked) void __stdcall CallHarryTick( EIHarry* harry )
+{
+	__asm {
+		push ebx
+		push esi
+		push edi
+		push ebp
+		mov  ecx, [esp + 20]
+		call dword ptr EIHarry_Tick
+		pop  ebp
+		pop  edi
+		pop  esi
+		pop  ebx
+		ret  4
+	}
+}
+
 static void __stdcall _EIHarry_Tick_Hook( EIHarry* self )
 {
 	TestBeforeHarryTick();
 
-	EIHarry_Tick( self );
+	CallHarryTick( self );
 
 	HookGameWindowProc();
 
