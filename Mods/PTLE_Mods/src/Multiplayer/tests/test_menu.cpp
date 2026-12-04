@@ -2,6 +2,9 @@
 
 #include "tests/autotest.h"
 
+#include "ptle/levels/level_info.h"
+#include "version.h"
+
 #ifdef PTLE_MP_EMBEDTESTS
 
 
@@ -20,6 +23,7 @@ void StepMenu( EIHarry* harry, DWORD now )
 		static const int START_DELAY = g_delayIndex;
 		static const int START_FADE = g_tagFadeFrom;
 		static uint8_t shirtBefore[3];
+		static const int LONG_NAME_SLOT = MAX_PEERS - 2;
 		DWORD t = now - phaseStart;
 		struct Local {
 			static float Moved( EIHarry* h, const Vector3f& from ) {
@@ -31,6 +35,18 @@ void StepMenu( EIHarry* harry, DWORD now )
 				if ( !ok ) failures++;
 			}
 			static void HoldW() { InterlockedExchange( &g_holdMs, 1200 ); InterlockedExchange( &g_holdKey, 'W' ); }
+			// Someone in the hide and seek table (only for its picture : nobody's online).
+			static void AddPlayer( int slot, const char* name, uint32_t level, uint32_t hideMs ) {
+				PlayerInfo& p = g_players[slot];
+				memset( &p, 0, sizeof(p) );
+				strcpy_s( p.name, name );
+				strcpy_s( p.version, MP_VERSION );
+				p.level    = level;
+				p.role     = ROLE_SEEKER;
+				p.hideMs   = hideMs;
+				p.lastInfo = NetNowMs();
+				p.present  = true;
+			}
 		};
 		switch ( step ) {
 		case 0:
@@ -152,7 +168,9 @@ void StepMenu( EIHarry* harry, DWORD now )
 			g_testMouse.down = false;
 			if ( t < 600 ) break;
 			Local::Check( "Clicking Gamemodes opens it, on Hide and seek", g_menu.GroupOpen( 0 ) && g_menu.CurrentPage() == 1 );
-			g_gameMode = MODE_HIDE_AND_SEEK;   // For the picture : the whole page.
+			g_gameMode = MODE_HIDE_AND_SEEK;   // For the picture : the whole page,
+			Local::AddPlayer( LONG_NAME_SLOT, "Somebody With A Very Long Name", levelCRC::ST_CLAIRE_EXCAVATION_CAMP_NIGHT, 0 );   // and long names, cut short
+			Local::AddPlayer( LONG_NAME_SLOT + 1, "Blupee", levelCRC::BITTENBINDER_CAMP, 3723000 );                               // or not.
 			step = 82; phaseStart = now; break;
 		case 82:
 			if ( t < 400 ) break;
@@ -161,6 +179,7 @@ void StepMenu( EIHarry* harry, DWORD now )
 		case 83:   // Click it again : closed, no page showing.
 			if ( t < 400 ) break;
 			g_gameMode = MODE_OFF;
+			for ( int i = LONG_NAME_SLOT; i < LONG_NAME_SLOT + 2; i++ ) memset( &g_players[i], 0, sizeof(g_players[i]) );
 			g_menu.GroupCenter( 0, &g_testMouse.x, &g_testMouse.y ); g_testMouse.down = true; step = 84; phaseStart = now; break;
 		case 84:
 			if ( t < 300 ) break;

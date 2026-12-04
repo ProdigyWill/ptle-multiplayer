@@ -14,20 +14,6 @@ static const int HINT_LINES = 3;           // The footer's hint, at most.
 static const float LINE_GAP = 1.3F;        // Footer lines, in text heights.
 static const uint32_t PANEL = 0xD0000000, LINE = 0x30FFFFFF, SELECTED = 0x38FFFFFF, TAB_ON = 0x38FFE080;
 
-// text, cut short with "..." to fit maxW.
-static void FitText( const char* text, float maxW, char* out, size_t size )
-{
-	strncpy_s( out, size, text, _TRUNCATE );
-	if ( OverlayTextWidth( out ) <= maxW ) return;
-	size_t n = strlen( out );
-	while ( n > 0 ) {
-		out[--n] = 0;
-		char trial[256];
-		sprintf_s( trial, "%s...", out );
-		if ( OverlayTextWidth( trial ) <= maxW ) { strncpy_s( out, size, trial, _TRUNCATE ); return; }
-	}
-}
-
 void Menu::Open()
 {
 	m_open = true;
@@ -220,10 +206,18 @@ void Menu::TableRow( const char* const* cells, int count, uint32_t color )
 {
 	Rect r = NextRow( floorf( m_h * 1.25F ) );
 	float y = r.y + (r.h - m_h) * 0.5F;
-	for ( int i = 0; i < count && i < m_columnCount; i++ ) {
+	if ( count > m_columnCount ) count = m_columnCount;
+
+	// Right to left : each cell is cut short ("...") where the next one starts, so a
+	// long one (an area's name) never runs into its neighbour. The last is whole.
+	float next = r.x + r.w + m_pad;
+	for ( int i = count - 1; i >= 0; i-- ) {
 		if ( !cells[i] || !cells[i][0] ) continue;
 		float x = i == m_columnCount - 1 && i > 0 ? r.x + r.w - OverlayTextWidth( cells[i] ) : r.x + r.w * m_columns[i];
-		OverlayText( x, y, cells[i], color );
+		char text[128];
+		OverlayFitText( cells[i], next - m_pad - x, text, sizeof(text) );
+		OverlayText( x, y, text, color );
+		next = x;
 	}
 }
 
@@ -231,8 +225,23 @@ void Menu::Info( const char* left, const char* right, uint32_t color )
 {
 	Rect r = NextRow();
 	float y = r.y + (m_rowH - m_h) * 0.5F;
-	if ( left ) OverlayText( r.x, y, left, color );
-	if ( right ) OverlayText( r.x + r.w - OverlayTextWidth( right ), y, right, color );
+	if ( !left || !right ) {
+		if ( left ) OverlayText( r.x, y, left, color );
+		if ( right ) OverlayText( r.x + r.w - OverlayTextWidth( right ), y, right, color );
+		return;
+	}
+
+	// Too long together (a long name, and an area's name) : the right side is cut
+	// short first, down to half the row, then the left.
+	const float gap = m_h;
+	char l[128], rt[128];
+	float rightMax = r.w - gap - OverlayTextWidth( left );
+	if ( rightMax < r.w * 0.5F ) rightMax = r.w * 0.5F;
+	OverlayFitText( right, rightMax, rt, sizeof(rt) );
+	const float rw = OverlayTextWidth( rt );
+	OverlayFitText( left, r.w - gap - rw, l, sizeof(l) );
+	OverlayText( r.x, y, l, color );
+	OverlayText( r.x + r.w - rw, y, rt, color );
 }
 
 bool Menu::Selectable( const char* hint, Rect* row, bool* clicked, float height, bool highlight )
@@ -567,12 +576,12 @@ int Menu::Ring( const char* const* names, int* cursor, const char* centre, int* 
 		float nw = OverlayTextWidth( "8" ) + m_pad * 0.5F;
 		float ty = b.y + (b.h - m_h) * 0.5F;
 		OverlayText( b.x + m_pad * 0.35F, ty, number, DIM );
-		FitText( names[s] ? names[s] : "Empty", b.w - 2.0F * nw, name, sizeof(name) );
+		OverlayFitText( names[s] ? names[s] : "Empty", b.w - 2.0F * nw, name, sizeof(name) );
 		OverlayText( floorf( b.x + (b.w - OverlayTextWidth( name )) * 0.5F ), ty, name, !names[s] ? DIM : current && selected ? GOLD : WHITE );
 	}
 	if ( centre ) {
 		char text[64];
-		FitText( centre, rx * 1.2F, text, sizeof(text) );
+		OverlayFitText( centre, rx * 1.2F, text, sizeof(text) );
 		OverlayText( floorf( cx - OverlayTextWidth( text ) * 0.5F ), floorf( cy - m_h * 0.5F ), text, GOLD );
 	}
 	return action;
@@ -631,7 +640,7 @@ bool Menu::List( const char* const* names, const char* const* tags, int count, i
 			OverlayText( item.x + item.w - OverlayTextWidth( tags[i] ), ty, tags[i], DIM );
 		}
 		char name[128];
-		FitText( names[i], item.w - tagW, name, sizeof(name) );
+		OverlayFitText( names[i], item.w - tagW, name, sizeof(name) );
 		OverlayText( item.x, ty, name, current && selected ? GOLD : WHITE );
 	}
 	if ( count <= 0 ) OverlayText( r.x, r.y + (itemH - m_h) * 0.5F, "Nothing found", DIM );

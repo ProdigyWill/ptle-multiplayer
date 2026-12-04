@@ -75,14 +75,15 @@ public:
 	void Group( const char* name );
 	void EndGroup();
 
-	// Rows that only show something.
+	// Rows that only show something. A long right side is cut short ("...") rather
+	// than run into the left.
 	void Info( const char* left, const char* right, uint32_t color = WHITE );
 	// A section's title, in capitals and underlined (with some room above it, after
 	// other rows). columns : the titles of a table's columns, on the same line.
 	void Section( const char* title, const char* const* columns = 0, int count = 0 );
 	// A table : where its columns start (fractions of the row's width; the last
 	// column is put against the right edge), then its rows, closer together than
-	// the settings and not selectable.
+	// the settings and not selectable. A cell too long for its column is cut short.
 	void Columns( const float* at, int count );
 	void TableRow( const char* const* cells, int count, uint32_t color = WHITE );
 

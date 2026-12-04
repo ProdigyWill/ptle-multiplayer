@@ -16,6 +16,9 @@ bool OverlayBegin( IDirect3DDevice9* dev, float textHeight );
 // Width of a text in pixels at the current height.
 float OverlayTextWidth( const char* text );
 
+// text, cut short with "..." to fit maxW pixels (at the current height).
+void OverlayFitText( const char* text, float maxW, char* out, size_t size );
+
 // ARGB colors. The text gets a dark shadow.
 void OverlayText( float x, float y, const char* text, uint32_t color );
 void OverlayRect( float x, float y, float w, float h, uint32_t color );
