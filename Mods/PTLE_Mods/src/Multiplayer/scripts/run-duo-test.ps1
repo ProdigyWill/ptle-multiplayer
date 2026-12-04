@@ -1,7 +1,7 @@
 # Two-player (or more) test : runs copies of the game in autotest mode, in the
 # background, joined to the same room of a relay server. Each one shows every other
-# player as an Evil Harry. Uses whatever run-autotest.ps1 installed last (run it
-# first after changes).
+# player as an Evil Harry. Uses the Multiplayer build already in the game folder
+# (install a Debug build first : the autotests are Debug only).
 #
 #   powershell -ExecutionPolicy Bypass -File run-duo-test.ps1 [-Server 127.0.0.1:27777] [-Players 2] [-TimeoutSec 480]
 #       [-PlayerEnv 'PTLE_MP_PITTEST=4|PTLE_MP_PITTEST=5']   (more settings for each game, in order, between | : NAME=value;NAME=value)

@@ -4,8 +4,8 @@
 #ifdef PTLE_MP_EMBEDTESTS
 
 // --------------------------------------------------------------------------------
-// Autotest mode (environment variable PTLE_MP_AUTOTEST=1, set by
-// scripts/run-autotest.ps1). Presses Enter through the menus, auto-skips cutscenes,
+// Autotest mode (environment variable PTLE_MP_AUTOTEST=1, set by whatever starts
+// the test game). Presses Enter through the menus, auto-skips cutscenes,
 // then runs a scripted test on the game thread, takes screenshots into
 // logs\shots\ and exits the game. Normal launches are unaffected.
 //

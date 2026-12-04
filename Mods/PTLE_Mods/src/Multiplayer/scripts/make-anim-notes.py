@@ -32,7 +32,7 @@ for line in open(LOG, encoding='utf-8', errors='replace'):
     if m:
         clips[int(m.group(1))] = (m.group(2), m.group(3).replace(' ', ''), int(m.group(4)))
 if not clips:
-    sys.exit('No survey in %s (run-autotest.ps1 with PTLE_MP_ANIMSURVEY=1 first).' % LOG)
+    sys.exit('No survey in %s (run a Debug build's autotest with PTLE_MP_ANIMSURVEY=1 first).' % LOG)
 
 with open(OUT, 'w', encoding='utf-8', newline='\r\n') as f:
     f.write("# Harry's animations : number, clip id, where it was found (layer), * if starred, then notes.\n")
