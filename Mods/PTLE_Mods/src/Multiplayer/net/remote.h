@@ -13,8 +13,14 @@
 #include "net/snapshot.h"
 
 
-static const int AUTO_DELAY_MIN_MS = 133;    // The "Auto" playback delay : never shorter...
-static const int AUTO_DELAY_MAX_MS = 3000;   // ...nor longer (the fixed choices' range).
+// The "Auto" playback delay : never shorter than this (two snapshot intervals, so one
+// lost snapshot doesn't stop the puppet)...
+static const int AUTO_DELAY_MIN_MS = 80;
+// ...nor longer. Note : a player shown further behind than this can't be chased (hide
+// and seek), so when their snapshots come later still, their puppet stops on the last
+// one and jumps ahead when the next comes, rather than being shown seconds late. The
+// fixed choices (F1) go up to 3 s, for those who'd rather watch them move smoothly.
+static const int AUTO_DELAY_MAX_MS = 500;
 
 
 class RemotePlayer

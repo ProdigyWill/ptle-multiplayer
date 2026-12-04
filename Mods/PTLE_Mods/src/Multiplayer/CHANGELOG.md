@@ -5,6 +5,15 @@ title; players with another version are marked on its Players page.
 
 ## Unreleased (0.4.0)
 
+### Changed
+
+- Playback delay **Auto** shows the others closer to live : as little as 80 ms
+  behind (was 133 ms), starting at 150 ms (was 250 ms), and back down within
+  about 10 seconds after a bumpy patch (was 30). It never goes past half a
+  second (was 3 seconds) : on a really bad connection a player stops for a
+  moment and jumps ahead instead, so hide and seek chases stay fair. The longer
+  fixed delays are still in F1, Display.
+
 ## 0.3.5 (2026-12-03)
 
 ### Changed

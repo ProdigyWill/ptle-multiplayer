@@ -42,22 +42,22 @@ static void CheckAutoDelayRules()
 	g_fakeNow = 50000;
 
 	FakeArrivals( 5000 );
-	CheckPlayback( "before 30 s on time, still where it started (250 ms)", g_fake.AutoDelayMs( g_fakeNow ) == 250 );
+	CheckPlayback( "before 10 s on time, still where it started (150 ms)", g_fake.AutoDelayMs( g_fakeNow ) == 150 );
 	FakeArrivals( 40000 );
-	CheckPlayback( "on time for 45 s : down to the shortest (133 ms)", g_fake.AutoDelayMs( g_fakeNow ) == AUTO_DELAY_MIN_MS );
+	CheckPlayback( "on time for 45 s : down to the shortest (80 ms)", g_fake.AutoDelayMs( g_fakeNow ) == AUTO_DELAY_MIN_MS );
 
 	FakeArrivals( 1000, 300 );
 	int d = g_fake.AutoDelayMs( g_fakeNow );
 	mp_log( "[AT] Delay : after one snapshot 300 ms late : %d ms.\n", d );
-	CheckPlayback( "one snapshot 300 ms late : up at once (100 + 300 + 30)", d == 430 );
-	FakeArrivals( 20000 );
-	CheckPlayback( "20 s later, still up (it comes down after 30 s on time)", g_fake.AutoDelayMs( g_fakeNow ) == 430 );
-	FakeArrivals( 15000 );
+	CheckPlayback( "one snapshot 300 ms late : up at once (50 + 300 + 30)", d == 380 );
+	FakeArrivals( 5000 );
+	CheckPlayback( "5 s later, still up (it comes down after 10 s on time)", g_fake.AutoDelayMs( g_fakeNow ) == 380 );
+	FakeArrivals( 6000 );
 	d = g_fake.AutoDelayMs( g_fakeNow );
-	mp_log( "[AT] Delay : 35 s after : %d ms.\n", d );
-	CheckPlayback( "35 s after : coming down, slowly", d < 430 && d > AUTO_DELAY_MIN_MS );
+	mp_log( "[AT] Delay : 12 s after : %d ms.\n", d );
+	CheckPlayback( "12 s after : coming down, slowly", d < 380 && d > AUTO_DELAY_MIN_MS );
 	FakeArrivals( 20000 );
-	CheckPlayback( "55 s after : the shortest again", g_fake.AutoDelayMs( g_fakeNow ) == AUTO_DELAY_MIN_MS );
+	CheckPlayback( "32 s after : the shortest again", g_fake.AutoDelayMs( g_fakeNow ) == AUTO_DELAY_MIN_MS );
 
 	// Their pause : nothing sent for 2 s, so nothing came (not late).
 	g_fakeSent += 2000;
@@ -70,6 +70,10 @@ static void CheckAutoDelayRules()
 	FakeArrivals( 25, 0, false );
 	FakeArrivals( 1000 );
 	CheckPlayback( "we stalled 1.5 s : no change", g_fake.AutoDelayMs( g_fakeNow ) == AUTO_DELAY_MIN_MS );
+
+	// Very late : the delay stops at its longest (the puppet stops and jumps instead).
+	FakeArrivals( 1000, 2000 );
+	CheckPlayback( "one snapshot 2 s late : no further than the longest (500 ms)", g_fake.AutoDelayMs( g_fakeNow ) == AUTO_DELAY_MAX_MS );
 }
 
 void StepPlayback( EIHarry* harry, DWORD now )
@@ -99,7 +103,7 @@ void StepPlayback( EIHarry* harry, DWORD now )
 			uint32_t held = p->remote.held - heldAt, blended = p->remote.blended - blendedAt;
 			float stopped = held + blended ? 100.0F * held / (held + blended) : 100.0F;
 			mp_log( "[AT] Delay : over 10 s of walking, %u frames blended, %u held (%.1f%%); delay %d ms.\n", blended, held, stopped, p->delayMs );
-			CheckPlayback( "Auto covers the jitter (300 ms at most here)", p->delayMs >= 300 && p->delayMs <= 600 );
+			CheckPlayback( "Auto went up for the jitter (300 ms at most here), no further than the longest", p->delayMs >= 200 && p->delayMs <= AUTO_DELAY_MAX_MS );
 			CheckPlayback( "the puppet rarely stops (under 3% of frames)", stopped < 3.0F );
 			RequestSnapshot( "delay_walked" );
 			step = 3; phaseStart = now;

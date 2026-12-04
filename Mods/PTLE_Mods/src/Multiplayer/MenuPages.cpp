@@ -347,8 +347,9 @@ static const char MENU_OUTFIT_DESC[] =
 	"Default : as in the game, jungle or snowy clothes as the area has it. Harry : always the jungle clothes.";
 
 static const char MENU_PLAYBACKDELAY_DESC[] =
-	"How far behind the others are shown. Auto : each as their connection needs, so they move smoothly "
-	"(the Players page shows it). Shorter : closer to live, but jerkier on a bad connection.";
+	"How far behind the others are shown. Auto : each as their connection needs, up to half a second "
+	"(the Players page shows it). Shorter : closer to live, but jerkier on a bad connection. Longer : "
+	"smoother, but further behind.";
 
 static const char MENU_NAMETAGSFADE_DESC[] =
 	"Distance from the camera where the others' names start to fade. The players themselves stay in view.";
