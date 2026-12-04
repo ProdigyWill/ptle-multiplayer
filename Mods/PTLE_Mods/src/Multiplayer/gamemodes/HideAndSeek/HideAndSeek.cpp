@@ -35,7 +35,6 @@ static uint32_t g_lastCatchHeard[MAX_PEERS];   // Each hider's last catch number
 // Hide & seek time as a hider.
 //
 
-// Names : printable ASCII only (the font has nothing else), never empty.
 // The hide time's file : %LOCALAPPDATA%\PTLE Multiplayer\hide-time.txt, the total in
 // milliseconds (the autotests keep theirs in hide-time-autotest.txt, or
 // hide-time-autotest-<instance>.txt : several test games can run at once).

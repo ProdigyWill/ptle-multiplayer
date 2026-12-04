@@ -38,21 +38,32 @@ bool PlayingHs();   // The game mode is hide and seek.
 bool HiddenFromMe( int id );   // A hider's name tag and whereabouts are hidden from everyone else.
 
 
+	/// Our role from now on (ROLE_SEEKER, ROLE_HIDER), saved with the hide time.
 void HsSetRole( int role );
+	/// Hider to seeker or back, with a message. how : what did it, for the log.
 void HsToggleRole( const char* how );
+	/// Our total hide time back to 0.
 void HsResetHideTime();
 
+	/// A CAUGHT packet : player (a hider) was caught by seeker. seq : the catch's
+	/// number (it's sent a few times; the same number again is ignored).
 void HsReceiveCaught( int player, int seeker, int seq, int me );
 
+	/// Each of Harry's ticks : the hide time goes on, and a hider touched by a seeker is caught.
 void HsUpdate( EIHarry* context );
 void HsLevelLoaded();     // A level has loaded : a hider is safe for a moment, from Harry's next tick.
 uint32_t HsArrivedAt();   // When Harry last arrived (GetTickCount; for the autotest).
 
+	/// The game mode ends (another one chosen in F1) : we're a seeker again. HsEnter is for its start,
+	/// with nothing to do yet (not called).
 void HsEnter();
 void HsExit();
 
+	/// "12:34", or "1:02:03" from an hour.
 void FormatHideTime( uint32_t ms, char* out, size_t size );
 
-void HideTimePath( char* path );   // MAX_PATH.
+	/// The hide time is kept in a file (HideTimePath, MAX_PATH chars) : read once, saved
+	/// on role changes and every few seconds while hiding.
+void HideTimePath( char* path );
 void LoadHideTime();
 void SaveHideTime();

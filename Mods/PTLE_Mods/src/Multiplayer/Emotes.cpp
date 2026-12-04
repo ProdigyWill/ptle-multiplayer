@@ -63,6 +63,7 @@ static int FindEmoteByCode( const char* code )
 	return -1;
 }
 
+// The other way : an emote as the ini writes it.
 static void EmoteCode( int e, char* out, size_t size )
 {
 	if ( e < 0 || e >= NUM_EMOTES ) strcpy_s( out, size, "-" );
@@ -159,6 +160,7 @@ static inline bool EmoteHoldsHarry()
 	return g_emoteState.active && (g_emoteState.ending >= 0 || g_emoteState.finishing);
 }
 
+// How long the layer's clip takes to reach its last frame at its speed.
 static float ClipSecondsLeft( AnimLayer* layer )
 {
 	ERAnim* anim = layer->m_anim;
@@ -177,6 +179,7 @@ static void KeepLayer( EAnimController* ctrl, AnimLayer* layer )
 	if ( !layer->m_ticked ) EAnimController_SetTicked( ctrl, layer, true );
 }
 
+// One of our layers, gone at once (weight 0, no longer ticked).
 static void DropLayer( EIHarry* harry, int key )
 {
 	AnimLayer* layer = GetAnimLayer( harry, key );
@@ -201,6 +204,7 @@ static void SetEmoteWeights( EIHarry* harry, int key, float w, int key2 = -1, fl
 	}
 }
 
+// Cuts short the last emote's fade out (StopEmote) : the game's layers back in full.
 static void EndFade( EIHarry* harry )
 {
 	if ( !g_emoteFade.on ) return;
@@ -225,11 +229,14 @@ static void BeginEmoteAnim( uint32_t clip, bool loop, float from = 0.0F, uint32_
 	s.lastFrame = -1.0F;
 }
 
+// The emote stops on a frame while held (EmoteDef::hold), rather than playing through.
 static bool HasHold( const EmoteDef& d )
 {
 	return d.hold[0] != 0.0F || d.hold[1] != 0.0F;
 }
 
+// Emote e from the start (its intro first, if it has one). Where Harry stands and his
+// health are kept : moving or being hurt ends it (EndEmoteIfOver).
 static void StartEmote( EIHarry* harry, int e )
 {
 	EmoteState& s = g_emoteState;
@@ -460,6 +467,7 @@ void EmoteTick( EIHarry* harry )
 // ends it (a chain plays its ending first).
 // --------------------------------------------------------------------------------
 
+// The controller button b is bound to the camera in the game's controls.
 static bool IsCameraButton( int b )
 {
 	const int* bind = (const int*) PAD_BINDINGS;
@@ -496,6 +504,7 @@ void EmoteWheelOpen( const DIJOYSTATE2* pad )
 	}
 }
 
+// The wheel's choices : pointing at a slot, the next wheel, playing the slot's emote.
 static void WheelPoint( int slot )
 {
 	g_wheelUi.hover = slot;

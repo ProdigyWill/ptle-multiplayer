@@ -16,6 +16,8 @@ static const int CELL_W = 40, CELL_H = 40;
 static const int ATLAS_W = 1024, ATLAS_H = 256;   // 16 x 6 cells.
 static const int PAD = 2;
 
+// The font texture belongs to one device : a new one (the window was re-created)
+// gets its own.
 static IDirect3DDevice9* g_fontDevice = 0;
 static IDirect3DTexture9* g_font = 0;
 static bool g_fontFailed = false;
@@ -29,11 +31,16 @@ struct Vertex
 };
 static const DWORD VERTEX_FVF = D3DFVF_XYZRHW | D3DFVF_DIFFUSE | D3DFVF_TEX1;
 
+// This frame's drawing (OverlayBegin .. OverlayEnd) : everything is queued as
+// triangles, then drawn in two batches (the plain boxes, then the text over them).
 static IDirect3DDevice9* g_dev = 0;
 static float g_scale = 1.0F;
 static float g_screenW = 0.0F, g_screenH = 0.0F;
 static std::vector<Vertex> g_rects, g_text;
 
+// Draws every character with GDI (bold Arial) into a bitmap, one per cell, and copies
+// it into a texture : white, with the glyphs' coverage as alpha, so the vertex color
+// tints it. Also measures each character's advance.
 static bool CreateFontTexture( IDirect3DDevice9* dev )
 {
 	BITMAPINFO bi;
@@ -144,6 +151,7 @@ void OverlayFitText( const char* text, float maxW, char* out, size_t size )
 	out[0] = 0;   // Not even "..." fits.
 }
 
+// Two triangles for a rectangle, with texture coordinates (unused for plain boxes).
 static void Quad( std::vector<Vertex>& out, float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1, DWORD color )
 {
 	x0 -= 0.5F; y0 -= 0.5F; x1 -= 0.5F; y1 -= 0.5F;   // Texels onto pixels.
@@ -155,6 +163,8 @@ static void Quad( std::vector<Vertex>& out, float x0, float y0, float x1, float 
 	out.push_back( a ); out.push_back( c ); out.push_back( d );
 }
 
+// One quad per character, from its cell in the font texture. Characters outside
+// printable ASCII show as '?'.
 static void TextPass( float x, float y, const char* text, DWORD color )
 {
 	for ( const char* p = text; *p; p++ ) {
@@ -211,12 +221,16 @@ static const int N_RS = sizeof(SAVED_RS) / sizeof(SAVED_RS[0]);
 static const int N_TSS = sizeof(SAVED_TSS) / sizeof(SAVED_TSS[0]);
 static const int N_SS = sizeof(SAVED_SS) / sizeof(SAVED_SS[0]);
 
+// Note : this runs inside Present, after the game's frame is done, so it draws in a
+// scene of its own. Direct3D keeps its state from one frame to the next, and the game
+// may count on what it set : whatever this changes is put back exactly.
 void OverlayEnd()
 {
 	IDirect3DDevice9* dev = g_dev;
 	g_dev = 0;
 	if ( !dev || (g_rects.empty() && g_text.empty()) ) return;
 
+	// Save the game's state.
 	DWORD rs[N_RS], tss0[N_TSS], tss1Color, tss1Alpha, ss[N_SS];
 	for ( int i = 0; i < N_RS; i++ ) dev->GetRenderState( SAVED_RS[i], &rs[i] );
 	for ( int i = 0; i < N_TSS; i++ ) dev->GetTextureStageState( 0, SAVED_TSS[i], &tss0[i] );
@@ -237,6 +251,7 @@ void OverlayEnd()
 	UINT streamOffset = 0, streamStride = 0;
 	dev->GetStreamSource( 0, &stream, &streamOffset, &streamStride );
 
+	// Draw : screen-space vertices, alpha blended, no depth, no fog or lighting.
 	if ( SUCCEEDED( dev->BeginScene() ) ) {
 		dev->SetVertexShader( 0 );
 		dev->SetPixelShader( 0 );
@@ -290,6 +305,7 @@ void OverlayEnd()
 		dev->EndScene();
 	}
 
+	// Put the game's state back (the Get calls added references : released here).
 	for ( int i = 0; i < N_RS; i++ ) dev->SetRenderState( SAVED_RS[i], rs[i] );
 	for ( int i = 0; i < N_TSS; i++ ) dev->SetTextureStageState( 0, SAVED_TSS[i], tss0[i] );
 	dev->SetTextureStageState( 1, D3DTSS_COLOROP, tss1Color );
