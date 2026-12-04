@@ -141,7 +141,7 @@ enum { MODE_OFF, MODE_HIDE_AND_SEEK, NUM_MODES };
 static const char* const MODE_NAMES[NUM_MODES] = { "Off", "Hide and seek" };
 extern int g_gameMode;
 
-void SaveSettings();
+void SaveSettings();   // The menu's settings, into the settings file (Settings.cpp).
 
 typedef VOID (WINAPI *ExitProcessFunc)( UINT );
 
