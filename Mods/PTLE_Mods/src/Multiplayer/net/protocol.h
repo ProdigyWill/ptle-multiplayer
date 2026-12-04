@@ -29,7 +29,7 @@ enum PacketType : uint8_t
 	PACKET_LEAVE    = 5,   // To the server : we leave. From it : that player left.
 	PACKET_PING     = 6,   // Payload sent back as is in a PONG.
 	PACKET_PONG     = 7,
-	PACKET_INFO     = 8,   // u32 level CRC (0 : none), u8 name length, name. About once a second.
+	PACKET_INFO     = 8,   // Who the sender is and where, about once a second (its layout : Network.cpp, SendInfo).
 	PACKET_CAUGHT   = 9,   // Hide and seek : the sender (a hider) was caught by u8 seeker. Sequence : the catch's
 	                       // number (sent a few times; the same number again is the same catch).
 };
