@@ -13,12 +13,13 @@ static const float TELEPORT_DISTANCE = 20.0F; // Moved further between two snaps
 // The "Auto" playback delay (AutoDelayMs). A snapshot is late when it comes later after
 // the one before than it was sent after it (a pause or a level load on their side
 // delays both : not late). The delay is the latest any came in the last few seconds,
-// plus AUTO_BASE_MS (a snapshot's interval and a lost one or two) and a margin.
-static const int AUTO_BASE_MS = 100;
+// plus AUTO_BASE_MS (a snapshot's interval and a lost one) and a margin. Kept short :
+// every ms of it is a ms the puppet is shown behind (hide and seek's chases).
+static const int AUTO_BASE_MS = 50;
 static const int AUTO_MARGIN_MS = 30;
-static const int AUTO_START_MS = 250;           // Before any is measured (the old default).
-static const uint32_t AUTO_CALM_MS = 30000;     // On time this long : it may come down...
-static const int AUTO_DOWN_PER_S = 20;          // ...this many ms a second.
+static const int AUTO_START_MS = 150;           // Before any is measured.
+static const uint32_t AUTO_CALM_MS = 10000;     // On time this long : it may come down...
+static const int AUTO_DOWN_PER_S = 50;          // ...this many ms a second.
 
 static void BlendMatrix( const Matrix4f& a, const Matrix4f& b, float f, Matrix4f* out )
 {
