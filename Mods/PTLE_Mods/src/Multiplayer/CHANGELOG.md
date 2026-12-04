@@ -11,6 +11,14 @@ title; players with another version are marked on its Players page.
   after standing still for a while : he keeps his plain standing idle. Emotes
   still play them.
 
+### Fixed
+
+- Long area names (Bittenbinder's Camp, St. Claire's Excavation Camp) no
+  longer run into the hide time in the F1 menu's Hide and seek page : its
+  table now reads Name, Role, Where, Time, and a name too long for its column
+  is cut short with "...". Long names are cut the same way on the Players page
+  and in the player list, instead of overlapping.
+
 ## 0.3.4 (2026-12-03)
 
 ### Fixed

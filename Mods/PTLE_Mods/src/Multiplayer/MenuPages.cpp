@@ -553,8 +553,10 @@ static void HideAndSeekPage()
 	}
 
 	// Who's playing : a table of the players who have it on.
-	static const float COLUMNS[] = { 0.0F, 0.47F, 0.64F, 1.0F };
-	static const char* const TITLES[] = { "Name", "Role", "Time", "Where" };
+	// Where before Time, so it has the room an area's long name needs (Time, the
+	// shortest, against the right edge like "Your hide time" above).
+	static const float COLUMNS[] = { 0.0F, 0.34F, 0.48F, 1.0F };
+	static const char* const TITLES[] = { "Name", "Role", "Where", "Time" };
 	g_menu.Columns( COLUMNS, 4 );
 	g_menu.Section( "Who's playing", TITLES, 4 );
 	int me = g_transport ? g_transport->PlayerId() : -1;
@@ -573,7 +575,7 @@ static void HideAndSeekPage()
 		if ( HiddenFromMe(i) ) strcpy_s( where, "hiding" );
 		else if ( !mine && level && level == here ) strcpy_s( where, "here" );
 		else strcpy_s( where, LevelName(level) );
-		const char* cells[4] = { name, r == ROLE_HIDER ? "Hider" : "Seeker", hidden, where };
+		const char* cells[4] = { name, r == ROLE_HIDER ? "Hider" : "Seeker", where, hidden };
 		g_menu.TableRow( cells, 4, mine ? Menu::GREEN : (r == ROLE_HIDER ? Menu::GOLD : Menu::WHITE) );
 		listed++;
 	}

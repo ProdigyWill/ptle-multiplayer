@@ -1,6 +1,7 @@
 #include "overlay.h"
 
 #include <Windows.h>
+#include <stdio.h>
 #include <string.h>
 
 #include <vector>
@@ -126,6 +127,21 @@ float OverlayTextWidth( const char* text )
 		w += g_advance[c - FIRST_CHAR];
 	}
 	return w * g_scale;
+}
+
+void OverlayFitText( const char* text, float maxW, char* out, size_t size )
+{
+	strncpy_s( out, size, text, _TRUNCATE );
+	if ( OverlayTextWidth( out ) <= maxW ) return;
+	size_t n = strlen( out );
+	while ( n > 0 ) {
+		out[--n] = 0;
+		while ( n > 0 && out[n - 1] == ' ' ) out[--n] = 0;   // "Camp..." rather than "Camp ...".
+		char trial[256];
+		sprintf_s( trial, "%s...", out );
+		if ( OverlayTextWidth( trial ) <= maxW ) { strncpy_s( out, size, trial, _TRUNCATE ); return; }
+	}
+	out[0] = 0;   // Not even "..." fits.
 }
 
 static void Quad( std::vector<Vertex>& out, float x0, float y0, float x1, float y1, float u0, float v0, float u1, float v1, DWORD color )

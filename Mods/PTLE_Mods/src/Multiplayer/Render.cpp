@@ -551,13 +551,36 @@ static void DrawOverlay( IDirect3DDevice9* dev )
 		uint32_t colors[MAX_LIST_ROWS];
 		int rows = BuildPlayerRows( left, right, colors, "F1 : menu", false );
 
+		float gap = h * 1.5F;
 		float wl = 0.0F, wr = 0.0F;
 		for ( int r = 0; r < rows; r++ ) {
 			float a = OverlayTextWidth( left[r] ), b = OverlayTextWidth( right[r] );
 			if ( a > wl ) wl = a;
 			if ( b > wr ) wr = b;
 		}
-		float gap = h * 1.5F;
+
+		// At most 60% of the screen wide, clear of the hide and seek box at the top
+		// left : long names are cut short ("..."), the areas' first (down to half).
+		const float most = floorf( sw * 0.6F ) - h - 2.0F * pad - gap;
+		if ( wl + wr > most ) {
+			float maxRight = most - wl;
+			if ( maxRight < most * 0.5F ) maxRight = most * 0.5F;
+			char cut[96];
+			wr = 0.0F;
+			for ( int r = 0; r < rows; r++ ) {
+				OverlayFitText( right[r], maxRight, cut, sizeof(cut) );
+				strcpy_s( right[r], cut );
+				float b = OverlayTextWidth( right[r] );
+				if ( b > wr ) wr = b;
+			}
+			wl = 0.0F;
+			for ( int r = 0; r < rows; r++ ) {
+				OverlayFitText( left[r], most - wr, cut, sizeof(cut) );
+				strcpy_s( left[r], cut );
+				float a = OverlayTextWidth( left[r] );
+				if ( a > wl ) wl = a;
+			}
+		}
 		float bw = wl + gap + wr + 2.0F * pad, bh = rows * h * 1.3F + 2.0F * pad;
 		float bx = floorf( sw - bw - h ), by = h;
 		listLeft = bx - pad;
