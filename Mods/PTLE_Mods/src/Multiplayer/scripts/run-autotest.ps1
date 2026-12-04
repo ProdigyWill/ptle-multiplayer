@@ -32,7 +32,7 @@ if ($Survey -and -not $PSBoundParameters.ContainsKey('TimeoutSec')) { $TimeoutSe
 
 $ErrorActionPreference = 'Stop'
 
-$modsDir  = Resolve-Path (Join-Path $PSScriptRoot '..\..')
+$modsDir  = Resolve-Path (Join-Path $PSScriptRoot '..\..\..')   # (This script is in Multiplayer\scripts.)
 $gameDir  = 'C:\Program Files (x86)\Aspyr\PITFALL The Lost Expedition\Game'
 $gameExe  = Join-Path $gameDir 'PITFALL The Lost Expedition.exe'
 $msbuild  = 'C:\Program Files\Microsoft Visual Studio\2022\Enterprise\MSBuild\Current\Bin\MSBuild.exe'

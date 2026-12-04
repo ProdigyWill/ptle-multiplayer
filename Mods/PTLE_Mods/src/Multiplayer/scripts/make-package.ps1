@@ -32,12 +32,13 @@ param(
 )
 $ErrorActionPreference = 'Stop'
 
-$modsDir   = Resolve-Path (Join-Path $PSScriptRoot '..\..')
+$here      = Resolve-Path (Join-Path $PSScriptRoot '..')   # The mod's sources (this script is in scripts\).
+$modsDir   = Resolve-Path (Join-Path $here '..\..')
 $bin       = Join-Path $modsDir 'bin\Release'
 $outDir    = Join-Path ([Environment]::GetFolderPath('MyDocuments')) 'PTLE Multiplayer\dist'
 $stage     = Join-Path $outDir 'PTLE_Multiplayer'
-$versionH  = Join-Path $PSScriptRoot 'version.h'
-$changelog = Join-Path $PSScriptRoot 'CHANGELOG.md'
+$versionH  = Join-Path $here 'version.h'
+$changelog = Join-Path $here 'CHANGELOG.md'
 $msbuild   = 'C:\Program Files\Microsoft Visual Studio\2022\Enterprise\MSBuild\Current\Bin\MSBuild.exe'
 
 function RunGit { & git.exe -C $PSScriptRoot @args; if ($LASTEXITCODE -ne 0) { throw "git $args failed." } }

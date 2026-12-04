@@ -5,7 +5,7 @@
 
 // --------------------------------------------------------------------------------
 // Autotest mode (environment variable PTLE_MP_AUTOTEST=1, set by
-// run-autotest.ps1). Presses Enter through the menus, auto-skips cutscenes,
+// scripts/run-autotest.ps1). Presses Enter through the menus, auto-skips cutscenes,
 // then runs a scripted test on the game thread, takes screenshots into
 // logs\shots\ and exits the game. Normal launches are unaffected.
 //
@@ -164,7 +164,7 @@ static const SurveyLevel SURVEY_BIG[] = {
 // PTLE_MP_SURVEY=3 : every level with water, as William listed them after the
 // 2026-11-14 playtest (name tags flickered on the Great Tree and were gone in Jungle
 // Canyon). Water may draw the scene a second time for its reflection; see
-// water-levels.md.
+// tests/water-levels.md.
 static const SurveyLevel SURVEY_WATER[] = {
 	{ 0x0EF63551, "m05_bittenbinders_camp" },
 	{ 0xCD944049, "b62_butterfly_glade" },
