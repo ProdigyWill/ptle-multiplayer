@@ -118,6 +118,14 @@ Functions:
   - Putting Harry's own pose back after the render fixed the shadow but broke the body.
   (verified)
 
+## Harry's states and idle variations
+
+- `EIHarry +0x3DC` (short) is his state, `+0x3DE` the one before, `+0x3CC` a pointer to the state's descriptor, `+0x3D0` (float) seconds in the state. GetState is vtable `+0x1A4` (`0x4C1220`), SetState(state, 1) vtable `+0x198`; its body writes the fields at `0x4B2068`. (read)
+- State descriptors at `0x8EAB38`, 0x30 bytes each: `+0` id, `+4` name, `+8` anim id (below), `+0x10` logic, `+0x14` tick, ... States 0 to 11: idle, idlezen, idlescratch, idledance, idledbit, idledance2, idlestartle, idletired, walkrun, jumping, landing, falling. The script function `IsHarryIdleAnim` (`0x4E9290`) is "state 1 to 7". (read)
+- Harry's anim ids: table at `0x8EC900`, 0x18 bytes each `{ id, name, clip CRC, blend time, 0, 0 }`, 0xE2 of them (count at `0x8EDE30`): 0 none, 1 idle (`0xB23CB6D0`), 2 idlezen (`0x9279E598`), 3 idledance (`0xF11F8411`), 4 idlebit (`0xD19BA126`), 5 idledance2 (`0x66CE67E6`), 6 idletired (`0x3444F367`), 7 idlestartle (`0x7291E136`), 8 idlescratch (`0x1BFA84D6`), 9 idleice, 10 idleweapon, 12 runstop... `EIHarry +0xE50` points to 8-byte entries per id, `+4` the anim layer: vtable `+0x288` (`0x4BFE00`) returns it, vtable `+0x310` (`0x4C4EA0`) plays it. (read)
+- **Idle variations** (boredom): idle's logic `0x4D1DA0`. Entering idle (`+0x3D9` clear), `+0x3D4` = 20 (`0x8EE000`) + `+0x3D0` + 2 × random (`0x6F3570`). Once `+0x3D0` reaches `+0x3D4` (test at `0x4D1F08`, `jne 0x4D1FFB` at `0x4D1F19`), and `[[0x90F0AC]+0x62D9]` is 0, it picks a variation at random, never the last one (`+0x1610`, an index): index i = 1 to 5 (count 6 at `0x8EDF74`) when the random number is in [`0x8EDF50`[i], `0x8EDF54`[i]) (0, 0.1, 0.25, 0.5, 0.75, 1), state `0x8EDF3C`[i]: 3 idledance 10%, 6 idlestartle 15%, 2 idlescratch 25%, 4 idledbit 25%, 5 idledance2 25%. idlezen (1) and idletired (7) aren't among them. With `+0x12F4` set it resets `+0x3D0` instead; otherwise SetState. The Multiplayer mod turns that `jne` into `jmp` (`E9 DD 00 00 00 90`): Harry keeps his plain idle. (read, verified: the emotes autotest puts `+0x3D0` past `+0x3D4`; unpatched he goes into state 4 at once, patched he stays in 0)
+- `EIHarry +0x16B0` is the anim id of the run-stop (12 runstop, 13 runstopslow), played by `0x4C5A70` (locomotion blend, from idle's tick `0x4C6070`); `byte 0x90FC88` is set while it plays. (read)
+
 ## Levels, deaths and respawns
 
 - Dying loads the **same level again**: Gizmod's `LoadLevelEvent` fires with the current level's CRC, then `LevelLoadedEvent`. Harry's world (`EInstance::m_world`) can stay the same pointer through it, so a world change alone misses a respawn. (verified, Multiplayer autotest HSTEST 6)
