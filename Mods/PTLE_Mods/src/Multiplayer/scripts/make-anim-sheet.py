@@ -1,5 +1,5 @@
 """Turns the animation survey's frames into a page to browse : one looping GIF per
-clip, numbered, with its clip id (run-autotest.ps1 with PTLE_MP_ANIMSURVEY=1 first).
+clip, numbered, with its clip id (run a Debug build's autotest with PTLE_MP_ANIMSURVEY=1 first).
 
     python make-anim-sheet.py
 

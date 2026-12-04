@@ -31,7 +31,7 @@ GET_METHOD( 0x61D8A0, void, EAnimController_Restart, EAnimController*, int );
 // Emotes : Harry plays one of his own clips, the game's own animation held at no
 // weight meanwhile. The others see it as they see everything Harry does (his pose
 // and clip go in the snapshot). The clips are the catalogue's (emotes_data.h, made
-// by make-emotes.py from the animation notes); up to 4 wheels of 8 hold the ones
+// by scripts/make-emotes.py from the animation notes); up to 4 wheels of 8 hold the ones
 // a player picked.
 // --------------------------------------------------------------------------------
 

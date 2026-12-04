@@ -74,7 +74,7 @@ def main():
             h0, h1, ending, start = HOLDS[crc]
             extra = ", { 0x%08X, 0x%08X }, { %d.0F, %d.0F }, %d.0F" % (ending[0], ending[1], h0, h1, start)
         out.append( '\t{ 0, "%s", %d, %s, %s, 0, 0x%08X%s },   // %03d' % (name.replace( '"', "'" ), category( note ), "true" if loop else "false", "true" if star else "false", crc, extra, num) )
-    here = os.path.dirname( os.path.abspath( __file__ ) )
+    here = os.path.dirname( os.path.dirname( os.path.abspath( __file__ ) ) )   # The mod's sources (this script is in scripts/).
     with open( os.path.join( here, "emotes_data.h" ), "w", encoding="utf-8", newline="\r\n" ) as f:
         f.write( "// The emote catalogue : written by make-emotes.py from the animation notes (don't edit by hand).\n" )
         f.write( "// { id (chains), name, category, loops, favourite, intro clip, clip, ending clips, hold frames, the ending's first frame }\n" )
