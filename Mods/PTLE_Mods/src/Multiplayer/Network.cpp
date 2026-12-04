@@ -221,134 +221,230 @@ void LogNetStats()
 	}
 }
 
-// Takes in what arrived and picks what the puppet shows this tick.
-void NetUpdate()
+// --------------------------------------------------------------------------------
+// Packets in.
+// --------------------------------------------------------------------------------
+
+// What every packet reader needs to know about this update.
+struct Arrival
+{
+	PacketHeader header;
+	const uint8_t* packet;
+	int length;
+	uint32_t now;
+	int me;          // Our player id (-1 : not in a room yet).
+	bool echo;       // The server sends our own packets back : they're a player too.
+	bool timely;     // Read as it came (see NetUpdate).
+};
+
+static bool FromOurselves( const Arrival& a )   // Our own packet, not to be shown.
+{
+	return a.header.player == a.me && !a.echo;
+}
+
+// A player left the room.
+static void ReceiveLeave( const Arrival& a )
+{
+	const int player = a.header.player;
+	if ( g_peers[player].heard || g_players[player].present ) {
+		mp_log( "[NET] Player %d left.\n", player );
+		if ( g_players[player].present ) Toast( "%s left", PlayerName(player) );
+		ResetPeer( &g_peers[player], player );   // Their puppet stays hidden (no target).
+	}
+	g_players[player].present = false;
+	g_players[player].name[0] = 0;
+}
+
+// Hide and seek : a hider says a seeker caught them.
+static void ReceiveCaught( const Arrival& a )
+{
+	if ( FromOurselves(a) ) return;
+	if ( a.length < PACKET_HEADER_SIZE + 1 || a.packet[PACKET_HEADER_SIZE] >= MAX_PEERS ) { g_netStats.badPackets++; return; }
+
+	HsReceiveCaught( a.header.player, a.packet[PACKET_HEADER_SIZE], a.header.sequence, a.me );
+}
+
+// Who a player is and where (see SendInfo for the layout).
+static void ReceiveInfo( const Arrival& a )
+{
+	if ( FromOurselves(a) ) return;
+	if ( a.length < PACKET_HEADER_SIZE + 5 ) { g_netStats.badPackets++; return; }
+
+	const int player = a.header.player;
+	PlayerInfo& info = g_players[player];
+	MemoryReader r( a.packet, a.length );   // Only what was received : reads past it fail.
+	r.seek( PACKET_HEADER_SIZE );
+
+	// Level.
+	r.read<uint32_t>( info.level );
+
+	// Player name.
+	int nameLength; r.read<uint8_t>(nameLength);
+	if ( PACKET_HEADER_SIZE + 5 + nameLength > a.length ) { g_netStats.badPackets++; return; }
+	char name[MAX_NAME + 1];
+	CleanName( (const char*) r.getDataPtr(), nameLength, name );
+	r.seek( nameLength );
+
+	// Outfit & retro colors.
+	r.read<uint8_t>( info.outfit );
+	if ( info.outfit >= NUM_OUTFITS ) info.outfit = 0;
+	r.read( info.colors, sizeof(info.colors) );
+
+	// Version string.
+	char version[MAX_VERSION + 1] = "";
+	int versionLength = 0; r.read<uint8_t>( versionLength );
+	if ( versionLength > MAX_VERSION || (int) r.getPtr() + versionLength > a.length ) { g_netStats.badPackets++; return; }
+	CleanName( (const char*) r.getDataPtr(), versionLength, version );
+	r.seek( versionLength );
+
+	bool versionNews = !info.present || strcmp( info.version, version ) != 0;
+	strcpy_s( info.version, version );
+
+	// Gamemode role.
+	r.read<uint8_t>( info.role );
+	if ( info.role >= ROLE_NONE ) info.role = ROLE_NONE;
+
+	// Hide & seek hide duration.
+	info.hideMs = 0;
+	if ( info.role == ROLE_HIDER || info.role == ROLE_SEEKER ) {
+		r.read<uint32_t>( info.hideMs );
+	}
+
+	// Flags (paused, ...).
+	uint8_t flags = 0; r.read<uint8_t>( flags );
+	info.paused = (flags & INFO_PAUSED);
+
+	info.lastInfo = a.now;
+
+	// Update presence.
+	if ( !info.present || strcmp(info.name, name) != 0 ) {
+		mp_log( "[NET] Player %d is \"%s\", in %s.\n", player, name, LevelName(info.level) );
+		if ( !info.present && player != a.me ) Toast( "%s joined", name );
+		strcpy_s( info.name, name );
+		info.present = true;
+	}
+	if ( versionNews ) {
+		mp_log( "[NET] Player %d has version %s.\n", player, version[0] ? version : "(older, none sent)" );
+		if ( player != a.me && strcmp(version, MP_VERSION) != 0 )
+			Toast( "%s has %s%s (you : %s)", name, version[0] ? "version " : "an older version", version, MP_VERSION );
+	}
+}
+
+// A player's pose this tick : into their playback (RemotePlayer).
+static void ReceiveSnapshot( const Arrival& a )
 {
 	static PlayerSnapshot incoming;   // Static : big, and 16-byte aligned.
-	uint8_t packet[MAX_PACKET];
-	int length;
-	uint32_t now = NetNowMs();
-	if ( !g_transport ) return;
-	// A while since we last read (a level loading, the game paused) : what's waiting
-	// piled up, so it doesn't count as having come late (the Auto playback delay).
-	const bool timely = !g_lastNetUpdate || now - g_lastNetUpdate <= NET_STALL_MS;
-	g_lastNetUpdate = now;
-	g_transport->Update();
-	int me = g_transport->PlayerId();
-	bool echo = g_transport->Echoes();
-	while ( (length = g_transport->Receive(packet, sizeof(packet))) > 0 ) {
-		MemoryReader r( packet, length );   // Only what was received : reads past it fail.
-		PacketHeader h;
-		if ( !DecodeHeader(packet, length, &h) ) { g_netStats.badPackets++; continue; }
-		r.seek( PACKET_HEADER_SIZE );
-		if ( h.player >= MAX_PEERS ) { g_netStats.badPackets++; continue; }
-		Peer* peer = &g_peers[h.player];
-		switch ( h.type )
-		{
-		case PACKET_LEAVE:
-			if ( peer->heard || g_players[h.player].present ) {
-				mp_log( "[NET] Player %d left.\n", h.player );
-				if ( g_players[h.player].present ) Toast( "%s left", PlayerName(h.player) );
-				ResetPeer( peer, h.player );   // Their puppet stays hidden (no target).
-			}
-			g_players[h.player].present = false;
-			g_players[h.player].name[0] = 0;
-			break;
+	if ( FromOurselves(a) ) return;
+	if ( !DecodeSnapshot(a.packet, a.length, &incoming) ) { g_netStats.badPackets++; return; }
 
-		case PACKET_CAUGHT:
-			if ( h.player == me && !echo ) break;
-			if ( length < PACKET_HEADER_SIZE + 1 || packet[PACKET_HEADER_SIZE] >= MAX_PEERS ) { g_netStats.badPackets++; break; }
-
-			HsReceiveCaught( h.player, packet[PACKET_HEADER_SIZE], h.sequence, me );
-			break;
-
-		case PACKET_INFO: {
-			if ( h.player == me && !echo ) break;
-			if ( length < PACKET_HEADER_SIZE + 5 ) { g_netStats.badPackets++; break; }
-
-			PlayerInfo& info = g_players[h.player];
-
-			// Level.
-			r.read<uint32_t>( info.level );
-
-			// Player name.
-			int nameLength; r.read<uint8_t>(nameLength);
-			if ( PACKET_HEADER_SIZE + 5 + nameLength > length ) { g_netStats.badPackets++; break; }
-			char name[MAX_NAME + 1];
-			CleanName( (const char*) r.getDataPtr(), nameLength, name );
-			r.seek( nameLength );
-
-			// Outfit & retro colors.
-			r.read<uint8_t>( info.outfit );
-			if ( info.outfit >= NUM_OUTFITS ) info.outfit = 0;
-			r.read( info.colors, sizeof(info.colors) );
-
-			// Version string.
-			char version[MAX_VERSION + 1] = "";
-			int versionLength = 0; r.read<uint8_t>( versionLength );
-			if ( versionLength > MAX_VERSION || (int) r.getPtr() + versionLength > length ) { g_netStats.badPackets++; break; }
-			CleanName( (const char*) r.getDataPtr(), versionLength, version );
-			r.seek( versionLength );
-
-			bool versionNews = !info.present || strcmp( info.version, version ) != 0;
-			strcpy_s( info.version, version );
-
-			// Gamemode role.
-			r.read<uint8_t>( info.role );
-			if ( info.role >= ROLE_NONE ) info.role = ROLE_NONE;
-
-			// Hide & seek hide duration.
-			info.hideMs = 0;
-			if ( info.role == ROLE_HIDER || info.role == ROLE_SEEKER ) {
-				r.read<uint32_t>( info.hideMs );
-			}
-
-			// Flags (paused, ...).
-			uint8_t flags = 0; r.read<uint8_t>( flags );
-			info.paused = (flags & INFO_PAUSED);
-
-			info.lastInfo = now;
-
-			// Update presence.
-			if ( !info.present || strcmp(info.name, name) != 0 ) {
-				mp_log( "[NET] Player %d is \"%s\", in %s.\n", h.player, name, LevelName(info.level) );
-				if ( !info.present && h.player != me ) Toast( "%s joined", name );
-				strcpy_s( info.name, name );
-				info.present = true;
-			}
-			if ( versionNews ) {
-				mp_log( "[NET] Player %d has version %s.\n", h.player, version[0] ? version : "(older, none sent)" );
-				if ( h.player != me && strcmp(version, MP_VERSION) != 0 )
-					Toast( "%s has %s%s (you : %s)", name, version[0] ? "version " : "an older version", version, MP_VERSION );
-			}
-			}
-			break;
-
-		case PACKET_SNAPSHOT:
-			if ( h.player == me && !echo ) break;   // Ourselves.
-			if ( !DecodeSnapshot(packet, length, &incoming) ) { g_netStats.badPackets++; break; }
-			if ( !peer->heard ) {
-				peer->heard = true;
-				mp_log( "[NET] Showing player %d.\n", h.player );
-				if ( g_mainId < 0 ) {
-					// A puppet spawned before anyone was heard from (the autotest) is
-					// peer 0's : it now shows this player.
-					Peer* first = &g_peers[0];
-					if ( h.player != 0 && first->beast && !first->heard && !peer->beast && !PeerInLimbo(peer) ) MovePuppet( first, peer );
-					g_mainId = h.player;
-				}
-			}
-			peer->remote.Add( incoming, h.sequence, now, timely );
-			peer->lastHeard = now;
-			peer->lastLevel = incoming.level;
-			if ( peer->keptPaused ) {
-				peer->keptPaused = false;
-				mp_log( "[NET] Player %d goes on.\n", h.player );
-			}
-			break;
+	const int player = a.header.player;
+	Peer* peer = &g_peers[player];
+	if ( !peer->heard ) {
+		peer->heard = true;
+		mp_log( "[NET] Showing player %d.\n", player );
+		if ( g_mainId < 0 ) {
+			// A puppet spawned before anyone was heard from (the autotest) is
+			// peer 0's : it now shows this player.
+			Peer* first = &g_peers[0];
+			if ( player != 0 && first->beast && !first->heard && !peer->beast && !PeerInLimbo(peer) ) MovePuppet( first, peer );
+			g_mainId = player;
 		}
 	}
-	uint32_t level = ShownLevel();
+	peer->remote.Add( incoming, a.header.sequence, a.now, a.timely );
+	peer->lastHeard = a.now;
+	peer->lastLevel = incoming.level;
+	if ( peer->keptPaused ) {
+		peer->keptPaused = false;
+		mp_log( "[NET] Player %d goes on.\n", player );
+	}
+}
+
+// Everything that arrived since the last update.
+static void ReceivePackets( uint32_t now, bool timely, int me )
+{
+	uint8_t packet[MAX_PACKET];
+	int length;
+	Arrival a;
+	a.packet = packet;
+	a.now    = now;
+	a.me     = me;
+	a.echo   = g_transport->Echoes();
+	a.timely = timely;
+	while ( (length = g_transport->Receive(packet, sizeof(packet))) > 0 ) {
+		a.length = length;
+		if ( !DecodeHeader(packet, length, &a.header) ) { g_netStats.badPackets++; continue; }
+		if ( a.header.player >= MAX_PEERS ) { g_netStats.badPackets++; continue; }
+		switch ( a.header.type )
+		{
+		case PACKET_LEAVE:    ReceiveLeave( a );    break;
+		case PACKET_CAUGHT:   ReceiveCaught( a );   break;
+		case PACKET_INFO:     ReceiveInfo( a );     break;
+		case PACKET_SNAPSHOT: ReceiveSnapshot( a ); break;
+		}
+	}
+}
+
+
+// --------------------------------------------------------------------------------
+// Packets out (snapshots : SendLocalSnapshot).
+// --------------------------------------------------------------------------------
+
+// We were caught (hide and seek) : said a few times, in case one is lost.
+static void SendCaught( int me, uint32_t now )
+{
+	if ( me < 0 || g_caughtOut.left <= 0 || now - g_caughtOut.lastSent < CAUGHT_RESEND_MS ) return;
+	g_caughtOut.left--;
+	g_caughtOut.lastSent = now;
+	uint8_t caught[PACKET_HEADER_SIZE + 1];
+	EncodeHeader( PACKET_CAUGHT, (uint8_t) me, g_caughtOut.number, caught );
+	caught[PACKET_HEADER_SIZE] = (uint8_t) g_caughtOut.seeker;
+	g_transport->Send( caught, sizeof(caught) );
+}
+
+// Who we are and where, once a second. In order : level, name, outfit, retro colors,
+// version, hide and seek role (and hide time with one), flags. Note : new fields go
+// last, so older versions still read the ones they know.
+static void SendInfo( int me, uint32_t now, uint32_t level )
+{
+	if ( me < 0 || now - g_lastInfoSent < INFO_INTERVAL_MS ) return;
+	g_lastInfoSent = now;
+	uint8_t info[PACKET_HEADER_SIZE + 5 + MAX_NAME + 1 + sizeof(g_myColors) + 1 + MAX_VERSION + 6];
+	MemoryWriter w(info, sizeof(info));
+
+	const uint32_t where = g_haveLocal ? level : 0;
+
+	EncodeHeader( PACKET_INFO, (uint8_t) me, 0, info ); w.seek(PACKET_HEADER_SIZE);
+	w.write<uint32_t>( where );
+	w.write<uint8_t>( g_myNameLen );
+	w.write( g_myName, g_myNameLen );
+	w.write<uint8_t>( g_myWornOutfit );
+	w.write( g_myColors, sizeof(g_myColors) );
+
+	const int v = (int) strlen( g_myVersion );
+	w.write<uint8_t>( v );
+	w.write( g_myVersion, v );
+
+	LoadHideTime();
+
+	w.write<uint8_t>( PlayingHs() ? g_hsMyRole : ROLE_NONE );   // ROLE_NONE : no hide time follows.
+	if ( PlayingHs() ) {
+		w.write<uint32_t>( g_hsMyHideMs );
+	}
+
+	const bool paused = g_haveLocal && where && !g_levelLeaving && GetTickCount() - g_harryTickAt > PAUSED_AFTER_MS;
+	w.write<uint8_t>( paused ? INFO_PAUSED : 0 );
+
+	g_transport->Send( info, w.getPtr() );
+}
+
+
+// --------------------------------------------------------------------------------
+// Each tick.
+// --------------------------------------------------------------------------------
+
+// Players we've had no PACKET_INFO from for a while : gone from the room.
+static void ForgetLostPlayers( uint32_t now )
+{
 	for ( int i = 0; i < MAX_PEERS; i++ ) {
 		PlayerInfo& info = g_players[i];
 		if ( info.present && now - info.lastInfo > INFO_TIMEOUT_MS ) {
@@ -358,44 +454,12 @@ void NetUpdate()
 			info.name[0] = 0;
 		}
 	}
-	if ( me >= 0 && g_caughtOut.left > 0 && now - g_caughtOut.lastSent >= CAUGHT_RESEND_MS ) {   // We were caught.
-		g_caughtOut.left--;
-		g_caughtOut.lastSent = now;
-		uint8_t caught[PACKET_HEADER_SIZE + 1];
-		EncodeHeader( PACKET_CAUGHT, (uint8_t) me, g_caughtOut.number, caught );
-		caught[PACKET_HEADER_SIZE] = (uint8_t) g_caughtOut.seeker;
-		g_transport->Send( caught, sizeof(caught) );
-	}
-	if ( me >= 0 && now - g_lastInfoSent >= INFO_INTERVAL_MS ) {   // Who we are, where.
-		g_lastInfoSent = now;
-		uint8_t info[PACKET_HEADER_SIZE + 5 + MAX_NAME + 1 + sizeof(g_myColors) + 1 + MAX_VERSION + 6];
-		MemoryWriter w(info, sizeof(info));
+}
 
-		const uint32_t where = g_haveLocal ? level : 0;
-
-		EncodeHeader( PACKET_INFO, (uint8_t) me, 0, info ); w.seek(PACKET_HEADER_SIZE);
-		w.write<uint32_t>( where );
-		w.write<uint8_t>( g_myNameLen );
-		w.write( g_myName, g_myNameLen );
-		w.write<uint8_t>( g_myWornOutfit );
-		w.write( g_myColors, sizeof(g_myColors) );
-
-		const int v = (int) strlen( g_myVersion );
-		w.write<uint8_t>( v );
-		w.write( g_myVersion, v );
-
-		LoadHideTime();
-
-		w.write<uint8_t>( PlayingHs() ? g_hsMyRole : ROLE_NONE );   // ROLE_NONE : no hide time follows.
-		if ( PlayingHs() ) {
-			w.write<uint32_t>( g_hsMyHideMs );
-		}
-
-		const bool paused = g_haveLocal && where && !g_levelLeaving && GetTickCount() - g_harryTickAt > PAUSED_AFTER_MS;
-		w.write<uint8_t>( paused ? INFO_PAUSED : 0 );
-
-		g_transport->Send( info, w.getPtr() );
-	}
+// Picks what each puppet shows this tick (Peer::target), and forgets players whose
+// snapshots stopped (unless they're paused).
+static void UpdatePlayback( uint32_t now, uint32_t level )
+{
 	for ( int i = 0; i < MAX_PEERS; i++ ) {
 		Peer* peer = &g_peers[i];
 
@@ -419,6 +483,26 @@ void NetUpdate()
 		peer->target = peer->remote.Update( now, peer->delayMs );
 		if ( peer->target && peer->target->level != level ) peer->target = 0;   // Another level : not shown.
 	}
+}
+
+// Takes in what arrived and picks what the puppet shows this tick.
+void NetUpdate()
+{
+	uint32_t now = NetNowMs();
+	if ( !g_transport ) return;
+	// A while since we last read (a level loading, the game paused) : what's waiting
+	// piled up, so it doesn't count as having come late (the Auto playback delay).
+	const bool timely = !g_lastNetUpdate || now - g_lastNetUpdate <= NET_STALL_MS;
+	g_lastNetUpdate = now;
+	g_transport->Update();
+	const int me = g_transport->PlayerId();   // (Before reading : a welcome read now counts from the next update.)
+	ReceivePackets( now, timely, me );
+
+	const uint32_t level = ShownLevel();
+	ForgetLostPlayers( now );
+	SendCaught( me, now );
+	SendInfo( me, now, level );
+	UpdatePlayback( now, level );
 
 	static uint32_t lastStats = now;
 	if ( now - lastStats >= 10000 ) {
