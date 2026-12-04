@@ -61,6 +61,7 @@ Do NOT remove them, I use these to Ctrl+F locations that require my attention.
 #include "Input.h"
 #include "MenuPages.h"
 #include "AnimViewer.h"
+#include "Idles.h"
 
 #include "version.h"
 #include "net/transport.h"
@@ -692,6 +693,7 @@ public:
 		InstallItemDrawHooks();
 		InstallPitHooks();
 		InstallFadeHooks();
+		InstallNoIdleVariations();
 		HookCamera();
 
 		Gizmod::getInstance()->getEventListener()->registerEvent<LoadLevelEvent>( this );

@@ -435,7 +435,26 @@ void StepEmotes( EIHarry* harry, DWORD now )
 		else if ( step == 48 && t >= 1000 ) {
 			Local::Check( "Esc closes the menu, the preview's puppet is parked", !g_menu.IsOpen() && !g_emotePreview && g_parkedPeer );
 			RequestSnapshot( "emote_13_closed" );
-			InterlockedExchange( &g_autotestDone, failures ? 2 : 1 );
+			step = 49; phaseStart = now;
+		}
+		// Harry's idle variations : bored at once (his time idle past when he'd get bored), he stays idle.
+		else if ( step == 49 && t >= 200 ) {
+			uint8_t* h = (uint8_t*) harry;
+			bool idle = *(int16_t*) (h + HARRY_STATE) == HARRY_STATE_IDLE;
+			if ( idle || t >= 5000 ) {   // Else not standing yet.
+				if ( idle ) *(float*) (h + HARRY_STATE_TIME) = *(float*) (h + HARRY_IDLE_BORED) + 1.0F;
+				Local::Check( "Harry stands idle", idle );
+				step = 50; phaseStart = now;
+			}
+		}
+		else if ( step == 50 ) {
+			int16_t state = *(int16_t*) ((uint8_t*) harry + HARRY_STATE);
+			bool variation = state > HARRY_STATE_IDLE && state <= HARRY_LAST_IDLE_VARIATION;
+			if ( variation || t >= 1500 ) {
+				mp_log( "[AT] Emote : Harry's state %d, %.1f s idle.\n", state, *(float*) ((uint8_t*) harry + HARRY_STATE_TIME) );
+				Local::Check( "bored, Harry plays no idle variation", !variation );
+				InterlockedExchange( &g_autotestDone, failures ? 2 : 1 );
+			}
 		}
 		break;
 	}

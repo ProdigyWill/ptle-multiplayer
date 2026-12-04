@@ -23,6 +23,7 @@
 #include "Input.h"
 #include "MenuPages.h"
 #include "AnimViewer.h"
+#include "Idles.h"
 #include "tests.h"
 
 #include "menu.h"
