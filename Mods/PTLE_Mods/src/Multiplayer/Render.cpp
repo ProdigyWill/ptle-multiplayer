@@ -515,6 +515,139 @@ static uint32_t WithAlpha( uint32_t color, float alpha )
 	return (color & 0x00FFFFFF) | ((uint32_t) (((color >> 24) & 0xFF) * alpha + 0.5F) << 24);
 }
 
+// The other players' names, over their heads (as the game drew them this frame),
+// fading out with the camera distance.
+static void DrawNameTags( IDirect3DDevice9* dev, float h, float pad )
+{
+	for ( int i = 0; i < MAX_PEERS; i++ ) {
+		const Peer& p = g_peers[i];
+
+		float tagX, tagY, tagDepth;
+		if ( !g_showTags || g_menu.IsOpen() || EmoteWheelShown() || HiddenFromMe(p.id) || !PlaceNameTag(p, dev, &tagX, &tagY, &tagDepth) ) continue;
+
+		const float from = (float) g_tagFadeFrom, to = (float) g_tagFadeTo;
+		const float alpha = to > from ? 1.0F - (tagDepth - from) / (to - from) : (tagDepth < from ? 1.0F : 0.0F);
+		if ( alpha <= 0.0F ) continue;
+
+		const char* name = PlayerName( p.id );
+		float w = OverlayTextWidth( name );
+		float x = floorf( tagX - w * 0.5F ), y = floorf( tagY - h * 1.2F );
+		OverlayRect( x - pad, y - pad * 0.5F, w + 2.0F * pad, h + pad, WithAlpha(0x80000000, alpha) );
+		OverlayText( x, y, name, WithAlpha(0xFFFFFFFF, alpha) );
+	}
+}
+
+// The player list, top right (F1, Display).
+static void DrawPlayerList( float sw, float h, float pad )
+{
+	if ( !g_showList || g_menu.IsOpen() ) return;
+
+	char left[MAX_LIST_ROWS][96], right[MAX_LIST_ROWS][64];
+	uint32_t colors[MAX_LIST_ROWS];
+	int rows = BuildPlayerRows( left, right, colors, "F1 : menu", false );
+
+	float gap = h * 1.5F;
+	float wl = 0.0F, wr = 0.0F;
+	for ( int r = 0; r < rows; r++ ) {
+		float a = OverlayTextWidth( left[r] ), b = OverlayTextWidth( right[r] );
+		if ( a > wl ) wl = a;
+		if ( b > wr ) wr = b;
+	}
+
+	// At most 60% of the screen wide, clear of the hide and seek box at the top
+	// left : long names are cut short ("..."), the areas' first (down to half).
+	const float most = floorf( sw * 0.6F ) - h - 2.0F * pad - gap;
+	if ( wl + wr > most ) {
+		float maxRight = most - wl;
+		if ( maxRight < most * 0.5F ) maxRight = most * 0.5F;
+		char cut[96];
+		wr = 0.0F;
+		for ( int r = 0; r < rows; r++ ) {
+			OverlayFitText( right[r], maxRight, cut, sizeof(cut) );
+			strcpy_s( right[r], cut );
+			float b = OverlayTextWidth( right[r] );
+			if ( b > wr ) wr = b;
+		}
+		wl = 0.0F;
+		for ( int r = 0; r < rows; r++ ) {
+			OverlayFitText( left[r], most - wr, cut, sizeof(cut) );
+			strcpy_s( left[r], cut );
+			float a = OverlayTextWidth( left[r] );
+			if ( a > wl ) wl = a;
+		}
+	}
+	float bw = wl + gap + wr + 2.0F * pad, bh = rows * h * 1.3F + 2.0F * pad;
+	float bx = floorf( sw - bw - h ), by = h;
+	OverlayRect( bx, by, bw, bh, 0xA0000000 );
+	for ( int r = 0; r < rows; r++ ) {
+		float y = by + pad + r * h * 1.3F;
+		OverlayText( bx + pad, y, left[r], colors[r] );
+		OverlayText( bx + bw - pad - OverlayTextWidth( right[r] ), y, right[r], colors[r] );
+	}
+}
+
+// Messages ("joined", "left"...) : bottom middle, the newest lowest, fading out.
+static void DrawToasts( uint32_t now, float sw, float sh, float h, float pad )
+{
+	float ty = floorf( sh - h * 3.5F );
+	for ( int i = 0; i < MAX_TOASTS; i++ ) {
+		if ( !g_toasts[i].text[0] || now - g_toasts[i].time >= TOAST_MS ) continue;
+		float alpha = (TOAST_MS - (now - g_toasts[i].time)) / 1000.0F;   // Fades out over the last second.
+		float w = OverlayTextWidth( g_toasts[i].text );
+		float x = floorf( (sw - w) * 0.5F );
+		OverlayRect( x - pad, ty - pad * 0.5F, w + 2.0F * pad, h + pad, WithAlpha( 0xA0000000, alpha ) );
+		OverlayText( x, ty, g_toasts[i].text, WithAlpha( 0xFFFFE080, alpha ) );
+		ty -= h * 1.4F;
+	}
+}
+
+// Hide and seek : our role and hide time, top left, under the game's health.
+static void DrawHideAndSeekBox( float sw, float sh, float h, float pad )
+{
+	if ( !PlayingHs() || g_menu.IsOpen() ) return;
+
+	char hidden[16], text[48];
+	FormatHideTime( g_hsMyHideMs, hidden, sizeof(hidden) );
+	const char* role = g_hsMyRole == ROLE_HIDER ? "HIDER" : "SEEKER";
+	sprintf_s( text, "%s   %s", role, hidden );
+
+	const float x = floorf( sw * (28.0F / 640.0F) + pad ), y = floorf( sh * 0.14F );   // The box's left : the first health box's (the game's HUD is laid out 640 wide).
+	const float w = OverlayTextWidth( text );
+	OverlayRect( x - pad, y - pad * 0.5F, w + 2.0F * pad, h + pad, 0xA0000000 );
+	OverlayText( x, y, role, g_hsMyRole == ROLE_HIDER ? 0xFFFFE080 : 0xFFFFFFFF );
+	OverlayText( x + w - OverlayTextWidth( hidden ), y, hidden, 0xFFFFFFFF );
+}
+
+// The animation viewer (F10, developer builds), bottom left : the clip and its notes.
+static void DrawAnimViewer( float sh, float h, float pad )
+{
+	if ( !g_animViewer || g_animIndex >= g_animNoteCount ) return;
+
+	const AnimNote& n = g_animNotes[g_animIndex];
+	int stars = 0, place = 0;
+	for ( int i = 0; i < g_animNoteCount; i++ ) {
+		if ( g_animNotes[i].star ) { stars++; if ( i <= g_animIndex ) place++; }
+	}
+	char line[3][256];
+	uint32_t colors[3] = { n.star ? 0xFFFFE080 : 0xFFFFFFFF, 0xFFFFFFFF, 0xFFB0B0B0 };
+	if ( g_animStarredOnly && stars )
+		sprintf_s( line[0], "%sAnimation #%03d   (starred %d of %d)   0x%.8X   %s", n.star ? "* " : "", n.num, place, stars, n.crc, n.source );
+	else
+		sprintf_s( line[0], "%sAnimation #%03d   (%d of %d)   0x%.8X   %s", n.star ? "* " : "", n.num, g_animIndex + 1, g_animNoteCount, n.crc, n.source );
+	if ( n.note[0] ) sprintf_s( line[1], "%s", n.note );
+	else sprintf_s( line[1], "(no notes yet : %%LOCALAPPDATA%%\\PTLE Multiplayer\\anim-notes.txt)" );
+	colors[1] = n.note[0] ? 0xFFFFFFFF : 0xFFB0B0B0;
+	sprintf_s( line[2], "[ ] : previous / next (Shift : 10)   \\ : replay   F11 : star   ' : %s   F10 : close",
+		g_animStarredOnly ? "all clips" : "starred only" );
+	float w = 0.0F;
+	for ( int r = 0; r < 3; r++ ) { float a = OverlayTextWidth( line[r] ); if ( a > w ) w = a; }
+	float bw = w + 2.0F * pad, bh = 3 * h * 1.3F + 2.0F * pad;
+	float bx = h, by = floorf( sh - bh - h );
+	OverlayRect( bx, by, bw, bh, 0xA0000000 );
+	for ( int r = 0; r < 3; r++ ) OverlayText( bx + pad, by + pad + r * h * 1.3F, line[r], colors[r] );
+}
+
+// Each frame : everything the mod draws over the game (nothing when there's nothing to show).
 static void DrawOverlay( IDirect3DDevice9* dev )
 {
 	if ( TestAnimSurveyOn() ) return;   // Clean frames.
@@ -535,126 +668,13 @@ static void DrawOverlay( IDirect3DDevice9* dev )
 	OverlayScreenSize( &sw, &sh );
 	float pad = h * 0.3F;
 
-	// Name tags.
-	for ( int i = 0; i < MAX_PEERS; i++ ) {
-		const Peer& p = g_peers[i];
-
-		float tagX, tagY, tagDepth;
-		if ( !g_showTags || g_menu.IsOpen() || EmoteWheelShown() || HiddenFromMe(p.id) || !PlaceNameTag(p, dev, &tagX, &tagY, &tagDepth) ) continue;
-
-		const float from = (float) g_tagFadeFrom, to = (float) g_tagFadeTo;
-		const float alpha = to > from ? 1.0F - (tagDepth - from) / (to - from) : (tagDepth < from ? 1.0F : 0.0F);
-		if ( alpha <= 0.0F ) continue;
-
-		const char* name = PlayerName( p.id );
-		float w = OverlayTextWidth( name );
-		float x = floorf( tagX - w * 0.5F ), y = floorf( tagY - h * 1.2F );
-		OverlayRect( x - pad, y - pad * 0.5F, w + 2.0F * pad, h + pad, WithAlpha(0x80000000, alpha) );
-		OverlayText( x, y, name, WithAlpha(0xFFFFFFFF, alpha) );
-	}
-
-	float listLeft = sw;   // Messages stay clear of the player list.
-	// The player list, top right.
-	if ( g_showList && !g_menu.IsOpen() ) {
-		char left[MAX_LIST_ROWS][96], right[MAX_LIST_ROWS][64];
-		uint32_t colors[MAX_LIST_ROWS];
-		int rows = BuildPlayerRows( left, right, colors, "F1 : menu", false );
-
-		float gap = h * 1.5F;
-		float wl = 0.0F, wr = 0.0F;
-		for ( int r = 0; r < rows; r++ ) {
-			float a = OverlayTextWidth( left[r] ), b = OverlayTextWidth( right[r] );
-			if ( a > wl ) wl = a;
-			if ( b > wr ) wr = b;
-		}
-
-		// At most 60% of the screen wide, clear of the hide and seek box at the top
-		// left : long names are cut short ("..."), the areas' first (down to half).
-		const float most = floorf( sw * 0.6F ) - h - 2.0F * pad - gap;
-		if ( wl + wr > most ) {
-			float maxRight = most - wl;
-			if ( maxRight < most * 0.5F ) maxRight = most * 0.5F;
-			char cut[96];
-			wr = 0.0F;
-			for ( int r = 0; r < rows; r++ ) {
-				OverlayFitText( right[r], maxRight, cut, sizeof(cut) );
-				strcpy_s( right[r], cut );
-				float b = OverlayTextWidth( right[r] );
-				if ( b > wr ) wr = b;
-			}
-			wl = 0.0F;
-			for ( int r = 0; r < rows; r++ ) {
-				OverlayFitText( left[r], most - wr, cut, sizeof(cut) );
-				strcpy_s( left[r], cut );
-				float a = OverlayTextWidth( left[r] );
-				if ( a > wl ) wl = a;
-			}
-		}
-		float bw = wl + gap + wr + 2.0F * pad, bh = rows * h * 1.3F + 2.0F * pad;
-		float bx = floorf( sw - bw - h ), by = h;
-		listLeft = bx - pad;
-		OverlayRect( bx, by, bw, bh, 0xA0000000 );
-		for ( int r = 0; r < rows; r++ ) {
-			float y = by + pad + r * h * 1.3F;
-			OverlayText( bx + pad, y, left[r], colors[r] );
-			OverlayText( bx + bw - pad - OverlayTextWidth( right[r] ), y, right[r], colors[r] );
-		}
-	}
-
-	// Messages : bottom middle, the newest lowest (clear of the player list, whatever its width).
-	float ty = floorf( sh - h * 3.5F );
-	for ( int i = 0; i < MAX_TOASTS; i++ ) {
-		if ( !g_toasts[i].text[0] || now - g_toasts[i].time >= TOAST_MS ) continue;
-		float alpha = (TOAST_MS - (now - g_toasts[i].time)) / 1000.0F;   // Fades out over the last second.
-		float w = OverlayTextWidth( g_toasts[i].text );
-		float x = floorf( (sw - w) * 0.5F );
-		OverlayRect( x - pad, ty - pad * 0.5F, w + 2.0F * pad, h + pad, WithAlpha( 0xA0000000, alpha ) );
-		OverlayText( x, ty, g_toasts[i].text, WithAlpha( 0xFFFFE080, alpha ) );
-		ty -= h * 1.4F;
-	}
-
-	// Hide and seek : our role and hide time, top left, under the game's health.
-	if ( PlayingHs() && !g_menu.IsOpen() ) {
-		char hidden[16], text[48];
-		FormatHideTime( g_hsMyHideMs, hidden, sizeof(hidden) );
-		const char* role = g_hsMyRole == ROLE_HIDER ? "HIDER" : "SEEKER";
-		sprintf_s( text, "%s   %s", role, hidden );
-
-		const float x = floorf( sw * (28.0F / 640.0F) + pad ), y = floorf( sh * 0.14F );   // The box's left : the first health box's (the game's HUD is laid out 640 wide).
-		const float w = OverlayTextWidth( text );
-		OverlayRect( x - pad, y - pad * 0.5F, w + 2.0F * pad, h + pad, 0xA0000000 );
-		OverlayText( x, y, role, g_hsMyRole == ROLE_HIDER ? 0xFFFFE080 : 0xFFFFFFFF );
-		OverlayText( x + w - OverlayTextWidth( hidden ), y, hidden, 0xFFFFFFFF );
-	}
-
+	DrawNameTags( dev, h, pad );
+	DrawPlayerList( sw, h, pad );
+	DrawToasts( now, sw, sh, h, pad );
+	DrawHideAndSeekBox( sw, sh, h, pad );
 	if ( EmoteWheelShown() && !g_menu.IsOpen() )
 		DrawWheel( sw, sh, h );
-
-	// The animation viewer, bottom left.
-	if ( g_animViewer && g_animIndex < g_animNoteCount ) {
-		const AnimNote& n = g_animNotes[g_animIndex];
-		int stars = 0, place = 0;
-		for ( int i = 0; i < g_animNoteCount; i++ ) {
-			if ( g_animNotes[i].star ) { stars++; if ( i <= g_animIndex ) place++; }
-		}
-		char line[3][256];
-		uint32_t colors[3] = { n.star ? 0xFFFFE080 : 0xFFFFFFFF, 0xFFFFFFFF, 0xFFB0B0B0 };
-		if ( g_animStarredOnly && stars )
-			sprintf_s( line[0], "%sAnimation #%03d   (starred %d of %d)   0x%.8X   %s", n.star ? "* " : "", n.num, place, stars, n.crc, n.source );
-		else
-			sprintf_s( line[0], "%sAnimation #%03d   (%d of %d)   0x%.8X   %s", n.star ? "* " : "", n.num, g_animIndex + 1, g_animNoteCount, n.crc, n.source );
-		if ( n.note[0] ) sprintf_s( line[1], "%s", n.note );
-		else sprintf_s( line[1], "(no notes yet : %%LOCALAPPDATA%%\\PTLE Multiplayer\\anim-notes.txt)" );
-		colors[1] = n.note[0] ? 0xFFFFFFFF : 0xFFB0B0B0;
-		sprintf_s( line[2], "[ ] : previous / next (Shift : 10)   \\ : replay   F11 : star   ' : %s   F10 : close",
-			g_animStarredOnly ? "all clips" : "starred only" );
-		float w = 0.0F;
-		for ( int r = 0; r < 3; r++ ) { float a = OverlayTextWidth( line[r] ); if ( a > w ) w = a; }
-		float bw = w + 2.0F * pad, bh = 3 * h * 1.3F + 2.0F * pad;
-		float bx = h, by = floorf( sh - bh - h );
-		OverlayRect( bx, by, bw, bh, 0xA0000000 );
-		for ( int r = 0; r < 3; r++ ) OverlayText( bx + pad, by + pad + r * h * 1.3F, line[r], colors[r] );
-	}
+	DrawAnimViewer( sh, h, pad );
 
 	if ( g_menu.IsOpen() ) {
 		DrawMenu( sw, sh, h );
