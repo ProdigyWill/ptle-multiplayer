@@ -84,6 +84,7 @@
     <ClCompile Include="main.cpp" />
     <ClCompile Include="AnimViewer.cpp" />
     <ClCompile Include="Emotes.cpp" />
+    <ClCompile Include="Idles.cpp" />
     <ClCompile Include="Input.cpp" />
     <ClCompile Include="MenuPages.cpp" />
     <ClCompile Include="Network.cpp" />
@@ -119,6 +120,7 @@
   <ItemGroup>
     <ClInclude Include="Emotes.h" />
     <ClInclude Include="emotes_data.h" />
+    <ClInclude Include="Idles.h" />
     <ClInclude Include="gamemodes\HideAndSeek\HideAndSeek.h" />
     <ClInclude Include="tests.h" />
     <ClInclude Include="tests\autotest.h" />

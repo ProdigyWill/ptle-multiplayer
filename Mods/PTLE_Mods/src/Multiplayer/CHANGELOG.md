@@ -5,6 +5,12 @@ title; players with another version are marked on its Players page.
 
 ## Unreleased (0.4.0)
 
+### Changed
+
+- Harry no longer plays his idle animations (dancing, scratching his butt...)
+  after standing still for a while : he keeps his plain standing idle. Emotes
+  still play them.
+
 ## 0.3.4 (2026-12-03)
 
 ### Fixed
