@@ -91,6 +91,7 @@
     <ClCompile Include="Outfits.cpp" />
     <ClCompile Include="Puppets.cpp" />
     <ClCompile Include="Render.cpp" />
+    <ClCompile Include="Settings.cpp" />
     <ClCompile Include="overlay.cpp" />
     <ClCompile Include="menu.cpp" />
     <ClCompile Include="net\affine.cpp" />
@@ -131,6 +132,7 @@
     <ClInclude Include="Network.h" />
     <ClInclude Include="Outfits.h" />
     <ClInclude Include="Puppets.h" />
+    <ClInclude Include="Settings.h" />
     <ClInclude Include="Render.h" />
     <ClInclude Include="net\affine.h" />
     <ClInclude Include="overlay.h" />
