@@ -14,8 +14,8 @@ extern volatile LONG g_reqMenu;
 
 enum { MK_UP, MK_DOWN, MK_LEFT, MK_RIGHT, MK_ACCEPT, MK_BACK, MK_NEXT, MK_PREV, MK_DELETE, MK_PGUP, MK_PGDN, MK_SLEFT, MK_SRIGHT, MK_COUNT };
 
-extern volatile LONG g_menuKeys[MK_COUNT];   // Presses, from the hotkey thread.
-extern volatile LONG g_menuOpen;   // For the hotkey thread and the keyboard poll.
+extern volatile LONG g_menuKeys[MK_COUNT];   // Presses, from the key messages (Input.cpp).
+extern volatile LONG g_menuOpen;   // For the key messages and the keyboard poll.
 extern volatile LONG g_menuTyping, g_menuPaste, g_menuCopy;
 
 void TakeTyped( char* out, size_t size );

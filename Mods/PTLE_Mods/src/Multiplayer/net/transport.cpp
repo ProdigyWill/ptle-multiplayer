@@ -9,6 +9,8 @@
 static void NoLog( const char*, ... ) {}
 void (*g_netLog)( const char* fmt, ... ) = NoLog;
 
+// Note : the performance counter, not GetTickCount, which only moves every 10 to 16 ms
+// (as much as half a snapshot interval).
 uint32_t NetNowMs()
 {
 	static LARGE_INTEGER freq = { 0 };
@@ -19,6 +21,7 @@ uint32_t NetNowMs()
 }
 
 
+// See CreateLoopbackTransport. Packets wait in m_inFlight until their delivery time.
 class LoopbackTransport : public Transport
 {
 public:
@@ -61,6 +64,7 @@ private:
 		std::vector<uint8_t> data;
 	};
 
+	// 0 .. 1. A fixed seed : the same losses and delays on every run (tests compare runs).
 	float Random01()
 	{
 		m_random = m_random * 1664525u + 1013904223u;

@@ -24,15 +24,14 @@ int g_swapKey = 0x2A;            // DirectInput key code : Left Shift.
 // --------------------------------------------------------------------------------
 // Hotkeys & menu typing.
 // --------------------------------------------------------------------------------
-// Keys are polled on our own thread (independent of the game's tick rate and of
-// which window the game thinks it owns), and turned into requests the game
-// thread consumes in HandleHotkeys().
+// Key presses come from the game window's messages (GameWndProc_Hook) and are
+// counted as requests, which the game's tick takes in HandleHotkeys().
 volatile LONG g_reqMenu = 0;
 
-volatile LONG g_menuKeys[MK_COUNT];          // Presses, from the hotkey thread.
-volatile LONG g_menuOpen = 0;                // For the hotkey thread and the keyboard poll.
+volatile LONG g_menuKeys[MK_COUNT];          // Presses, counted as they come (ProcessMenuKey).
+volatile LONG g_menuOpen = 0;                // For the key messages and the keyboard poll.
 
-// Typing into the menu (a colour) : characters from the hotkey thread.
+// Typing into the menu (a name, a colour) : characters from the key messages (PollTyping).
 static SRWLOCK g_typedLock = SRWLOCK_INIT;
 static char g_typedChars[64];
 volatile LONG g_menuTyping = 0, g_menuPaste = 0, g_menuCopy = 0;
@@ -62,6 +61,8 @@ static bool RecordMenuMouseWheel( short delta );
 static void Keydown( int vk, bool repeat );
 static bool MouseWheel( short delta );
 
+// The game window's messages : key presses go to the hotkeys, the menu and its typing
+// (and not to the game while the menu is open); the mouse wheel scrolls the menu.
 static LRESULT CALLBACK GameWndProc_Hook( HWND wnd, UINT msg, WPARAM wp, LPARAM lp )
 {
 	switch ( msg )
@@ -149,6 +150,9 @@ static inline bool TypingAcceptedKey( int vk )
 		|| vk == VK_SPACE || vk == VK_OEM_COMMA || vk == VK_OEM_PERIOD || vk == VK_OEM_MINUS || vk == VK_OEM_7 || vk == VK_BACK;
 }
 
+// A key pressed while the menu is open : Ctrl + V / C paste and copy; otherwise, when a
+// text field is being typed in, the character it makes (a US layout). True if it's a
+// key that types.
 static bool PollTyping( int vk )
 {
 	if ( !IsMenuOpen() || !GameHasFocus() ) return false;
@@ -185,6 +189,8 @@ volatile LONG g_reqViewer = 0, g_reqStar = 0, g_reqPrev = 0, g_reqNext = 0, g_re
 g_reqReplay = 0, g_reqStarredOnly = 0;
 volatile LONG g_harryTicks = 0;
 
+// F1 (and, in developer builds, the animation viewer's keys) : a request for the
+// game's tick, only while the game window is in front.
 static void ProcessHotkey( int vk )
 {
 #ifdef PTLE_MP_DEVTOOLS
@@ -218,6 +224,8 @@ static void ProcessHotkey( int vk )
 	}
 }
 
+// The menu's keys, while it's open : counted in their MenuInput slot. With Shift, Tab
+// and the arrows count as their Shift versions.
 static void ProcessMenuKey( int vk, bool repeat )
 {
 	static const int NUM_MENU_VK = 10;
@@ -252,6 +260,7 @@ static bool RecordMenuMouseWheel( short delta )
 	return false;
 }
 
+// Every key press (WM_KEYDOWN). repeat : the key is held (Windows' auto-repeat).
 static void Keydown( int vk, bool repeat )
 {
 	if ( !repeat )   // Held, F1 would open and close the menu over and over.
@@ -325,6 +334,8 @@ static void HideHeldKeys( uint8_t* keys, bool* held, int count, bool* wasBlocked
 	*wasBlocked = g_inputBlocked;
 }
 
+// Replaces the game's keyboard poll. While the menu is open the game sees no key;
+// otherwise the emote and role swap keys take theirs out first.
 static const auto POLL_KEYBOARD_ORIGINAL = (void (*)()) 0x6E8A80;
 static void PollKeyboard_Hook()
 {
@@ -343,6 +354,7 @@ static void PollKeyboard_Hook()
 	TestSawKeys( g_directInputKeysCurrent );
 }
 
+// The same for the controller. Returning 0 : the game sees no controller this frame.
 static const auto POLL_GAMEPAD_ORIGINAL = (DIJOYSTATE2* (__cdecl*)(int)) 0x6E8660;
 static DIJOYSTATE2* __cdecl PollGamepad_Hook( int index )
 {
@@ -382,7 +394,9 @@ void InstallInputHooks()
 
 
 
-// Role swap controls.
+// Role swap controls (hide and seek, see g_swapKey) : the swap key held, then left or
+// right. From then until both are let go, the arrows are hidden from the game (no
+// item comes out).
 static void RoleSwap_Keyboard( uint8_t* keys )
 {
 	bool held = g_swapKey > 0 && g_swapKey < 256 && (keys[g_swapKey] & 0x80);
@@ -409,6 +423,7 @@ static void RoleSwap_Keyboard( uint8_t* keys )
 	}
 }
 
+// The same with the controller (g_swapButton and the d-pad).
 static void RoleSwap_Gamepad( DIJOYSTATE2* state )
 {
 	DWORD& hat = state->rgdwPOV[0];
@@ -433,6 +448,8 @@ static void RoleSwap_Gamepad( DIJOYSTATE2* state )
 	}
 }
 
+// What the mod takes from the game's input when the menu isn't open : emotes, then
+// the role swap.
 static void CustomGameInput_Keyboard( uint8_t* keys )
 {
 	Emote_Keyboard( keys );

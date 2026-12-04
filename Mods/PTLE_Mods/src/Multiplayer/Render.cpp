@@ -44,6 +44,7 @@ static const int MAX_TOASTS = 4;
 static const uint32_t TOAST_MS = 5000;
 static struct { char text[96]; uint32_t time; } g_toasts[MAX_TOASTS];
 
+// The newest goes on top; the oldest of MAX_TOASTS + 1 is dropped.
 void Toast( const char* fmt, ... )
 {
 	for ( int i = MAX_TOASTS - 1; i > 0; i-- ) g_toasts[i] = g_toasts[i - 1];
@@ -90,6 +91,9 @@ int g_cameraSiteCount[NUM_CAMERA_LOOKAT_CALLS];
 TagDiag g_tagDiag;
 bool g_tagDiagOn = false;
 
+// Every camera matrix the game builds (CAMERA_LOOKAT_CALLS). The main camera's wins
+// in a frame it was built in; otherwise (cutscenes, other cameras) the last one built
+// is the one name tags are placed with.
 static Matrix4f* __fastcall CameraLookAt_Hook( Matrix4f* self, void*, Vector3f* eye, Vector3f* target, Vector3f* up )
 {
 	Matrix4f* m = CameraLookAt( self, eye, target, up );
@@ -121,6 +125,7 @@ static const PerspectiveFunc MakePerspective = (PerspectiveFunc) 0x6EE990;
 static Matrix4f g_cameraProj;
 static bool g_haveProj = false;
 
+// The projection the game renders with, kept for placing name tags.
 static Matrix4f* __fastcall Perspective_Hook( Matrix4f* self, void*, float a, float b, float c, float d )
 {
 	Matrix4f* m = MakePerspective( self, a, b, c, d );
@@ -339,6 +344,8 @@ volatile LONG g_grabRequested = 0;
 char g_grabName[64];
 HANDLE g_grabDone = 0;
 
+// Saves the frame being presented as a screenshot (the tests'; logs\shots), cropped
+// to crop if there's one.
 static void GrabBackBuffer( IDirect3DDevice9* dev, const char* name, const RECT* crop )
 {
 	IDirect3DSurface9* back = 0;
@@ -396,6 +403,8 @@ static void GrabBackBuffer( IDirect3DDevice9* dev, const char* name, const RECT*
 
 static void DrawOverlay( IDirect3DDevice9* dev );
 
+// Each frame, just before it's shown : the network keeps going while Harry doesn't tick,
+// the overlay is drawn on the frame, and screenshots asked for are taken.
 static HRESULT __stdcall Present_Hook( IDirect3DDevice9* dev, const RECT* src, const RECT* dst, HWND wnd, const RGNDATA* dirty )
 {
 	// Loading, menus, pause : Harry doesn't tick, but the room still hears from us
