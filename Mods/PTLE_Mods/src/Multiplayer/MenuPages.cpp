@@ -4,6 +4,7 @@
 #include "Network.h"
 #include "Puppets.h"
 #include "Render.h"
+#include "Characters.h"
 #include "Outfits.h"
 #include "Input.h"
 #include "AnimViewer.h"
@@ -344,7 +345,9 @@ Menu g_menu;
 
 static const char MENU_OUTFIT_DESC[] =
 	"What you look like, to you and to the others. Changes the next time you go to another area. "
-	"Default : as in the game, jungle or snowy clothes as the area has it. Harry : always the jungle clothes.";
+	"Default : as in the game, jungle or snowy clothes as the area has it. Harry : always the jungle clothes. "
+	"With the PlayAsAnyone mod installed, its characters are listed after them (Leech, Micay...) : "
+	"players without it, or with an older version of this mod, see Harry.";
 
 static const char MENU_PLAYBACKDELAY_DESC[] =
 	"How far behind the others are shown. Auto : each as their connection needs, so they move smoothly "
@@ -585,23 +588,38 @@ static void HideAndSeekPage()
 	}
 }
 
-// The outfit, and Retro Harry's colors when he's the one.
+// The outfit, and Retro Harry's colors when he's the one. Then PlayAsAnyone's
+// characters, if it's installed : it holds that choice (see Characters.h), and ours
+// waits while one is chosen.
 static void AppearancePage()
 {
 	static const int ORDER[NUM_OUTFITS + 1] = { OUTFIT_DEFAULT, 0, SNOWY_OUTFIT, 1, 2, RETRO_OUTFIT };   // Default, Harry, Snowy Harry, Nicole, Native, Retro Harry.
-	static const char* names[NUM_OUTFITS + 1];
+	static const int MAX_CHARACTERS = 32;
+	static const char* names[NUM_OUTFITS + 1 + MAX_CHARACTERS];
+	int numCharacters = min( CharacterCount(), MAX_CHARACTERS );
+	uint32_t chosen = ChosenCharacter();
 	int choice = 0;
 	for ( int i = 0; i <= NUM_OUTFITS; i++ ) {
 		names[i] = ORDER[i] < 0 ? "Default" : OUTFITS[ORDER[i]].name;
-		if ( ORDER[i] == g_myOutfit ) choice = i;
+		if ( !chosen && ORDER[i] == g_myOutfit ) choice = i;
 	}
-	if ( g_menu.Choice("Outfit", &choice, names, NUM_OUTFITS + 1, MENU_OUTFIT_DESC) ) {
-		g_myOutfit = ORDER[choice];
+	for ( int i = 0; i < numCharacters; i++ ) {
+		names[NUM_OUTFITS + 1 + i] = CharacterName( CharacterAt(i) );
+		if ( chosen && CharacterAt(i) == chosen ) choice = NUM_OUTFITS + 1 + i;
+	}
+	if ( g_menu.Choice("Outfit", &choice, names, NUM_OUTFITS + 1 + numCharacters, MENU_OUTFIT_DESC) ) {
+		if ( choice <= NUM_OUTFITS ) {
+			g_myOutfit = ORDER[choice];
+			ChooseCharacter( 0 );
+			SaveSettings();
+		}
+		else ChooseCharacter( CharacterAt(choice - NUM_OUTFITS - 1) );
 		ApplyMyOutfit();
-		SaveSettings();
+		chosen = ChosenCharacter();
 	}
-	if ( g_myOutfit == OUTFIT_DEFAULT && g_myWornOutfit == SNOWY_OUTFIT ) g_menu.Info( "", "his snowy clothes, in this area", Menu::DIM );
-	if ( g_myOutfit == RETRO_OUTFIT ) {
+	if ( chosen ) g_menu.Info( "", "PlayAsAnyone's character : players without it see Harry", Menu::DIM );
+	if ( !chosen && g_myOutfit == OUTFIT_DEFAULT && g_myWornOutfit == SNOWY_OUTFIT ) g_menu.Info( "", "his snowy clothes, in this area", Menu::DIM );
+	if ( !chosen && g_myOutfit == RETRO_OUTFIT ) {
 		// A row of ready colours per part (the first is the game's own), and sliders for any other.
 		static const uint8_t READY[][3] = { { 220, 50, 40 }, { 240, 140, 30 }, { 240, 215, 60 }, { 60, 190, 220 }, { 50, 100, 220 },
 			{ 150, 80, 200 }, { 240, 120, 180 }, { 245, 245, 245 }, { 130, 130, 130 }, { 30, 30, 30 } };

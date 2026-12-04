@@ -52,6 +52,7 @@ struct Peer
 	// Their puppet.
 	EIEvilHarryP* beast;
 	int           shownOutfit;         // The outfit its model is (-1 : whatever the game gave it).
+	uint32_t      shownCharacter;      // The character it's dressed as, instead (0 : none; see Characters.h).
 	uint32_t      limboSince;
 	int           limboTicks;          // Negative if not in limbo.
 	uint32_t      lastSpawnTry;
@@ -96,6 +97,7 @@ struct PlayerInfo
 	uint32_t level;
 	uint32_t lastInfo;
 	uint8_t outfit;
+	uint32_t character;  // The character they wear (its model; 0 : none, or a version without characters).
 	uint8_t colors[RETRO_PARTS][3];
 	char version[16];    // Their mod's (MP_VERSION); empty : a build from before versions.
 	uint8_t role;        // Hide and seek : ROLE_SEEKER, ROLE_HIDER.
@@ -130,6 +132,7 @@ bool GameHasFocus();
 
 // main.cpp's.
 
+static const uint32_t VTABLE_SLOT_INIT   = 0x28;     // EInstance::Init().
 static const uint32_t VTABLE_SLOT_TICK   = 0x2C;     // EInstance::Tick().
 static const uint32_t VTABLE_SLOT_RENDER = 0x34;     // EInstance::Render( context, arg ).
 extern char g_logDir[MAX_PATH];

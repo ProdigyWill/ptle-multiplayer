@@ -2,6 +2,7 @@
 
 #include "Multiplayer.h"
 #include "Puppets.h"
+#include "Characters.h"
 #include "Outfits.h"
 #include "AnimViewer.h"
 
@@ -307,6 +308,15 @@ void NetUpdate()
 			uint8_t flags = 0; r.read<uint8_t>( flags );
 			info.paused = (flags & INFO_PAUSED);
 
+			// The character they wear (from 0.4.0 : older versions send none).
+			uint32_t character = 0; r.read<uint32_t>( character );
+			if ( character != info.character ) {
+				const char* name = CharacterName( character );
+				if ( character ) mp_log( "[NET] Player %d wears the %s character (model 0x%.8X).\n", h.player, name ? name : "(unknown here)", character );
+				else mp_log( "[NET] Player %d wears no character.\n", h.player );
+			}
+			info.character = character;
+
 			info.lastInfo = now;
 
 			// Update presence.
@@ -368,7 +378,7 @@ void NetUpdate()
 	}
 	if ( me >= 0 && now - g_lastInfoSent >= INFO_INTERVAL_MS ) {   // Who we are, where.
 		g_lastInfoSent = now;
-		uint8_t info[PACKET_HEADER_SIZE + 5 + MAX_NAME + 1 + sizeof(g_myColors) + 1 + MAX_VERSION + 6];
+		uint8_t info[PACKET_HEADER_SIZE + 5 + MAX_NAME + 1 + sizeof(g_myColors) + 1 + MAX_VERSION + 6 + 4];
 		MemoryWriter w(info, sizeof(info));
 
 		const uint32_t where = g_haveLocal ? level : 0;
@@ -393,6 +403,8 @@ void NetUpdate()
 
 		const bool paused = g_haveLocal && where && !g_levelLeaving && GetTickCount() - g_harryTickAt > PAUSED_AFTER_MS;
 		w.write<uint8_t>( paused ? INFO_PAUSED : 0 );
+
+		w.write<uint32_t>( g_myWornCharacter );   // Last : older versions stop reading before it.
 
 		g_transport->Send( info, w.getPtr() );
 	}
@@ -441,8 +453,13 @@ void PushLocalSnapshot( EIHarry* harry )
 			break;
 		}
 	}
-	if ( worn != g_myWornOutfit || !g_haveLocal ) mp_log( "[MP] Harry wears the %s outfit (model 0x%.8X; chosen : %s).\n", OUTFITS[worn].name, harry->m_modelCRC, g_myOutfit < 0 ? "Default" : OUTFITS[g_myOutfit].name );
+	uint32_t character = WornCharacter( harry );
+	if ( worn != g_myWornOutfit || character != g_myWornCharacter || !g_haveLocal ) {
+		if ( character ) mp_log( "[MP] Harry wears the %s character (model 0x%.8X).\n", CharacterName(character), harry->m_modelCRC );
+		else mp_log( "[MP] Harry wears the %s outfit (model 0x%.8X; chosen : %s).\n", OUTFITS[worn].name, harry->m_modelCRC, g_myOutfit < 0 ? "Default" : OUTFITS[g_myOutfit].name );
+	}
 	g_myWornOutfit = worn;
+	g_myWornCharacter = character;
 	ApplyMyOutfit();
 
 	PlayerSnapshot& s = g_local;
@@ -478,6 +495,7 @@ void PushLocalSnapshot( EIHarry* harry )
 		int nbones = 0;
 		Matrix4f* pose = GetPose( &harry->m_animController, &nbones );
 		if ( pose && nbones > 0 && nbones <= MAX_CHAR_BONES ) {
+			if ( character && CharacterBones(character) <= nbones ) nbones = CharacterBones( character );   // Retargeted onto the character's bones (by PlayAsAnyone).
 			MatsMul( pose, nbones, inverse, s.pose );
 			s.bones = nbones;
 		}

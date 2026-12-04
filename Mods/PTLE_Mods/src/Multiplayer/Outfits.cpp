@@ -1,5 +1,6 @@
 #include "Outfits.h"
 
+#include "Characters.h"
 #include "Multiplayer.h"
 #include "Network.h"
 #include "Puppets.h"
@@ -241,7 +242,10 @@ void HookRetroPalette( void** vtable )
 
 
 
-// The puppet wears its player's outfit (ours, when it replays us).
+// The puppet wears its player's outfit (ours, when it replays us), or the character
+// they wear : dressed as that character, still animated with Harry's skeleton (see
+// Characters.h). Dressed again each tick : PlayAsAnyone forgets them when Harry is
+// created again (a level load).
 GET_METHOD( 0x60F770, void, EICharacter_SetModel, EICharacter*, uint32_t );
 void ApplyPuppetOutfit( EIEvilHarryP* p, Peer* peer )
 {
@@ -251,28 +255,38 @@ void ApplyPuppetOutfit( EIEvilHarryP* p, Peer* peer )
 	if ( !ours && !g_players[peer->id].present && testOutfit < 0 ) return;   // They left : as it is.
 
 	int outfit = ours ? g_myWornOutfit : g_players[peer->id].outfit;
-	if ( testOutfit >= 0 )
+	uint32_t character = ours ? g_myWornCharacter : g_players[peer->id].character;
+	if ( testOutfit >= 0 ) {
 		outfit = testOutfit;
-	if ( outfit == peer->shownOutfit ) return;
+		character = TestPuppetCharacter();
+	}
+	if ( character && !DressCharacter( p, character ) ) character = 0;   // No PlayAsAnyone, or it can't : Harry.
+	if ( character ) outfit = 0;
+	else if ( peer->shownCharacter ) DressCharacter( p, 0 );
+	if ( outfit == peer->shownOutfit && character == peer->shownCharacter ) return;
 
-	uint32_t model = OUTFITS[outfit].model;
+	uint32_t model = character ? character : OUTFITS[outfit].model;
 	p->m_modelCRC = model;
-	p->m_characterCRC = model;
+	p->m_characterCRC = character ? OUTFITS[0].model : model;   // A character : still animated as Harry.
 	EICharacter_SetModel( p, model );
 
-	mp_log( "[MP] Player %d's puppet wears the %s outfit.\n", peer->id, OUTFITS[outfit].name );
+	if ( character ) mp_log( "[MP] Player %d's puppet wears the %s character.\n", peer->id, CharacterName(character) );
+	else mp_log( "[MP] Player %d's puppet wears the %s outfit.\n", peer->id, OUTFITS[outfit].name );
 	peer->shownOutfit = outfit;
+	peer->shownCharacter = character;
 }
 
 // Our outfit : the game's cheat flag for it (and none of the others). Harry changes
-// when the next level loads.
+// when the next level loads. Our outfits are looks for Harry himself : while a
+// character is chosen (PlayAsAnyone's), none, and the one chosen here waits.
 void ApplyMyOutfit()
 {
+	int outfit = ChosenCharacter() ? OUTFIT_DEFAULT : g_myOutfit;
 	for ( int i = 1; i < NUM_OUTFITS; i++ )
 		if ( OUTFITS[i].cheatFlag )
-			*(uint8_t*) OUTFITS[i].cheatFlag = (i == g_myOutfit) ? 1 : 0;
+			*(uint8_t*) OUTFITS[i].cheatFlag = (i == outfit) ? 1 : 0;
 
-	g_forceHarryModel = g_myOutfit < 0 || OUTFITS[g_myOutfit].cheatFlag ? 0 : OUTFITS[g_myOutfit].model;   // Harry : the jungle one, even in the snow.
+	g_forceHarryModel = outfit < 0 || OUTFITS[outfit].cheatFlag ? 0 : OUTFITS[outfit].model;   // Harry : the jungle one, even in the snow.
 }
 
 
