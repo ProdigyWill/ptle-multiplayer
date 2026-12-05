@@ -35,6 +35,11 @@ public:
 	// level loading, the game paused) and packets piled up, so they don't count as late.
 	void Add( const PlayerSnapshot& s, uint32_t sequence, uint32_t nowMs, bool timely );
 
+	// This computer stopped reading for a while (the game paused, a level loading). The
+	// next snapshot isn't measured as late : it may only have waited on our side. (Add's
+	// timely covers snapshots read after the stall; this, the stall with none coming.)
+	void Stalled();
+
 	// Moves the playback clock to now (ms, this computer) and returns the snapshot
 	// to show (blended between the two around the playback time), or 0 if there's
 	// none yet. Valid until the next Add() or Update().

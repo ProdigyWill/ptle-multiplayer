@@ -96,6 +96,11 @@ void RemotePlayer::Reset()
 	m_autoLastNow = 0;
 }
 
+void RemotePlayer::Stalled()
+{
+	m_lateFrom = false;
+}
+
 void RemotePlayer::Add( const PlayerSnapshot& s, uint32_t sequence, uint32_t nowMs, bool timely )
 {
 	// How late it came (only the newest : an older one coming late changes nothing shown).

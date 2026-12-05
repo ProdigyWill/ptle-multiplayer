@@ -14,6 +14,12 @@ title; players with another version are marked on its Players page.
   moment and jumps ahead instead, so hide and seek chases stay fair. The longer
   fixed delays are still in F1, Display.
 
+### Fixed
+
+- After a player paused the game or went through a loadzone, the others could
+  see them further behind for a while (up to 3 seconds, for half a minute) :
+  their connection looked bad when it wasn't.
+
 ## 0.3.5 (2026-12-03)
 
 ### Changed
