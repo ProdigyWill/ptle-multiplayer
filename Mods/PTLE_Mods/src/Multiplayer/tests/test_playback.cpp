@@ -71,6 +71,12 @@ static void CheckAutoDelayRules()
 	FakeArrivals( 1000 );
 	CheckPlayback( "we stalled 1.5 s : no change", g_fake.AutoDelayMs( g_fakeNow ) == AUTO_DELAY_MIN_MS );
 
+	// Our own pause, with nothing arriving meanwhile : the first one after it waited on
+	// our side, not on the way.
+	g_fake.Stalled();
+	FakeArrivals( 1000, 2000 );
+	CheckPlayback( "we paused 2 s, nothing came meanwhile : no change", g_fake.AutoDelayMs( g_fakeNow ) == AUTO_DELAY_MIN_MS );
+
 	// Very late : the delay stops at its longest (the puppet stops and jumps instead).
 	FakeArrivals( 1000, 2000 );
 	CheckPlayback( "one snapshot 2 s late : no further than the longest (500 ms)", g_fake.AutoDelayMs( g_fakeNow ) == AUTO_DELAY_MAX_MS );

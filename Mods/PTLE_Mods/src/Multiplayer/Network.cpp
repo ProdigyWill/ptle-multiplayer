@@ -162,6 +162,11 @@ static uint32_t g_sendSequence = 0;
 // doesn't skip one.
 static const uint32_t SEND_INTERVAL_MS = 33 - 8;
 static uint32_t g_lastSentTime = 0;
+// Recorded this long ago or more : Harry stopped ticking before it could be sent (a
+// pause, a level loading). Sent now, it would look to the others as if it had taken
+// that long to reach them, and their Auto delay would jump : the next one goes instead.
+// (Longer than a slow game's frame, 4 a second : only real stalls drop one.)
+static const uint32_t STALE_SNAPSHOT_MS = 250;
 static const uint32_t REMOTE_SILENT_MS = 5000; // Then : forget them.
 static const uint32_t NET_STALL_MS = 100;      // Not read for this long (every tick, normally) : we stalled.
 NetStats g_netStats;
@@ -186,6 +191,7 @@ static void SendLocalSnapshot()
 	if ( !g_haveLocal || !g_transport ) return;
 	int me = g_transport->PlayerId();
 	if ( me < 0 ) return;   // Not in a room yet.
+	if ( NetNowMs() - g_local.time >= STALE_SNAPSHOT_MS ) return;
 	if ( g_netStats.sent && g_local.time - g_lastSentTime < SEND_INTERVAL_MS ) return;
 	g_lastSentTime = g_local.time;
 
@@ -494,6 +500,9 @@ void NetUpdate()
 	// piled up, so it doesn't count as having come late (the Auto playback delay).
 	const bool timely = !g_lastNetUpdate || now - g_lastNetUpdate <= NET_STALL_MS;
 	g_lastNetUpdate = now;
+	if ( !timely ) {
+		for ( int i = 0; i < MAX_PEERS; i++ ) g_peers[i].remote.Stalled();
+	}
 	g_transport->Update();
 	const int me = g_transport->PlayerId();   // (Before reading : a welcome read now counts from the next update.)
 	ReceivePackets( now, timely, me );

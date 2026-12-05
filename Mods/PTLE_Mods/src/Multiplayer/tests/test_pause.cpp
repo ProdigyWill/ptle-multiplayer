@@ -55,6 +55,10 @@ void StepPause( EIHarry* harry, DWORD now )
 			else if ( step == 2 && tg && (int32_t) (lastT - pausedT) > 0 ) { resumedAt = now; mp_log( "[AT] Pause : the other goes on.\n" ); step = 3; }
 			else if ( step == 3 && now - resumedAt >= 1500 ) {
 				Local::Check( "they go on from there", tg && b && now - lastChange < 500 );
+				// Their snapshot from just before the pause isn't sent after it (it would look
+				// 8 s late) : their playback delay stays short.
+				mp_log( "[AT] Pause : their playback delay after the pause : %d ms.\n", MainPeer()->delayMs );
+				Local::Check( "their delay didn't jump after the pause", MainPeer()->delayMs < 300 );
 				RequestSnapshot( "pause_3_after" );
 				step = 4;
 			}
