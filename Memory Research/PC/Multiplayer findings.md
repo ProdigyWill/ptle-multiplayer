@@ -132,6 +132,18 @@ Functions:
 - On a respawn, Harry's `m_healthValue` is back above 0 on his first tick after the load, about 60 ms before Harry's first tick after `LevelLoadedEvent`. Harry doesn't tick during the loading screen. (verified, same test)
 - A loadzone to another level changes `m_world`, and the load events fire as usual. (verified)
 
+## Hits, objects and hiding Harry (prop hunt research)
+
+- **OnHit** is `EIGameInstance` vtable `+0xC8`: `(float damage, EInstance* source, uint32_t flags, Vector3f* direction, float force, void* params)`, thiscall, `ret 0x18`. Projectiles call it from Hit `0x559200`; about 98 call sites in all (`FF 9x C8 00 00 00`). Evil Harry P's (`0x47D5F0`, vtable `0x875240`) ignores the damage: unless `+0x949` is set, it stores the flags at `+0x394` and direction x force at `+0x770`. Harry's is `0x4BA910`. (read)
+- Harry's melee reaches an Evil Harry puppet through OnHit **only when the puppet is solid** (`m_enableCollision`); not solid, nothing hits it. Source = `EIHarry`, damage 1, a new call every tick or two while the move overlaps. Each move has its own flag: strikecharge (state 39) `0x4`, strikespin intro/loop (41, 42) `0x8`, strikejump (49) `0x10`, strikerisingkick (47) `0x20`, strikecrouch (50) `0x200`, strikedown (48) `0x80000`. Hits came from every side for most moves. (verified: Multiplayer research autotest PTLE_MP_PROPTEST, Jungle Trail, Harry put in each state with SetState)
+- Forcing Harry into a sling state (20) or pickspin (93) with SetState crashes at `0x6180BA` (null read, from `0x4735D7`): those states need their item set up first. dubjumpstrike (90) can't be entered from the ground. (verified, same test)
+- Sling rock, super sling rock and TNT_HARRY spawned with `GizmodWorld::spawnProjectile` (Harry as source, aimed at the puppet 8 units away) hit nothing, solid or not, though TNT still hurt Harry. Not settled : the aim or the spawn may be wrong. (verified, same test)
+- **Harry's states** (table at `0x8EAB38`, 146 entries, `+4` name): attacks are 17 slingsuper, 19 slingaim, 20 slingstrike, 39/40 strikecharge, 41-44 strikespin intro/loop/outro/end, 47 strikerisingkick, 48 strikedown, 49 strikejump, 50 strikecrouch, 90 dubjumpstrike, 93-95 pickspin, 102 shieldstrike, 141 slingpunch; 55 dying, 144 deathfall. (read)
+- **Hiding Harry**: clearing his `EInstance` visible flag (`m_flags & 1`) hides his body, shadow and held item; the camera still follows him. Setting it again brings him back. (verified, screenshots)
+- **Level objects**: `ERLevel::m_entitiesByID` holds the placed objects. Jungle Trail: 450 entities, 325 of them `EIStaticModel`-derived (233 EIPlant, 35 EIHavokBreakable, EIEffector, and types with no registered name), 22 distinct models (`m_modelCRC`); sizes from the model's bounds (`ERModel::m_bounds`): plants 6-19 units, a stone pillar (model `0x62270AD3`) 7.9. Spinja Lair holds only 21 entities and no models. (verified)
+- Moving one of a level's own static models (its `m_worldTransform` translation and its `EInstance::m_bounds` shifted the same) draws it at the new place at once. (verified, screenshot : the pillar beside Harry)
+- A new `EIStaticModel` from the type's factory, given another object's model CRC, resource, transforms and bounds, then `AddToWorld` (`0x626670`), `ERLevel_SetupEntity` (`0x6268D0`) and `Init`, keeps its resource but is **never drawn** (frame count stays 0). Something else registers level objects for drawing; not found yet. (verified)
+
 ## Mod loader 0.4.0
 
 - Loads `mods\*.dll`. 0.3.0 loaded `*.asi`. (read)
