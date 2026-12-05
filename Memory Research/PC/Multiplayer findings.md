@@ -135,3 +135,15 @@ Functions:
 ## Mod loader 0.4.0
 
 - Loads `mods\*.dll`. 0.3.0 loaded `*.asi`. (read)
+
+## Serial number check
+
+Found while installing the game on a second PC: the saved serial copied from the first PC fails with "PitFall Harry has exited because the serial number is not valid." The check is in the game's startup function, around `0x60D6D7` to `0x60DDA5`; the error box is at `0x60E916`.
+
+- **Drive**: it walks `GetLogicalDrives` from `A:\` (`0x8A4EA4`), and the first drive whose `GetDriveTypeA` is 3 (fixed) and whose `GetVolumeInformationA` succeeds gives its volume serial number, kept at `0x90283C`. Normally C:. (read)
+- **Registry**: the key path is stored NOT-ed (byte by byte, ending at `0xFF`) at `[0x8FB958]`: `Software\Aspyr Media\PITFALL The Lost Expedition\Install`. That's why a string search of the exe only finds `...\Settings`. It opens HKCU first and reads the 16-character string value `Key` into `0x902828`; only when HKCU has no `Key` does it read HKLM (`WOW6432Node` for this 32-bit game). The installer's serial page writes it to HKLM. (read, verified)
+- **Decoding**: for each character i (0 to 15), with `vs` the volume serial:
+  - index = c − `'A'` for letters, c − 0x16 for digits; v = signed byte `0x8F6C50`[i × 0x24 + index]. v = 0x20 marks a character that's invalid at that position (sets `byte 0x93ED64`, which shows the error).
+  - n = ((v − (vs & 0xFF)) & 0xFF) − `0x8F7744`[i], then & 0xF, stored as a dword at `0x941240`[i]; then vs >>= 2.
+- **Test**: bits of the 16 nibbles go into `0x94123C` through the table at `0x8E65A0` (16 × 4 dwords: `0x40000000` = used, `0x80000000` = inverted, low byte = bit number). Then x = (x << 16) ^ x, + `0x1000BE56`; each byte through the 4 × 256 table at `0x8F6F60`; bits permuted by the 32 bytes at `0x8F7380`; + `0x5A510113`; (x << 16) ^ x; − `0x67DAFFBD`. The result, at `0x941238`, must be within [`0x44AE21AA`, `0x45DF4EAA`], or the error box shows and the game exits. (read; verified by reimplementing it: a working install's `Key` passes with its own drive serial and fails with any other)
+- So the saved `Key` is the CD key encoded for one drive's volume serial number. To move an install to another PC, decode it with the old drive's serial and encode the same nibbles again with the new one (any character whose table value gives the right nibble and isn't 0x20). Done that way for a second PC's install; whether the game then started is still to be confirmed.
