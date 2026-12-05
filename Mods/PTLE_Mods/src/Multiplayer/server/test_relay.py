@@ -5,6 +5,7 @@
 """
 
 import asyncio
+import logging
 import socket
 import struct
 import sys
@@ -55,6 +56,20 @@ class Client:
                 return out
             out.append(d)
 
+
+class LogLines(logging.Handler):
+    """Keeps the relay's log lines, to check what gets written."""
+    def __init__(self):
+        super().__init__()
+        self.lines = []
+
+    def emit(self, record):
+        self.lines.append(record.getMessage())
+
+
+log_lines = LogLines()
+relay.log.addHandler(log_lines)
+relay.log.setLevel(logging.INFO)
 
 failures = 0
 
@@ -144,10 +159,68 @@ async def run():
     in_room = {p.name for p in server.rooms.get((VERSION, 'room1'), {}).values()}
     check(in_room == {'bob'}, 'silent players time out (left : %s)' % sorted(in_room))
 
+    # Names can't write fake lines into the log.
+    n = Client(port)
+    n.send(join_packet('evil\nFAKE LINE', 'logs'))
+    await n.recv()
+    joined = [line for line in log_lines.lines if 'FAKE LINE' in line]
+    check(len(joined) == 1 and '\n' not in joined[0], 'line breaks in names are escaped in the log')
+
     reaper.cancel()
     transport.close()
 
 
+async def run_limits():
+    loop = asyncio.get_running_loop()
+    transport, server = await loop.create_datagram_endpoint(relay.Relay, local_addr=('127.0.0.1', 0))
+    port = transport.get_extra_info('sockname')[1]
+    welcome = lambda p: p is not None and HEADER.unpack_from(p)[2] == relay.WELCOME
+
+    # Players per IP address (all test clients are 127.0.0.1, so it counts here).
+    relay.limited = lambda ip: True
+    relay.MAX_PLAYERS_PER_IP = 2
+    a, b, c = Client(port), Client(port), Client(port)
+    a.send(join_packet('a', 'ip1'))
+    b.send(join_packet('b', 'ip2'))
+    check(welcome(await a.recv()) and welcome(await b.recv()), 'two players from one IP get in')
+    c.send(join_packet('c', 'ip1'))
+    got = await c.recv()
+    check(got is not None and HEADER.unpack_from(got)[2] == relay.REJECT
+          and got[HEADER.size] == relay.REJECT_TOO_MANY_FROM_IP, 'a third from that IP is rejected')
+    a.send(join_packet('a', 'ip1', nonce=5))
+    check(welcome(await a.recv()), 'players already in can still rejoin')
+    b.send(HEADER.pack(relay.MAGIC, VERSION, relay.LEAVE, 0, 0))
+    await asyncio.sleep(0.1)
+    c.send(join_packet('c', 'ip1'))
+    check(welcome(await c.recv()), 'once one leaves, another gets in')
+    relay.limited = lambda ip: False
+
+    # New players per second : the extra ones get no answer, then get in a second later.
+    relay.MAX_NEW_PLAYERS_PER_SECOND = 3
+    await asyncio.sleep(1.1)
+    flood = [Client(port) for _ in range(4)]
+    for i, f in enumerate(flood):
+        f.send(join_packet('f%d' % i, 'flood'))
+    answers = [await f.recv(0.3) for f in flood]
+    check([welcome(p) for p in answers] == [True, True, True, False], 'only 3 new players a second')
+    check(any('Too many joins' in line for line in log_lines.lines), 'ignored joins are logged')
+    a.send(join_packet('a', 'ip1', nonce=6))
+    check(welcome(await a.recv()), 'players already in can rejoin during a flood')
+    await asyncio.sleep(1.1)
+    flood[3].send(join_packet('f3', 'flood'))
+    check(welcome(await flood[3].recv()), 'the ignored player gets in once it calms down')
+
+    # Players in all.
+    relay.MAX_PLAYERS_TOTAL = len(server.players)
+    await asyncio.sleep(1.1)
+    x = Client(port)
+    x.send(join_packet('x', 'full'))
+    check(await x.recv(0.3) is None, 'no new players past MAX_PLAYERS_TOTAL')
+
+    transport.close()
+
+
 asyncio.run(run())
+asyncio.run(run_limits())
 print('%d failure(s)' % failures)
 sys.exit(1 if failures else 0)
