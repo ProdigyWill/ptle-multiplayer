@@ -43,6 +43,12 @@ title; players with another version are marked on its Players page.
 - 0.3.3 didn't start : no F1 menu and no other players (the mod stopped right
   after the game loaded).
 
+### Fixed
+
+- Retro Harry's colours no longer flash back to the game's when the game stutters
+  (it happened a lot on some setups, like Proton with DXVK). Two Retro players
+  standing close together keep their own colours too.
+
 ## 0.3.3 (2026-12-03)
 
 ### New
