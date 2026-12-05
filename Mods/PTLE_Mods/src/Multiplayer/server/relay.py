@@ -14,17 +14,30 @@ Control packets :
                                    u8 room length, room. Sequence : a nonce.
     WELCOME (3) server -> client : player id in the header, u8 max players.
                                    Sequence : the JOIN's nonce.
-    REJECT  (4) server -> client : u8 reason (1 : room full).
+    REJECT  (4) server -> client : u8 reason (1 : room full, 2 : too many players
+                                   from that IP address).
     LEAVE   (5) client -> server : leaving. Server -> client : that player left.
     PING    (6) client -> server : any payload, sent back as is in a PONG (7).
 Everything else (snapshots, game modes) is forwarded, with the sender's player id
 written into the header. Players silent for TIMEOUT seconds are dropped.
+
+Limits against abuse : a UDP sender's address can be faked, so someone could join
+rooms under another computer's address and have the rooms' traffic sent there.
+Each IP address may only hold a few players, which bounds how much that sends.
+New players are also limited, per second and in all, so a flood of joins can't
+use up the server : the players already in keep playing, and new ones get in
+once it stops (their game keeps sending JOIN until it gets an answer).
+
+TODO : a real fix for faked addresses is a handshake : WELCOME carries a random
+token the client must send back before anything is forwarded to it. That needs a
+client change and a new protocol version.
 
     python3 relay.py [--port 27777] [--host 0.0.0.0]
 """
 
 import argparse
 import asyncio
+import ipaddress
 import logging
 import struct
 import time
@@ -35,6 +48,7 @@ HEADER = struct.Struct('<HBBBI')   # magic, version, type, player, sequence.
 JOIN, WELCOME, REJECT, LEAVE, PING, PONG = 2, 3, 4, 5, 6, 7
 CONTROL = {JOIN, WELCOME, REJECT, LEAVE, PING, PONG}
 REJECT_ROOM_FULL = 1
+REJECT_TOO_MANY_FROM_IP = 2
 FLAG_ECHO = 1
 
 MAX_PLAYERS = 8
@@ -42,7 +56,20 @@ MAX_PACKET = 1400
 TIMEOUT = 10.0
 MAX_PACKETS_PER_SECOND = 150   # Snapshots come at the game's tick rate (60).
 
+# Limits against abuse (see the top of this file).
+MAX_PLAYERS_PER_IP = 4             # A few friends behind one router.
+MAX_PLAYERS_TOTAL = 512
+MAX_NEW_PLAYERS_PER_SECOND = 20
+DROP_WARNING_INTERVAL = 10.0       # Seconds between "too many joins" log lines.
+
 log = logging.getLogger('relay')
+
+
+def limited(ip):
+    """Whether players from this IP address count toward MAX_PLAYERS_PER_IP.
+    Note : loopback doesn't, for the local test runs (many games on one computer).
+    It can't be faked from the internet anyway."""
+    return not ipaddress.ip_address(ip).is_loopback
 
 
 class Player:
@@ -62,6 +89,12 @@ class Relay(asyncio.DatagramProtocol):
         self.transport = None
         self.players = {}   # addr -> Player.
         self.rooms = {}     # (version, room name) -> {player id: Player}.
+        self.per_ip = {}    # IP address -> number of players from it.
+        # New players this second, and joins ignored since the last warning.
+        self.join_window_start = time.monotonic()
+        self.join_window_count = 0
+        self.dropped_joins = 0
+        self.drop_warning_time = float('-inf')
 
     def connection_made(self, transport):
         self.transport = transport
@@ -115,6 +148,8 @@ class Relay(asyncio.DatagramProtocol):
             self.remove(player, 'changed room')
             player = None
         if not player:
+            if not self.may_add(addr, version, nonce):
+                return
             room = self.rooms.setdefault(room_key, {})
             free = [i for i in range(MAX_PLAYERS) if i not in room]
             if not free:
@@ -123,11 +158,32 @@ class Relay(asyncio.DatagramProtocol):
             player = Player(addr, room_key, free[0], name, bool(flags & FLAG_ECHO))
             room[player.id] = player
             self.players[addr] = player
-            log.info('%s:%d "%s" joined room "%s" (v%d) as player %d%s (%d in room)',
+            self.per_ip[addr[0]] = self.per_ip.get(addr[0], 0) + 1
+            self.join_window_count += 1
+            # (%r : names come from players, so control characters are escaped.)
+            log.info('%s:%d %r joined room %r (v%d) as player %d%s (%d in room)',
                      addr[0], addr[1], name, room_name, version, player.id,
                      ', echo' if player.echo else '', len(room))
         # (Again if the WELCOME was lost : the client keeps sending JOIN until it gets one.)
         self.send(addr, version, WELCOME, player.id, nonce, bytes([MAX_PLAYERS]))
+
+    def may_add(self, addr, version, nonce):
+        """Whether a new player may join from addr. During a flood of joins there's
+        no answer at all : the game keeps sending JOIN, so it gets in afterwards."""
+        now = time.monotonic()
+        if now - self.join_window_start >= 1.0:
+            self.join_window_start, self.join_window_count = now, 0
+        if self.join_window_count >= MAX_NEW_PLAYERS_PER_SECOND or len(self.players) >= MAX_PLAYERS_TOTAL:
+            self.dropped_joins += 1
+            if now - self.drop_warning_time >= DROP_WARNING_INTERVAL:
+                log.warning('Too many joins : ignored %d since the last warning (%d players in).',
+                            self.dropped_joins, len(self.players))
+                self.dropped_joins, self.drop_warning_time = 0, now
+            return False
+        if limited(addr[0]) and self.per_ip.get(addr[0], 0) >= MAX_PLAYERS_PER_IP:
+            self.send(addr, version, REJECT, 0, nonce, bytes([REJECT_TOO_MANY_FROM_IP]))
+            return False
+        return True
 
     def send(self, addr, version, ptype, pid, seq, payload=b''):
         self.transport.sendto(HEADER.pack(MAGIC, version, ptype, pid, seq) + payload, addr)
@@ -135,8 +191,12 @@ class Relay(asyncio.DatagramProtocol):
     def remove(self, player, why):
         room = self.rooms.get(player.room, {})
         room.pop(player.id, None)
-        self.players.pop(player.addr, None)
-        log.info('%s:%d "%s" (player %d) %s, room "%s" has %d', player.addr[0], player.addr[1],
+        if self.players.pop(player.addr, None):
+            ip = player.addr[0]
+            self.per_ip[ip] -= 1
+            if not self.per_ip[ip]:
+                del self.per_ip[ip]
+        log.info('%s:%d %r (player %d) %s, room %r has %d', player.addr[0], player.addr[1],
                  player.name, player.id, why, player.room[1], len(room))
         for other in room.values():
             self.send(other.addr, player.room[0], LEAVE, player.id, 0)
