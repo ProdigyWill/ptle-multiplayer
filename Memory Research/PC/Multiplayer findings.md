@@ -1,0 +1,166 @@
+# Multiplayer findings
+
+Reverse-engineering notes from the Multiplayer mod's work. These are things not already in this
+folder's other files or in Avasam's repositories. PC version 1.0.12.18-1. Each entry says how it
+was found: (verified) means checked in game, (read) means read from the disassembly only.
+
+## Threads and the device reset
+
+The game uses several threads. A reset request (a lost fullscreen device) parks them in this order.
+
+| Thread | Loop | Waits on the reset flag at |
+| --- | --- | --- |
+| Window / main loop (pumps messages, does the reset) | `0x68EBC0` | `0x68ECDA` |
+| Game logic (one frame per loop, through vtable +0x64) | `0x68A070` | `0x68A0A4` |
+| Draw commands (runs the render queue at this+0x38) | `0x699C50` | `0x699C88` (between two commands) |
+| Jobs / loading (its own queue at this+0x24) | `0x6944C0` | `0x6944D4` |
+| Another worker | around `0x66A9F9` | `0x66A9F9` |
+
+- `byte 0x91768C`: reset requested. Set by the focus handler `0x6982A0` on deactivation (at `0x6983AC`), cleared at `0x68F1DA` once the reset is done. (read)
+- `0x923AB0` / `0x923AB1`: the window thread asks the logic thread and the worker to release their resources. Each clears its own flag. (read)
+- `0x923AB2` / `0x923AB3`: then asks them to recreate them. (read)
+- `byte 0x8FB95C`: "game active". If `Present()` fails, the game sets it to 0 (`0x69A038`, `0x69A093`), and the logic and draw threads then wait for it. (read, verified: a failed Present stopped all drawing)
+- The window thread releases the device's resources as soon as the flag is up, before the other threads have parked. A draw command that's running at that moment crashes in d3d9. (verified)
+- The reset also waits for the job thread to finish (`[0x920F98]->vtbl[0x14]`, from `0x68EF4A`). That job may be blocked pushing into the full draw queue while the draw thread is parked, which freezes the game. (verified)
+  - Queue wait: `0x706480`. Its 2nd argument set means "wait forever".
+  - Queue push: `0x706340`. It blocks when the queue is full.
+- Conclusion: triggering this reset while the game is running isn't safe.
+
+## Direct3D 9
+
+- Device pointer: `0x941080`. Also at `0x926790 + 0x74` (`0x926804`). (read)
+- Present parameters: `0x926790 + 0xED4` = `0x927664`. They're filled at device creation around `0x697E38`:
+  - back buffer count: `mov [ecx+0xEE0], 2` at `0x697E6E`;
+  - swap effect: `mov [edx+0xEEC], 1` (DISCARD) at `0x697EA8`;
+  - multisample type: from `0x6685D0`, which always returns 0. `byte 0x940D90` set means 2 samples, at `0x697F6E`.
+  (read, verified by changing them)
+- `IDirect3D9::CreateDevice`: `call [eax+0x40]` at `0x697FB2`. `IDirect3DDevice9::Reset`: `call [ecx+0x40]` at `0x68F07A`. (read)
+- The game's three `Present()` calls are at `0x6A243E`, `0x69A018` and `0x69A073`, all `Present(0, 0, 0, 0)`. The last two store the result in `[ebp-4]`; a failure means "inactive" (see above). (read, verified)
+- `Present()` with a destination rectangle needs the COPY swap effect and a single back buffer. With DISCARD it fails. (verified)
+- Display modes: `*(int*)0x920ED4` points to 16-byte entries (width, height, refresh rate, format), and `0x920EDC` is the current index. Entry 0 holds the chosen mode. `0x6679A0` copies the window size (`0x940D98` / `0x940D9C`) into the current entry. (read, verified)
+- Viewport code: `0x699D20` sets the viewport from the current mode, or 512x512 when `byte 0x926428` is set (render to texture). The same goes for `0x69B150`. (read)
+- Some full-screen passes (title screen) use pre-transformed vertices, so they ignore a viewport's X/Y offset. (verified)
+
+## Window
+
+- `CreateWindowExA`: at `0x6E8612`. The style dword is at `0x6E860A`, the extended style is `push 0`. (read)
+- Bringing the window up (`0x60D650` ...):
+  - `SetFocus` at `0x60D660`;
+  - `SetForegroundWindow` at `0x60D66D`;
+  - `SetWindowPos` at `0x60D68F`;
+  - `ShowWindow(1)` at `0x60D6B2`, with its `push 1` at `0x60D6A9`.
+  (read, verified by blocking them)
+- The focus handler `0x6982A0` calls `SetFocus` and `ShowWindow` again on activation (`0x698383`, `0x698392`). (read)
+- Keyboard poll: `call 0x6E8A80` at `0x663BBE`. It fills 256 DirectInput key states at `0x940EC0`, with the previous frame's at `0x940C90`. Overwriting them after the poll drives the game with no real key presses. (verified)
+
+## Projectiles (`EIProjectile`, vtable `0x893210`)
+
+Fields besides those in `ptle/EIProjectile.h`:
+- `+0x1F0`: in flight. Set by Shoot.
+- `+0x1F1`: may hit its thrower.
+- `+0x1FC` / `+0x200`: bounces allowed / bounces so far.
+- `+0x22C`: velocity.
+- `+0x260`: explosion helper.
+(read)
+
+Functions:
+- Shoot `0x559640(pos, dir, thrower, accuracy)`. With accuracy 1 there's no random spread: it compares a random number in 0..1 against the accuracy. (read)
+- Update: `0x55B0D0` (vtable +0x2C) and `0x55A420`.
+  - Sweep through the world: vtable +0x144 = `0x55AD30`. It ignores the thrower unless `+0x1F1` is set.
+  - Hit: `0x559200`, called at `0x55B23C` and `0x55A523`. It does nothing if `+0x204` (hit flags) is 0. Otherwise it casts the target and calls the target's vtable +0xC8 with damage `+0x1E4` and force `+0x1E8`.
+  - On impact: vtable +0x150 = `0x55B870`. Expiry: `0x55A100`, which calls vtable +0x128 and sets `+0x278`.
+  (read)
+- Explode (TNT): vtable +0x128 = `0x55BA10`.
+  - Plays a sound (`0x473480`) and an effect (`0x4254A0` on `+0x260`).
+  - Does the blast damage through `0x425060`. That function overwrites the projectile's `+0x204` / `+0x1E4` / `+0x1E8` from the explosion data, then calls Hit (`0x559200` at `0x425455`) for everything in range.
+  - Broadcasts event `0x382D61C6` (`0x61EBB0` on `0x91A940`), probably a noise the animals hear.
+  - Pushes physics objects with `0x55BEE0` (a sphere query for flag `0x40000`, then their vtable +0x2CC).
+  So zeroing a projectile's damage doesn't stop its blast. (read)
+- The factory `0x557840(type)` looks the type up in `0x9115A0` and loads the type's assets if they aren't loaded yet. (read)
+
+## Characters, skeletons and poses
+
+- `CharacterBoneInfo` (in `ERCharacter::m_boneList`):
+  - `m_translation` / `m_rotation` are the bone's rest pose in **model space** (heights climb from the pelvis to the head end).
+  - `unknown2` is the rest rotation as a matrix; `unknown3` is its inverse.
+  - With Hamilton quaternions (x, y, z, w), `unknown2` = R(q)^T: the engine uses row vectors, and translation goes in row 3.
+  (verified on Bittenbinder's and Harry's skeletons)
+- The Transform buffer `0x917940` (48 bytes a bone: quaternion, position, pad, scale, pad) is what `EAnimController::ComputeModelPose` (`0x61B860`, vtable slot `0x8A5888`) works from. It holds each bone's **local rotation**, not an offset from the rest pose. Identity is not "at rest": with Micay's pelvis set to identity she lies flat, since the pelvis rests at about (0.707, 0, 0.707, 0) in model space. Harry's untouched end bones are identity there only because their local rest rotation is. (verified)
+- Render chain:
+  1. `EIHarry` render (vtable +0x34 = `0x4B42E0`) calls the character render `0x60FA40`.
+  2. That calls `ComputeFinalPose` (`0x61A970`), then the skinned draw `0x61E150` (anim controller, the model at `+0x1B4`).
+  3. The skinned draw passes the anim controller's `+0x4` and `[anim+0x18]+0x18` to the model's draw `0x622630`.
+  (read)
+- `EAnimController::ComputeFinalPose(root, frame)` = `0x61A970` (thiscall, ret 8). Once a frame (stamp at anim `+0x24`):
+  1. blends the clips into the Transform buffer;
+  2. calls ComputeModelPose (vtable +4);
+  3. then an optional callback `[anim+0x5C](anim+0x60, root, skeleton, m_pose)`;
+  4. then `0x61C0B0` scales every bone matrix by the float at anim `+0x50` (when it isn't 1).
+  `EICharacter`'s render `0x60FA40` calls it on `this+0xB4` (the anim controller) with `this+0x160` (the transform matrix).
+  (read)
+- The pose array (`m_pose`, anim `+4`) is new every frame. ComputeModelPose's first call `0x61AB30` (once a frame, stamp at anim `+0x20`) points it at `m_poseBuffers[[0x917798]]` if set, or else allocates (skeleton bones x 64 bytes, 16-aligned) from the per-frame arena: `0x6F5350(arena, size, align)` with arena = `0x923620 + 12 * [0x923638]`. The pose matrices are skinning matrices in world space (translation = world position). (read, verified)
+- The skinned draw `0x61E150` (thiscall on the anim controller: context, model, root, flags) calls ComputeFinalPose, then passes the **value** of `m_pose` and the skeleton's bone count to the model draw `0x622630` (thiscall on the model: context, pose, bones, flags). (read)
+- The body isn't drawn during the render call: `0x60FA40` (with flag 4) only queues render items (`EICharacter +0x1B0`, set up in `0x60F540`). Their draw callback (at item `+0x24`) runs later, when the scene is drawn: `0x60FCF0(context, character, flags)` for a skinned model, which calls `0x61E150` with the character's current `m_pose`. (read, verified: pointing `m_pose` elsewhere just for the render call changed nothing for the body)
+- **Shadows** ("qualityshadows" in the game's config sets `byte 0x940D91`): a shadow renderer (constructor `0x57F790`, 64x64 render target) draws each caster into a texture in `0x57FB50`. There it skins **a model of its own** (`+0x258`, Harry's whatever outfit he wears) with the caster's pose: `0x61E150` on `[this+0x25C]+0xB4` at `0x57FE33`. That's why every outfit casts Harry's shadow. The ground decal is drawn by callback `0x5807D0`. (read, verified by redirecting that call)
+- **Skinned model layout** (`ERModel`):
+  - `+0x14` / `+0x18`: parts, 16-byte entries `{ items, item count, ?, bone }`. With bone = -1 the part is drawn skinned by `0x6AE950`.
+  - Each item is 0x24 bytes: `+0` material, `+4` geometry, `+0xC` chunk count. Each item is drawn by `0x62D400`, which goes through context vtable `+0x50` → `+0x4C` (`0x6CDBC0`, records a draw command).
+  - Geometry `+0x1C` points to a command list, one block per chunk:
+    - opcode `0x0C` (2 dwords): palette entry n (byte 1), then the bone's matrix slot `0x91AA40 + 64 × bone`;
+    - opcode `0x12` (2 dwords);
+    - opcode `0x28` (12 dwords): draws the chunk. It holds the vertex count (high word of its 3rd dword), a weights pointer, the stride (0x30 rigid, 0x40 weighted), the vertex buffer and CPU copies of the positions (float4), UVs and normals.
+  - A chunk has up to 4 bones; one bone means rigid. The pose is uploaded as one block keyed at `0x91AA40` (`0x6228D0` → context vtable `+0xD0`).
+  - The vertex buffers are D3DPOOL_DEFAULT, WRITEONLY.
+  - (read, verified by patching: Bittenbinder's model 0x8874E1AE has two face chunks that list `Bip01 Pelvis` (slot `0x91AAC0`) with the head. Repointing that slot at the head removed the spike.)
+- `EIHarry +0x19B4` is another object with a mesh of its own (asset `0xC51DB329`), skinned with Harry's anim controller by its draw callback `0x4EBCE0` (at object `+0x3C`, set in `0x4EB570`). It is **not** his shadow: skipping it changed nothing visible. (read, verified)
+- Both the body and Harry's shadow read the pose array **after** the render call returns (deferred).
+  - The shadow uses Harry's own skeleton or mesh whatever model is set: keeping another character's skeleton on all frame didn't change it.
+  - Putting Harry's own pose back after the render fixed the shadow but broke the body.
+  (verified)
+
+## Harry's states and idle variations
+
+- `EIHarry +0x3DC` (short) is his state, `+0x3DE` the one before, `+0x3CC` a pointer to the state's descriptor, `+0x3D0` (float) seconds in the state. GetState is vtable `+0x1A4` (`0x4C1220`), SetState(state, 1) vtable `+0x198`; its body writes the fields at `0x4B2068`. (read)
+- State descriptors at `0x8EAB38`, 0x30 bytes each: `+0` id, `+4` name, `+8` anim id (below), `+0x10` logic, `+0x14` tick, ... States 0 to 11: idle, idlezen, idlescratch, idledance, idledbit, idledance2, idlestartle, idletired, walkrun, jumping, landing, falling. The script function `IsHarryIdleAnim` (`0x4E9290`) is "state 1 to 7". (read)
+- Harry's anim ids: table at `0x8EC900`, 0x18 bytes each `{ id, name, clip CRC, blend time, 0, 0 }`, 0xE2 of them (count at `0x8EDE30`): 0 none, 1 idle (`0xB23CB6D0`), 2 idlezen (`0x9279E598`), 3 idledance (`0xF11F8411`), 4 idlebit (`0xD19BA126`), 5 idledance2 (`0x66CE67E6`), 6 idletired (`0x3444F367`), 7 idlestartle (`0x7291E136`), 8 idlescratch (`0x1BFA84D6`), 9 idleice, 10 idleweapon, 12 runstop... `EIHarry +0xE50` points to 8-byte entries per id, `+4` the anim layer: vtable `+0x288` (`0x4BFE00`) returns it, vtable `+0x310` (`0x4C4EA0`) plays it. (read)
+- **Idle variations** (boredom): idle's logic `0x4D1DA0`. Entering idle (`+0x3D9` clear), `+0x3D4` = 20 (`0x8EE000`) + `+0x3D0` + 2 × random (`0x6F3570`). Once `+0x3D0` reaches `+0x3D4` (test at `0x4D1F08`, `jne 0x4D1FFB` at `0x4D1F19`), and `[[0x90F0AC]+0x62D9]` is 0, it picks a variation at random, never the last one (`+0x1610`, an index): index i = 1 to 5 (count 6 at `0x8EDF74`) when the random number is in [`0x8EDF50`[i], `0x8EDF54`[i]) (0, 0.1, 0.25, 0.5, 0.75, 1), state `0x8EDF3C`[i]: 3 idledance 10%, 6 idlestartle 15%, 2 idlescratch 25%, 4 idledbit 25%, 5 idledance2 25%. idlezen (1) and idletired (7) aren't among them. With `+0x12F4` set it resets `+0x3D0` instead; otherwise SetState. The Multiplayer mod turns that `jne` into `jmp` (`E9 DD 00 00 00 90`): Harry keeps his plain idle. (read, verified: the emotes autotest puts `+0x3D0` past `+0x3D4`; unpatched he goes into state 4 at once, patched he stays in 0)
+- `EIHarry +0x16B0` is the anim id of the run-stop (12 runstop, 13 runstopslow), played by `0x4C5A70` (locomotion blend, from idle's tick `0x4C6070`); `byte 0x90FC88` is set while it plays. (read)
+
+## Levels, deaths and respawns
+
+- Dying loads the **same level again**: Gizmod's `LoadLevelEvent` fires with the current level's CRC, then `LevelLoadedEvent`. Harry's world (`EInstance::m_world`) can stay the same pointer through it, so a world change alone misses a respawn. (verified, Multiplayer autotest HSTEST 6)
+- On a respawn, Harry's `m_healthValue` is back above 0 on his first tick after the load, about 60 ms before Harry's first tick after `LevelLoadedEvent`. Harry doesn't tick during the loading screen. (verified, same test)
+- A loadzone to another level changes `m_world`, and the load events fire as usual. (verified)
+
+## Hits, objects and hiding Harry (prop hunt research)
+
+- **OnHit** is `EIGameInstance` vtable `+0xC8`: `(float damage, EInstance* source, uint32_t flags, Vector3f* direction, float force, void* params)`, thiscall, `ret 0x18`. Projectiles call it from Hit `0x559200`; about 98 call sites in all (`FF 9x C8 00 00 00`). Evil Harry P's (`0x47D5F0`, vtable `0x875240`) ignores the damage: unless `+0x949` is set, it stores the flags at `+0x394` and direction x force at `+0x770`. Harry's is `0x4BA910`. (read)
+- Harry's melee reaches an Evil Harry puppet through OnHit **only when the puppet is solid** (`m_enableCollision`); not solid, nothing hits it. Source = `EIHarry`, damage 1, a new call every tick or two while the move overlaps. Each move has its own flag: strikecharge (state 39) `0x4`, strikespin intro/loop (41, 42) `0x8`, strikejump (49) `0x10`, strikerisingkick (47) `0x20`, strikecrouch (50) `0x200`, strikedown (48) `0x80000`. Hits came from every side for most moves. (verified: Multiplayer research autotest PTLE_MP_PROPTEST, Jungle Trail, Harry put in each state with SetState)
+- Forcing Harry into a sling state (20), pickspin (93) or backflipstart (133) with SetState crashes at `0x6180BA` (null read, from `0x4735D7`): those states need their item or move set up first. dubjumpstrike (90) can't be entered from the ground. (verified, same test)
+- **Real key presses** (the default keyboard controls : numpad 1 item out/away, 2 jump, 3 run, 4 attack, 8 crouch; the arrows are the right stick, Up fires or throws), the solid puppet 3 units away, every item in hand in turn. Hits on the puppet: attack with pickaxes/TNT/nothing = strikecharge (39) `0x4`; with the sling = slingpunch (141) `0x4`; with the shield = shieldstrike (102) `0x200`; a sling rock (Up, from aiming state 19) `0x1`, its source a type with no registered name; a thrown TNT (Up, toss state 124) `0x400`, source `EIProjectile`, its thrower (`+0x250`) `EIHarry`; the lit torch's fire, about 60 hits a second whatever Harry does, `0x800`. Not triggered by holding keys: the pickaxe spin (Down held stays in pickspinintro 94) and the super sling (Up held fires a plain rock): their input or unlock is something else. (verified, same test)
+- `GizmodWorld::spawnProjectile` creates and throws a projectile but never adds it to the world: those shot at the puppet hit nothing and their position read as garbage, though TNT still hurt Harry. Real shots (above) hit. (verified, same test)
+- **Harry's states** (table at `0x8EAB38`, 146 entries, `+4` name): attacks are 17 slingsuper, 19 slingaim, 20 slingstrike, 39/40 strikecharge, 41-44 strikespin intro/loop/outro/end, 47 strikerisingkick, 48 strikedown, 49 strikejump, 50 strikecrouch, 90 dubjumpstrike, 93-95 pickspin, 102 shieldstrike, 141 slingpunch; 55 dying, 144 deathfall. (read)
+- **Hiding Harry**: clearing his `EInstance` visible flag (`m_flags & 1`) hides his body, shadow and held item; the camera still follows him. Setting it again brings him back. (verified, screenshots)
+- **Level objects**: `ERLevel::m_entitiesByID` holds the placed objects. Jungle Trail: 450 entities, 325 of them `EIStaticModel`-derived (233 EIPlant, 35 EIHavokBreakable, EIEffector, and types with no registered name), 22 distinct models (`m_modelCRC`); sizes from the model's bounds (`ERModel::m_bounds`): plants 6-19 units, a stone pillar (model `0x62270AD3`) 7.9. Spinja Lair holds only 21 entities and no models. (verified)
+- Moving one of a level's own static models (its `m_worldTransform` translation and its `EInstance::m_bounds` shifted the same) draws it at the new place at once. (verified, screenshot : the pillar beside Harry)
+- A new `EIStaticModel` from the type's factory, given another object's model CRC, resource, transforms and bounds, then `AddToWorld` (`0x626670`), `ERLevel_SetupEntity` (`0x6268D0`) and `Init`, keeps its resource but is **never drawn**, whether added with the level object's flags (into the spatial tree at level `+0x30`, `0x6B5670`, by its bounds at that moment) or with `0x400` and without `0x40` (the update list at level `+0x5BC`). Level objects have `+0x10` = 1, a pointer at `+0x14` and at `+0x34`; the copy gets none of them. `EInstance::m_frameCount` is no draw counter (the level's pillar, drawn, reads 0). (verified)
+- **Drawing a copy by hand works**: the static model's Render (`0x620070`, thiscall (context, flags)) draws from a per-instance array of render items at `+0x158`, one 0x38-byte item per item of each of the model's parts (parts at `ERModel +0x14`, count `+0x18`, 16 bytes each, item count at `+4`), which the level's loading makes; the copy has none, so Render writes through null (`0x620181`). Given the original's `+0x140`..`+0x1DF` and an array of its own (the original's copied), it draws where its `m_worldTransform` says when Render is called from Evil Harry's render hook (vtable `0x875240 +0x34`, chained), moved every tick. (verified, screenshot : the pillar beside a hidden Harry)
+- Render items hold per-draw fields (`+0x0C` flags, `+0x18` from vtable `+0x114`, `+0x1C` a matrix copy, `+0x20`) and are queued with `0x628640(world [inst+0xC], inst, item)`. (read)
+
+## Mod loader 0.4.0
+
+- Loads `mods\*.dll`. 0.3.0 loaded `*.asi`. (read)
+
+## Serial number check
+
+Found while installing the game on a second PC: the saved serial copied from the first PC fails with "PitFall Harry has exited because the serial number is not valid." The check is in the game's startup function, around `0x60D6D7` to `0x60DDA5`; the error box is at `0x60E916`.
+
+- **Drive**: it walks `GetLogicalDrives` from `A:\` (`0x8A4EA4`), and the first drive whose `GetDriveTypeA` is 3 (fixed) and whose `GetVolumeInformationA` succeeds gives its volume serial number, kept at `0x90283C`. Normally C:. (read)
+- **Registry**: the key path is stored NOT-ed (byte by byte, ending at `0xFF`) at `[0x8FB958]`: `Software\Aspyr Media\PITFALL The Lost Expedition\Install`. That's why a string search of the exe only finds `...\Settings`. It opens HKCU first and reads the 16-character string value `Key` into `0x902828`; only when HKCU has no `Key` does it read HKLM (`WOW6432Node` for this 32-bit game). The installer's serial page writes it to HKLM. (read, verified)
+- **Decoding**: for each character i (0 to 15), with `vs` the volume serial:
+  - index = c − `'A'` for letters, c − 0x16 for digits; v = signed byte `0x8F6C50`[i × 0x24 + index]. v = 0x20 marks a character that's invalid at that position (sets `byte 0x93ED64`, which shows the error).
+  - n = ((v − (vs & 0xFF)) & 0xFF) − `0x8F7744`[i], then & 0xF, stored as a dword at `0x941240`[i]; then vs >>= 2.
+- **Test**: bits of the 16 nibbles go into `0x94123C` through the table at `0x8E65A0` (16 × 4 dwords: `0x40000000` = used, `0x80000000` = inverted, low byte = bit number). Then x = (x << 16) ^ x, + `0x1000BE56`; each byte through the 4 × 256 table at `0x8F6F60`; bits permuted by the 32 bytes at `0x8F7380`; + `0x5A510113`; (x << 16) ^ x; − `0x67DAFFBD`. The result, at `0x941238`, must be within [`0x44AE21AA`, `0x45DF4EAA`], or the error box shows and the game exits. (read; verified by reimplementing it: a working install's `Key` passes with its own drive serial and fails with any other)
+- So the saved `Key` is the CD key encoded for one drive's volume serial number. To move an install to another PC, decode it with the old drive's serial and encode the same nibbles again with the new one (any character whose table value gives the right nibble and isn't 0x20). Put it in HKLM like the installer does: an HKCU `Key` wins only while it exists. The game never writes or deletes registry values (no `RegSetValue` or `RegDelete` imports). Done that way for a second PC's install; whether the game then started is still to be confirmed.
+- **CD check** (`0x6E8410`, called right after the serial check): a drive of type 5 (CD-ROM) whose volume label is exactly `PTLE CD2` (`0x8A4EA8`); its letter goes in `byte 0x93ED65`. The game runs only when both pass. CD missing: "CD #2 not found" and exit. CD found but serial bad: it decodes the key once more (`0x60E080` to `0x60E419`, the same code), and the "Invalid serial number" box shows when its main loop ends (`0x60E916`). (read)
+- `byte 0x93ED64` is also the game's "quit" flag: the window procedures (`0x60CF30`, `0x698xxx`) set it when the main window is destroyed or closed. (read)
