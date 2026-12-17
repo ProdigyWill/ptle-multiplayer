@@ -27,24 +27,24 @@ void StepPit( EIHarry* harry, DWORD now )
 			if ( now - lastLog >= 500 ) {
 				lastLog = now;
 				const Vector3f& h = harry->m_position;
-				EIEvilHarryP* b = MainPeer()->beast;
+				EIEvilHarryP* b = MainPeer()->puppet.beast;
 				const PlayerSnapshot* tg = GetPuppetTarget( MainPeer() );
 				mp_log( "[AT] Pit %5u ms : Harry (%.1f, %.1f, %.1f) health %d | other's puppet 0x%.8X at (%.1f, %.1f, %.1f), their place %s (%.1f, %.1f, %.1f), ticked %d (last %u ms ago), drawn %d\n",
 					t, h.x, h.y, h.z, harry->m_healthValue, b, b ? b->EIBeast::m_position.x : 0.0F, b ? b->EIBeast::m_position.y : 0.0F, b ? b->EIBeast::m_position.z : 0.0F,
 					tg ? "known" : "unknown", tg ? tg->position.x : 0.0F, tg ? tg->position.y : 0.0F, tg ? tg->position.z : 0.0F,
-					MainPeer()->ticks, GetTickCount() - MainPeer()->lastTick, g_puppetPoseCopies );
+					MainPeer()->puppet.ticks, GetTickCount() - MainPeer()->puppet.lastTick, g_puppetPoseCopies );
 			}
 			if ( g_pitTest == 5 && ( t == 0 || (t >= 20000 && t < 20100) || (t >= 24000 && t < 24100) || (t >= 32000 && t < 32100) ) && !snapped ) { }
 			if ( g_pitTest == 5 && step == 0 && t >= 21000 ) { RequestSnapshot( "pit_w1_eating" ); step = 1; }
 			if ( g_pitTest == 5 && step == 1 && t >= 26000 ) { RequestSnapshot( "pit_w2_eaten" ); step = 2; }
-			if ( step == 2 && t >= 40000 ) { RequestSnapshot( "pit_w3_back" ); drawsAt = g_puppetPoseCopies; ticksAt = MainPeer()->ticks; step = 3; }
+			if ( step == 2 && t >= 40000 ) { RequestSnapshot( "pit_w3_back" ); drawsAt = g_puppetPoseCopies; ticksAt = MainPeer()->puppet.ticks; step = 3; }
 			if ( g_pitTest == 4 && step == 1 && t >= 40000 ) step = 3;
 			if ( step == 3 && t >= (g_pitTest == 4 ? 55000u : 45000u) ) {   // (The eater stays a while : the watcher checks while it's still here.)
-				EIEvilHarryP* b = MainPeer()->beast;
+				EIEvilHarryP* b = MainPeer()->puppet.beast;
 				const PlayerSnapshot* tg = GetPuppetTarget( MainPeer() );
 				float d = 999.0F;
 				if ( b && tg ) { float dx = b->EIBeast::m_position.x - tg->position.x, dy = b->EIBeast::m_position.y - tg->position.y, dz = b->EIBeast::m_position.z - tg->position.z; d = sqrtf( dx * dx + dy * dy + dz * dz ); }
-				int draws = g_puppetPoseCopies - drawsAt, ticks = MainPeer()->ticks - ticksAt;
+				int draws = g_puppetPoseCopies - drawsAt, ticks = MainPeer()->puppet.ticks - ticksAt;
 				bool ok = g_pitTest == 4 || (b && d < 6.0F && draws > 30 && ticks > 30);
 				mp_log( "[AT] Pit : %s (the other's puppet 0x%.8X %.1f from their place, drawn %d and ticked %d times in 5 s, %d spawned in all).\n",
 					ok ? "the other is shown" : "FAIL", b, d, draws, ticks, g_puppetsSpawned );
@@ -71,8 +71,8 @@ void StepPit( EIHarry* harry, DWORD now )
 		}
 		if ( g_pitTest == 3 ) {
 			g_testStallPuppet = t >= 8000 && t < 16000;   // Caught by the pit (here, as if).
-			if ( g_testStallPuppet && !g_testStalled ) g_testStalled = MainPeer()->beast;
-			if ( !MainPeer()->beast && !PeerInLimbo(MainPeer()) && t >= 8000 ) {
+			if ( g_testStallPuppet && !g_testStalled ) g_testStalled = MainPeer()->puppet.beast;
+			if ( !MainPeer()->puppet.beast && !PeerInLimbo(MainPeer()) && t >= 8000 ) {
 				mp_log( "[AT] Pit : the caught puppet was dropped : spawning another.\n" );
 				SpawnPuppet( MainPeer() );
 			}
@@ -89,7 +89,7 @@ void StepPit( EIHarry* harry, DWORD now )
 		if ( step == 2 && t >= 20000 ) { RequestSnapshot( "pit_2_back" ); drawsAt = g_puppetPoseCopies; step = 3; }
 		if ( now - lastLog >= 250 && t < 30000 ) {
 			lastLog = now;
-			EIEvilHarryP* b = MainPeer()->beast;
+			EIEvilHarryP* b = MainPeer()->puppet.beast;
 			const Vector3f& h = harry->m_position;
 			mp_log( "[AT] Pit %5u ms : Harry (%.1f, %.1f, %.1f) health %d | puppet 0x%.8X limbo 0x%.8X at (%.1f, %.1f, %.1f) state %d, target %s, drawn %d\n",
 				t, h.x, h.y, h.z, harry->m_healthValue, b, PeerInLimbo(MainPeer()),
@@ -98,7 +98,7 @@ void StepPit( EIHarry* harry, DWORD now )
 		}
 		if ( step == 3 && t >= 25000 ) {
 			RequestSnapshot( "pit_3_after" );
-			EIEvilHarryP* b = MainPeer()->beast;
+			EIEvilHarryP* b = MainPeer()->puppet.beast;
 			float dx = 0, dy = 0, dz = 0;
 			if ( b ) { dx = b->EIBeast::m_position.x - harry->m_position.x; dy = b->EIBeast::m_position.y - harry->m_position.y; dz = b->EIBeast::m_position.z - harry->m_position.z; }
 			float d = sqrtf( dx * dx + dy * dy + dz * dz );

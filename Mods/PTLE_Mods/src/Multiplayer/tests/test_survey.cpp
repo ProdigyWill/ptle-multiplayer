@@ -53,12 +53,12 @@ void StepLevelSurvey( EIHarry* harry, DWORD now )
 	case 102:   // Survey : look.
 		if ( now - phaseStart < 3000 ) break;
 		{
-			bool loaded = MainPeer()->beast && MainPeer()->beast->m_beastType;
+			bool loaded = MainPeer()->puppet.beast && MainPeer()->puppet.beast->m_beastType;
 			int draws = g_puppetPoseCopies - (int) lastHarryTicks;
 			if ( loaded ) g_surveyLoaded++;
 			if ( draws > 0 ) g_surveyDrawn++;
 			mp_log( "[AT] SURVEY %s : spawned %s, model %s, drawn %d times in 3 s.\n", SURVEY_LEVELS[step].name,
-				MainPeer()->beast ? "yes" : "NO", loaded ? "loaded" : "MISSING", draws );
+				MainPeer()->puppet.beast ? "yes" : "NO", loaded ? "loaded" : "MISSING", draws );
 			g_tagDiagOn = false;
 			mp_log( "[AT] TAGS %s : renderer view set up to %u times a frame; its eye (%.1f, %.1f, %.1f), the look-at camera's (%.1f, %.1f, %.1f).\n", SURVEY_LEVELS[step].name, g_rendSetsMax,
 				g_rendCam.data[3][0], g_rendCam.data[3][1], g_rendCam.data[3][2], g_cameraWorld.data[3][0], g_cameraWorld.data[3][1], g_cameraWorld.data[3][2] );

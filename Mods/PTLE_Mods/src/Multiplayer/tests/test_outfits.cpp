@@ -19,13 +19,13 @@ void StepOutfits( EIHarry* harry, DWORD now )
 	case 700: {
 		static int failures = 0;
 		DWORD t = now - phaseStart;
-		EIEvilHarryP* b = MainPeer()->beast;
+		EIEvilHarryP* b = MainPeer()->puppet.beast;
 		if ( step < NUM_OUTFITS ) {
 			if ( !b ) { InterlockedExchange( &g_autotestDone, 2 ); break; }
 			g_testOutfit = step;
 			if ( t < 2500 ) break;
 
-			bool ok = MainPeer()->shownOutfit == step && b->m_modelCRC == OUTFITS[step].model;
+			bool ok = MainPeer()->puppet.shownOutfit == step && b->m_modelCRC == OUTFITS[step].model;
 			mp_log( "[AT] Outfit : the puppet as %s : %s\n", OUTFITS[step].name, ok ? "ok" : "WRONG" );
 			if ( !ok ) failures++;
 			char name[40];
@@ -99,7 +99,7 @@ void StepOutfits( EIHarry* harry, DWORD now )
 		}
 		else {
 			if ( t < 3000 ) break;
-			bool ok = b && MainPeer()->shownOutfit == 3 && g_retroSwaps > 100 && g_retroUnmatched * 50 < g_retroMatched;
+			bool ok = b && MainPeer()->puppet.shownOutfit == 3 && g_retroSwaps > 100 && g_retroUnmatched * 50 < g_retroMatched;
 			mp_log( "[AT] Outfit : the puppet that replays us, both in our colours (%d pieces drawn with them; owner found for %d, not for %d) : %s\n",
 				g_retroSwaps, g_retroMatched, g_retroUnmatched, ok ? "ok" : "WRONG" );
 			if ( !ok ) failures++;

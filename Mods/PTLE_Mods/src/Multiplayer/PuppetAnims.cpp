@@ -105,87 +105,89 @@ float g_forwardLocalAngle = -MP_PI / 2.0F;
 
 static void ResetLocomotion( Peer* peer )
 {
-	peer->velX = peer->velY = peer->moveSpeed = 0.0F;
-	peer->moving = false;
-	peer->sprinting = false;
-	peer->peakSpeed = 0.0F;
-	peer->airborne = false;
-	peer->airTicks = 0;
-	peer->haveLastTarget = false;
+	Puppet& puppet = peer->puppet;
+	puppet.velX = puppet.velY = puppet.moveSpeed = 0.0F;
+	puppet.moving = false;
+	puppet.sprinting = false;
+	puppet.peakSpeed = 0.0F;
+	puppet.airborne = false;
+	puppet.airTicks = 0;
+	puppet.haveLastTarget = false;
 }
 
 void UpdateLocomotion( EIEvilHarryP* p, Peer* peer )
 {
+	Puppet& puppet = peer->puppet;
 	Vector3f pos;
 	if ( !GetPuppetTargetPosition(&pos, peer) ) return;
 
-	if ( peer->haveLastTarget ) {
-		float dx = pos.x - peer->lastTarget.x;
-		float dy = pos.y - peer->lastTarget.y;
+	if ( puppet.haveLastTarget ) {
+		float dx = pos.x - puppet.lastTarget.x;
+		float dy = pos.y - puppet.lastTarget.y;
 		if ( dx * dx + dy * dy > TELEPORT_DIST * TELEPORT_DIST ) dx = dy = 0.0F;
 
-		peer->velX = peer->velX * 0.75F + dx * 0.25F;
-		peer->velY = peer->velY * 0.75F + dy * 0.25F;
-		peer->moveSpeed = sqrtf( peer->velX * peer->velX + peer->velY * peer->velY );
-		if ( peer->moveSpeed > 0.01F ) peer->heading = atan2f( peer->velY, peer->velX );
+		puppet.velX = puppet.velX * 0.75F + dx * 0.25F;
+		puppet.velY = puppet.velY * 0.75F + dy * 0.25F;
+		puppet.moveSpeed = sqrtf( puppet.velX * puppet.velX + puppet.velY * puppet.velY );
+		if ( puppet.moveSpeed > 0.01F ) puppet.heading = atan2f( puppet.velY, puppet.velX );
 	}
 	// Face where Harry faces, not where he travels : he turns on the spot, walks
 	// backwards a step, and in a raft paddles one side and turns freely. His
 	// transform's row 1 points opposite to where he faces (see InitLocomotion).
 	if ( const PlayerSnapshot* f = GetPuppetTarget(peer) ) {
 		float fx = -f->transform.data[1][0], fy = -f->transform.data[1][1];
-		if ( fx * fx + fy * fy > 0.01F ) peer->heading = atan2f( fy, fx );
+		if ( fx * fx + fy * fy > 0.01F ) puppet.heading = atan2f( fy, fx );
 	}
-	peer->lastTarget = pos;
-	peer->haveLastTarget = true;
+	puppet.lastTarget = pos;
+	puppet.haveLastTarget = true;
 
-	bool wasMoving = peer->moving;
-	if ( peer->moving && peer->moveSpeed < RUN_STOP_SPEED ) peer->moving = false;
-	else if ( !peer->moving && peer->moveSpeed > RUN_START_SPEED ) peer->moving = true;
-	if ( peer->moving != wasMoving ) {
-		if ( peer->moving ) {
-			mp_log( "[MP] Puppet %d starts moving (speed %.3f/tick, heading %.0f deg).\n", peer->id, peer->moveSpeed,peer->heading * 180.0F / MP_PI );
-			peer->peakSpeed = 0.0F;
+	bool wasMoving = puppet.moving;
+	if ( puppet.moving && puppet.moveSpeed < RUN_STOP_SPEED ) puppet.moving = false;
+	else if ( !puppet.moving && puppet.moveSpeed > RUN_START_SPEED ) puppet.moving = true;
+	if ( puppet.moving != wasMoving ) {
+		if ( puppet.moving ) {
+			mp_log( "[MP] Puppet %d starts moving (speed %.3f/tick, heading %.0f deg).\n", peer->id, puppet.moveSpeed,puppet.heading * 180.0F / MP_PI );
+			puppet.peakSpeed = 0.0F;
 		}
 		else {
-			mp_log( "[MP] Puppet %d stops (top speed %.3f/tick).\n", peer->id, peer->peakSpeed );
+			mp_log( "[MP] Puppet %d stops (top speed %.3f/tick).\n", peer->id, puppet.peakSpeed );
 		}
 	}
-	if ( peer->moving && peer->moveSpeed > peer->peakSpeed ) peer->peakSpeed = peer->moveSpeed;
+	if ( puppet.moving && puppet.moveSpeed > puppet.peakSpeed ) puppet.peakSpeed = puppet.moveSpeed;
 
 	// Airborne : the replayed player has been off the ground for a few ticks
 	// (ignores one-tick blips on bumps and slopes). Landing is immediate.
 	const PlayerSnapshot* t = GetPuppetTarget( peer );
-	bool wasAirborne = peer->airborne;
-	peer->airTicks = (t && !t->onGround) ? peer->airTicks + 1 : 0;
+	bool wasAirborne = puppet.airborne;
+	puppet.airTicks = (t && !t->onGround) ? puppet.airTicks + 1 : 0;
 	// A real jump rises fast from its first tick (~0.25/tick) : switch at once then,
 	// instead of waiting AIRBORNE_MIN_TICKS (which lands near the top of the jump).
-	float dz = pos.z - peer->prevZ;
-	peer->prevZ = pos.z;
-	if ( peer->airTicks == 0 ) peer->airborne = false;
-	else if ( peer->airTicks >= AIRBORNE_MIN_TICKS || dz > JUMP_RISE_SPEED ) peer->airborne = true;
-	if ( peer->airborne != wasAirborne ) {
-		if ( peer->airborne ) {
-			peer->airStartZ = pos.z;
+	float dz = pos.z - puppet.prevZ;
+	puppet.prevZ = pos.z;
+	if ( puppet.airTicks == 0 ) puppet.airborne = false;
+	else if ( puppet.airTicks >= AIRBORNE_MIN_TICKS || dz > JUMP_RISE_SPEED ) puppet.airborne = true;
+	if ( puppet.airborne != wasAirborne ) {
+		if ( puppet.airborne ) {
+			puppet.airStartZ = pos.z;
 			mp_log( "[MP] Puppet leaves the ground (z %.2f).\n", pos.z );
 		}
 		else {
-			mp_log( "[MP] Puppet lands (z %.2f, %.2f from take-off).\n", pos.z, pos.z - peer->airStartZ );
+			mp_log( "[MP] Puppet lands (z %.2f, %.2f from take-off).\n", pos.z, pos.z - puppet.airStartZ );
 		}
 	}
 
-	bool wasSprinting = peer->sprinting;
-	if ( !peer->moving || (peer->sprinting && peer->moveSpeed < SPRINT_STOP_SPEED) ) peer->sprinting = false;
-	else if ( !peer->sprinting && peer->moveSpeed > SPRINT_START_SPEED ) peer->sprinting = true;
-	if ( peer->sprinting != wasSprinting && peer->moving ) {
-		mp_log( "[MP] Puppet %s (speed %.3f/tick).\n", peer->sprinting ? "sprints" : "back to running", peer->moveSpeed );
+	bool wasSprinting = puppet.sprinting;
+	if ( !puppet.moving || (puppet.sprinting && puppet.moveSpeed < SPRINT_STOP_SPEED) ) puppet.sprinting = false;
+	else if ( !puppet.sprinting && puppet.moveSpeed > SPRINT_START_SPEED ) puppet.sprinting = true;
+	if ( puppet.sprinting != wasSprinting && puppet.moving ) {
+		mp_log( "[MP] Puppet %s (speed %.3f/tick).\n", puppet.sprinting ? "sprints" : "back to running", puppet.moveSpeed );
 	}
 
 	// The state machine always stays in a calm idle state : forcing boss-fight
 	// states like "runner" crashes (they expect setup we don't do). Running is
 	// done by switching animation layers instead (ApplyLocomotionAnim).
 	if ( g_autoLocomotion ) {
-		peer->forcedState = peer->idleState;
+		puppet.forcedState = puppet.idleState;
 	}
 }
 
@@ -224,36 +226,38 @@ static bool g_mirrorClips = true;
 
 static bool ApplyMirroredClip( EIEvilHarryP* p, Peer* peer )
 {
+	Puppet& puppet = peer->puppet;
 	const PlayerSnapshot* t = GetPuppetTarget( peer );
 	uint32_t forced = ForcedClip( peer );
 	uint32_t clip = forced ? forced : (t ? t->clipCRC : 0);
 	if ( !g_mirrorClips || !clip ) return false;
 
 	int current = p->m_animIndex;
-	if ( clip == peer->mirrorClip && current == MIRROR_LAYERS[peer->mirrorSlot] ) return true;
+	if ( clip == puppet.mirrorClip && current == MIRROR_LAYERS[puppet.mirrorSlot] ) return true;
 
 	EAnimController* ctrl = &p->m_animController;
-	int next = (current == MIRROR_LAYERS[peer->mirrorSlot]) ? 1 - peer->mirrorSlot : peer->mirrorSlot;
+	int next = (current == MIRROR_LAYERS[puppet.mirrorSlot]) ? 1 - puppet.mirrorSlot : puppet.mirrorSlot;
 	EAnimController_SetClip( ctrl, MIRROR_LAYERS[next], clip );
 	PlayAnimLayer( p, MIRROR_LAYERS[next] );
-	peer->mirrorSlot = next;
-	peer->mirrorClip = clip;
+	puppet.mirrorSlot = next;
+	puppet.mirrorClip = clip;
 	return true;
 }
 
 void ApplyLocomotionAnim( EIEvilHarryP* p, Peer* peer )
 {
+	Puppet& puppet = peer->puppet;
 	static int overridden = 0;
 	if ( ApplyMirroredClip(p, peer) ) return;
 
-	int wanted = peer->idleLayer;
-	if ( peer->airborne && peer->airLayer >= 0 ) wanted = peer->airLayer;
-	else if ( peer->moving ) wanted = (peer->sprinting && peer->sprintLayer >= 0) ? peer->sprintLayer : peer->runLayer;
+	int wanted = puppet.idleLayer;
+	if ( puppet.airborne && puppet.airLayer >= 0 ) wanted = puppet.airLayer;
+	else if ( puppet.moving ) wanted = (puppet.sprinting && puppet.sprintLayer >= 0) ? puppet.sprintLayer : puppet.runLayer;
 	int current = p->m_animIndex;
 	if ( wanted < 0 || wanted == current ) return;
 
 	// The idle state may re-play its own animation; count it to spot fights.
-	if ( (current == peer->idleLayer || current == peer->runLayer || current == peer->sprintLayer || current == peer->airLayer) == false ) {
+	if ( (current == puppet.idleLayer || current == puppet.runLayer || current == puppet.sprintLayer || current == puppet.airLayer) == false ) {
 		if ( ++overridden <= 5 ) mp_log( "[MP] Puppet anim layer was %d, playing %d.\n", current, wanted );
 	}
 	PlayAnimLayer( p, wanted );
@@ -261,14 +265,15 @@ void ApplyLocomotionAnim( EIEvilHarryP* p, Peer* peer )
 
 static void SetRunAnimation( EIEvilHarryP* p, const char* stateName, Peer* peer )
 {
+	Puppet& puppet = peer->puppet;
 	if ( !stateName ) {
 		int base = p->m_locoBase;
-		peer->runLayer = p->m_animMoveCRC ? base : -1;
-		mp_log( "[MP] Run animation : quickdata move anim, layer %d.\n", peer->runLayer );
+		puppet.runLayer = p->m_animMoveCRC ? base : -1;
+		mp_log( "[MP] Run animation : quickdata move anim, layer %d.\n", puppet.runLayer );
 	}
 	else {
-		peer->runLayer = GetStateAnimLayer( p, FindStateIndex(p, stateName) );
-		mp_log( "[MP] Run animation : \"%s\" state's anim, layer %d.\n", stateName, peer->runLayer );
+		puppet.runLayer = GetStateAnimLayer( p, FindStateIndex(p, stateName) );
+		mp_log( "[MP] Run animation : \"%s\" state's anim, layer %d.\n", stateName, puppet.runLayer );
 	}
 }
 
@@ -276,48 +281,50 @@ static void SetRunAnimation( EIEvilHarryP* p, const char* stateName, Peer* peer 
 // "idle left/right" states' animation is the wall-climbing idle (pickaxes out).
 void SetIdleAnimation( EIEvilHarryP* p, const char* stateName, Peer* peer )
 {
+	Puppet& puppet = peer->puppet;
 	if ( !stateName ) {
 		int base = p->m_locoBase;
-		peer->idleLayer = p->m_animIdleCRC ? base + 1 : -1;
-		mp_log( "[MP] Idle animation : quickdata idle anim, layer %d.\n", peer->idleLayer );
+		puppet.idleLayer = p->m_animIdleCRC ? base + 1 : -1;
+		mp_log( "[MP] Idle animation : quickdata idle anim, layer %d.\n", puppet.idleLayer );
 	}
 	else {
-		peer->idleLayer = GetStateAnimLayer( p, FindStateIndex(p, stateName) );
-		mp_log( "[MP] Idle animation : \"%s\" state's anim, layer %d.\n", stateName, peer->idleLayer );
+		puppet.idleLayer = GetStateAnimLayer( p, FindStateIndex(p, stateName) );
+		mp_log( "[MP] Idle animation : \"%s\" state's anim, layer %d.\n", stateName, puppet.idleLayer );
 	}
 }
 
 void SetAirAnimation( EIEvilHarryP* p, const char* stateName, Peer* peer )
 {
-	peer->airLayer = GetStateAnimLayer( p, FindStateIndex(p, stateName) );
-	mp_log( "[MP] Air animation : \"%s\" state's anim, layer %d.\n", stateName, peer->airLayer );
+	peer->puppet.airLayer = GetStateAnimLayer( p, FindStateIndex(p, stateName) );
+	mp_log( "[MP] Air animation : \"%s\" state's anim, layer %d.\n", stateName, peer->puppet.airLayer );
 }
 
 void InitLocomotion( EIEvilHarryP* p, EIHarry* harry, Peer* peer )
 {
+	Puppet& puppet = peer->puppet;
 	ResetLocomotion( peer );
 	g_autoLocomotion = true;
-	peer->mirrorClip = 0;
-	peer->mirrorSlot = 0;
-	peer->idleState = FindStateIndex( p, "idle left" );
-	peer->idleLayer = GetStateAnimLayer( p, peer->idleState );
+	puppet.mirrorClip = 0;
+	puppet.mirrorSlot = 0;
+	puppet.idleState = FindStateIndex( p, "idle left" );
+	puppet.idleLayer = GetStateAnimLayer( p, puppet.idleState );
 
 	mp_log( "[MP] Beast anims : move CRC 0x%.8X, idle CRC 0x%.8X, locomotion base layer %d, current layer %d, idle layer %d, runner layer %d.\n",
 		p->m_animMoveCRC, p->m_animIdleCRC, p->m_locoBase, p->m_animIndex,
-		peer->idleLayer, GetStateAnimLayer(p, FindStateIndex(p, "runner")) );
+		puppet.idleLayer, GetStateAnimLayer(p, FindStateIndex(p, "runner")) );
 
 	SetIdleAnimation( p, 0, peer );
-	if ( peer->idleLayer < 0 ) peer->idleLayer = GetStateAnimLayer( p, peer->idleState );
+	if ( puppet.idleLayer < 0 ) puppet.idleLayer = GetStateAnimLayer( p, puppet.idleState );
 
 	// The quickdata move animation if the beast has one (Evil Harry doesn't), else
 	// the "chase player" state's : the most natural upright run of the candidates
 	// ("runner" is hunched, "superrun" is a dive).
 	SetRunAnimation( p, 0, peer );
-	if ( peer->runLayer < 0 ) SetRunAnimation( p, "chase player", peer );
+	if ( puppet.runLayer < 0 ) SetRunAnimation( p, "chase player", peer );
 
 	// Above sprint speed : the "superrun to spot to ice pick" state's clip.
-	peer->sprintLayer = GetStateAnimLayer( p, FindStateIndex( p, "superrun to spot to ice pick" ) );
-	mp_log( "[MP] Sprint animation : layer %d (above %.2f/tick).\n", peer->sprintLayer, SPRINT_START_SPEED );
+	puppet.sprintLayer = GetStateAnimLayer( p, FindStateIndex( p, "superrun to spot to ice pick" ) );
+	mp_log( "[MP] Sprint animation : layer %d (above %.2f/tick).\n", puppet.sprintLayer, SPRINT_START_SPEED );
 
 	// In the air (jumping, falling) : the "falling" state's clip.
 	SetAirAnimation( p, "falling", peer );
@@ -325,8 +332,8 @@ void InitLocomotion( EIEvilHarryP* p, EIHarry* harry, Peer* peer )
 	// Face where Harry faces. Walking showed his rigid body's row 1 (local +Y)
 	// points where he moves; m_transformMatrix is turned 180 degrees from that.
 	const Matrix4f& m = harry->m_rigidBodyMatrix;
-	peer->heading = atan2f( m.data[1][1], m.data[1][0] );
-	mp_log( "[MP] Locomotion : idle state %d, heading %.0f deg.\n", peer->idleState, peer->heading * 180.0F / MP_PI );
+	puppet.heading = atan2f( m.data[1][1], m.data[1][0] );
+	mp_log( "[MP] Locomotion : idle state %d, heading %.0f deg.\n", puppet.idleState, puppet.heading * 180.0F / MP_PI );
 }
 
 

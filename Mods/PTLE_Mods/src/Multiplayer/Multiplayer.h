@@ -35,6 +35,8 @@ extern Transport* g_transport;
 
 // Peers.
 
+#include "Puppets.h"
+
 static const int MAX_PEERS = 8;
 struct Peer
 {
@@ -49,40 +51,11 @@ struct Peer
 	const PlayerSnapshot* target;      // What their puppet shows this tick (see NetUpdate).
 	int delayMs;                       // How far behind they're shown (the playback delay; Auto : their own).
 
-	// Their puppet.
-	EIEvilHarryP* beast;
-	int           shownOutfit;         // The outfit its model is (-1 : whatever the game gave it).
-	uint32_t      limboSince;
-	int           limboTicks;          // Negative if not in limbo.
-	uint32_t      lastSpawnTry;
-	int           forcedState;
-
-	// Locomotion (see UpdateLocomotion).
-	int idleState, runLayer, idleLayer, sprintLayer, airLayer;
-	float velX, velY;                  // Smoothed, units per tick.
-	float moveSpeed;
-	float heading;                     // Direction of travel, atan2( y, x ).
-	bool moving, sprinting;
-	float peakSpeed;                   // Fastest speed of the current move (logged).
-	bool haveLastTarget;
-	Vector3f lastTarget;
-	bool airborne;
-	int airTicks;
-	float airStartZ, prevZ;
-	int mirrorSlot;
-	uint32_t mirrorClip;
-	int lastLoggedState, lastRequested;
-	DWORD lastTick;                    // When the puppet last ticked (GetTickCount).
-	int ticks;
-	EIEvilHarryP* watched;             // The puppet lastTick is about (see ReplaceStalledPuppets).
-
-	// Where their name tag goes (screen pixels), noted when the puppet renders.
-	float tagX, tagY, tagDepth;
-	uint32_t tagFrame;                 // g_presentCount then.
+	Puppet puppet;                     // Their puppet (Puppets.h).
 };
 extern Peer g_peers[MAX_PEERS];
 
-static inline bool PeerInLimbo( const Peer* p ) { return p->limboTicks >= 0; }
+static inline bool PeerInLimbo( const Peer* p ) { return p->puppet.limboTicks >= 0; }
 
 
 // Player info.

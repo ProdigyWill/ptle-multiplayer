@@ -28,7 +28,7 @@ void StepAnimSurvey( EIHarry* harry, DWORD now )
 			if ( l > 0.01F ) { g_puppetOffset.x = rx / l * 7.0F; g_puppetOffset.y = ry / l * 7.0F; }
 		}
 		g_animClipCount = 0;
-		EICharacter* owners[2] = { harry, MainPeer()->beast };
+		EICharacter* owners[2] = { harry, MainPeer()->puppet.beast };
 		const char* ownerNames[2] = { "harry", "evil harry" };
 		for ( int o = 0; o < 2; o++ ) {
 			if ( !owners[o] ) continue;
@@ -78,7 +78,7 @@ void StepAnimSurvey( EIHarry* harry, DWORD now )
 		// Around the puppet : its name tag point is just above its head.
 		const Peer* pe = MainPeer();
 		float cx = 880.0F, top = 300.0F;
-		if ( pe->beast && pe->tagFrame ) { cx = pe->tagX; top = pe->tagY - 200.0F; }
+		if ( pe->puppet.beast && pe->puppet.tagFrame ) { cx = pe->puppet.tagX; top = pe->puppet.tagY - 200.0F; }
 		g_crop.left = (LONG) (cx - 260.0F); g_crop.right = g_crop.left + 520;
 		g_crop.top = (LONG) top; g_crop.bottom = g_crop.top + 620;
 		sprintf_s( g_cropName, "anim_%03d_f%d", step, (int) lastHarryTicks );

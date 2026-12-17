@@ -225,10 +225,10 @@ static void DrawItemAt( int slot, const PlayerSnapshot* t, const Matrix4f& base,
 // Draws the item the puppet's snapshot says Harry drew, if it is "slot".
 void DrawPuppetItem( Peer* peer, int slot, void* context, void* arg )
 {
-	if ( !peer->beast ) return;
+	if ( !peer->puppet.beast ) return;
 	const PlayerSnapshot* t = GetPuppetTarget( peer );
 	if ( !t || t->drawnSlot != slot ) return;
-	DrawItemAt( slot, t, peer->beast->m_transformMatrix, context, arg );
+	DrawItemAt( slot, t, peer->puppet.beast->m_transformMatrix, context, arg );
 }
 
 // The copies are drawn by the puppets' render (the raft's too : it used to be drawn

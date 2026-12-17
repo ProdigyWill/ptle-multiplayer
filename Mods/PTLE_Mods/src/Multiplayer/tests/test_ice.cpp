@@ -16,7 +16,7 @@ void StepIce( EIHarry* harry, DWORD now )
 	{
 	case 800: {   // Ice : the puppet is put in "thrown from water" (what swimming did), then back to idle.
 		DWORD t = now - phaseStart;
-		EIEvilHarryP* b = MainPeer()->beast;
+		EIEvilHarryP* b = MainPeer()->puppet.beast;
 		if ( !b ) { InterlockedExchange( &g_autotestDone, 2 ); break; }
 		if ( g_iceTest >= 2 ) {   // 2 : Harry walks into the cold water beside the puppet; 3 : the puppet stands out in it.
 			if ( step == 0 ) {
@@ -62,8 +62,8 @@ void StepIce( EIHarry* harry, DWORD now )
 			if ( t < 2000 ) break;
 			RequestSnapshot( "ice_0_before" );
 			g_autoLocomotion = false;
-			MainPeer()->forcedState = FindStateIndex( b, "thrown from water" );
-			mp_log( "[AT] Ice : forcing state %d (\"thrown from water\").\n", MainPeer()->forcedState );
+			MainPeer()->puppet.forcedState = FindStateIndex( b, "thrown from water" );
+			mp_log( "[AT] Ice : forcing state %d (\"thrown from water\").\n", MainPeer()->puppet.forcedState );
 			step = 1; phaseStart = now;
 		}
 		else if ( step == 1 ) {

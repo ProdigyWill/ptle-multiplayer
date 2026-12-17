@@ -254,16 +254,16 @@ void NoteNameTag( Peer* peer, EIEvilHarryP* p )
 	for ( int j = 0; j < 4; j++ ) c[j] = v[0] * proj[j] + v[1] * proj[4 + j] + v[2] * proj[8 + j] + v[3] * proj[12 + j];
 	if ( c[3] < 0.1F ) { if ( g_tagDiagOn ) g_tagDiag.behind++; return; }   // Behind the camera.
 	if ( g_tagDiagOn ) g_tagDiag.noted++;
-	peer->tagX = vp.X + (c[0] / c[3] + 1.0F) * 0.5F * vp.Width;
-	peer->tagY = vp.Y + (1.0F - c[1] / c[3]) * 0.5F * vp.Height;
-	peer->tagDepth = c[3];
-	peer->tagFrame = g_presentCount;
+	peer->puppet.tagX = vp.X + (c[0] / c[3] + 1.0F) * 0.5F * vp.Width;
+	peer->puppet.tagY = vp.Y + (1.0F - c[1] / c[3]) * 0.5F * vp.Height;
+	peer->puppet.tagDepth = c[3];
+	peer->puppet.tagFrame = g_presentCount;
 
 	static int logged = 0;
 	if ( logged < 3 ) {
 		logged++;
 		mp_log( "[MP] Name tag : head (%.1f, %.1f, %.1f) at screen (%.0f, %.0f), depth %.1f, viewport %ux%u.\n",
-			x, y, z, peer->tagX, peer->tagY, peer->tagDepth, vp.Width, vp.Height );
+			x, y, z, peer->puppet.tagX, peer->puppet.tagY, peer->puppet.tagDepth, vp.Width, vp.Height );
 	}
 }
 
@@ -471,8 +471,8 @@ static const uint32_t TAG_GRACE_FRAMES = 12;
 
 bool PlaceNameTag( const Peer& peer, IDirect3DDevice9* dev, float* x, float* y, float* depth )
 {
-	EIEvilHarryP* p = peer.beast;
-	if ( !p || !peer.tagFrame || g_presentCount - peer.tagFrame > TAG_GRACE_FRAMES || g_levelLeaving ) return false;
+	EIEvilHarryP* p = peer.puppet.beast;
+	if ( !p || !peer.puppet.tagFrame || g_presentCount - peer.puppet.tagFrame > TAG_GRACE_FRAMES || g_levelLeaving ) return false;
 
 	// The view the renderer drew this frame with (the last it was given : any
 	// reflection comes first), whichever camera mode built it. Choosing among the
@@ -655,7 +655,7 @@ static void DrawOverlay( IDirect3DDevice9* dev )
 	uint32_t now = NetNowMs();
 	if ( InterlockedExchange(&g_reqMenu, 0) ) SetMenuOpen( !g_menu.IsOpen() );
 	bool any = g_showList || g_animViewer || g_menu.IsOpen() || PlayingHs() || EmoteWheelShown();
-	for ( int i = 0; i < MAX_PEERS && !any; i++ ) any = g_peers[i].beast && g_peers[i].tagFrame && g_presentCount - g_peers[i].tagFrame <= TAG_GRACE_FRAMES;
+	for ( int i = 0; i < MAX_PEERS && !any; i++ ) any = g_peers[i].puppet.beast && g_peers[i].puppet.tagFrame && g_presentCount - g_peers[i].puppet.tagFrame <= TAG_GRACE_FRAMES;
 	for ( int i = 0; i < MAX_TOASTS && !any; i++ ) any = g_toasts[i].text[0] && now - g_toasts[i].time < TOAST_MS;
 	if ( !any ) return;
 

@@ -22,14 +22,14 @@ void StepDeath( EIHarry* harry, DWORD now )
 		}
 		if ( now - lastLog >= 250 ) {
 			lastLog = now;
-			EIEvilHarryP* b = MainPeer()->beast;
+			EIEvilHarryP* b = MainPeer()->puppet.beast;
 			mp_log( "[AT] Death %5u ms : Harry 0x%.8X health %d world 0x%.8X level 0x%.8X | puppet 0x%.8X pickaxes 0x%.8X 0x%.8X\n",
 				now - phaseStart, harry, harry->m_healthValue, harry->m_world, Gizmod::getCurrentLevelCRC(),
 				b, b ? (uint32_t) b->m_pickaxeModel0 : 0, b ? (uint32_t) b->m_pickaxeModel1 : 0 );
 		}
 		if ( now - phaseStart >= 30000 ) {
 			RequestSnapshot( "death_after" );
-			EIEvilHarryP* b = MainPeer()->beast;
+			EIEvilHarryP* b = MainPeer()->puppet.beast;
 			bool ok = b && b->m_pickaxeModel0 && b->m_pickaxeModel1 && g_puppetsSpawned == 1;
 			mp_log( "[AT] Death : %s (puppet 0x%.8X, %d spawned in all).\n", ok ? "survived, puppet kept" : "FAIL", b, g_puppetsSpawned );
 			InterlockedExchange( &g_autotestDone, ok ? 1 : 2 );

@@ -253,9 +253,9 @@ void TestHsTick( EIHarry* harry )
 		for ( int i = 0; i < MAX_PEERS; i++ ) {
 			const PlayerInfo& info = g_players[i];
 			const Peer& p = g_peers[i];
-			if ( i == me || !info.present || info.role != ROLE_SEEKER || !p.beast || PeerInLimbo(&p) || !p.target ) continue;
+			if ( i == me || !info.present || info.role != ROLE_SEEKER || !p.puppet.beast || PeerInLimbo(&p) || !p.target ) continue;
 
-			const Vector3f& s = p.beast->EIBeast::m_position;
+			const Vector3f& s = p.puppet.beast->EIBeast::m_position;
 			const float dx = s.x - harry->m_position.x, dy = s.y - harry->m_position.y, dz = s.z - harry->m_position.z;
 			const float d = sqrtf( dx * dx + dy * dy + dz * dz );
 			if ( g_testNearestSeeker < 0.0F || d < g_testNearestSeeker )
@@ -271,9 +271,9 @@ void TestHsTick( EIHarry* harry )
 	mp_log( "[AT] HS : %s, hide time %u ms.\n", g_hsMyRole == ROLE_HIDER ? "hider" : "seeker", g_hsMyHideMs );
 	for ( int i = 0; i < MAX_PEERS; i++ ) {
 		const Peer& p = g_peers[i];
-		if ( i == me || !p.beast || PeerInLimbo(&p) ) continue;
+		if ( i == me || !p.puppet.beast || PeerInLimbo(&p) ) continue;
 
-		const Vector3f& s = p.beast->EIBeast::m_position;
+		const Vector3f& s = p.puppet.beast->EIBeast::m_position;
 		mp_log( "[AT] HS : player %d's puppet is (%.2f, %.2f, %.2f) from Harry.\n", i, s.x - harry->m_position.x, s.y - harry->m_position.y, s.z - harry->m_position.z );
 	}
 }

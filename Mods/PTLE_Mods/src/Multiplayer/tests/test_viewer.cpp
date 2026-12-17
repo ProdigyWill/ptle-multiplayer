@@ -37,7 +37,7 @@ void StepAnimViewer( EIHarry* harry, DWORD now )
 			const AnimNote* n = g_animIndex < g_animNoteCount ? &g_animNotes[g_animIndex] : 0;
 			mp_log( "[AT] Viewer %s : open %d, clip #%d 0x%.8X star %d, playing 0x%.8X on layer %d.\n", SCRIPT[step].shot,
 				(int) g_animViewer, n ? n->num : -1, n ? n->crc : 0, n ? (int) n->star : -1,
-				g_viewerPeer ? g_viewerPeer->mirrorClip : 0, MainPeer()->beast ? MainPeer()->beast->m_animIndex : -1 );
+				g_viewerPeer ? g_viewerPeer->puppet.mirrorClip : 0, MainPeer()->puppet.beast ? MainPeer()->puppet.beast->m_animIndex : -1 );
 		}
 		step++;
 		break;

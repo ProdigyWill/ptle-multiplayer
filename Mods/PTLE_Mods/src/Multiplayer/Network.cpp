@@ -114,23 +114,22 @@ const char* LevelName( uint32_t crc )
 Peer* FindPeerFromBeast( const EIEvilHarryP* beast )
 {
 	for ( int i = 0; i < MAX_PEERS; i++ )
-		if ( g_peers[i].beast == beast )
+		if ( g_peers[i].puppet.beast == beast )
 			return &g_peers[i];
 	return 0;
 }
 
-// Hands a puppet (and its locomotion state, everything from "beast" on) to another peer.
+// Hands a puppet (and its locomotion state, all of its Puppet) to another peer.
 static void MovePuppet( Peer* from, Peer* to )
 {
-	size_t start = (uint8_t*) &from->beast - (uint8_t*) from;
-	memcpy( (uint8_t*) to + start, (uint8_t*) from + start, sizeof(Peer) - start );
-	from->beast = 0;
+	to->puppet = from->puppet;
+	from->puppet.beast = 0;
 }
 
 void InitPeers()
 {
 	for ( int i = 0; i < MAX_PEERS; i++ ) {
-		g_peers[i].limboTicks = -1;
+		g_peers[i].puppet.limboTicks = -1;
 	}
 }
 
@@ -145,10 +144,10 @@ static void ResetPeer( Peer* p, int id )   // Forgets them (their puppet is left
 	p->pausedSeen = 0;
 	p->remote.Reset();
 	p->target = 0;
-	p->lastSpawnTry = 0;
-	p->forcedState = -1;
-	p->lastLoggedState = p->lastRequested = -2;
-	p->tagFrame = 0;
+	p->puppet.lastSpawnTry = 0;
+	p->puppet.forcedState = -1;
+	p->puppet.lastLoggedState = p->puppet.lastRequested = -2;
+	p->puppet.tagFrame = 0;
 }
 
 
@@ -225,7 +224,7 @@ void LogNetStats()
 		const RemotePlayer& r = p.remote;
 		mp_log( "[NET]   Player %d : received %u, lost %u, late %u, reordered %u. Playback : blended %u, held %u, delay %d ms. Puppet %s.\n",
 			p.id, r.received, r.Lost(), r.late, r.reordered, r.blended, r.held, p.delayMs,
-			p.beast ? "shown" : p.target ? "not spawned" : "not here" );
+			p.puppet.beast ? "shown" : p.target ? "not spawned" : "not here" );
 	}
 }
 
@@ -354,7 +353,7 @@ static void ReceiveSnapshot( const Arrival& a )
 			// A puppet spawned before anyone was heard from (the autotest) is
 			// peer 0's : it now shows this player.
 			Peer* first = &g_peers[0];
-			if ( player != 0 && first->beast && !first->heard && !peer->beast && !PeerInLimbo(peer) ) MovePuppet( first, peer );
+			if ( player != 0 && first->puppet.beast && !first->heard && !peer->puppet.beast && !PeerInLimbo(peer) ) MovePuppet( first, peer );
 			g_mainId = player;
 		}
 	}

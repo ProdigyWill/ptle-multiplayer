@@ -184,8 +184,8 @@ static IDirect3DTexture9* RetroTextureHere( IDirect3DDevice9* dev )
 		}
 		else {
 			const Peer& p = g_peers[i];
-			if ( !p.beast || PeerInLimbo(&p) || p.shownOutfit != RETRO_OUTFIT ) continue;
-			who = p.beast;
+			if ( !p.puppet.beast || PeerInLimbo(&p) || p.puppet.shownOutfit != RETRO_OUTFIT ) continue;
+			who = p.puppet.beast;
 			c = (i == me || !g_networked || !g_players[i].present) ? g_myColors : g_players[i].colors;
 		}
 		float d = BoneDistance( who, bone );
@@ -254,7 +254,7 @@ void ApplyPuppetOutfit( EIEvilHarryP* p, Peer* peer )
 	int outfit = ours ? g_myWornOutfit : g_players[peer->id].outfit;
 	if ( testOutfit >= 0 )
 		outfit = testOutfit;
-	if ( outfit == peer->shownOutfit ) return;
+	if ( outfit == peer->puppet.shownOutfit ) return;
 
 	uint32_t model = OUTFITS[outfit].model;
 	p->m_modelCRC = model;
@@ -262,7 +262,7 @@ void ApplyPuppetOutfit( EIEvilHarryP* p, Peer* peer )
 	EICharacter_SetModel( p, model );
 
 	mp_log( "[MP] Player %d's puppet wears the %s outfit.\n", peer->id, OUTFITS[outfit].name );
-	peer->shownOutfit = outfit;
+	peer->puppet.shownOutfit = outfit;
 }
 
 // Our outfit : the game's cheat flag for it (and none of the others). Harry changes
