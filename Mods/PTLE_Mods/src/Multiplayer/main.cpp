@@ -50,6 +50,9 @@ Do NOT remove them, I use these to Ctrl+F locations that require my attention.
 #include "Multiplayer.h"
 #include "Network.h"
 #include "Puppets.h"
+#include "PuppetAnims.h"
+#include "PuppetItems.h"
+#include "PuppetFixes.h"
 #include "Render.h"
 #include "Outfits.h"
 #include "Input.h"
@@ -445,6 +448,7 @@ public:
 		InstallPuppetTickHook();
 
 		InstallItemDrawHooks();
+		InstallPuppetRenderHook();
 		InstallPitHooks();
 		InstallFadeHooks();
 		InstallNoIdleVariations();
