@@ -3,6 +3,7 @@
 #include "Multiplayer.h"
 #include "Network.h"
 #include "Puppets.h"
+#include "PuppetAnims.h"
 
 #include "net/snapshot.h"
 #include "net/transport.h"

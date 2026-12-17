@@ -1,5 +1,7 @@
 #include "Multiplayer.h"
 #include "Puppets.h"
+#include "PuppetAnims.h"
+#include "PuppetItems.h"
 #include "Input.h"
 #include "MenuPages.h"
 

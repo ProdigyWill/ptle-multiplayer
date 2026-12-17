@@ -123,8 +123,6 @@ bool GetDataDir( char* path );
 
 void Toast( const char* fmt, ... );
 
-void SpawnPuppet( Peer* peer );
-
 bool GameHasFocus();
 
 

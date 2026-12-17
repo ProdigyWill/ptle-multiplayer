@@ -3,6 +3,7 @@
 #include "Multiplayer.h"
 #include "Network.h"
 #include "Puppets.h"
+#include "PuppetAnims.h"
 #include "Render.h"
 #include "Input.h"
 

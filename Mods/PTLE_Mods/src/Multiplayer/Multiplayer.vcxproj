@@ -89,6 +89,9 @@
     <ClCompile Include="MenuPages.cpp" />
     <ClCompile Include="Network.cpp" />
     <ClCompile Include="Outfits.cpp" />
+    <ClCompile Include="PuppetAnims.cpp" />
+    <ClCompile Include="PuppetFixes.cpp" />
+    <ClCompile Include="PuppetItems.cpp" />
     <ClCompile Include="Puppets.cpp" />
     <ClCompile Include="Render.cpp" />
     <ClCompile Include="Settings.cpp" />
@@ -131,6 +134,9 @@
     <ClInclude Include="MenuPages.h" />
     <ClInclude Include="Network.h" />
     <ClInclude Include="Outfits.h" />
+    <ClInclude Include="PuppetAnims.h" />
+    <ClInclude Include="PuppetFixes.h" />
+    <ClInclude Include="PuppetItems.h" />
     <ClInclude Include="Puppets.h" />
     <ClInclude Include="Settings.h" />
     <ClInclude Include="Render.h" />

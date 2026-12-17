@@ -2,6 +2,8 @@
 
 #include "Multiplayer.h"
 #include "Puppets.h"
+#include "PuppetAnims.h"
+#include "PuppetItems.h"
 #include "Outfits.h"
 #include "AnimViewer.h"
 
