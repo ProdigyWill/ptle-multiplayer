@@ -1,6 +1,7 @@
 #include "PuppetAnims.h"
 
 #include "Puppets.h"
+#include "Characters.h"
 #include "Multiplayer.h"
 #include "Network.h"
 #include "AnimViewer.h"
@@ -347,13 +348,17 @@ void InitLocomotion( EIEvilHarryP* p, EIHarry* harry, Peer* peer )
 // the item keys, etc.), which mirroring his main clip alone can't. Done right
 // before the puppet renders, and marked posed for this frame so the game doesn't
 // pose it over them. (The mirrored clip still runs underneath.)
+// Dressed as a character, the pose is that character's (see Characters.h) : copied only
+// if it has its bones, so no puppet shows Harry's pose on Leech's skeleton or the other
+// way round while the news of a change comes.
 int g_puppetPoseCopies = 0;          // For the autotest.
 
-void ApplyPuppetPose( EIEvilHarryP* p, const PlayerSnapshot* t )
+void ApplyPuppetPose( EIEvilHarryP* p, const PlayerSnapshot* t, uint32_t character )
 {
 	EAnimController* animCtrl = &p->m_animController;
 	int bones = 0;
 	Matrix4f* pose = GetPose( animCtrl, &bones );
+	if ( character ) bones = CharacterBones( character );
 	if ( !pose || !t->bones || bones != t->bones ) return;
 	MatsMul( t->pose, bones, p->m_transformMatrix, pose );
 	animCtrl->m_frameStamp = *RENDER_FRAME;

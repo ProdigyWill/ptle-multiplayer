@@ -6,6 +6,7 @@
 #include "Multiplayer.h"
 #include "Network.h"
 #include "Render.h"
+#include "Characters.h"
 #include "Outfits.h"
 #include "AnimViewer.h"
 #include "tests.h"
@@ -47,6 +48,34 @@ int g_puppetsSpawned = 0;          // For the autotest.
 
 static void RememberSpawned( EIEvilHarryP* beast, ERLevel* world, int owner );
 
+// One of the puppet's methods (no arguments, by its vtable slot), called so that the
+// registers a caller expects kept (EBX, ESI, EDI, EBP) really are. Note : DeserializePart2()
+// and Init() run other mods' hooks (PlayAsAnyone's character init, when a character is set
+// in its config file), and one made with an older MAKE_THISCALL_WRAPPER changes EDI (see
+// CallHarryTick in main.cpp). The optimized spawn below then read a return address from
+// EDI and crashed as the puppet appeared.
+static const uint32_t VTABLE_SLOT_DESERIALIZE2 = 0x194;   // EIBeast::DeserializePart2().
+
+static __declspec(naked) void __stdcall CallPuppetMethod( EIEvilHarryP* p, uint32_t slot )
+{
+	__asm {
+		push ebx
+		push esi
+		push edi
+		push ebp
+		mov  ecx, [esp + 20]
+		mov  eax, [ecx]
+		add  eax, [esp + 24]
+		call dword ptr [eax]
+		pop  ebp
+		pop  edi
+		pop  esi
+		pop  ebx
+		ret  8
+	}
+}
+
+
 void SpawnPuppet( Peer* peer )
 {
 	if ( peer->puppet.beast ) {
@@ -70,7 +99,7 @@ void SpawnPuppet( Peer* peer )
 	p->m_beastTypeCRC = HashPath( "BEvilHarryP" );
 	p->m_beastTypeName = g_puppetName;
 	EIBeast_LoadBeastAsset( p );
-	p->DeserializePart2();
+	CallPuppetMethod( p, VTABLE_SLOT_DESERIALIZE2 );
 
 	if ( !p->m_beastType ) {
 		mp_log( "[MP] WARNING : Evil Harry asset didn't load in this level, puppet may be invisible.\n" );
@@ -78,11 +107,12 @@ void SpawnPuppet( Peer* peer )
 
 	AddToWorld( world, p );
 	ERLevel_SetupEntity( world, p, 0 );
-	p->Init();
+	CallPuppetMethod( p, VTABLE_SLOT_INIT );
 	p->m_beastTypeName = GAME_EMPTY_STRING;
 
 	peer->puppet.beast = p;
 	peer->puppet.shownOutfit = -1;
+	peer->puppet.shownCharacter = 0;
 	g_puppetsSpawned++;
 	peer->puppet.lastLoggedState = peer->puppet.lastRequested = -2;
 	RememberSpawned( p, world, peer->id );
@@ -242,7 +272,9 @@ void DropLostPuppets()
 		if ( !PeerInLimbo(&p) ) continue; 
 
 		if ( ++p.puppet.limboTicks <= 30 || GetTickCount() - p.puppet.limboSince <= 1000 ) continue;
+		if ( p.puppet.shownCharacter ) DressCharacter( p.puppet.beast, 0 );   // (Only forgotten : it's gone.)
 		p.puppet.beast = 0;
+		p.puppet.shownCharacter = 0;
 		p.puppet.limboTicks = -1;
 		mp_log( "[MP] Player %d's puppet went with the old level.\n", i );
 	}
@@ -425,7 +457,7 @@ static void __stdcall _EIEvilHarryP_Tick_Hook( EIEvilHarryP* self )
 	// (0x47B04F). Init() makes new ones (it only makes those that are missing).
 	if ( !self->m_pickaxeModel0 || !self->m_pickaxeModel1 ) {
 		mp_log( "[MP] Player %d's puppet lost its pickaxe models (Harry died ?) : making new ones.\n", peer->id );
-		self->Init();
+		CallPuppetMethod( self, VTABLE_SLOT_INIT );
 		peer->puppet.lastRequested = -2;
 		peer->puppet.shownOutfit = -1;   // Init gave it our Harry's outfit.
 		if ( !self->m_pickaxeModel0 || !self->m_pickaxeModel1 ) return;   // Still none : its tick would crash.
@@ -499,9 +531,11 @@ static void __stdcall _EIEvilHarryP_Render_Hook( EIEvilHarryP* self, void* conte
 	if ( g_networked && !t ) return;
 	if ( g_levelLeaving ) return;   // The old level, still shown (NoteLevelLeaving).
 	bool viewer = IsViewerPeer( peer );   // No pose copy, name tag or items : just the clip.
-	if ( t && !ForcedClip(peer) ) ApplyPuppetPose( self, t );
+	if ( t && !ForcedClip(peer) ) ApplyPuppetPose( self, t, peer->puppet.shownCharacter );
 
+	if ( peer->puppet.shownCharacter ) BeginCharacterRender( self );
 	EIBeast_Render( self, context, arg );
+	if ( peer->puppet.shownCharacter ) EndCharacterRender( self );
 
 	if ( t && !viewer ) NoteNameTag( peer, self );
 	if ( t && !viewer && t->drawnSlot >= 0 ) DrawPuppetItem( peer, t->drawnSlot, context, arg );

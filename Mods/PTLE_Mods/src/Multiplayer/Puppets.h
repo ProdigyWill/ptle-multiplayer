@@ -21,6 +21,7 @@ struct Puppet
 {
 	EIEvilHarryP* beast;
 	int           shownOutfit;         // The outfit its model is (-1 : whatever the game gave it).
+	uint32_t      shownCharacter;      // The character it's dressed as, instead (0 : none; see Characters.h).
 	uint32_t      limboSince;
 	int           limboTicks;          // Negative if not in limbo.
 	uint32_t      lastSpawnTry;

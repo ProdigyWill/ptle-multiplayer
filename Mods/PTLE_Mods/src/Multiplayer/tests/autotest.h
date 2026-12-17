@@ -23,6 +23,7 @@
 #include "PuppetFixes.h"
 #include "Render.h"
 #include "Outfits.h"
+#include "Characters.h"
 #include "Input.h"
 #include "MenuPages.h"
 #include "AnimViewer.h"
@@ -72,6 +73,7 @@ extern Vector3f g_puppetOffset;           // Beside Harry, this far.
 extern Vector3f g_puppetPin;              // Or pinned here...
 extern bool     g_puppetPinned;           // ...when this is set.
 extern int g_testOutfit;                  // Every puppet wears this.
+extern uint32_t g_testCharacter;          // And this character (its model), with it.
 extern bool g_testStallPuppet;            // The puppet's ticks are skipped...
 extern EIEvilHarryP* g_testStalled;       // ...this one's.
 extern bool g_testSkipHarryItemDraw;      // Harry's item isn't drawn (as with the camera in his head).

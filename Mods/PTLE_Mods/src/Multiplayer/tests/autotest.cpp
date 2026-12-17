@@ -38,6 +38,7 @@ static uint32_t AUTOTEST_LEVEL = 0x7567D75A;   // The ice test's walk : Spinja L
 volatile LONG g_autotestDone = 0;      // 1 = pass, 2 = fail.
 
 int g_testOutfit = -1;                  // Every puppet wears this.
+uint32_t g_testCharacter = 0;           // And this character (its model), with it.
 bool g_testStallPuppet = false;         // The puppet's ticks are skipped...
 EIEvilHarryP* g_testStalled = 0;        // ...this one's.
 bool g_testSkipHarryItemDraw = false;   // Harry's item isn't drawn (as with the camera in his head).
@@ -633,6 +634,11 @@ void TestMovePuppetTarget( Vector3f* position )
 int TestPuppetOutfit()
 {
 	return g_testOutfit;
+}
+
+uint32_t TestPuppetCharacter()
+{
+	return g_testCharacter;
 }
 
 bool TestStallsPuppet( EIEvilHarryP* puppet )
