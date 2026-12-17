@@ -18,6 +18,8 @@
 #include "util/MemoryWriter.h"
 #include "util/MemoryReader.h"
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
+#include "gamemodes/PropHunt/PropHunt.h"
+#include "gamemodes/PropHunt/Disguises.h"
 #include "tests.h"
 
 #include "gizmod/Gizmod.h"
@@ -89,6 +91,7 @@ Peer* MainPeer()
 static const uint32_t INFO_INTERVAL_MS = 1000;
 static const uint32_t INFO_TIMEOUT_MS = 15000;
 static const uint8_t INFO_PAUSED = 0x01;   // PACKET_INFO's flags.
+static const uint8_t PROP_LOCKED = 0x01;   // PACKET_INFO's prop hunt flags.
 static const uint32_t PAUSE_GRACE_MS = 3000;   // Unpaused, but no snapshot yet : still kept this long.
 
 
@@ -414,12 +417,16 @@ static void ReceiveInfo( const Arrival& a )
 	r.read<uint8_t>( mode );
 	info.mode = mode < NUM_MODES ? mode : MODE_OFF;   // A mode from a newer version : not one we play.
 
-	// A custom skin, after two bytes for prop hunt. Old senders and unknown formats clear it.
+	// Prop hunt : the disguise and the lock.
+	info.disguise = NO_DISGUISE; r.read<uint8_t>( info.disguise );
+	uint8_t prop = 0; r.read<uint8_t>( prop );
+	info.locked = (prop & PROP_LOCKED) != 0;
+
+	// A custom skin, last. Old senders and unknown formats clear it.
 	info.hasCharacter = false;
 	info.sharing = false;
 	info.characterPath = 0;
-	if ( r.getPtr() + 2 + 4 + CHARACTER_ID_SIZE <= a.length ) {
-		r.seek( 2 );
+	if ( r.getPtr() + 4 + CHARACTER_ID_SIZE <= a.length ) {
 		char tag[4];
 		r.read( tag, sizeof(tag) );
 		if ( !memcmp(tag, "SKN1", 4) ) {
@@ -521,13 +528,21 @@ static void SendCaught( int me, uint32_t now )
 	g_transport->Send( caught, sizeof(caught) );
 }
 
+static bool g_infoSoon = false;
+
+void SendInfoSoon()
+{
+	g_infoSoon = true;
+}
+
 // Who we are and where, once a second. In order : level, name, outfit, retro colors,
-// version, role (and hide time with one), flags, game mode, optional character ID. Note : new fields go
-// last, so older versions still read the ones they know.
+// version, role (and hide time with one), flags, game mode, disguise, prop flags, custom
+// skin (with one). Note : new fields go last, so older versions still read the ones they know.
 static void SendInfo( int me, uint32_t now, uint32_t level )
 {
-	if ( me < 0 || now - g_lastInfoSent < INFO_INTERVAL_MS ) return;
+	if ( me < 0 || (now - g_lastInfoSent < INFO_INTERVAL_MS && !g_infoSoon) ) return;
 	g_lastInfoSent = now;
+	g_infoSoon = false;
 	uint8_t info[PACKET_HEADER_SIZE + 5 + MAX_NAME + 1 + sizeof(g_myColors) + 1 + MAX_VERSION + 9 + 4 + CHARACTER_ID_SIZE + 1];
 	MemoryWriter w(info, sizeof(info));
 
@@ -554,12 +569,11 @@ static void SendInfo( int me, uint32_t now, uint32_t level )
 	const bool paused = g_haveLocal && where && !g_levelLeaving && GetTickCount() - g_harryTickAt > PAUSED_AFTER_MS;
 	w.write<uint8_t>( paused ? INFO_PAUSED : 0 );
 	w.write<uint8_t>( g_gameMode );
+	w.write<uint8_t>( (uint8_t) g_phDisguise );
+	w.write<uint8_t>( g_phLocked ? PROP_LOCKED : 0 );
 
 	const uint8_t* character = CharacterId();
 	if ( character ) {
-		// No disguise and no lock, where prop hunt clients expect them.
-		w.write<uint8_t>( 0xFF );
-		w.write<uint8_t>( 0 );
 		w.write( "SKN1", 4 );
 		w.write( character, CHARACTER_ID_SIZE );
 		uint8_t share = SharingCharacter() ? 1 : 0;

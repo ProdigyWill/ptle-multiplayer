@@ -52,6 +52,7 @@ void JoinRoom( const char* server, const char* room, const char* name, bool echo
 	/// The last JoinRoom asked the server for our own moves back too.
 bool JoinedWithEcho();
 void NetUpdate();
+void SendInfoSoon();   // Our PACKET_INFO at the next NetUpdate, not in up to a second (a change the others should see now).
 void PushLocalSnapshot( EIHarry* harry );
 const PlayerSnapshot* GetPuppetTarget( const Peer* peer );
 

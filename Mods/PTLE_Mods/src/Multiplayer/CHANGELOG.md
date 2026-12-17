@@ -81,7 +81,10 @@ title; players with another version are marked on its Players page.
 - **Prop hunt** (F1, Gamemodes; work in progress) : a third game mode beside
   hide and seek. Each player is a hunter or a prop : hold L1 (or Left Shift)
   and press down to switch. Props' hide time adds up and their name tags are
-  hidden, as hiders' are. Disguises and hits come next.
+  hidden, as hiders' are. A prop disguises as one of the level's objects (L1
+  + left or right goes through them, back to Harry past the end) and can lock
+  itself in place (L1 + up; the camera still turns). Disguises so far :
+  Abandoned Cavern. Hits come next.
 
 ## 0.3.6 (2026-12-16)
 

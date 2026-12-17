@@ -18,6 +18,7 @@
 #include "net/transport.h"
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
 #include "gamemodes/PropHunt/PropHunt.h"
+#include "gamemodes/PropHunt/Disguises.h"
 #include "tests.h"
 
 #include "ptle/EIHarry.h"
@@ -583,6 +584,7 @@ struct RolesPageText
 	const char* enabled;      // The Enabled row's description.
 	const char* roles[2];     // ROLE_SEEKER's name, ROLE_HIDER's.
 	const char* swap;         // The role row's description : %s the button, %s the key.
+	void (*rows)();           // The mode's own rows, under the role (0 : none).
 };
 
 // Gamemodes : hide and seek or prop hunt. Its settings, then who's playing.
@@ -597,6 +599,7 @@ static void RolesPage( const RolesPageText& text )
 		char swapHint[240];
 		sprintf_s( swapHint, text.swap, PadButtonName( g_swapButton ), KeyName( g_swapKey ) );
 		if ( g_menu.Choice("Your role", &role, text.roles, 2, swapHint) ) HsSetRole( role );
+		if ( text.rows ) text.rows();
 		FormatHideTime( g_hsMyHideMs, hidden, sizeof(hidden) );
 		g_menu.Info( "Your hide time", hidden );
 		static uint32_t resetAsked = 0;
@@ -654,8 +657,24 @@ static void HideAndSeekPage()
 		{ "Seeker", "Hider" },
 		"Also without the menu : hold %s (controller) or %s (keyboard) and press left or right. "
 		"Caught : you're a seeker. Only seekers see name tags.",
+		0,
 	};
 	RolesPage( TEXT );
+}
+
+// Prop hunt's rows : this level's disguises, and ours.
+static void PropHuntRows()
+{
+	char text[64];
+	const int count = NumDisguises( ShownLevel() );
+	if ( count ) sprintf_s( text, "%d", count );
+	else strcpy_s( text, "none : no disguising here yet" );
+	g_menu.Info( "Disguises in this level", text );
+	if ( g_hsMyRole != ROLE_HIDER ) return;
+
+	const Disguise* d = PhMyDisguise();
+	sprintf_s( text, "%s%s", d ? d->name : "none", g_phLocked ? ", locked" : "" );
+	g_menu.Info( "Your disguise", text );
 }
 
 static void PropHuntPage()
@@ -666,7 +685,9 @@ static void PropHuntPage()
 		"Everyone who plays turns it on. Off : you just see each other.",
 		{ "Hunter", "Prop" },
 		"Also without the menu : hold %s (controller) or %s (keyboard) and press down. "
+		"Then, as a prop, left or right : a disguise; up : locked in place (the camera still turns). "
 		"Only hunters see name tags.",
+		PropHuntRows,
 	};
 	RolesPage( TEXT );
 }

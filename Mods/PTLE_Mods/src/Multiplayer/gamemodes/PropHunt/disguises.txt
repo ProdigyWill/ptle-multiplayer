@@ -1,0 +1,14 @@
+# Prop hunt's disguises, level by level. scripts/make-disguises.py makes disguises_data.h
+# from this file (run it after editing : python -I scripts/make-disguises.py).
+#
+# A level : [CRC Name] (the CRC and name from shared/ptle/levels/level_info.cpp).
+# A disguise : model CRC, scale, lift, name. The model is one of the level's own objects
+# (EIStaticModel::m_modelCRC; the disguise test's survey lists them). Scale : times the
+# level object's size. Lift : up (or down, below 0) from its lowest point at Harry's feet.
+# The order here is the order the disguise keys go through them.
+
+[0xEA667977 Abandoned Cavern]
+0x9D10286D  1.0  0.0  Fragile crate
+0xFEC4DF04  1.0  0.0  Metal crate
+0xFA5FE9AB  1.0  0.0  Porcupine crate
+0x62270AD3  1.0  0.0  Stone post

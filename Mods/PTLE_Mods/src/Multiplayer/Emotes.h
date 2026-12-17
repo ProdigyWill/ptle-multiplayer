@@ -99,6 +99,11 @@ extern WheelUi g_wheelUi;
 
 void Emote_Gamepad( DIJOYSTATE2* state );
 void Emote_Keyboard( uint8_t* keys );
+
+	/// What a hold (an emote's ending, a locked prop) leaves to the game : the camera's
+	/// keys and buttons, the wheel's, the function keys, Shift, Ctrl, Alt.
+bool KeyKeepsEmote( int k );
+bool IsCameraButton( int b );
 void DrawWheel( float sw, float sh, float h );
 
 
