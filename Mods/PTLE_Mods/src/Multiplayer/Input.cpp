@@ -194,7 +194,7 @@ static bool PollTyping( int vk )
 
 // In-game hotkeys.
 volatile LONG g_reqViewer = 0, g_reqStar = 0, g_reqPrev = 0, g_reqNext = 0, g_reqPrev10 = 0, g_reqNext10 = 0,
-g_reqReplay = 0, g_reqStarredOnly = 0;
+g_reqReplay = 0, g_reqStarredOnly = 0, g_reqBrowser = 0;
 volatile LONG g_harryTicks = 0;
 
 // F1 (and, in developer builds, the animation viewer's keys) : a request for the
@@ -202,12 +202,13 @@ volatile LONG g_harryTicks = 0;
 static void ProcessHotkey( int vk )
 {
 #ifdef PTLE_MP_DEVTOOLS
-	// The animation viewer's keys (F10 opens it; F11 [ ] \ ' only matter while it's open).
-	static const int NUM_KEYS = 7;
-	const int keys[NUM_KEYS] = { VK_F1, VK_F10, VK_F11, VK_OEM_4, VK_OEM_6, VK_OEM_5, VK_OEM_7 };
-	const char* names[NUM_KEYS] = { "F1", "F10", "F11", "[", "]", "\\", "'" };
+	// The animation viewer's keys (F10 opens it; F11 [ ] \ ' only matter while it's open),
+	// and the disguise browser's (F9, then [ ]).
+	static const int NUM_KEYS = 8;
+	const int keys[NUM_KEYS] = { VK_F1, VK_F10, VK_F9, VK_F11, VK_OEM_4, VK_OEM_6, VK_OEM_5, VK_OEM_7 };
+	const char* names[NUM_KEYS] = { "F1", "F10", "F9", "F11", "[", "]", "\\", "'" };
 	volatile LONG* reqs[NUM_KEYS] = { &g_reqMenu,
-		&g_reqViewer, &g_reqStar, &g_reqPrev, &g_reqNext, &g_reqReplay, &g_reqStarredOnly };
+		&g_reqViewer, &g_reqBrowser, &g_reqStar, &g_reqPrev, &g_reqNext, &g_reqReplay, &g_reqStarredOnly };
 #else
 	static const int NUM_KEYS = 1;   // (The animation viewer is for Debug builds only.)
 	const int keys[NUM_KEYS] = { VK_F1 };
