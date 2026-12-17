@@ -471,7 +471,7 @@ void EmoteTick( EIHarry* harry )
 // --------------------------------------------------------------------------------
 
 // The controller button b is bound to the camera in the game's controls.
-static bool IsCameraButton( int b )
+bool IsCameraButton( int b )
 {
 	const int* bind = (const int*) PAD_BINDINGS;
 	return bind[14] == b + 11 || bind[15] == b + 11;
@@ -665,7 +665,7 @@ void Emote_Gamepad( DIJOYSTATE2* state )
 
 // Keys that don't end an emote : the wheel's, the camera's, the right stick's (it reaches
 // behind the emote), the function keys, Shift, Ctrl, Alt.
-static bool KeyKeepsEmote( int k )
+bool KeyKeepsEmote( int k )
 {
 	const int* bind = (const int*) KEY_BINDINGS;
 	for ( int i = 4; i <= 7; i++ ) if ( bind[i] == k ) return true;

@@ -120,6 +120,7 @@ int g_roomTest = 0;                        // PTLE_MP_ROOMTEST=1 / 2 : joining a
 int g_fullPart = 0;                        // PTLE_MP_FULLPART=1 : the full test's moves only; 2 : its items only (two games at once : quicker).
 int g_hsTest = 0;                          // PTLE_MP_HSTEST=1 : hide and seek, one game (role, hide time).
 uint32_t g_firstLevelModel = 0;                  // Harry's model in the first level (the one loaded from the main menu).
+int g_disguiseTest = 0;                    // PTLE_MP_DISGUISETEST=1 : prop hunt's disguises; 2 : the level's objects, each worn.
 static bool g_skinTest = false;                  // PTLE_MP_SKINTEST=1 : the autotest puts each outfit's model on the puppet.
 static bool g_menuTest = false;                  // PTLE_MP_MENUTEST=1 : the autotest drives the menu (F1).
 static bool g_viewerTest = false;                // PTLE_MP_VIEWERTEST=1 : the autotest drives the animation viewer.
@@ -318,6 +319,7 @@ static void AutotestStep( EIHarry* harry )
 		if ( g_skinTest ) { phase = 700; phaseStart = now; step = 0; break; }
 		if ( g_hsTest ) { phase = g_hsTest >= 2 ? 1210 : 1200; phaseStart = now; step = 0; break; }
 		if ( g_roomTest ) { phase = 1230; phaseStart = now; step = 0; break; }
+		if ( g_disguiseTest ) { phase = 1500; phaseStart = now; step = 0; break; }
 		if ( g_emoteTest ) { phase = 1300; phaseStart = now; step = 0; break; }
 		if ( g_distTest ) { phase = 500; phaseStart = now; step = 0; break; }
 		if ( g_aimTest ) { phase = 900; phaseStart = now; step = 0; break; }
@@ -390,6 +392,9 @@ static void AutotestStep( EIHarry* harry )
 		break;
 	case 1400:
 		StepPlayback( harry, now );
+		break;
+	case 1500:
+		StepDisguise( harry, now );
 		break;
 	}
 }
@@ -798,6 +803,11 @@ void EnableTests()
 	if ( GetEnvironmentVariableA("PTLE_MP_ROOMTEST", env, sizeof(env)) && (env[0] == '1' || env[0] == '2') ) {
 		g_roomTest = env[0] - '0';
 		mp_log( "[AT] Room test %d.\n", g_roomTest );
+	}
+	if ( GetEnvironmentVariableA( "PTLE_MP_DISGUISETEST", env, sizeof(env) ) && (env[0] == '1' || env[0] == '2') ) {
+		g_disguiseTest = env[0] - '0';
+		{ char lv[16] = { 0, }; if ( GetEnvironmentVariableA( "PTLE_MP_LEVEL", lv, sizeof(lv) ) ) AUTOTEST_LEVEL = strtoul( lv, 0, 16 ); }   // Its level (its CRC, hex).
+		mp_log( "[AT] Disguise test %d.\n", g_disguiseTest );
 	}
 	if ( GetEnvironmentVariableA("PTLE_MP_HSTEST", env, sizeof(env)) && env[0] >= '1' && env[0] <= '9' ) {
 		g_hsTest = env[0] - '0';

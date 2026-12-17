@@ -74,6 +74,8 @@ struct PlayerInfo
 	uint8_t mode;        // Their game mode (MODE_OFF, MODE_HIDE_AND_SEEK, ...).
 	uint8_t role;        // Hide and seek and prop hunt : ROLE_SEEKER, ROLE_HIDER.
 	uint32_t hideMs;     // Their total hide time.
+	uint8_t disguise;    // Prop hunt : their disguise, its number in their level's list (NO_DISGUISE : none).
+	bool locked;         // Prop hunt : locked in place.
 	bool paused;         // Their game is paused (the Esc menu, F1) : their puppet stays, still.
 };
 extern PlayerInfo g_players[MAX_PEERS];

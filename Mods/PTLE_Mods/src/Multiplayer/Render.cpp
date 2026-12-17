@@ -14,6 +14,7 @@
 #include "util/MatrixUtils.h"
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
 #include "gamemodes/PropHunt/PropHunt.h"
+#include "gamemodes/PropHunt/Disguises.h"
 #include "tests.h"
 
 #include "injector/injector.hpp"
@@ -640,24 +641,38 @@ static void DrawToasts( uint32_t now, float sw, float sh, float h )
 }
 
 // Hide and seek, prop hunt : our role and hide time, top left, under the game's health.
+// A prop's disguise and lock between them.
 static void DrawHideAndSeekBox( float sw, float sh, float h )
 {
 	if ( !PlayingRoles() || g_menu.IsOpen() ) return;
 
-	char hidden[16];
+	char hidden[16], prop[64] = "";
 	FormatHideTime( g_hsMyHideMs, hidden, sizeof(hidden) );
 	const bool hider = g_hsMyRole == ROLE_HIDER;
 	const char* role = PlayingPropHunt() ? (hider ? "PROP" : "HUNTER") : (hider ? "HIDER" : "SEEKER");
+	if ( PlayingPropHunt() && hider ) {
+		const Disguise* d = PhMyDisguise();
+		if ( d && g_phLocked ) sprintf_s( prop, "%s, locked", d->name );
+		else if ( d ) sprintf_s( prop, "%s", d->name );
+		else if ( g_phLocked ) sprintf_s( prop, "locked" );
+	}
 
 	const float x = floorf( sw * (28.0F / 640.0F) ), y = floorf( sh * 0.14F );   // The box's left : the first health box's (the game's HUD is laid out 640 wide).
+	const float ph = floorf( h * 1.9F ), pad = floorf( h * 0.35F ), gap = floorf( h * 0.6F );
+	OverlaySetFont( FONT_BODY );
+	const float propW = prop[0] ? OverlayTextWidth( prop ) + gap : 0.0F;
 	OverlaySetFont( FONT_BOLD );
-	const float ph = floorf( h * 1.9F ), pad = floorf( h * 0.35F );
-	const float w = floorf( pad + UiPillWidth( role ) + h * 0.6F + OverlayTextWidth( hidden ) + h * 0.8F );
+	const float w = floorf( pad + UiPillWidth( role ) + gap + propW + OverlayTextWidth( hidden ) + h * 0.8F );
 	const float mid = floorf( y + ph * 0.5F );
 	UiPanel( x, y, w, ph, ph * 0.5F, true );
-	const float pw = UiPill( x + pad, mid, role, hider ? UI_ACCENT : UI_INFO, UI_ON_ACCENT );
+	float tx = x + pad + UiPill( x + pad, mid, role, hider ? UI_ACCENT : UI_INFO, UI_ON_ACCENT ) + gap;
+	if ( prop[0] ) {
+		OverlaySetFont( FONT_BODY );
+		OverlayTextMid( tx, mid, prop, UI_TEXT_DIM );
+		tx += propW;
+	}
 	OverlaySetFont( FONT_BOLD );
-	OverlayTextMid( x + pad + pw + h * 0.6F, mid, hidden, UI_TEXT );
+	OverlayTextMid( tx, mid, hidden, UI_TEXT );
 	OverlaySetFont( FONT_BODY );
 }
 

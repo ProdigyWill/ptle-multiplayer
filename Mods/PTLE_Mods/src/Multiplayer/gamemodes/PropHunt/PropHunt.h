@@ -1,14 +1,27 @@
 #pragma once
 
+#include <stdint.h>
+
+class EIHarry;
+class Matrix4f;
+struct Disguise;
+
 
 // Prop hunt (the "PTLE Multiplayer: Prop Hunt Plan" doc). Built like hide and seek :
 // no rounds and no host, each player chooses their own role. Props hide, hunters
 // find them. The roles and the hide time are hide and seek's (HideAndSeek.h) : a
 // hunter is ROLE_SEEKER, a prop ROLE_HIDER, and a prop's hide time is its score.
 //
-// TODO : disguises (the level's objects, cycled with the swap key + left or right),
-// the lock key, and hits (a hit prop dies and becomes a hunter). See the doc's build
-// phases.
+// A prop can disguise as one of the level's objects (Disguises.h) : the swap key or
+// L1 held, then left or right, goes through the level's list (and back to Harry past
+// its end). Up locks the prop where it stands; the camera still turns.
+//
+// TODO : hits (a hunter hits a prop's object : the prop dies and becomes a hunter).
+// See the doc's build phases.
+
+
+extern int  g_phDisguise;   // Our disguise : its number in this level's list, or NO_DISGUISE.
+extern bool g_phLocked;     // We're locked in place.
 
 
 // Definitions.
@@ -17,6 +30,26 @@ bool PlayingPropHunt();   // The game mode is prop hunt.
 
 	/// Prop to hunter or back, with a message. how : what did it, for the log.
 void PhToggleRole( const char* how );
+	/// The next disguise in this level's list (step 1) or the one before (-1), past
+	/// either end back to Harry. Props only. how : what did it, for the log.
+void PhCycleDisguise( int step, const char* how );
+	/// Locked in place, or free again. Props only.
+void PhToggleLock( const char* how );
 
+	/// Our disguise now (the test's, if it set one), or 0.
+const Disguise* PhMyDisguise();
+	/// The input hooks keep Harry where he is (but for the camera).
+bool PhHoldsHarry();
+	/// A puppet's render : player id's disguise, at the puppet's transform, if they're a
+	/// disguised prop. False : not disguised (draw the puppet).
+bool PhDrawPuppetDisguise( int id, const Matrix4f& at, void* context, void* arg );
+
+	/// Each of Harry's ticks : no disguise or lock unless we're a prop in prop hunt.
+void PhUpdate( EIHarry* harry );
+	/// A level has loaded : no disguise (each level has its own list).
+void PhLevelLoaded();
 	/// The game mode ends (another one chosen in F1) : we're a hunter again.
 void PhExit();
+
+	/// Harry's render : his disguise instead of him, when he has one.
+void InstallHarryRenderHook();

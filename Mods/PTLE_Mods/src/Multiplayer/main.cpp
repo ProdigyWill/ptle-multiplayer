@@ -67,6 +67,8 @@ Do NOT remove them, I use these to Ctrl+F locations that require my attention.
 #include "tests.h"
 
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
+#include "gamemodes/PropHunt/PropHunt.h"
+#include "gamemodes/PropHunt/Disguises.h"
 
 
 
@@ -320,6 +322,7 @@ static void __stdcall _EIHarry_Tick_Hook( EIHarry* self )
 
 		ForgetPuppets();
 		CheckMyOutfit();
+		PhLevelLoaded();
 	}
 	DropLostPuppets();
 	ReplaceStalledPuppets();
@@ -334,6 +337,7 @@ static void __stdcall _EIHarry_Tick_Hook( EIHarry* self )
 	PushLocalSnapshot( self );
 	NetUpdate();
 	HsUpdate( self );
+	PhUpdate( self );
 	// Another player in this level : show them (Evil Harry appears on his own).
 	// (The autotest spawns the main peer's itself, when its steps need it.)
 	if ( g_networked ) {
@@ -451,6 +455,7 @@ public:
 
 		InstallItemDrawHooks();
 		InstallPuppetRenderHook();
+		InstallHarryRenderHook();
 		InstallPitHooks();
 		InstallFadeHooks();
 		InstallNoIdleVariations();
@@ -498,12 +503,14 @@ public:
 		ApplyMyOutfit();   // The game clears its cheats while it starts : set again before each level loads.
 		ForgetRetroTextures();
 		ForgetPuppets();
+		ForgetDisguiseCopies();
 	}
 
 	virtual void onLevelLoaded( LevelLoadedEvent& e )
 	{
 		ForgetPuppets();
 		HsLevelLoaded();
+		PhLevelLoaded();
 	}
 };
 
