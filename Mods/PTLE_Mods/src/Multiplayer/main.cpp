@@ -338,10 +338,10 @@ static void __stdcall _EIHarry_Tick_Hook( EIHarry* self )
 		uint32_t now = NetNowMs();
 		for ( int i = 0; i < MAX_PEERS; i++ ) {
 			Peer* p = &g_peers[i];
-			if ( p->beast || !p->target || now - p->lastSpawnTry < 1000 ) continue;
+			if ( p->puppet.beast || !p->target || now - p->puppet.lastSpawnTry < 1000 ) continue;
 			if ( TestSpawnsPuppet(p) ) continue;
 
-			p->lastSpawnTry = now;
+			p->puppet.lastSpawnTry = now;
 			mp_log( "[NET] Player %d is in this level : spawning their puppet.\n", i );
 
 			SpawnPuppet( p );

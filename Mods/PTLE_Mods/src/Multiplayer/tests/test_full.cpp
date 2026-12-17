@@ -108,11 +108,11 @@ void StepFull( EIHarry* harry, DWORD now )
 
 		if ( step == 0 || now - phaseStart >= 4000 ) {
 			if ( step >= NUM_JUMPS ) {
-				SetAirAnimation( MainPeer()->beast, AIR_CANDIDATES[0], MainPeer() );
+				SetAirAnimation( MainPeer()->puppet.beast, AIR_CANDIDATES[0], MainPeer() );
 				phase = 8; phaseStart = now; step = 0; snapped = false;
 				break;
 			}
-			SetAirAnimation( MainPeer()->beast, AIR_CANDIDATES[JUMP_CLIP[step]], MainPeer() );
+			SetAirAnimation( MainPeer()->puppet.beast, AIR_CANDIDATES[JUMP_CLIP[step]], MainPeer() );
 			if ( JUMP_RUNNING[step] ) {
 				InterlockedExchange( &g_holdMs, 2000 );
 				InterlockedExchange( &g_holdKey, 'W' );
@@ -161,12 +161,12 @@ void StepFull( EIHarry* harry, DWORD now )
 	case 4:   // Standing still beside Harry : show each idle candidate.
 		if ( step == 0 || now - phaseStart >= 3000 ) {
 			if ( step >= NUM_IDLE_CANDIDATES ) {
-				SetIdleAnimation( MainPeer()->beast, 0, MainPeer() );
+				SetIdleAnimation( MainPeer()->puppet.beast, 0, MainPeer() );
 				phase = 1; phaseStart = now; step = 0; snapped = false;
 				break;
 			}
 			mp_log( "[AT] Idle %d : %s.\n", step, IDLE_CANDIDATES[step] ? IDLE_CANDIDATES[step] : "quickdata idle anim" );
-			SetIdleAnimation( MainPeer()->beast, IDLE_CANDIDATES[step], MainPeer() );
+			SetIdleAnimation( MainPeer()->puppet.beast, IDLE_CANDIDATES[step], MainPeer() );
 			step++; phaseStart = now; snapped = false;
 		}
 		else if ( !snapped && now - phaseStart >= 2500 ) {
@@ -250,8 +250,8 @@ void StepFull( EIHarry* harry, DWORD now )
 		else if ( !snapped && t >= 4000 ) {   // Past the replay delay.
 			int i = step - 1;
 			int held = GetHeldItem( harry );
-			EInstance* m0 = MainPeer()->beast ? MainPeer()->beast->m_pickaxeModel0 : 0;
-			EInstance* m1 = MainPeer()->beast ? MainPeer()->beast->m_pickaxeModel1 : 0;
+			EInstance* m0 = MainPeer()->puppet.beast ? MainPeer()->puppet.beast->m_pickaxeModel0 : 0;
+			EInstance* m1 = MainPeer()->puppet.beast ? MainPeer()->puppet.beast->m_pickaxeModel1 : 0;
 			const bool shown = (m0 && (m0->m_flags & INSTANCE_VISIBLE)) || (m1 && (m1->m_flags & INSTANCE_VISIBLE));
 			int draws = g_puppetItemDraws - drawsAtStart;   // Puppet copies drawn over the last 0.9 s.
 			int poses = g_puppetPoseCopies - posesAtStart;
@@ -297,7 +297,7 @@ void StepFull( EIHarry* harry, DWORD now )
 				m.data[0][0], m.data[0][1], m.data[0][2], m.data[1][0], m.data[1][1], m.data[1][2], m.data[2][0], m.data[2][1], m.data[2][2],
 				m.data[3][0], m.data[3][1], m.data[3][2],
 				rb.data[0][0], rb.data[0][1], rb.data[0][2], rb.data[2][0], rb.data[2][1], rb.data[2][2], rb.data[3][0], rb.data[3][1], rb.data[3][2],
-				MainPeer()->beast ? MainPeer()->beast->m_worldMatrix.data[3][2] : 0.0F );
+				MainPeer()->puppet.beast ? MainPeer()->puppet.beast->m_worldMatrix.data[3][2] : 0.0F );
 			lastLog = now;
 		}
 		if ( (!snapped && t >= 1500) || (snapped && t >= 2300 && t < 2360) ) {

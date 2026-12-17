@@ -51,7 +51,7 @@ static const uint32_t IDLE_CLIP = 0xB23CB6D0;
 static void SetPreviewClip( uint32_t animCRC )
 {
 	g_animPreviewCRC = animCRC;
-	if ( g_viewerPeer ) g_viewerPeer->mirrorClip = 0;   // Loads it again, from the start.
+	if ( g_viewerPeer ) g_viewerPeer->puppet.mirrorClip = 0;   // Loads it again, from the start.
 	g_previewArmed = false;
 }
 
@@ -59,7 +59,7 @@ static bool OpenPreview( EIHarry* harry )
 {
 	// Its puppet : the one parked from last time, else one of a free player slot (not
 	// the main one, so a puppet replaying Harry is left alone).
-	Peer* vp = (g_parkedPeer && g_parkedPeer->beast && !g_parkedPeer->target) ? g_parkedPeer : 0;
+	Peer* vp = (g_parkedPeer && g_parkedPeer->puppet.beast && !g_parkedPeer->target) ? g_parkedPeer : 0;
 	if ( !vp ) {
 		int me = g_transport ? g_transport->PlayerId() : -1;
 		for ( int i = MAX_PEERS - 1; i >= 0 && !vp; i-- )
@@ -69,9 +69,9 @@ static bool OpenPreview( EIHarry* harry )
 	g_viewerPeer = vp;
 	g_emotePreview = true;
 
-	if ( !vp->beast ) SpawnPuppet( vp );
+	if ( !vp->puppet.beast ) SpawnPuppet( vp );
 
-	if ( !vp->beast ) {
+	if ( !vp->puppet.beast ) {
 		g_emotePreview = false;
 		g_viewerPeer = 0;
 		mp_log( "[EM] No preview : Evil Harry can't be placed here.\n" );
@@ -99,7 +99,7 @@ static void ClosePreview( const char* why )
 	g_emotePreview = false;
 	g_parkedPin = g_viewerPin;
 	g_parkedPin.z -= 5000.0F;
-	if ( g_viewerPeer ) g_viewerPeer->mirrorClip = 0;
+	if ( g_viewerPeer ) g_viewerPeer->puppet.mirrorClip = 0;
 	g_viewerPeer = 0;
 	g_animPreviewCRC = 0;
 	mp_log( "[EM] Preview closed (%s); its puppet is parked.\n", why );
@@ -110,7 +110,7 @@ void EmotePreviewTick( EIHarry* harry )
 {
 	if ( !IsMenuOpen() ) { g_chooser = false; g_previewWant = -2; }
 	// A parked puppet whose slot a player took (or that went with the level) : theirs, or gone.
-	if ( g_parkedPeer && !g_emotePreview && (g_parkedPeer->target || !g_parkedPeer->beast || g_players[g_parkedPeer->id].present) ) g_parkedPeer = 0;
+	if ( g_parkedPeer && !g_emotePreview && (g_parkedPeer->target || !g_parkedPeer->puppet.beast || g_players[g_parkedPeer->id].present) ) g_parkedPeer = 0;
 	bool want = g_previewWant >= -1 && !g_animViewer;
 	if ( !want ) {
 		ClosePreview( "done" );
@@ -124,7 +124,7 @@ void EmotePreviewTick( EIHarry* harry )
 			return;
 		}
 	}
-	if ( !g_viewerPeer || !g_viewerPeer->beast ) {
+	if ( !g_viewerPeer || !g_viewerPeer->puppet.beast ) {
 		ClosePreview( "puppet gone" );
 		g_previewFailed = true;
 		return;
@@ -138,7 +138,7 @@ void EmotePreviewTick( EIHarry* harry )
 		return;
 	}
 	// At the clip's end : again, or a chain's next (intro, its loop twice, its ending).
-	AnimLayer* layer = GetAnimLayer( g_viewerPeer->beast, MIRROR_LAYERS[g_viewerPeer->mirrorSlot] );
+	AnimLayer* layer = GetAnimLayer( g_viewerPeer->puppet.beast, MIRROR_LAYERS[g_viewerPeer->puppet.mirrorSlot] );
 	if ( !layer || GetLayerClipCRC(layer) != g_animPreviewCRC ) return;
 	if ( !layer->m_ended ) {
 		g_previewArmed = true;

@@ -35,7 +35,7 @@ void StepPause( EIHarry* harry, DWORD now )
 			static DWORD lastChange = 0, pausedAt = 0, resumedAt = 0;
 			struct Local { static void Check( const char* what, bool ok ) { mp_log( "[AT] Pause : %s : %s\n", what, ok ? "ok" : "WRONG" ); if ( !ok ) failures++; } };
 			const PlayerSnapshot* tg = GetPuppetTarget( MainPeer() );
-			EIEvilHarryP* b = MainPeer()->beast;
+			EIEvilHarryP* b = MainPeer()->puppet.beast;
 			if ( tg ) {
 				if ( lastT && (int32_t) (tg->time - lastT) < 0 ) backs++;   // Played back in time : the replay loop.
 				if ( tg->time != lastT ) lastChange = now;

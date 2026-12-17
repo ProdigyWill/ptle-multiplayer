@@ -19,7 +19,7 @@ void StepDistance( EIHarry* harry, DWORD now )
 			static DWORD lastLog = 0; static int posesAt = 0; static float maxDepthDrawn = 0.0F, minAlphaDrawn = 9.0F;
 			DWORD t = now - phaseStart;
 			if ( g_distTest == 2 && step == 0 && t >= 12000 ) { mp_log( "[AT] Distance : running away.\n" ); InterlockedExchange( &g_holdMs, 14000 ); InterlockedExchange( &g_holdKey, 'W' ); step = 1; }
-			EIEvilHarryP* b = MainPeer()->beast;
+			EIEvilHarryP* b = MainPeer()->puppet.beast;
 			if ( g_distTest == 3 && b && now - lastLog >= 250 ) {
 				lastLog = now;
 				const Matrix4f& cam = g_cameraWorld;
@@ -29,7 +29,7 @@ void StepDistance( EIHarry* harry, DWORD now )
 				float a = b->m_opacityFinal;
 				if ( renders > 0 && t > 12000 ) { if ( d > maxDepthDrawn ) maxDepthDrawn = d; if ( a < minAlphaDrawn ) minAlphaDrawn = a; }
 				mp_log( "[AT] Distance %5u ms : the other's puppet %.1f from the camera, rendered %d, game fade %.2f, +1C %.2f +20 %.2f +24 %.2f +28 %.2f, tag depth %.1f\n",
-					t, d, renders, g_lastPuppetFade, a, b->m_opacity2, b->m_opacity3, b->m_alphaUser, MainPeer()->tagDepth );
+					t, d, renders, g_lastPuppetFade, a, b->m_opacity2, b->m_opacity3, b->m_alphaUser, MainPeer()->puppet.tagDepth );
 			}
 			if ( g_distTest == 3 && ((step == 0 && t >= 15000) || (step == 1 && t >= 20000) || (step == 2 && t >= 25000)) ) {
 				char name[32]; sprintf_s( name, "distw_%d", step ); RequestSnapshot( name ); step++;
@@ -59,8 +59,8 @@ void StepDistance( EIHarry* harry, DWORD now )
 			sprintf_s( name, "dist_%03d", (int) DISTANCES[step] );
 			RequestSnapshot( name );
 			mp_log( "[AT] Distance %.0f ahead of Harry : render called %d times in 1 s (%d to the screen), tag depth %.1f, tag %s; ticked %d times, last %u ms ago; the game's fade %.2f (%ld calls, kept 1 : %ld time(s)).\n", DISTANCES[step],
-				g_puppetPoseCopies - posesAtStart, g_tagPasses[1] - passesAtStart, MainPeer()->tagDepth, MainPeer()->tagFrame == g_presentCount ? "noted" : "not noted",
-				MainPeer()->ticks, GetTickCount() - MainPeer()->lastTick, g_lastPuppetFade, g_puppetFadeCalls, g_fadesStopped );
+				g_puppetPoseCopies - posesAtStart, g_tagPasses[1] - passesAtStart, MainPeer()->puppet.tagDepth, MainPeer()->puppet.tagFrame == g_presentCount ? "noted" : "not noted",
+				MainPeer()->puppet.ticks, GetTickCount() - MainPeer()->puppet.lastTick, g_lastPuppetFade, g_puppetFadeCalls, g_fadesStopped );
 			snapped = true;
 		}
 		else if ( t >= 3500 ) { step++; phaseStart = now; }

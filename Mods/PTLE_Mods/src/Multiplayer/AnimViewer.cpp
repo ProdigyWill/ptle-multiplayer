@@ -158,7 +158,7 @@ static void ShowAnimClip( bool restart )
 {
 	if ( g_animIndex >= g_animNoteCount ) return;
 	g_animPreviewCRC = g_animNotes[g_animIndex].crc;
-	if ( restart && g_viewerPeer ) g_viewerPeer->mirrorClip = 0;   // Loads it again, from the start.
+	if ( restart && g_viewerPeer ) g_viewerPeer->puppet.mirrorClip = 0;   // Loads it again, from the start.
 }
 
 // Moves through the list (only starred clips if asked, when there are some).
@@ -205,9 +205,9 @@ static void OpenAnimViewer( EIHarry* harry )
 	g_viewerPeer = vp;
 	g_animViewer = true;
 
-	if ( !vp->beast ) SpawnPuppet( vp );
+	if ( !vp->puppet.beast ) SpawnPuppet( vp );
 
-	if ( !vp->beast ) {
+	if ( !vp->puppet.beast ) {
 		CloseAnimViewer( "no puppet" );
 		Toast( "Evil Harry can't be placed here" );
 		return;
@@ -225,7 +225,7 @@ static void OpenAnimViewer( EIHarry* harry )
 	g_autoLocomotion = true;
 
 	LoadAnimNotes();
-	AddFoundClips( harry, vp->beast );
+	AddFoundClips( harry, vp->puppet.beast );
 	if ( !g_animNoteCount ) {
 		CloseAnimViewer( "no clips" );
 		Toast( "No animations found" );
@@ -242,7 +242,7 @@ static void CloseAnimViewer( const char* why )
 
 	g_animViewer = false;
 	g_animPreviewCRC = 0;
-	if ( g_viewerPeer ) g_viewerPeer->mirrorClip = 0;
+	if ( g_viewerPeer ) g_viewerPeer->puppet.mirrorClip = 0;
 	g_viewerPeer = 0;
 	mp_log( "[MP] Animation viewer closed (%s).\n", why );
 }
@@ -261,7 +261,7 @@ void HandleAnimViewer( EIHarry* harry )
 		else OpenAnimViewer( harry );
 	}
 	if ( !g_animViewer ) return;
-	if ( !g_viewerPeer || !g_viewerPeer->beast ) {
+	if ( !g_viewerPeer || !g_viewerPeer->puppet.beast ) {
 		CloseAnimViewer( "puppet gone" );
 		return;
 	}

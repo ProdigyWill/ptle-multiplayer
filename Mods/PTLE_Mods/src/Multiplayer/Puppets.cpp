@@ -49,7 +49,7 @@ static void RememberSpawned( EIEvilHarryP* beast, ERLevel* world, int owner );
 
 void SpawnPuppet( Peer* peer )
 {
-	if ( peer->beast ) {
+	if ( peer->puppet.beast ) {
 		mp_log( "[MP] Player %d's puppet already spawned in this level.\n", peer->id );
 		return;
 	}
@@ -81,19 +81,19 @@ void SpawnPuppet( Peer* peer )
 	p->Init();
 	p->m_beastTypeName = GAME_EMPTY_STRING;
 
-	peer->beast = p;
-	peer->shownOutfit = -1;
+	peer->puppet.beast = p;
+	peer->puppet.shownOutfit = -1;
 	g_puppetsSpawned++;
-	peer->lastLoggedState = peer->lastRequested = -2;
+	peer->puppet.lastLoggedState = peer->puppet.lastRequested = -2;
 	RememberSpawned( p, world, peer->id );
 	int count = 0;
-	for ( int i = 0; i < MAX_PEERS; i++ ) if ( g_peers[i].beast ) count++;
+	for ( int i = 0; i < MAX_PEERS; i++ ) if ( g_peers[i].puppet.beast ) count++;
 	mp_log( "[MP] Player %d's puppet spawned (%d puppet(s) in this level).\n", peer->id, count );
 
 	// Its default state (21, "get ready for boss fight") draws it as a black
 	// silhouette. Start calm and lit instead.
-	peer->forcedState = FindStateIndex( p, "idle left" );
-	mp_log( "[MP] Puppet starts in state %d (idle left).\n", peer->forcedState );
+	peer->puppet.forcedState = FindStateIndex( p, "idle left" );
+	mp_log( "[MP] Puppet starts in state %d (idle left).\n", peer->puppet.forcedState );
 	InitLocomotion( p, harry, peer );
 
 	if ( count > 1 ) return;
@@ -115,10 +115,10 @@ void ForgetPuppets()
 
 	for ( int i = 0; i < MAX_PEERS; i++ ) {
 		Peer& p = g_peers[i];
-		if ( !p.beast ) continue;
+		if ( !p.puppet.beast ) continue;
 
-		p.limboSince = now;
-		p.limboTicks = 0;
+		p.puppet.limboSince = now;
+		p.puppet.limboTicks = 0;
 		count++;
 	}
 
@@ -193,9 +193,9 @@ static Peer* ReclaimPuppet( EIEvilHarryP* beast )
 {
 	for ( int i = 0; i < MAX_PEERS; i++ ) {
 		Peer& p = g_peers[i];
-		if ( p.beast != beast || !PeerInLimbo(&p) ) continue;
-		p.limboTicks = -1;
-		p.lastLoggedState = p.lastRequested = -2;
+		if ( p.puppet.beast != beast || !PeerInLimbo(&p) ) continue;
+		p.puppet.limboTicks = -1;
+		p.puppet.lastLoggedState = p.puppet.lastRequested = -2;
 
 		mp_log( "[MP] Player %d's puppet is still there : kept.\n", i );
 		return &p;
@@ -220,16 +220,16 @@ void ReplaceStalledPuppets()
 
 	for ( int i = 0; i < MAX_PEERS; i++ ) {
 		Peer& p = g_peers[i];
-		if ( p.beast != p.watched || paused ) {
-			p.watched = p.beast;
-			p.lastTick = now;
+		if ( p.puppet.beast != p.puppet.watched || paused ) {
+			p.puppet.watched = p.puppet.beast;
+			p.puppet.lastTick = now;
 		}
-		if ( !p.beast || now - p.lastTick <= PUPPET_STALL_MS ) continue;
+		if ( !p.puppet.beast || now - p.puppet.lastTick <= PUPPET_STALL_MS ) continue;
 
-		mp_log( "[MP] Player %d's puppet 0x%.8X hasn't ticked for %u ms (a pitfall caught it?) : replaced.\n", i, p.beast, now - p.lastTick );
-		p.watched = 0;
-		p.limboSince = now;
-		p.limboTicks = 0;
+		mp_log( "[MP] Player %d's puppet 0x%.8X hasn't ticked for %u ms (a pitfall caught it?) : replaced.\n", i, p.puppet.beast, now - p.puppet.lastTick );
+		p.puppet.watched = 0;
+		p.puppet.limboSince = now;
+		p.puppet.limboTicks = 0;
 	}
 }
 
@@ -241,9 +241,9 @@ void DropLostPuppets()
 		Peer& p = g_peers[i];
 		if ( !PeerInLimbo(&p) ) continue; 
 
-		if ( ++p.limboTicks <= 30 || GetTickCount() - p.limboSince <= 1000 ) continue;
-		p.beast = 0;
-		p.limboTicks = -1;
+		if ( ++p.puppet.limboTicks <= 30 || GetTickCount() - p.puppet.limboSince <= 1000 ) continue;
+		p.puppet.beast = 0;
+		p.puppet.limboTicks = -1;
 		mp_log( "[MP] Player %d's puppet went with the old level.\n", i );
 	}
 }
@@ -295,7 +295,7 @@ static void SetBeastWorldMatrix( Peer* peer, EIEvilHarryP* p, const Vector3f& po
 		world.data[3][2] = pos.z + (t->transform.data[3][2] - t->position.z);
 		return;
 	}
-	float a = peer->heading - g_forwardLocalAngle;
+	float a = peer->puppet.heading - g_forwardLocalAngle;
 	float c = cosf( a ), s = sinf( a );
 	world.data[0][0] =  c;   world.data[0][1] = s;     world.data[0][2] = 0.0F;  world.data[0][3] = 0.0F;
 	world.data[1][0] = -s;   world.data[1][1] = c;     world.data[1][2] = 0.0F;  world.data[1][3] = 0.0F;
@@ -381,10 +381,10 @@ static bool HandleOrphan( EIEvilHarryP* self )
 		if ( s.beast != self || s.world != harry->m_world ) continue;
 
 		Peer& owner = g_peers[s.owner];
-		if ( !owner.beast ) {
-			owner.beast = self;
-			owner.lastLoggedState = owner.lastRequested = -2;
-			owner.shownOutfit = -1;
+		if ( !owner.puppet.beast ) {
+			owner.puppet.beast = self;
+			owner.puppet.lastLoggedState = owner.puppet.lastRequested = -2;
+			owner.puppet.shownOutfit = -1;
 			mp_log( "[MP] Player %d's old puppet 0x%.8X ticked with nobody driving it : given back to them.\n", s.owner, self );
 			return false;
 		}
@@ -412,8 +412,8 @@ static void __stdcall _EIEvilHarryP_Tick_Hook( EIEvilHarryP* self )
 		EIBeast_Tick( self );
 		return;
 	}
-	peer->lastTick = GetTickCount();
-	peer->ticks++;
+	peer->puppet.lastTick = GetTickCount();
+	peer->puppet.ticks++;
 
 	if ( TestSkipsPuppetAI() ) {
 		DrivePuppet( self, peer );
@@ -426,8 +426,8 @@ static void __stdcall _EIEvilHarryP_Tick_Hook( EIEvilHarryP* self )
 	if ( !self->m_pickaxeModel0 || !self->m_pickaxeModel1 ) {
 		mp_log( "[MP] Player %d's puppet lost its pickaxe models (Harry died ?) : making new ones.\n", peer->id );
 		self->Init();
-		peer->lastRequested = -2;
-		peer->shownOutfit = -1;   // Init gave it our Harry's outfit.
+		peer->puppet.lastRequested = -2;
+		peer->puppet.shownOutfit = -1;   // Init gave it our Harry's outfit.
 		if ( !self->m_pickaxeModel0 || !self->m_pickaxeModel1 ) return;   // Still none : its tick would crash.
 	}
 	ApplyPuppetOutfit( self, peer );
@@ -435,16 +435,16 @@ static void __stdcall _EIEvilHarryP_Tick_Hook( EIEvilHarryP* self )
 	UpdateLocomotion( self, peer );
 	if ( ForcedClip(peer) && g_haveCamera ) {   // Animation survey, viewer : face the camera.
 		const Matrix4f& cam = g_cameraWorld;
-		peer->heading = atan2f( cam.data[3][1] - self->EIBeast::m_position.y, cam.data[3][0] - self->EIBeast::m_position.x );
+		peer->puppet.heading = atan2f( cam.data[3][1] - self->EIBeast::m_position.y, cam.data[3][0] - self->EIBeast::m_position.x );
 	}
 
-	if ( peer->forcedState >= 0 && self->m_stateIndexCurrent != peer->forcedState ) {
-		if ( peer->lastRequested != peer->forcedState ) {
-			mp_log( "[MP] Requesting state %d (current %d)...\n", peer->forcedState, self->m_stateIndexCurrent );
-			peer->lastRequested = peer->forcedState;
+	if ( peer->puppet.forcedState >= 0 && self->m_stateIndexCurrent != peer->puppet.forcedState ) {
+		if ( peer->puppet.lastRequested != peer->puppet.forcedState ) {
+			mp_log( "[MP] Requesting state %d (current %d)...\n", peer->puppet.forcedState, self->m_stateIndexCurrent );
+			peer->puppet.lastRequested = peer->puppet.forcedState;
 		}
 		self->m_forceNextState = true;
-		self->m_nextState = peer->forcedState;
+		self->m_nextState = peer->puppet.forcedState;
 	}
 
 	PrePositionPuppet( self, peer );
@@ -453,9 +453,9 @@ static void __stdcall _EIEvilHarryP_Tick_Hook( EIEvilHarryP* self )
 
 	if ( g_autoLocomotion ) ApplyLocomotionAnim( self, peer );
 
-	if ( self->m_stateIndexCurrent != peer->lastLoggedState ) {
+	if ( self->m_stateIndexCurrent != peer->puppet.lastLoggedState ) {
 		mp_log( "[MP] Player %d's puppet is now in state %d.\n", peer->id, self->m_stateIndexCurrent );
-		peer->lastLoggedState = self->m_stateIndexCurrent;
+		peer->puppet.lastLoggedState = self->m_stateIndexCurrent;
 	}
 
 	DrivePuppet( self, peer );           // Then override where it is.

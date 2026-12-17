@@ -15,7 +15,7 @@ void StepRaft( EIHarry* harry, DWORD now )
 	{
 	case 1100: {   // Raft : Harry paddles one side and turns; the puppet faces where he faces, not where he drifts.
 		DWORD t = now - phaseStart;
-		EIEvilHarryP* b = MainPeer()->beast;
+		EIEvilHarryP* b = MainPeer()->puppet.beast;
 		const PlayerSnapshot* tg = GetPuppetTarget( MainPeer() );
 		if ( !b || !tg ) break;
 		static float startYaw, maxDiff, maxDrift, lastYaw, turned; static int samples;
@@ -47,7 +47,7 @@ void StepRaft( EIHarry* harry, DWORD now )
 				maxDiff = max( maxDiff, fabsf( wrap( pYaw - tYaw ) ) );
 				samples++;
 			}
-			if ( MainPeer()->moveSpeed > 0.03F ) maxDrift = max( maxDrift, fabsf( wrap( atan2f( MainPeer()->velY, MainPeer()->velX ) - tYaw ) ) );
+			if ( MainPeer()->puppet.moveSpeed > 0.03F ) maxDrift = max( maxDrift, fabsf( wrap( atan2f( MainPeer()->puppet.velY, MainPeer()->puppet.velX ) - tYaw ) ) );
 			if ( step == 2 && t >= 5200 ) { RequestSnapshot( "raft_1_turned" ); InterlockedExchange( &g_holdMs, 4500 ); InterlockedExchange( &g_holdKey, 'W' ); step = 3; phaseStart = now; }
 			else if ( step == 3 && t >= 5200 ) {
 				RequestSnapshot( "raft_2_turned_back" );

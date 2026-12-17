@@ -260,7 +260,7 @@ static void AutotestStep( EIHarry* harry )
 		}
 	}
 
-	if ( MainPeer()->beast && now - lastTelemetry >= 500 ) {
+	if ( MainPeer()->puppet.beast && now - lastTelemetry >= 500 ) {
 		LogTelemetry( harry, "tele" );
 		lastTelemetry = now;
 	}
@@ -302,7 +302,7 @@ static void AutotestStep( EIHarry* harry )
 		g_skipPuppetAI = false;
 		mp_log( "[AT] Hop test runs with the puppet's AI tick ENABLED (animation test).\n" );
 		SpawnPuppet( MainPeer() );
-		if ( !MainPeer()->beast ) {
+		if ( !MainPeer()->puppet.beast ) {
 			mp_log( "[AT] FAIL : puppet did not spawn.\n" );
 			InterlockedExchange( &g_autotestDone, 2 );
 			return;
@@ -544,16 +544,16 @@ static DWORD WINAPI AutotestThread( void* )
 void LogTelemetry( EIHarry* harry, const char* tag )
 {
 	Peer* peer = MainPeer();
-	if ( !peer->beast ) {
+	if ( !peer->puppet.beast ) {
 		mp_log( "[AT] %s harry (%.1f, %.1f, %.1f), no puppet\n", tag, harry->m_position.x, harry->m_position.y, harry->m_position.z );
 		return;
 	}
 
-	EIEvilHarryP* b = peer->beast;
+	EIEvilHarryP* b = peer->puppet.beast;
 	const Matrix4f& w = b->m_worldMatrix;
 	mp_log( "[AT] %s beast world (%.1f, %.1f, %.1f), anim layer %d, moving %d, speed %.3f, heading %.0f\n", tag,
 		w.data[3][0], w.data[3][1], w.data[3][2], b->m_animIndex,
-		(int) peer->moving, peer->moveSpeed, peer->heading * 180.0F / MP_PI );
+		(int) peer->puppet.moving, peer->puppet.moveSpeed, peer->puppet.heading * 180.0F / MP_PI );
 	const Vector3f& r = b->m_scale;
 	mp_log( "[AT] %s harry (%.1f, %.1f, %.1f) puppet (%.1f, %.1f, %.1f) scale (%.2f, %.2f, %.2f) matrix (%.1f, %.1f, %.1f) state %d\n", tag,
 		harry->m_position.x, harry->m_position.y, harry->m_position.z,

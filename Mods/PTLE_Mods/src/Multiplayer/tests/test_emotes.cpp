@@ -44,7 +44,7 @@ void StepEmotes( EIHarry* harry, DWORD now )
 			uint32_t clip = GetPlayingClip( harry, &layer, &w );
 			mp_log( "[AT] Emote %s : clip 0x%.8X, frame %.3f, clock %.3f, play %d; Harry shows 0x%.8X (layer %d, %.2f), the puppet 0x%.8X.\n",
 				EMOTES[g_emoteState.emote].name, g_emoteState.clip, l ? l->m_frame : 0.0F, l ? l->m_time : 0.0F, g_emoteState.plays,
-				clip, layer, w, MainPeer()->mirrorClip );
+				clip, layer, w, MainPeer()->puppet.mirrorClip );
 		}
 		if ( step == 0 && t >= 1500 ) {
 			g_wheelCount = 2;
@@ -380,7 +380,7 @@ void StepEmotes( EIHarry* harry, DWORD now )
 			step = 37; phaseStart = now;
 		}
 		else if ( step == 37 && t >= 2500 ) {
-			Local::Check( "the list starts on the slot's emote (in All), the preview plays it", g_emoteCategory == 1 && g_previewWant == FindEmoteByName( "Idle" ) && g_emotePreview && g_viewerPeer && g_viewerPeer->beast );
+			Local::Check( "the list starts on the slot's emote (in All), the preview plays it", g_emoteCategory == 1 && g_previewWant == FindEmoteByName( "Idle" ) && g_emotePreview && g_viewerPeer && g_viewerPeer->puppet.beast );
 			RequestSnapshot( "emote_9_chooser" );
 			InterlockedIncrement( &g_menuKeys[MK_PGDN] );
 			step = 38; phaseStart = now;
