@@ -83,6 +83,7 @@
     <ClCompile Include="gamemodes\HideAndSeek\HideAndSeek.cpp" />
     <ClCompile Include="gamemodes\PropHunt\PropHunt.cpp" />
     <ClCompile Include="gamemodes\PropHunt\Disguises.cpp" />
+    <ClCompile Include="gamemodes\PropHunt\Hits.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="AnimViewer.cpp" />
     <ClCompile Include="Emotes.cpp" />
@@ -110,6 +111,7 @@
     <ClCompile Include="tests\test_animsurvey.cpp" />
     <ClCompile Include="tests\test_death.cpp" />
     <ClCompile Include="tests\test_disguise.cpp" />
+    <ClCompile Include="tests\test_hits.cpp" />
     <ClCompile Include="tests\test_distance.cpp" />
     <ClCompile Include="tests\test_emotes.cpp" />
     <ClCompile Include="tests\test_full.cpp" />
@@ -134,6 +136,7 @@
     <ClInclude Include="gamemodes\HideAndSeek\HideAndSeek.h" />
     <ClInclude Include="gamemodes\PropHunt\PropHunt.h" />
     <ClInclude Include="gamemodes\PropHunt\Disguises.h" />
+    <ClInclude Include="gamemodes\PropHunt\Hits.h" />
     <ClInclude Include="gamemodes\PropHunt\disguises_data.h" />
     <ClInclude Include="tests.h" />
     <ClInclude Include="tests\autotest.h" />

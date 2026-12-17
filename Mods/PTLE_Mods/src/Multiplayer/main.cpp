@@ -69,6 +69,7 @@ Do NOT remove them, I use these to Ctrl+F locations that require my attention.
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
 #include "gamemodes/PropHunt/PropHunt.h"
 #include "gamemodes/PropHunt/Disguises.h"
+#include "gamemodes/PropHunt/Hits.h"
 
 
 
@@ -456,6 +457,7 @@ public:
 		InstallItemDrawHooks();
 		InstallPuppetRenderHook();
 		InstallHarryRenderHook();
+		InstallPuppetHitHook();
 		InstallPitHooks();
 		InstallFadeHooks();
 		InstallNoIdleVariations();

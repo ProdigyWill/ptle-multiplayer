@@ -18,6 +18,7 @@
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
 #include "gamemodes/PropHunt/PropHunt.h"
 #include "gamemodes/PropHunt/Disguises.h"
+#include "gamemodes/PropHunt/Hits.h"
 #include "tests.h"
 
 #include "gizmod/Gizmod.h"
@@ -351,6 +352,15 @@ static void ReceiveCaught( const Arrival& a )
 	HsReceiveCaught( a.header.player, a.packet[PACKET_HEADER_SIZE], a.header.sequence, a.me );
 }
 
+// Prop hunt : a hunter says they hit a prop.
+static void ReceiveHit( const Arrival& a )
+{
+	if ( FromOurselves(a) ) return;
+	if ( a.length < PACKET_HEADER_SIZE + 1 || a.packet[PACKET_HEADER_SIZE] >= MAX_PEERS ) { g_netStats.badPackets++; return; }
+
+	PhReceiveHit( a.header.player, a.packet[PACKET_HEADER_SIZE], a.header.sequence, a.me );
+}
+
 // Who a player is and where (see SendInfo for the layout).
 static void ReceiveInfo( const Arrival& a )
 {
@@ -475,6 +485,7 @@ static void ReceivePackets( uint32_t now, bool timely, int me )
 		{
 		case PACKET_LEAVE:    ReceiveLeave( a );    break;
 		case PACKET_CAUGHT:   ReceiveCaught( a );   break;
+		case PACKET_HIT:      ReceiveHit( a );      break;
 		case PACKET_INFO:     ReceiveInfo( a );     break;
 		case PACKET_SNAPSHOT: ReceiveSnapshot( a ); break;
 		}
@@ -496,6 +507,22 @@ static void SendCaught( int me, uint32_t now )
 	EncodeHeader( PACKET_CAUGHT, (uint8_t) me, g_caughtOut.number, caught );
 	caught[PACKET_HEADER_SIZE] = (uint8_t) g_caughtOut.seeker;
 	g_transport->Send( caught, sizeof(caught) );
+}
+
+// We hit a prop (prop hunt) : said a few times, in case one is lost.
+static void SendHits( int me, uint32_t now )
+{
+	if ( me < 0 ) return;
+	for ( int prop = 0; prop < MAX_PEERS; prop++ ) {
+		PhHitOut& out = g_hitOut[prop];
+		if ( out.left <= 0 || now - out.lastSent < HIT_RESEND_MS ) continue;
+		out.left--;
+		out.lastSent = now;
+		uint8_t hit[PACKET_HEADER_SIZE + 1];
+		EncodeHeader( PACKET_HIT, (uint8_t) me, out.number, hit );
+		hit[PACKET_HEADER_SIZE] = (uint8_t) prop;
+		g_transport->Send( hit, sizeof(hit) );
+	}
 }
 
 static bool g_infoSoon = false;
@@ -613,6 +640,7 @@ void NetUpdate()
 	const uint32_t level = ShownLevel();
 	ForgetLostPlayers( now );
 	SendCaught( me, now );
+	SendHits( me, now );
 	SendInfo( me, now, level );
 	UpdatePlayback( now, level );
 

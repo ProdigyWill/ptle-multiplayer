@@ -102,20 +102,22 @@ void HsReceiveCaught( int player, int seeker, int seq, int me )
 
 	const char* playerName = PlayerName( player );
 	const char* seekerName = PlayerName( seeker );
+	const char* caught = g_gameMode == MODE_PROP_HUNT ? "found" : "caught";
 
-	mp_log( "[HS] Player %d (\"%s\") was caught by player %d (\"%s\").\n", player, playerName, seeker, seekerName );
+	mp_log( "[HS] Player %d (\"%s\") was %s by player %d (\"%s\").\n", player, playerName, caught, seeker, seekerName );
 	if ( player == me ) { }
 	else if ( seeker == me )
-		Toast( "You caught %s!", playerName );
+		Toast( "You %s %s!", caught, playerName );
 	else {
 		char hider[MAX_NAME + 1];
 		strcpy_s( hider, playerName );
-		Toast( "%s caught %s", seekerName, hider );
+		Toast( "%s %s %s", seekerName, caught, hider );
 	}
 }
 
 static bool g_levelJustLoaded = false;
 static uint32_t g_arrivedAt = 0;   // GetTickCount when the last safe time began.
+static uint32_t g_safeUntil = 0;   // ... and when it ends.
 
 void HsLevelLoaded()
 {
@@ -127,6 +129,11 @@ uint32_t HsArrivedAt()
 	return g_arrivedAt;
 }
 
+bool HsArrivalSafe()
+{
+	return (int32_t) (g_safeUntil - GetTickCount()) > 0;   // (Signed : GetTickCount wraps.)
+}
+
 // True for SAFE_ARRIVAL_MS after Harry arrives somewhere : a level loaded (a loadzone,
 // or a respawn : the game loads the same level again, and Harry's world may stay the
 // same), his world changed (the load events don't cover every way in), or he's alive
@@ -136,7 +143,6 @@ static bool JustArrived( EIHarry* harry )
 {
 	static ERLevel* lastWorld = 0;
 	static bool wasDead = false;
-	static uint32_t safeUntil = 0;
 
 	const uint32_t now = GetTickCount();
 	const bool dead = harry->m_healthValue <= 0;
@@ -144,14 +150,28 @@ static bool JustArrived( EIHarry* harry )
 	const char* how = g_levelJustLoaded ? "level loaded" : harry->m_world != lastWorld ? "new world" : wasDead && !dead ? "alive again" : 0;
 	if ( how ) {
 		g_arrivedAt = now;
-		safeUntil = now + SAFE_ARRIVAL_MS;
+		g_safeUntil = now + SAFE_ARRIVAL_MS;
 		mp_log( "[HS] Arrived (%s) : a hider is safe from seekers for %u ms.\n", how, SAFE_ARRIVAL_MS );
 	}
 	g_levelJustLoaded = false;
 	lastWorld = harry->m_world;
 	wasDead = dead;
 
-	return (int32_t) (safeUntil - now) > 0;   // (Signed : GetTickCount wraps.)
+	return (int32_t) (g_safeUntil - now) > 0;   // (Signed : GetTickCount wraps.)
+}
+
+void HsCaughtBy( EIHarry* harry, int seeker )
+{
+	const char* caught = g_gameMode == MODE_PROP_HUNT ? "found" : "caught";
+	Toast( "%s %s you!", PlayerName( seeker ), caught );
+	if ( !g_catchNumber )
+		g_catchNumber = GetTickCount() | 1;
+	g_caughtOut.seeker = seeker;
+	g_caughtOut.number = ++g_catchNumber;
+	g_caughtOut.left = CAUGHT_SENDS;
+	g_caughtOut.lastSent = 0;
+	SetMyRole( ROLE_SEEKER );
+	harry->m_healthValue = 0;
 }
 
 // A hider touched by a seeker (their puppet, as we show it) : Harry dies the game's
@@ -175,15 +195,7 @@ static void CheckCaught( EIHarry* harry )
 		if ( d >= CATCH_DISTANCE ) continue;
 
 		mp_log( "[HS] Caught by player %d (\"%s\"), %.2f away : Harry dies.\n", i, info.name, d );
-		Toast( "%s caught you!", info.name );
-		if ( !g_catchNumber )
-			g_catchNumber = GetTickCount() | 1;
-		g_caughtOut.seeker = i;
-		g_caughtOut.number = ++g_catchNumber;
-		g_caughtOut.left = CAUGHT_SENDS;
-		g_caughtOut.lastSent = 0;
-		SetMyRole( ROLE_SEEKER );
-		harry->m_healthValue = 0;
+		HsCaughtBy( harry, i );
 		return;
 	}
 }
