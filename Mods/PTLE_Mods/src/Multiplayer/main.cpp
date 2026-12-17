@@ -71,6 +71,7 @@ Do NOT remove them, I use these to Ctrl+F locations that require my attention.
 #include "gamemodes/PropHunt/PropHunt.h"
 #include "gamemodes/PropHunt/Disguises.h"
 #include "gamemodes/PropHunt/Hits.h"
+#include "gamemodes/PropHunt/DisguiseBrowser.h"
 
 
 
@@ -267,6 +268,7 @@ static LONG CALLBACK CrashLogger( EXCEPTION_POINTERS* e )
 
 static void HandleHotkeys( EIHarry* harry )
 {
+	HandleDisguiseBrowser( harry );   // (First : [ and ] are its while it's open.)
 	HandleAnimViewer( harry );
 	EmotePreviewTick( harry );
 }

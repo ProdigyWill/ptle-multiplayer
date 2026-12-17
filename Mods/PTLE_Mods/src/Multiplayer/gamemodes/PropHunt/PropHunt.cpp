@@ -1,6 +1,7 @@
 #include "PropHunt.h"
 
 #include "Disguises.h"
+#include "DisguiseBrowser.h"
 
 #include "Multiplayer.h"
 #include "Network.h"
@@ -83,6 +84,7 @@ void PhToggleLock( const char* how )
 const Disguise* PhMyDisguise()
 {
 	if ( const Disguise* test = TestDisguise() ) return test;
+	if ( const Disguise* browsed = BrowsedDisguise() ) return browsed;
 
 	if ( g_phDisguise == NO_DISGUISE ) return 0;
 	return GetDisguise( Gizmod::getCurrentLevelCRC(), g_phDisguise );

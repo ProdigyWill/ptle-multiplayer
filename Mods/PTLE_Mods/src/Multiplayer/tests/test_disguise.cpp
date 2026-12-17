@@ -1,12 +1,15 @@
 // Prop hunt's disguises (PTLE_MP_DISGUISETEST=1) : a prop's disguise drawn for Harry and
 // for his puppet, the keys that choose it and lock him in place.
 // PTLE_MP_DISGUISETEST=2 : the level's objects (the survey for the disguise lists) :
-// each model the level has, worn by Harry for a picture.
+// each model that could be a disguise (the level draws it, about Harry's size or a few
+// times it), worn by Harry for a picture. tools/contact-sheet.py puts the pictures on
+// one sheet.
 
 #include "tests/autotest.h"
 
 #include "gamemodes/PropHunt/Disguises.h"
 #include "gamemodes/PropHunt/PropHunt.h"
+#include "gamemodes/PropHunt/DisguiseBrowser.h"
 
 #include "ptle/EIStaticModel.h"
 #include "ptle/ERModel.h"
@@ -38,53 +41,18 @@ void TestDrewDisguise( int slot )
 // The survey (2).
 // --------------------------------------------------------------------------------
 
-struct SurveyModel
-{
-	uint32_t    crc;
-	int         count;
-	float       size;       // The diagonal of its bounds, as placed (Harry is about 7 tall).
-	float       height;
-	const char* type;
-	bool        drawable;   // Its render items are made (the level draws it).
-};
-static SurveyModel g_models[128];
+static const float SURVEY_MIN_SIZE = 1.5F, SURVEY_MAX_SIZE = 30.0F;   // A model's size (LevelModel).
+
+static LevelModel g_models[256];
 static int g_numModels = 0;
 
-static const char* TypeName( EInstance* i )
+static void ListModels( EIHarry* harry )
 {
-	const type_info_t* t = get_object_type( i );
-	return (t && t->get_name()) ? t->get_name() : "(no name)";
-}
-
-static void ListModels()
-{
-	ERLevel* level = Gizmod::getLevel();
-	if ( !level ) return;
-
-	for ( HashMapEntry* e = level->m_entitiesByID.m_iterateFirst; e; e = e->m_iterateNext ) {
-		EIStaticModel* m = type_cast<EIStaticModel>( (EInstance*) e->m_ptr );
-		if ( !m || !m->m_modelResource ) continue;
-
-		int i = 0;
-		while ( i < g_numModels && g_models[i].crc != m->m_modelCRC ) i++;
-		if ( i == g_numModels ) {
-			if ( g_numModels == 128 ) continue;
-			const AABB& b = m->m_bounds;
-			const float dx = b.m_max.x - b.m_min.x, dy = b.m_max.y - b.m_min.y, dz = b.m_max.z - b.m_min.z;
-			SurveyModel& s = g_models[g_numModels++];
-			s.crc      = m->m_modelCRC;
-			s.count    = 0;
-			s.size     = sqrtf( dx * dx + dy * dy + dz * dz );
-			s.height   = dz;
-			s.type     = TypeName( m );
-			s.drawable = *(void**) ((uint8_t*) m + 0x158) != 0;
-		}
-		g_models[i].count++;
-	}
+	g_numModels = ListLevelModels( g_models, 256, harry->m_position );
 	mp_log( "[AT] Disguise survey : level 0x%.8X (%s) has %d models.\n", Gizmod::getCurrentLevelCRC(), LevelName( Gizmod::getCurrentLevelCRC() ), g_numModels );
 	for ( int i = 0; i < g_numModels; i++ ) {
-		const SurveyModel& s = g_models[i];
-		mp_log( "[AT] Disguise survey : %2d : model 0x%.8X x %3d, size %6.2f, height %6.2f, %-20s%s\n", i, s.crc, s.count, s.size, s.height, s.type, s.drawable ? "" : " (not drawn by the level)" );
+		const LevelModel& s = g_models[i];
+		mp_log( "[AT] Disguise survey : %2d : model 0x%.8X x %3d, size %6.2f, height %6.2f, nearest %6.1f, %-20s%s\n", i, s.crc, s.count, s.size, s.height, s.nearest, s.type, s.drawable ? "" : " (not drawn by the level)" );
 	}
 }
 
@@ -97,7 +65,8 @@ static void StepSurvey( EIHarry* harry, DWORD now )
 
 	if ( step == 0 ) {
 		if ( t < 3000 ) return;
-		ListModels();
+		ListModels( harry );
+		g_puppetOffset.x = 60.0F;   // The puppet out of the pictures.
 		model = 0;
 		step = 1; phaseStart = now;
 		return;
@@ -108,9 +77,9 @@ static void StepSurvey( EIHarry* harry, DWORD now )
 		InterlockedExchange( &g_autotestDone, 1 );
 		return;
 	}
-	const SurveyModel& s = g_models[model];
+	const LevelModel& s = g_models[model];
 	if ( step == 1 ) {   // Wear it.
-		if ( !s.drawable ) { model++; return; }
+		if ( !s.drawable || s.size < SURVEY_MIN_SIZE || s.size > SURVEY_MAX_SIZE ) { model++; return; }
 		g_testDisguise.level = Gizmod::getCurrentLevelCRC();
 		g_testDisguise.model = s.crc;
 		g_testDisguise.scale = 1.0F;
@@ -125,6 +94,7 @@ static void StepSurvey( EIHarry* harry, DWORD now )
 		sprintf_s( shot, "disguise_survey_%02d_%.8X", model, s.crc );
 		RequestSnapshot( shot );
 		mp_log( "[AT] Disguise survey : %2d : model 0x%.8X drawn %d times as Harry.\n", model, s.crc, g_disguiseDraws[MAX_PEERS] - drawsBefore );
+		mp_log( "[AT] Disguise survey shot %s : x %d, size %.1f, height %.1f, %s\n", shot, s.count, s.size, s.height, s.type );
 		step = 3; phaseStart = now;
 	}
 	else if ( step == 3 && t >= 300 ) {
@@ -138,7 +108,7 @@ static void StepSurvey( EIHarry* harry, DWORD now )
 // The steps.
 // --------------------------------------------------------------------------------
 
-static const uint32_t OTHER_LEVEL = 0x7A9B3870;   // Jungle Trail : no disguises (yet).
+static const uint32_t OTHER_LEVEL = 0x7652BAFC;   // Spinja Lair : no disguises (too few objects).
 
 // The controller's L1 (the swap button) held, then the d-pad (hundredths of a degree).
 static void PadStep( int step, DWORD t, DWORD from, int hat, int* next )
@@ -256,14 +226,14 @@ void StepDisguise( EIHarry* harry, DWORD now )
 		HsSetRole( ROLE_HIDER );
 		PhCycleDisguise( 1, "test" );
 		g_testPadOn = false;
-		mp_log( "[AT] Disguise : going to Jungle Trail, disguised.\n" );
+		mp_log( "[AT] Disguise : going to Spinja Lair, disguised.\n" );
 		ScheduleWorldLoad( (void*) 0x917028, OTHER_LEVEL, false );
 		step = 8; phaseStart = now;
 		break;
 
 	case 8:   // Arrived : no disguise, none to choose.
 		if ( Gizmod::getCurrentLevelCRC() != OTHER_LEVEL || harry->m_world == 0 ) {
-			if ( t > 60000 ) { Local::Check( "Jungle Trail loads", false ); step = 9; }
+			if ( t > 60000 ) { Local::Check( "Spinja Lair loads", false ); step = 9; }
 			break;
 		}
 		if ( t < 5000 ) break;
@@ -273,8 +243,34 @@ void StepDisguise( EIHarry* harry, DWORD now )
 		step = 9; phaseStart = now;
 		break;
 
-	case 9:
+	case 9:   // The disguise browser (F9) : Harry wears the level's models, ] the next.
 		g_gameMode = MODE_OFF;
+		InterlockedIncrement( &g_reqBrowser );
+		step = 10; phaseStart = now;
+		break;
+
+	case 10:
+		if ( t < 1000 ) break;
+		{
+			static uint32_t first = 0;
+			const Disguise* d = BrowsedDisguise();
+			if ( !first ) {
+				Local::Check( "F9 : the browser, Harry wears a model", d != 0 && PhMyDisguise() == d );
+				first = d ? d->model : 1;
+				RequestSnapshot( "disguise_4_browser" );
+				InterlockedIncrement( &g_reqNext );
+				break;
+			}
+			if ( t < 2000 ) break;
+			Local::Check( "] : another model", d != 0 && d->model != first );
+		}
+		InterlockedIncrement( &g_reqBrowser );
+		step = 11; phaseStart = now;
+		break;
+
+	case 11:
+		if ( t < 1000 ) break;
+		Local::Check( "F9 again : closed, Harry is himself", BrowsedDisguise() == 0 && PhMyDisguise() == 0 );
 		InterlockedExchange( &g_autotestDone, failures ? 2 : 1 );
 		break;
 	}

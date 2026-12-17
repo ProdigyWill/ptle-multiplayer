@@ -28,7 +28,7 @@ void HookGameWindowProc();
 bool ReadClipboard( char* out, size_t size );
 void WriteClipboard( const char* text );
 
-extern volatile LONG g_reqViewer, g_reqStar, g_reqPrev, g_reqNext, g_reqPrev10, g_reqNext10, g_reqReplay, g_reqStarredOnly;
+extern volatile LONG g_reqViewer, g_reqStar, g_reqPrev, g_reqNext, g_reqPrev10, g_reqNext10, g_reqReplay, g_reqStarredOnly, g_reqBrowser;
 extern volatile LONG g_harryTicks;
 extern volatile LONG g_menuWheel;   // WHEEL_DELTA a notch (a touchpad's steps can be smaller).
 extern DIJOYSTATE2 g_gamepadSeen;   // The last state polled (the Keys page reads its buttons).

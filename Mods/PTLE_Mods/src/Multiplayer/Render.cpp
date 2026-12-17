@@ -15,6 +15,7 @@
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
 #include "gamemodes/PropHunt/PropHunt.h"
 #include "gamemodes/PropHunt/Disguises.h"
+#include "gamemodes/PropHunt/DisguiseBrowser.h"
 #include "tests.h"
 
 #include "injector/injector.hpp"
@@ -721,6 +722,22 @@ static void DrawAnimViewer( float sh, float h )
 	for ( int r = 0; r < 3; r++ ) OverlayTextMid( bx + pad, floorf( by + pad * 0.7F + (r + 0.5F) * lineH ), line[r], colors[r] );
 }
 
+// The disguise browser (F9, developer builds), bottom left : the model Harry wears.
+static void DrawDisguiseBrowser( float sh, float h )
+{
+	char line[2][256];
+	if ( !DisguiseBrowserText( line[0], line[1], sizeof(line[0]) ) ) return;
+
+	OverlaySetFont( FONT_BODY );
+	const float pad = floorf( h * 0.8F ), lineH = floorf( h * 1.4F );
+	const float w = fmaxf( OverlayTextWidth( line[0] ), OverlayTextWidth( line[1] ) );
+	const float bw = w + 2.0F * pad, bh = 2 * lineH + 2.0F * pad * 0.7F;
+	const float bx = h, by = floorf( sh - bh - h );
+	UiPanel( bx, by, bw, bh, floorf( h * 0.6F ), true );
+	OverlayTextMid( bx + pad, floorf( by + pad * 0.7F + lineH * 0.5F ), line[0], UI_TEXT );
+	OverlayTextMid( bx + pad, floorf( by + pad * 0.7F + lineH * 1.5F ), line[1], UI_TEXT_DIM );
+}
+
 // Each frame : everything the mod draws over the game (nothing when there's nothing to show).
 static void DrawOverlay( IDirect3DDevice9* dev )
 {
@@ -728,7 +745,7 @@ static void DrawOverlay( IDirect3DDevice9* dev )
 
 	uint32_t now = NetNowMs();
 	if ( InterlockedExchange(&g_reqMenu, 0) ) SetMenuOpen( !g_menu.IsOpen() );
-	bool any = g_showList || g_animViewer || g_menu.IsOpen() || PlayingRoles() || EmoteWheelShown();
+	bool any = g_showList || g_animViewer || g_menu.IsOpen() || PlayingRoles() || EmoteWheelShown() || BrowsedDisguise();
 	for ( int i = 0; i < MAX_PEERS && !any; i++ ) any = g_peers[i].puppet.beast && g_peers[i].puppet.tagFrame && g_presentCount - g_peers[i].puppet.tagFrame <= TAG_GRACE_FRAMES;
 	for ( int i = 0; i < MAX_TOASTS && !any; i++ ) any = g_toasts[i].text[0] && now - g_toasts[i].time < TOAST_MS;
 	if ( !any ) return;
@@ -746,6 +763,7 @@ static void DrawOverlay( IDirect3DDevice9* dev )
 	if ( EmoteWheelShown() && !g_menu.IsOpen() )
 		DrawWheel( sw, sh, h );
 	DrawAnimViewer( sh, h );
+	DrawDisguiseBrowser( sh, h );
 
 	if ( g_menu.IsOpen() ) {
 		DrawMenu( sw, sh, h );
