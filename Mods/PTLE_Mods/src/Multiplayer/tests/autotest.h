@@ -34,6 +34,7 @@
 #include "net/snapshot.h"
 #include "net/transport.h"
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
+#include "gamemodes/PropHunt/PropHunt.h"
 #include "emotes_data.h"
 
 

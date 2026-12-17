@@ -13,6 +13,7 @@
 #include "net/transport.h"
 #include "util/MatrixUtils.h"
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
+#include "gamemodes/PropHunt/PropHunt.h"
 #include "tests.h"
 
 #include "injector/injector.hpp"
@@ -652,15 +653,15 @@ static void DrawToasts( uint32_t now, float sw, float sh, float h )
 	OverlaySetAlpha( 1.0F );
 }
 
-// Hide and seek : our role and hide time, top left, under the game's health.
+// Hide and seek, prop hunt : our role and hide time, top left, under the game's health.
 static void DrawHideAndSeekBox( float sw, float sh, float h )
 {
-	if ( !PlayingHs() || g_menu.IsOpen() ) return;
+	if ( !PlayingRoles() || g_menu.IsOpen() ) return;
 
 	char hidden[16];
 	FormatHideTime( g_hsMyHideMs, hidden, sizeof(hidden) );
 	const bool hider = g_hsMyRole == ROLE_HIDER;
-	const char* role = hider ? "HIDER" : "SEEKER";
+	const char* role = PlayingPropHunt() ? (hider ? "PROP" : "HUNTER") : (hider ? "HIDER" : "SEEKER");
 
 	const float x = floorf( sw * (28.0F / 640.0F) ), y = floorf( sh * 0.14F );   // The box's left : the first health box's (the game's HUD is laid out 640 wide).
 	OverlaySetFont( FONT_BOLD );
@@ -712,7 +713,7 @@ static void DrawOverlay( IDirect3DDevice9* dev )
 
 	uint32_t now = NetNowMs();
 	if ( InterlockedExchange(&g_reqMenu, 0) ) SetMenuOpen( !g_menu.IsOpen() );
-	bool any = g_showList || g_animViewer || g_menu.IsOpen() || PlayingHs() || EmoteWheelShown();
+	bool any = g_showList || g_animViewer || g_menu.IsOpen() || PlayingRoles() || EmoteWheelShown();
 	for ( int i = 0; i < MAX_PEERS && !any; i++ ) any = g_peers[i].puppet.beast && g_peers[i].puppet.tagFrame && g_presentCount - g_peers[i].puppet.tagFrame <= TAG_GRACE_FRAMES;
 	for ( int i = 0; i < MAX_TOASTS && !any; i++ ) any = g_toasts[i].text[0] && now - g_toasts[i].time < TOAST_MS;
 	if ( !any ) return;

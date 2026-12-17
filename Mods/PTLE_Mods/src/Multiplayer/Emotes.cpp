@@ -622,8 +622,8 @@ void Emote_Gamepad( DIJOYSTATE2* state )
 				if ( best > 0.5F * 0.5F ) WheelPoint( WedgeAt( bx, by ) );
 				else if ( g_wheelUi.hover >= 0 && NetNowMs() - g_wheelUi.hoverAt > WHEEL_KEEP_MS ) g_wheelUi.hover = -1;
 			}
-			// Hide and seek's role swap is the same button and the d-pad : no wheel then.
-			if ( PlayingHs() && g_emoteButton == g_swapButton && !hatCentred ) g_wheelUi.done = true;
+			// The role swap (hide and seek, prop hunt) is the same button and the d-pad : no wheel then.
+			if ( PlayingRoles() && g_emoteButton == g_swapButton && !hatCentred ) g_wheelUi.done = true;
 			for ( int i = 2; i < 8; i++ ) axes[i] = g_wheelUi.centre[i];   // The right stick : Z .. Rz, or a slider (the game's options).
 			buttons[PAD_R1] = 0;
 		}

@@ -5,6 +5,7 @@
 #include "Render.h"
 
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
+#include "gamemodes/PropHunt/PropHunt.h"
 #include "tests.h"
 
 #include "injector/injector.hpp"
@@ -401,25 +402,29 @@ void InstallInputHooks()
 
 
 
-// Role swap controls (hide and seek, see g_swapKey) : the swap key held, then left or
-// right. From then until both are let go, the arrows are hidden from the game (no
-// item comes out).
+// Role swap controls (see g_swapKey) : the swap key held, then an arrow. Hide and
+// seek : left or right swaps. Prop hunt : down swaps (left and right will pick a
+// disguise). From then until both are let go, the arrows are hidden from the game
+// (no item comes out).
 static void RoleSwap_Keyboard( uint8_t* keys )
 {
 	bool held = g_swapKey > 0 && g_swapKey < 256 && (keys[g_swapKey] & 0x80);
-	bool left = (keys[0xCB] & 0x80) != 0, right = (keys[0xCD] & 0x80) != 0;
+	bool left = (keys[0xCB] & 0x80) != 0, right = (keys[0xCD] & 0x80) != 0, down = (keys[0xD0] & 0x80) != 0;
 	bool any = false;
 	for ( int i = 0; i < 4; i++ ) any |= (keys[DIK_ARROWS[i]] & 0x80) != 0;
-	static bool wasLeft = false, wasRight = false, masking = false;
-	if ( !PlayingHs() ) {
+	static bool wasLeft = false, wasRight = false, wasDown = false, masking = false;
+	if ( !PlayingRoles() ) {
 		wasLeft = left;
 		wasRight = right;
+		wasDown = down;
 		masking = false;
 		return;
 	}
-	if ( held && ((left && !wasLeft) || (right && !wasRight)) )
+	if ( held && PlayingHs() && ((left && !wasLeft) || (right && !wasRight)) )
 		HsToggleRole( "keyboard" );
-	wasLeft = left; wasRight = right;
+	if ( held && PlayingPropHunt() && down && !wasDown )
+		PhToggleRole( "keyboard" );
+	wasLeft = left; wasRight = right; wasDown = down;
 	if ( held ) masking = true;
 	if ( masking ) {
 		if ( !held && !any )
@@ -435,18 +440,22 @@ static void RoleSwap_Gamepad( DIJOYSTATE2* state )
 {
 	DWORD& hat = state->rgdwPOV[0];
 	bool centred = LOWORD( hat ) == 0xFFFF;
-	int dir = 0;   // -1 : left, 1 : right.
+	int dir = 0;   // -1 : left, 1 : right, 2 : down.
 	if ( !centred && hat > 4500 && hat < 13500 ) dir = 1;
+	if ( !centred && hat >= 13500 && hat <= 22500 ) dir = 2;
 	if ( !centred && hat > 22500 && hat < 31500 ) dir = -1;
 	bool held = g_swapButton >= 0 && g_swapButton < 128 && (state->rgbButtons[g_swapButton] & 0x80);
 	static int lastDir = 0;
 	static bool masking = false;
-	if ( !PlayingHs() ) {
+	if ( !PlayingRoles() ) {
 		lastDir = dir;
 		masking = false;
 		return;
 	}
-	if ( held && dir && dir != lastDir ) HsToggleRole( "controller" );
+	if ( held && dir != lastDir ) {
+		if ( PlayingHs() && (dir == -1 || dir == 1) ) HsToggleRole( "controller" );
+		if ( PlayingPropHunt() && dir == 2 ) PhToggleRole( "controller" );
+	}
 	lastDir = dir;
 	if ( held ) masking = true;
 	if ( masking ) {   // Until the d-pad is let go too : no item when the button goes first.

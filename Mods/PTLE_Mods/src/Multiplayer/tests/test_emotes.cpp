@@ -349,14 +349,14 @@ void StepEmotes( EIHarry* harry, DWORD now )
 		// emote (Esc backs out; search, the list), the preview puppet.
 		else if ( step == 27 && t >= 1500 ) { SetMenuOpen( true ); step = 28; phaseStart = now; }
 		else if ( step == 28 && t >= 500 ) {
-			g_menu.TabCenter( 5, &g_testMouse.x, &g_testMouse.y );
+			g_menu.TabCenter( 6, &g_testMouse.x, &g_testMouse.y );
 			g_testMouse.active = true; g_testMouse.down = true;
 			step = 29; phaseStart = now;
 		}
 		else if ( step == 29 && t >= 300 ) { g_testMouse.down = false; step = 30; phaseStart = now; }
 		else if ( step == 30 && t >= 300 ) {
 			g_testMouse.active = false;
-			Local::Check( "the Emotes page", g_menu.CurrentPage() == 5 );
+			Local::Check( "the Emotes page", g_menu.CurrentPage() == 6 );
 			InterlockedExchangeAdd( &g_menuKeys[MK_DOWN], 2 );
 			InterlockedExchangeAdd( &g_menuKeys[MK_RIGHT], 2 );
 			step = 31; phaseStart = now;

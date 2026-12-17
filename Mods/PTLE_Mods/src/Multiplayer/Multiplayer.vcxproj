@@ -81,6 +81,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="gamemodes\HideAndSeek\HideAndSeek.cpp" />
+    <ClCompile Include="gamemodes\PropHunt\PropHunt.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="AnimViewer.cpp" />
     <ClCompile Include="Emotes.cpp" />
@@ -135,6 +136,7 @@
     <ClInclude Include="emotes_data.h" />
     <ClInclude Include="Idles.h" />
     <ClInclude Include="gamemodes\HideAndSeek\HideAndSeek.h" />
+    <ClInclude Include="gamemodes\PropHunt\PropHunt.h" />
     <ClInclude Include="tests.h" />
     <ClInclude Include="tests\autotest.h" />
     <ClInclude Include="Multiplayer.h" />

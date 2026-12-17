@@ -409,12 +409,17 @@ static void ReceiveInfo( const Arrival& a )
 	uint8_t flags = 0; r.read<uint8_t>( flags );
 	info.paused = (flags & INFO_PAUSED);
 
-	// Skip prop hunt's three fields. Old senders and unknown formats clear the skin.
+	// Game mode. Note : versions before prop hunt don't send it, and only had hide and seek.
+	uint8_t mode = info.role != ROLE_NONE ? MODE_HIDE_AND_SEEK : MODE_OFF;
+	r.read<uint8_t>( mode );
+	info.mode = mode < NUM_MODES ? mode : MODE_OFF;   // A mode from a newer version : not one we play.
+
+	// A custom skin, after two bytes for prop hunt. Old senders and unknown formats clear it.
 	info.hasCharacter = false;
 	info.sharing = false;
 	info.characterPath = 0;
-	if ( r.getPtr() + 3 + 4 + CHARACTER_ID_SIZE <= a.length ) {
-		r.seek( 3 );
+	if ( r.getPtr() + 2 + 4 + CHARACTER_ID_SIZE <= a.length ) {
+		r.seek( 2 );
 		char tag[4];
 		r.read( tag, sizeof(tag) );
 		if ( !memcmp(tag, "SKN1", 4) ) {
@@ -517,13 +522,13 @@ static void SendCaught( int me, uint32_t now )
 }
 
 // Who we are and where, once a second. In order : level, name, outfit, retro colors,
-// version, hide and seek role (and hide time with one), flags, optional character ID. Note : new fields go
+// version, role (and hide time with one), flags, game mode, optional character ID. Note : new fields go
 // last, so older versions still read the ones they know.
 static void SendInfo( int me, uint32_t now, uint32_t level )
 {
 	if ( me < 0 || now - g_lastInfoSent < INFO_INTERVAL_MS ) return;
 	g_lastInfoSent = now;
-	uint8_t info[PACKET_HEADER_SIZE + 5 + MAX_NAME + 1 + sizeof(g_myColors) + 1 + MAX_VERSION + 6 + 3 + 4 + CHARACTER_ID_SIZE + 1];
+	uint8_t info[PACKET_HEADER_SIZE + 5 + MAX_NAME + 1 + sizeof(g_myColors) + 1 + MAX_VERSION + 9 + 4 + CHARACTER_ID_SIZE + 1];
 	MemoryWriter w(info, sizeof(info));
 
 	const uint32_t where = g_haveLocal ? level : 0;
@@ -541,18 +546,18 @@ static void SendInfo( int me, uint32_t now, uint32_t level )
 
 	LoadHideTime();
 
-	w.write<uint8_t>( PlayingHs() ? g_hsMyRole : ROLE_NONE );   // ROLE_NONE : no hide time follows.
-	if ( PlayingHs() ) {
+	w.write<uint8_t>( PlayingRoles() ? g_hsMyRole : ROLE_NONE );   // ROLE_NONE : no hide time follows.
+	if ( PlayingRoles() ) {
 		w.write<uint32_t>( g_hsMyHideMs );
 	}
 
 	const bool paused = g_haveLocal && where && !g_levelLeaving && GetTickCount() - g_harryTickAt > PAUSED_AFTER_MS;
 	w.write<uint8_t>( paused ? INFO_PAUSED : 0 );
+	w.write<uint8_t>( g_gameMode );
 
 	const uint8_t* character = CharacterId();
 	if ( character ) {
-		// Keep the mode, no disguise and no lock where prop hunt clients expect them.
-		w.write<uint8_t>( g_gameMode );
+		// No disguise and no lock, where prop hunt clients expect them.
 		w.write<uint8_t>( 0xFF );
 		w.write<uint8_t>( 0 );
 		w.write( "SKN1", 4 );

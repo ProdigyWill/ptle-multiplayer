@@ -55,7 +55,7 @@ static bool TestSharing( int side, int other, uint32_t elapsed )
 	if ( elapsed < last + 450 ) return false;
 	if ( stage <= 0 ) {
 		if ( stage == -2 ) InterlockedIncrement( &g_reqMenu );
-		if ( stage == -1 ) InterlockedExchange( &g_menuKeys[MK_NEXT], 3 );
+		if ( stage == -1 ) InterlockedExchange( &g_menuKeys[MK_NEXT], 4 );
 		if ( stage == 0 ) InterlockedExchange( &g_menuKeys[MK_DOWN], 2 );
 		stage++;
 		last = elapsed;
