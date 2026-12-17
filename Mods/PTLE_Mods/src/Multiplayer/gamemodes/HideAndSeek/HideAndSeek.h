@@ -9,6 +9,8 @@ class EIHarry;
 // host : each player chooses their own role. A hider's hide time adds up while
 // they're one and Harry is in a level (not loading, not paused); only they can
 // reset it, and it's kept in a file so restarts and crashes don't lose it.
+// Prop hunt (gamemodes/PropHunt) uses the same roles and hide time : a hunter is a
+// seeker, a prop a hider.
 enum { ROLE_SEEKER, ROLE_HIDER, ROLE_NONE };   // ROLE_NONE (sent) : not playing, the game mode is off.
 
 // Caught : a seeker as close as this to a hider, as the hider's game shows him
@@ -34,7 +36,8 @@ extern struct HsCaughtOut { int seeker; uint32_t number; int left; uint32_t last
 
 // Definitions.
 
-bool PlayingHs();   // The game mode is hide and seek.
+bool PlayingHs();      // The game mode is hide and seek.
+bool PlayingRoles();   // The game mode has roles and hide time : hide and seek or prop hunt.
 bool HiddenFromMe( int id );   // A hider's name tag and whereabouts are hidden from everyone else.
 
 

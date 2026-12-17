@@ -398,6 +398,11 @@ static void ReceiveInfo( const Arrival& a )
 	uint8_t flags = 0; r.read<uint8_t>( flags );
 	info.paused = (flags & INFO_PAUSED);
 
+	// Game mode. Note : versions before prop hunt don't send it, and only had hide and seek.
+	uint8_t mode = info.role != ROLE_NONE ? MODE_HIDE_AND_SEEK : MODE_OFF;
+	r.read<uint8_t>( mode );
+	info.mode = mode < NUM_MODES ? mode : MODE_OFF;   // A mode from a newer version : not one we play.
+
 	info.lastInfo = a.now;
 
 	// Update presence.
@@ -486,13 +491,13 @@ static void SendCaught( int me, uint32_t now )
 }
 
 // Who we are and where, once a second. In order : level, name, outfit, retro colors,
-// version, hide and seek role (and hide time with one), flags. Note : new fields go
+// version, role (and hide time with one), flags, game mode. Note : new fields go
 // last, so older versions still read the ones they know.
 static void SendInfo( int me, uint32_t now, uint32_t level )
 {
 	if ( me < 0 || now - g_lastInfoSent < INFO_INTERVAL_MS ) return;
 	g_lastInfoSent = now;
-	uint8_t info[PACKET_HEADER_SIZE + 5 + MAX_NAME + 1 + sizeof(g_myColors) + 1 + MAX_VERSION + 6];
+	uint8_t info[PACKET_HEADER_SIZE + 5 + MAX_NAME + 1 + sizeof(g_myColors) + 1 + MAX_VERSION + 7];
 	MemoryWriter w(info, sizeof(info));
 
 	const uint32_t where = g_haveLocal ? level : 0;
@@ -510,13 +515,14 @@ static void SendInfo( int me, uint32_t now, uint32_t level )
 
 	LoadHideTime();
 
-	w.write<uint8_t>( PlayingHs() ? g_hsMyRole : ROLE_NONE );   // ROLE_NONE : no hide time follows.
-	if ( PlayingHs() ) {
+	w.write<uint8_t>( PlayingRoles() ? g_hsMyRole : ROLE_NONE );   // ROLE_NONE : no hide time follows.
+	if ( PlayingRoles() ) {
 		w.write<uint32_t>( g_hsMyHideMs );
 	}
 
 	const bool paused = g_haveLocal && where && !g_levelLeaving && GetTickCount() - g_harryTickAt > PAUSED_AFTER_MS;
 	w.write<uint8_t>( paused ? INFO_PAUSED : 0 );
+	w.write<uint8_t>( g_gameMode );
 
 	g_transport->Send( info, w.getPtr() );
 }

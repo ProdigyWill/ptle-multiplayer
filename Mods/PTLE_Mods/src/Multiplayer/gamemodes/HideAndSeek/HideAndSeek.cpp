@@ -27,6 +27,11 @@ bool PlayingHs()
 	return g_gameMode == MODE_HIDE_AND_SEEK;
 }
 
+bool PlayingRoles()
+{
+	return g_gameMode == MODE_HIDE_AND_SEEK || g_gameMode == MODE_PROP_HUNT;
+}
+
 static uint32_t g_catchNumber = 0;             // Ours (a random start : another session's don't look the same).
 static uint32_t g_lastCatchHeard[MAX_PEERS];   // Each hider's last catch number heard.
 
@@ -195,7 +200,7 @@ static void HideTick()
 
 	if ( g_hsMyRole != ROLE_HIDER ) return;
 
-	if ( PlayingHs() && dt < 250 )
+	if ( PlayingRoles() && dt < 250 )
 		g_hsMyHideMs += dt;
 	if ( g_hsMyHideMs - g_hideSavedMs >= 5000 )
 		SaveHideTime();   // Every 5 s while hiding.
@@ -263,7 +268,8 @@ void SaveHideTime()
 
 
 // Hide and seek : a hider's name tag and whereabouts are hidden from everyone else
-// (other hiders too : they'd know where to look once they're seekers).
+// (other hiders too : they'd know where to look once they're seekers). Prop hunt's
+// props likewise.
 bool HiddenFromMe( int id )
 {
 	int me = g_transport ? g_transport->PlayerId() : -1;

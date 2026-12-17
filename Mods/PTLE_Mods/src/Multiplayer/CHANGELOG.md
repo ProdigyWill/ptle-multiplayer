@@ -50,6 +50,13 @@ title; players with another version are marked on its Players page.
 - Nicole, Native and Retro Harry weren't worn in the first level loaded from the
   main menu (the outfit showed only after the next loadzone).
 
+### Added
+
+- **Prop hunt** (F1, Gamemodes; work in progress) : a third game mode beside
+  hide and seek. Each player is a hunter or a prop : hold L1 (or Left Shift)
+  and press down to switch. Props' hide time adds up and their name tags are
+  hidden, as hiders' are. Disguises and hits come next.
+
 ## 0.3.6 (2026-12-16)
 
 ### Changed

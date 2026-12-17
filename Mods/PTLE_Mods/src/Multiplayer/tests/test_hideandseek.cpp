@@ -1,4 +1,5 @@
 // Hide and seek (PTLE_MP_HSTEST=1 for one game, 2 to 7 for two) : roles, hide time, catches, safe arrivals.
+// The one-game test also checks prop hunt's role swap.
 
 #include "tests/autotest.h"
 
@@ -101,12 +102,38 @@ void StepHideAndSeek( EIHarry* harry, DWORD now )
 		else if ( step == 16 && t >= 20500 ) {
 			mp_log( "[AT] HS : d-pad right alone : the game got it in %d polls (held item %d -> %d).\n", g_testHatFrames, itemBefore, GetHeldItem( harry ) );
 			Local::Check( "the d-pad alone reaches the game", g_testHatFrames > 0 );
-			g_testPadOn = false;
-			g_gameMode = MODE_OFF;
+			// Prop hunt : L1 held, the d-pad's down.
+			g_gameMode = MODE_PROP_HUNT;
+			Local::Check( "prop hunt : still a hunter (a seeker)", g_hsMyRole == ROLE_SEEKER );
+			itemBefore = GetHeldItem( harry );
+			InterlockedExchange( &g_testHatFrames, 0 );
 			step = 17;
 		}
-		else if ( step == 17 && t >= 21500 ) {
-			Local::Check( "game mode off : the timer and the HUD stop", !PlayingHs() );
+		else if ( step == 17 && t >= 21000 ) { g_testPad[PAD_BUTTONS + 4] = 0x80; step = 18; }
+		else if ( step == 18 && t >= 21300 ) { *(DWORD*) (g_testPad + PAD_HAT) = 18000; step = 19; }
+		else if ( step == 19 && t >= 21600 ) { *(DWORD*) (g_testPad + PAD_HAT) = 0xFFFFFFFF; step = 20; }
+		else if ( step == 20 && t >= 21900 ) { g_testPad[PAD_BUTTONS + 4] = 0; step = 21; }
+		else if ( step == 21 && t >= 23500 ) {
+			int item = GetHeldItem( harry );
+			Local::Check( "prop hunt : L1 + d-pad down : a prop", g_hsMyRole == ROLE_HIDER );
+			Local::Check( "and the d-pad didn't reach the game (no item)", g_testHatFrames == 0 && item == itemBefore );
+			bool heard = me >= 0 && g_players[me].present && g_players[me].mode == MODE_PROP_HUNT && g_players[me].role == ROLE_HIDER;
+			Local::Check( "the room hears prop hunt and our role", heard );
+			RequestSnapshot( "hs_8_prop_hunt" );
+			g_testPadOn = false;
+			SendKey( VK_LSHIFT, true ); step = 22;
+		}
+		// The keyboard : Left Shift + Down.
+		else if ( step == 22 && t >= 23800 ) { SendKey( VK_DOWN, true ); step = 23; }
+		else if ( step == 23 && t >= 24100 ) { SendKey( VK_DOWN, false ); step = 24; }
+		else if ( step == 24 && t >= 24400 ) { SendKey( VK_LSHIFT, false ); step = 25; }
+		else if ( step == 25 && t >= 26000 ) {
+			Local::Check( "prop hunt : Left Shift + Down : a hunter again", g_hsMyRole == ROLE_SEEKER );
+			g_gameMode = MODE_OFF;
+			step = 26;
+		}
+		else if ( step == 26 && t >= 27000 ) {
+			Local::Check( "game mode off : the timer and the HUD stop", !PlayingRoles() );
 			InterlockedExchange( &g_autotestDone, failures ? 2 : 1 );
 		}
 		break;
