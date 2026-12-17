@@ -84,7 +84,9 @@ title; players with another version are marked on its Players page.
   hidden, as hiders' are. A prop disguises as one of the level's objects (L1
   + left or right goes through them, back to Harry past the end) and can lock
   itself in place (L1 + up; the camera still turns). Disguises so far :
-  Abandoned Cavern. Hits come next.
+  Abandoned Cavern. Hunters find props by hitting them with any attack (not
+  torch fire) : a hit prop dies and comes back as a hunter, and everyone hears
+  who found whom. A prop can't be hit for 3 seconds after arriving.
 
 ## 0.3.6 (2026-12-16)
 

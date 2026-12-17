@@ -51,11 +51,15 @@ void HsResetHideTime();
 	/// A CAUGHT packet : player (a hider) was caught by seeker. seq : the catch's
 	/// number (it's sent a few times; the same number again is ignored).
 void HsReceiveCaught( int player, int seeker, int seq, int me );
+	/// We're caught by seeker (or found, in prop hunt) : the room is told, Harry dies
+	/// the game's way, and we're a seeker from now on.
+void HsCaughtBy( EIHarry* harry, int seeker );
 
 	/// Each of Harry's ticks : the hide time goes on, and a hider touched by a seeker is caught.
 void HsUpdate( EIHarry* context );
 void HsLevelLoaded();     // A level has loaded : a hider is safe for a moment, from Harry's next tick.
 uint32_t HsArrivedAt();   // When Harry last arrived (GetTickCount; for the autotest).
+bool HsArrivalSafe();     // Within SAFE_ARRIVAL_MS of arriving : not to be caught (or hit) yet.
 
 	/// The game mode ends (another one chosen in F1) : we're a seeker again. HsEnter is for its start,
 	/// with nothing to do yet (not called).

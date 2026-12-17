@@ -122,6 +122,7 @@ int g_shotTest = 0;                        // PTLE_MP_SHOTTEST=1 : fires a sling
 int g_fullPart = 0;                        // PTLE_MP_FULLPART=1 : the full test's moves only; 2 : its items only (two games at once : quicker).
 int g_hsTest = 0;                          // PTLE_MP_HSTEST=1 : hide and seek, one game (role, hide time).
 uint32_t g_firstLevelModel = 0;                  // Harry's model in the first level (the one loaded from the main menu).
+int g_hitTest = 0;                         // PTLE_MP_HITTEST=1 : prop hunt's hits, two games : the prop; 2 : the hunter.
 int g_disguiseTest = 0;                    // PTLE_MP_DISGUISETEST=1 : prop hunt's disguises; 2 : the level's objects, each worn.
 static bool g_skinTest = false;                  // PTLE_MP_SKINTEST=1 : the autotest puts each outfit's model on the puppet.
 static bool g_menuTest = false;                  // PTLE_MP_MENUTEST=1 : the autotest drives the menu (F1).
@@ -325,6 +326,7 @@ static void AutotestStep( EIHarry* harry )
 		if ( g_characterTest ) { phase = 1800; phaseStart = now; step = 0; break; }
 		if ( g_shotTest ) { phase = 1700; phaseStart = now; step = 0; break; }
 		if ( g_disguiseTest ) { phase = 1500; phaseStart = now; step = 0; break; }
+		if ( g_hitTest ) { phase = 1600; phaseStart = now; step = 0; break; }
 		if ( g_emoteTest ) { phase = 1300; phaseStart = now; step = 0; break; }
 		if ( g_distTest ) { phase = 500; phaseStart = now; step = 0; break; }
 		if ( g_aimTest ) { phase = 900; phaseStart = now; step = 0; break; }
@@ -406,6 +408,9 @@ static void AutotestStep( EIHarry* harry )
 		break;
 	case 1500:
 		StepDisguise( harry, now );
+		break;
+	case 1600:
+		StepHits( harry, now );
 		break;
 	}
 }
@@ -641,7 +646,7 @@ void TestAfterHarryTick( EIHarry* harry )
 bool TestSpawnsPuppet( const Peer* peer )
 {
 	// The two-game tests leave it to the game, as in play.
-	return g_autotest && peer == MainPeer() && g_pitTest < 4 && g_distTest < 2 && g_hsTest < 2 && !g_shotTest && !g_characterTest;
+	return g_autotest && peer == MainPeer() && g_pitTest < 4 && g_distTest < 2 && g_hsTest < 2 && !g_hitTest && !g_shotTest && !g_characterTest;
 }
 
 void TestMovePuppetTarget( Vector3f* position )
@@ -822,6 +827,11 @@ void EnableTests()
 	if ( GetEnvironmentVariableA("PTLE_MP_SHOTTEST", env, sizeof(env)) && (env[0] == '1' || env[0] == '2') ) {
 		g_shotTest = env[0] - '0';
 		mp_log( "[AT] Shot test %d (%s).\n", g_shotTest, g_shotTest == 1 ? "fires" : "watches" );
+	}
+	if ( GetEnvironmentVariableA( "PTLE_MP_HITTEST", env, sizeof(env) ) && (env[0] == '1' || env[0] == '2') ) {
+		g_hitTest = env[0] - '0';
+		AUTOTEST_LEVEL = 0xEA667977;   // Abandoned Cavern : it has disguises.
+		mp_log( "[AT] Hit test %d (%s).\n", g_hitTest, g_hitTest == 1 ? "the prop" : "the hunter" );
 	}
 	if ( GetEnvironmentVariableA( "PTLE_MP_DISGUISETEST", env, sizeof(env) ) && (env[0] == '1' || env[0] == '2') ) {
 		g_disguiseTest = env[0] - '0';

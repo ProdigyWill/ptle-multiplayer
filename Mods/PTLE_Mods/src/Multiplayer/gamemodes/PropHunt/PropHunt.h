@@ -16,8 +16,10 @@ struct Disguise;
 // L1 held, then left or right, goes through the level's list (and back to Harry past
 // its end). Up locks the prop where it stands; the camera still turns.
 //
-// TODO : hits (a hunter hits a prop's object : the prop dies and becomes a hunter).
-// See the doc's build phases.
+// A hunter finds a prop by hitting it (Hits.h) : the prop dies and becomes a hunter.
+//
+// TODO : the hit volume is the puppet's (Harry's), not its object's : a big object's far
+// side may not count. Playtest it before sizing it to the object.
 
 
 extern int  g_phDisguise;   // Our disguise : its number in this level's list, or NO_DISGUISE.

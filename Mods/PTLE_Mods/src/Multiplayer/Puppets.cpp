@@ -10,6 +10,7 @@
 #include "AnimViewer.h"
 #include "tests.h"
 #include "gamemodes/PropHunt/PropHunt.h"
+#include "gamemodes/PropHunt/Hits.h"
 
 #include "net/snapshot.h"
 
@@ -322,19 +323,20 @@ static void PrePositionPuppet( EIEvilHarryP* p, Peer* peer )
 // or goes limp) clears the byte at +0x4C4 and its "on" routine (0x418910) sets it
 // back; with it at 0 Harry walks straight through. (The collision layer masks at
 // +0x230/+0x564/+0x574/+0x584 made no difference, cleared or not.)
-// The puppet is only a visual, so it is never solid.
+// The puppet is only a visual, so it isn't solid : but for a prop's, on a hunter's game
+// (prop hunt), so that attacks reach it (gamemodes/PropHunt/Hits.h).
 bool g_puppetSolid = false;                        // Autotest flips it to compare.
 
-static inline void ApplyPuppetCollision( EIEvilHarryP* p )
+static inline void ApplyPuppetCollision( EIEvilHarryP* p, const Peer* peer )
 {
-	p->m_enableCollision = g_puppetSolid;
+	p->m_enableCollision = g_puppetSolid || PhPuppetSolid( peer->id );
 }
 
 
 
 static void DrivePuppet( EIEvilHarryP* p, Peer* peer )
 {
-	ApplyPuppetCollision( p );
+	ApplyPuppetCollision( p, peer );
 
 	Vector3f pos;
 	if ( !GetPuppetTargetPosition(&pos, peer) ) {
