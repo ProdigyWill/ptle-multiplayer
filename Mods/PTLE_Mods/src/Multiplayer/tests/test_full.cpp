@@ -1,4 +1,5 @@
 // The full test (no PTLE_MP_*TEST) : Harry walks, rolls, bumps into the puppet, jumps, takes out items; the puppet replays it.
+// PTLE_MP_FULLPART=1 : only the moves; 2 : only the items (the suite runs the two parts at once).
 
 #include "tests/autotest.h"
 
@@ -109,7 +110,7 @@ void StepFull( EIHarry* harry, DWORD now )
 		if ( step == 0 || now - phaseStart >= 4000 ) {
 			if ( step >= NUM_JUMPS ) {
 				SetAirAnimation( MainPeer()->puppet.beast, AIR_CANDIDATES[0], MainPeer() );
-				phase = 8; phaseStart = now; step = 0; snapped = false;
+				phase = g_fullPart == 1 ? 3 : 8; phaseStart = now; step = 0; snapped = false;   // The items next, unless they're another game's part.
 				break;
 			}
 			SetAirAnimation( MainPeer()->puppet.beast, AIR_CANDIDATES[JUMP_CLIP[step]], MainPeer() );

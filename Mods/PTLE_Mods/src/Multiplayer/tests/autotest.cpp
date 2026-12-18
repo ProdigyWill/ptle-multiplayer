@@ -117,6 +117,7 @@ int g_aimTest = 0;   // 2 : with the raft out instead (Down looks from Harry's h
 int g_distTest = 0;                        // PTLE_MP_DISTTEST=1 : the autotest moves the puppet away, to see how far it's drawn; two games : 2 runs away, 3 watches. PTLE_MP_FADEALLOW=1 : puppets fade as before.
 static int g_emoteTest = 0;                       // PTLE_MP_EMOTETEST=1 : emotes, one game.
 int g_roomTest = 0;                        // PTLE_MP_ROOMTEST=1 / 2 : joining another room (two games).
+int g_fullPart = 0;                        // PTLE_MP_FULLPART=1 : the full test's moves only; 2 : its items only (two games at once : quicker).
 int g_hsTest = 0;                          // PTLE_MP_HSTEST=1 : hide and seek, one game (role, hide time).
 uint32_t g_firstLevelModel = 0;                  // Harry's model in the first level (the one loaded from the main menu).
 static bool g_skinTest = false;                  // PTLE_MP_SKINTEST=1 : the autotest puts each outfit's model on the puppet.
@@ -326,7 +327,7 @@ static void AutotestStep( EIHarry* harry )
 		if ( g_iceTest ) { phase = 800; phaseStart = now; step = 0; break; }
 		if ( g_raftTest ) { phase = 1100; phaseStart = now; step = 0; break; }
 		if ( g_pauseTest ) { phase = 1220; phaseStart = now; step = 0; break; }
-		phase = 7; phaseStart = now; step = 0; snapped = false;   // Roll, collision (open space), circle, walk, jumps, items.
+		phase = g_fullPart == 2 ? 8 : 7; phaseStart = now; step = 0; snapped = false;   // Roll, collision (open space), circle, walk, jumps, items.
 		break;
 
 
@@ -767,6 +768,10 @@ void EnableTests()
 		g_raftTest = 1;
 		AUTOTEST_LEVEL = 0x7652BAFC;   // Spinja Lair : Harry wades in on arrival.
 		mp_log( "[AT] Raft test.\n" );
+	}
+	if ( GetEnvironmentVariableA( "PTLE_MP_FULLPART", env, sizeof(env) ) && (env[0] == '1' || env[0] == '2') ) {
+		g_fullPart = env[0] - '0';
+		mp_log( "[AT] Full test, %s only.\n", g_fullPart == 1 ? "the moves" : "the items" );
 	}
 	if ( GetEnvironmentVariableA( "PTLE_MP_DEATHTEST", env, sizeof(env) ) && env[0] == '1' ) {
 		g_deathTest = true;
