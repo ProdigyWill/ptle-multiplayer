@@ -1,4 +1,5 @@
-// Outfits (PTLE_MP_SKINTEST=1) : the puppet wears each in turn; then ours, Retro Harry's colours too.
+// Outfits (PTLE_MP_SKINTEST=1) : the puppet wears each in turn; then ours, Retro Harry's colours too,
+// put on by a level load and then changed in the level.
 
 #include "tests/autotest.h"
 
@@ -18,8 +19,16 @@ void StepOutfits( EIHarry* harry, DWORD now )
 	// Outfits : the puppet wears each in turn; then ours, which a level load puts on Harry.
 	case 700: {
 		static int failures = 0;
+		static ERModel* drawn = 0;   // Harry's model before an outfit change in the level : what's drawn changes too, not just the CRC.
+		static bool firstChecked = false;
 		DWORD t = now - phaseStart;
 		EIEvilHarryP* b = MainPeer()->puppet.beast;
+		if ( !firstChecked ) {   // Nicole was chosen before the game started : she's on from the first level.
+			firstChecked = true;
+			bool ok = g_firstLevelModel == OUTFITS[1].model;
+			mp_log( "[AT] Outfit : Nicole chosen before the first level, worn there (model 0x%.8X) : %s\n", g_firstLevelModel, ok ? "ok" : "WRONG" );
+			if ( !ok ) failures++;
+		}
 		if ( step < NUM_OUTFITS ) {
 			if ( !b ) { InterlockedExchange( &g_autotestDone, 2 ); break; }
 			g_testOutfit = step;
@@ -69,7 +78,37 @@ void StepOutfits( EIHarry* harry, DWORD now )
 			mp_log( "[AT] Outfit : Default chosen, in a snowy level (model 0x%.8X) : %s\n", harry->m_modelCRC, ok ? "ok" : "WRONG" );
 			if ( !ok ) failures++;
 			RequestSnapshot( "outfit_8_default_in_snow" );
-			step = 103; phaseStart = now;
+			drawn = harry->m_model;
+			SpawnPuppet( MainPeer() );   // It replays us : what the others see.
+			ChangeMyOutfit( 1 );   // Then changed from the menu, in the level : Nicole, Default, Retro, Harry, each at once.
+			step = 110; phaseStart = now;
+		}
+		else if ( step >= 110 && step <= 113 ) {
+			static const int WANT[4] = { 1, SNOWY_OUTFIT, RETRO_OUTFIT, 0 };   // Default : the snowy clothes, the level's own.
+			static const char* const SHOTS[4] = { "outfit_9_live_nicole", "outfit_10_live_default", "outfit_11_live_retro", "outfit_12_live_harry" };
+			static bool checked = false;
+			if ( t < 1500 ) break;
+			if ( !checked ) {
+				int want = WANT[step - 110];
+				bool ok = Gizmod::getCurrentLevelCRC() == 0x7652BAFC && g_myWornOutfit == want && harry->m_modelCRC == OUTFITS[want].model
+					&& harry->m_model && harry->m_model != drawn
+					&& b && MainPeer()->puppet.shownOutfit == want   // The puppet that replays us wears it too.
+					&& (want != RETRO_OUTFIT || g_retroSwaps > 100);  // Retro : in our colours.
+				mp_log( "[AT] Outfit : %s, changed in the level (model 0x%.8X, 0x%.8X; the puppet's %d; %d pieces in our colours) : %s\n",
+					OUTFITS[want].name, harry->m_modelCRC, harry->m_model, MainPeer()->puppet.shownOutfit, g_retroSwaps, ok ? "ok" : "WRONG" );
+				drawn = harry->m_model;
+				if ( !ok ) failures++;
+				RequestSnapshot( SHOTS[step - 110] );
+				checked = true;
+			}
+			if ( t < 2000 ) break;   // The picture is taken a few frames later : not of the next outfit.
+			checked = false;
+			if ( step == 110 ) ChangeMyOutfit( OUTFIT_DEFAULT );
+			if ( step == 111 ) ChangeMyOutfit( RETRO_OUTFIT );
+			if ( step == 112 ) ChangeMyOutfit( 0 );
+			g_retroSwaps = 0;
+			step = step == 113 ? 103 : step + 1;
+			phaseStart = now;
 		}
 		else if ( step == 103 ) {
 			if ( t < 1000 ) break;

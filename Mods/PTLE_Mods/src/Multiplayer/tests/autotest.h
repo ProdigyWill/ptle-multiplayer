@@ -47,6 +47,7 @@
 
 // Where the running test is, each Harry tick : its phase (the case of its step
 // function), the step within it, when that began, and whether its picture is taken.
+extern uint32_t g_firstLevelModel;          // Harry's model in the first level (the one loaded from the main menu).
 extern int   g_phase;
 extern DWORD g_phaseStart;
 extern int   g_step;

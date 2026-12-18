@@ -344,7 +344,7 @@ static void PollBinding()
 Menu g_menu;
 
 static const char MENU_OUTFIT_DESC[] =
-	"What you look like, to you and to the others. Changes the next time you go to another area. "
+	"What you look like, to you and to the others. "
 	"Default : as in the game, jungle or snowy clothes as the area has it. Harry : always the jungle clothes.";
 
 static const char MENU_PLAYBACKDELAY_DESC[] =
@@ -598,8 +598,7 @@ static void AppearancePage()
 		if ( ORDER[i] == g_myOutfit ) choice = i;
 	}
 	if ( g_menu.Choice("Outfit", &choice, names, NUM_OUTFITS + 1, MENU_OUTFIT_DESC) ) {
-		g_myOutfit = ORDER[choice];
-		ApplyMyOutfit();
+		ChangeMyOutfit( ORDER[choice] );
 		SaveSettings();
 	}
 	if ( g_myOutfit == OUTFIT_DEFAULT && g_myWornOutfit == SNOWY_OUTFIT ) g_menu.Info( "", "his snowy clothes, in this area", Menu::DIM );

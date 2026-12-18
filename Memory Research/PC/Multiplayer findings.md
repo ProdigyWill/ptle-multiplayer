@@ -117,6 +117,8 @@ Functions:
   - The shadow uses Harry's own skeleton or mesh whatever model is set: keeping another character's skeleton on all frame didn't change it.
   - Putting Harry's own pose back after the render fixed the shadow but broke the body.
   (verified)
+- **Harry's model at level load** (`0x4ADB80`–`0x4ADC4D`): with an outfit cheat on (`0x90DA18` Nicole, `0x90DA19` Native, `0x90DA1F` Retro), both `m_characterCRC` (`+0x12C`) and `m_modelCRC` (`+0x130`) are that model's CRC. Without one, they come from the level's player info, `[[0x91702C] + 4]` (`0x5E2ED0` returns `[0x91702C]`): its `+0x18` is the model (`mov [ecx+0x130], eax` at `0x4ADC1E`), its `+0x14` the character. Then `0x60FEA0` and `EICharacter::Init` (`0x60F380`). (read, verified: Default put back the snowy clothes in Spinja Lair from it)
+- `EICharacter::SetModel` (`0x60F770`) does nothing if `+0x130` already holds the new CRC (and a model is loaded at `+0x1B4`). Otherwise it stores the CRC, releases the old model (`0x60F4C0`), loads the new one (`0x621120`), and builds the render items again (`0x60F540`). So changing outfit in the middle of a level is SetModel with the new CRC, not writing `m_modelCRC` first (that kept the old model drawn). (read, verified: Harry changes outfit at once and draws the new one)
 
 ## Harry's states and idle variations
 

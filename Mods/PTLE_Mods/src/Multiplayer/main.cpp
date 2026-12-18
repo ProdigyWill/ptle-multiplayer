@@ -319,6 +319,7 @@ static void __stdcall _EIHarry_Tick_Hook( EIHarry* self )
 		currentCRC = Gizmod::getCurrentLevelCRC();
 
 		ForgetPuppets();
+		CheckMyOutfit();
 	}
 	DropLostPuppets();
 	ReplaceStalledPuppets();
@@ -329,6 +330,7 @@ static void __stdcall _EIHarry_Tick_Hook( EIHarry* self )
 		InterlockedExchange( &g_reqMenu, 0 );   // An F1 pressed before there was anything to draw (the main menu) doesn't count.
 	}
 	EmoteTick( self );
+	WearMyOutfit( self );
 	PushLocalSnapshot( self );
 	NetUpdate();
 	HsUpdate( self );
