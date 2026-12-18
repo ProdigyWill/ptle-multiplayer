@@ -25,7 +25,7 @@ bool PlayingPropHunt()
 	return g_gameMode == MODE_PROP_HUNT;
 }
 
-static bool IsProp()
+bool PhIsProp()
 {
 	return PlayingPropHunt() && g_hsMyRole == ROLE_HIDER;
 }
@@ -63,7 +63,7 @@ static void SetLocked( bool locked, const char* why )
 
 void PhCycleDisguise( int step, const char* how )
 {
-	if ( !IsProp() ) return;
+	if ( !PhIsProp() ) return;
 
 	const int count = NumDisguises( Gizmod::getCurrentLevelCRC() );
 	if ( count == 0 ) return;   // (The F1 page says this level has none.)
@@ -76,7 +76,7 @@ void PhCycleDisguise( int step, const char* how )
 
 void PhToggleLock( const char* how )
 {
-	if ( !IsProp() ) return;
+	if ( !PhIsProp() ) return;
 
 	SetLocked( !g_phLocked, how );
 }
@@ -92,16 +92,16 @@ const Disguise* PhMyDisguise()
 
 bool PhHoldsHarry()
 {
-	return g_phLocked && IsProp();
+	return g_phLocked && PhIsProp();
 }
 
-bool PhDrawPuppetDisguise( int id, const Matrix4f& at, void* context, void* arg )
+bool PhDrawPuppetDisguise( int id, const Matrix4f& at, const PlayerSnapshot* body, void* context, void* arg )
 {
 	const PlayerInfo& info = g_players[id];
 	if ( info.mode != MODE_PROP_HUNT || info.role != ROLE_HIDER || info.disguise == NO_DISGUISE ) return false;
 
 	const Disguise* d = GetDisguise( info.level, info.disguise );
-	if ( !d || !DrawDisguise( id, *d, at, context, arg ) ) return false;
+	if ( !d || !DrawDisguise( id, *d, at, body, context, arg ) ) return false;
 
 	TestDrewDisguise( id );
 	return true;
@@ -109,7 +109,7 @@ bool PhDrawPuppetDisguise( int id, const Matrix4f& at, void* context, void* arg 
 
 void PhUpdate( EIHarry* )
 {
-	if ( IsProp() ) return;
+	if ( PhIsProp() ) return;
 
 	SetDisguise( NO_DISGUISE, "not a prop" );
 	SetLocked( false, "not a prop" );
@@ -161,7 +161,7 @@ static __declspec(naked) void __stdcall CallRender( void* render, EIHarry* self,
 static void __stdcall _EIHarry_Render_Hook( EIHarry* self, void* context, void* arg )
 {
 	const Disguise* d = self == Gizmod::getHarry() ? PhMyDisguise() : 0;
-	if ( d && DrawDisguise( MAX_PEERS, *d, self->m_transformMatrix, context, arg ) ) {
+	if ( d && DrawDisguise( MAX_PEERS, *d, self->m_transformMatrix, g_haveLocal ? &g_local : 0, context, arg ) ) {
 		TestDrewDisguise( MAX_PEERS );
 		return;   // The disguise instead of Harry.
 	}

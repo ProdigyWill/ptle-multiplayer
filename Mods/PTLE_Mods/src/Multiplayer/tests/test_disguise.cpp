@@ -133,6 +133,7 @@ void StepDisguise( EIHarry* harry, DWORD now )
 	const DWORD t = now - phaseStart;
 	static int failures = 0, sub = 0, harryDraws = 0, puppetDraws = 0;
 	static Vector3f from;
+	static Matrix4f pose;
 	struct Local {
 		static void Check( const char* what, bool ok ) { mp_log( "[AT] Disguise : %s : %s\n", what, ok ? "ok" : "WRONG" ); if ( !ok ) failures++; }
 		static float Moved( EIHarry* h, const Vector3f& a ) { const float dx = h->m_position.x - a.x, dy = h->m_position.y - a.y; return sqrtf( dx * dx + dy * dy ); }
@@ -164,6 +165,7 @@ void StepDisguise( EIHarry* harry, DWORD now )
 		Local::Check( "the room hears it", me >= 0 && g_players[me].disguise == 0 && g_players[me].mode == MODE_PROP_HUNT );
 		Local::Check( "the puppet is drawn as it too", puppetDraws > 20 );
 		RequestSnapshot( "disguise_1_first" );
+		RequestPlayEmote( FindEmoteByName( "Jig" ) );   // (Refused : checked next step.)
 		sub = 0; step = 2; phaseStart = now;
 		break;
 
@@ -174,6 +176,7 @@ void StepDisguise( EIHarry* harry, DWORD now )
 		if ( t >= 600 && t < 700 ) SendKey( VK_LEFT, false );
 		if ( t < 1500 ) break;
 		if ( sub == 0 ) {
+			Local::Check( "a prop can't emote", !g_emoteState.active );
 			Local::Check( "Left Shift + Left : back to Harry", g_phDisguise == NO_DISGUISE );
 			sub = 1;
 		}
@@ -207,17 +210,58 @@ void StepDisguise( EIHarry* harry, DWORD now )
 		PadStep( sub, t, 300 * sub, 0, &sub );
 		if ( sub < 4 || t < 1500 ) break;
 		Local::Check( "L1 + up again : free", !g_phLocked );
-		from = harry->m_position;
-		InterlockedExchange( &g_holdMs, 1200 ); InterlockedExchange( &g_holdKey, 'W' );
-		step = 6; phaseStart = now;
+		sub = 0; step = 20; phaseStart = now;
 		break;
 
-	case 6:   // A hunter : no disguise.
+	case 6:   // Free : W moves him. Then a hunter : no disguise.
 		if ( t < 2000 ) break;
 		mp_log( "[AT] Disguise : W held, free : moved %.2f.\n", Local::Moved( harry, from ) );
 		Local::Check( "free : W moves Harry, disguised", Local::Moved( harry, from ) > 1.0F && g_phDisguise != NO_DISGUISE );
 		HsSetRole( ROLE_SEEKER );
 		step = 7; phaseStart = now;
+		break;
+
+	case 20:   // A jump, locked on its way up : Harry stays there, in the air, his pose still.
+		if ( t < 1000 ) break;
+		if ( sub == 0 ) { InterlockedExchange( &g_holdMs, 300 ); InterlockedExchange( &g_holdKey, VK_NUMPAD2 ); sub = 1; break; }   // Jump (numpad 2).
+		{   // A little after he leaves the ground (on his way up).
+			static DWORD airborne = 0;
+			if ( harry->m_onGround ) airborne = 0;
+			else if ( !airborne ) airborne = now;
+			if ( (!airborne || now - airborne < 150) && t < 4000 ) break;
+		}
+		PhToggleLock( "test" );
+		from = harry->m_position;
+		pose = g_local.pose[1];
+		mp_log( "[AT] Disguise : locked mid-jump at height %.2f (%s).\n", harry->m_position.z, harry->m_onGround ? "ground" : "air" );
+		Local::Check( "locked in the air", g_phLocked && !harry->m_onGround );
+		RequestSnapshot( "disguise_5_midair" );
+		InterlockedExchange( &g_holdMs, 800 ); InterlockedExchange( &g_holdKey, VK_LEFT );   // The camera.
+		sub = 0; step = 21; phaseStart = now;
+		break;
+
+	case 21:
+		if ( t < 1500 ) break;
+		{
+			const float dz = harry->m_position.z - from.z;
+			const bool still = memcmp( &pose, &g_local.pose[1], sizeof(pose) ) == 0;
+			mp_log( "[AT] Disguise : 1.5 s locked : moved %.2f, %.2f up, pose %s.\n", Local::Moved( harry, from ), dz, still ? "still" : "moving" );
+			Local::Check( "locked mid-jump : Harry stays in the air", Local::Moved( harry, from ) < 0.05F && fabsf( dz ) < 0.05F && !harry->m_onGround );
+			Local::Check( "locked mid-jump : his pose stays", still );
+		}
+		RequestSnapshot( "disguise_6_midair_camera" );   // (The camera turned left meanwhile.)
+		step = 22; phaseStart = now;
+		break;
+
+	case 22:   // Free : he falls and lands.
+		if ( t < 300 ) break;
+		if ( g_phLocked ) PhToggleLock( "test" );
+		if ( t < 2300 ) break;
+		mp_log( "[AT] Disguise : free again : %.2f up from the lock, %s.\n", harry->m_position.z - from.z, harry->m_onGround ? "ground" : "air" );
+		Local::Check( "free again : Harry lands", harry->m_onGround && harry->m_position.z < from.z );
+		from = harry->m_position;
+		InterlockedExchange( &g_holdMs, 1200 ); InterlockedExchange( &g_holdKey, 'W' );
+		step = 6; phaseStart = now;
 		break;
 
 	case 7:   // A prop again, disguised, then another level.

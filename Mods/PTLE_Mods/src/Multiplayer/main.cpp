@@ -299,7 +299,9 @@ static void __stdcall _EIHarry_Tick_Hook( EIHarry* self )
 {
 	TestBeforeHarryTick();
 
-	CallHarryTick( self );
+	// Prop hunt's lock : the game's tick not run at all, so Harry stays exactly as he
+	// is, in the air or mid-animation (the camera has its own tick, and still turns).
+	if ( self != Gizmod::getHarry() || !PhHoldsHarry() ) CallHarryTick( self );
 
 	HookGameWindowProc();
 

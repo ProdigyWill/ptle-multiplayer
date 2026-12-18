@@ -502,7 +502,7 @@ static void __stdcall _EIEvilHarryP_Render_Hook( EIEvilHarryP* self, void* conte
 	if ( g_networked && !t ) return;
 	if ( g_levelLeaving ) return;   // The old level, still shown (NoteLevelLeaving).
 	bool viewer = IsViewerPeer( peer );   // No pose copy, name tag or items : just the clip.
-	if ( t && !viewer && PhDrawPuppetDisguise(peer->id, self->m_transformMatrix, context, arg) ) return;   // Prop hunt : its object instead.
+	if ( t && !viewer && PhDrawPuppetDisguise(peer->id, self->m_transformMatrix, t, context, arg) ) return;   // Prop hunt : its object instead.
 	if ( t && !ForcedClip(peer) ) ApplyPuppetPose( self, t );
 
 	EIBeast_Render( self, context, arg );

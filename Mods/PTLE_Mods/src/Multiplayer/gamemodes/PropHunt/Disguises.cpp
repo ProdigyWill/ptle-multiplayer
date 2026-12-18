@@ -2,12 +2,16 @@
 
 #include "Multiplayer.h"
 #include "PuppetItems.h"   // INSTANCE_VISIBLE.
+#include "net/snapshot.h"
+#include "net/transport.h"   // NetNowMs.
 
 #include "gizmod/Gizmod.h"
 
 #include "ptle/EIStaticModel.h"
 #include "ptle/ERModel.h"
 #include "ptle/ERLevel.h"
+#include "ptle/ERCharacter.h"
+#include "ptle/EIHarry.h"
 #include "ptle/types/types.h"
 #include "ptle/containers/HashMap/HashMap.h"
 
@@ -217,7 +221,92 @@ static void PlaceCopy( DisguiseCopy& c, const Disguise& disguise, const Matrix4f
 	out.m_max.x = hi[0]; out.m_max.y = hi[1]; out.m_max.z = hi[2];
 }
 
-bool DrawDisguise( int slot, const Disguise& disguise, const Matrix4f& base, void* context, void* arg )
+
+// --------------------------------------------------------------------------------
+// Following the body.
+// --------------------------------------------------------------------------------
+
+// On vines, ropes and ledges a disguise at Harry's transform didn't follow him (playtest) :
+// there his animation carries his body away from the transform. So off the ground (or far
+// from it) the disguise follows the body : the pelvis's offset from where it rests on the
+// transform. Standing, walking or running, the pelvis's small sway is left
+// out (a disguise that bobs gives itself away), and a new offset is eased into.
+static const float FOLLOW_MIN_ON_GROUND = 2.0F;   // On the ground, a smaller offset is left out (a landing dips about 1.1).
+static const float FOLLOW_EASE_MS = 80.0F;         // Easing into a new offset : about this long.
+static const float FOLLOW_LOG_MIN = 0.5F;          // Our own following is logged from this far.
+
+static struct { float offset[3]; uint32_t at; } g_follow[MAX_PEERS + 1];   // Each copy's, now.
+
+// The skeleton's pelvis (its bones are named like 3ds Max's biped : "Bip01 Pelvis"), or -1.
+static int PelvisBone( const ERCharacter* skeleton )
+{
+	static const ERCharacter* known = 0;
+	static int pelvis = -1;
+	if ( skeleton == known ) return pelvis;
+
+	known = skeleton;
+	pelvis = -1;
+	for ( int i = 0; skeleton && i < skeleton->m_numBones && pelvis < 0; i++ ) {
+		const char* name = skeleton->m_boneList[i].m_name;
+		if ( name && strstr( name, "Pelvis" ) ) pelvis = i;
+	}
+	mp_log( "[PH] Disguises follow bone %d (%s).\n", pelvis, pelvis >= 0 ? skeleton->m_boneList[pelvis].m_name : "none" );
+	return pelvis;
+}
+
+// Where the body is, from the transform (in its own axes, before it turns them) : out.
+// False : no pose to tell.
+static bool BodyOffset( const PlayerSnapshot& body, float out[3] )
+{
+	EIHarry* harry = Gizmod::getHarry();   // (Puppets have his skeleton.)
+	const ERCharacter* skeleton = harry ? harry->m_animController.m_characterResource : 0;
+	const int pelvis = PelvisBone( skeleton );
+	if ( pelvis < 0 || pelvis >= body.bones ) return false;
+
+	// Its joint where it rests (model space), then where the pose carries it.
+	const Vector3f& r = skeleton->m_boneList[pelvis].m_translation;
+	const float rest[3] = { r.x, r.y, r.z };
+	const float (*m)[4] = body.pose[pelvis].data;
+	for ( int j = 0; j < 3; j++ )
+		out[j] = rest[0] * m[0][j] + rest[1] * m[1][j] + rest[2] * m[2][j] + m[3][j] - rest[j];
+	return true;
+}
+
+// base moved by the body's offset (eased into), for the copy in slot.
+static void FollowBody( int slot, const Matrix4f& base, const PlayerSnapshot* body, Matrix4f& out )
+{
+	float want[3] = { 0.0F, 0.0F, 0.0F };
+	if ( body && BodyOffset( *body, want ) ) {
+		const float away = sqrtf( want[0] * want[0] + want[1] * want[1] + want[2] * want[2] );
+		if ( body->onGround && away < FOLLOW_MIN_ON_GROUND ) want[0] = want[1] = want[2] = 0.0F;
+	}
+
+	// Ours : logged as it starts or stops following (for reports from vines and ledges).
+	if ( slot == MAX_PEERS ) {
+		static bool following = false;
+		const bool f = want[0] != 0.0F || want[1] != 0.0F || want[2] != 0.0F;
+		const float d = sqrtf( want[0] * want[0] + want[1] * want[1] + want[2] * want[2] );
+		if ( f != following && (!f || d > FOLLOW_LOG_MIN) ) {
+			following = f;
+			const EIHarry* harry = Gizmod::getHarry();
+			const EState* state = harry ? harry->m_currentState : 0;
+			mp_log( "[PH] Disguise %s the body (%.2f, %.2f, %.2f; state %s, %s).\n", f ? "follows" : "back on", want[0], want[1], want[2],
+				state && state->m_name ? state->m_name : "?", body && body->onGround ? "ground" : "air" );
+		}
+	}
+
+	float* now = g_follow[slot].offset;
+	const uint32_t t = NetNowMs(), since = t - g_follow[slot].at;
+	const float f = since > 1000 ? 1.0F : 1.0F - expf( -(float) since / FOLLOW_EASE_MS );   // (Not drawn for a while : at once.)
+	g_follow[slot].at = t;
+	for ( int j = 0; j < 3; j++ ) now[j] += (want[j] - now[j]) * f;
+
+	out = base;
+	for ( int j = 0; j < 3; j++ )
+		out.data[3][j] += now[0] * base.data[0][j] + now[1] * base.data[1][j] + now[2] * base.data[2][j];
+}
+
+bool DrawDisguise( int slot, const Disguise& disguise, const Matrix4f& base, const PlayerSnapshot* body, void* context, void* arg )
 {
 	if ( slot < 0 || slot > MAX_PEERS ) return false;
 
@@ -226,7 +315,9 @@ bool DrawDisguise( int slot, const Disguise& disguise, const Matrix4f& base, voi
 		MakeCopy( c, disguise.model );
 	if ( !c.found ) return false;
 
-	PlaceCopy( c, disguise, base );
+	Matrix4f at;
+	FollowBody( slot, base, body, at );
+	PlaceCopy( c, disguise, at );
 	EIStaticModel_Render( c.model, context, arg );
 	return true;
 }
