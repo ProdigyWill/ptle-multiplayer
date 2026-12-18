@@ -177,6 +177,9 @@ void StepMenu( EIHarry* harry, DWORD now )
 		case 82:
 			if ( t < 400 ) break;
 			RequestSnapshot( "menu_1i_gamemodes" );
+			step = 87; phaseStart = now; break;
+		case 87:   // (The picture is taken a few frames later.)
+			if ( t < 500 ) break;
 			g_menu.TabCenter( 0, &g_testMouse.x, &g_testMouse.y ); g_testMouse.down = true;   // The players too.
 			step = 85; phaseStart = now; break;
 		case 85:
