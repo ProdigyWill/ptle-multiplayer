@@ -53,6 +53,35 @@ title; players with another version are marked on its Players page.
 
 - The hint under F1's hide and seek page could be blank on "Your role".
 
+### Changed
+
+- The **emote wheel** opens with **button 9** on a controller now (Select or
+  Share; on an Xbox controller, clicking the left stick), not L1 : L1 is the
+  role swap's. If you had L1 for the wheel (the old default), it moves to button
+  9; a button you chose yourself stays. You can change it in F1, Controls.
+- **Hide and seek** : swap between hider and seeker with L1 (or Left Shift) +
+  **down**, as in prop hunt (it was left or right).
+
+### Added
+
+- **Prop hunt** (F1, Game modes; work in progress) : a third game mode beside
+  hide and seek. Each player is a hunter or a prop : hold L1 (or Left Shift)
+  and press down to switch. Props' hide time adds up and their name tags are
+  hidden, as hiders' are. A prop disguises as one of the level's objects (L1 +
+  left or right goes through them, back to Harry past the end) and can lock
+  itself in place at once, wherever it is, even mid-jump or mid-animation (L1
+  + up; the camera still turns). A disguise follows its prop on vines, ropes
+  and ledges. Props can't emote. 32 levels have disguises (posts, plants,
+  crates, vases, snowmen...); the F1 page says how many the level you're in
+  has. Hunters find props by hitting them with any attack (not torch fire) : a
+  hit prop dies and comes back as a hunter, and everyone hears who found whom.
+  A prop can't be hit for 3 seconds after arriving.
+
+### Fixed
+
+- Hide and seek (and prop hunt) : L1 + the d-pad no longer brings out an item
+  too when JoyToKey (or the like) maps the d-pad to the keyboard's item keys.
+
 ## 0.3.7 (2026-12-18)
 
 ### Changed
@@ -75,35 +104,6 @@ title; players with another version are marked on its Players page.
 
 - Nicole, Native and Retro Harry weren't worn in the first level loaded from the
   main menu (the outfit showed only after the next loadzone).
-
-### Changed
-
-- The **emote wheel** opens with **button 9** on a controller now (Select or
-  Share; on an Xbox controller, clicking the left stick), not L1 : L1 is the
-  role swap's. If you had L1 for the wheel (the old default), it moves to button
-  9; a button you chose yourself stays. You can change it in F1, Keys.
-- **Hide and seek** : swap between hider and seeker with L1 (or Left Shift) +
-  **down**, as in prop hunt (it was left or right).
-
-### Added
-
-- **Prop hunt** (F1, Gamemodes; work in progress) : a third game mode beside
-  hide and seek. Each player is a hunter or a prop : hold L1 (or Left Shift)
-  and press down to switch. Props' hide time adds up and their name tags are
-  hidden, as hiders' are. A prop disguises as one of the level's objects (L1 +
-  left or right goes through them, back to Harry past the end) and can lock
-  itself in place at once, wherever it is, even mid-jump or mid-animation (L1
-  + up; the camera still turns). A disguise follows its prop on vines, ropes
-  and ledges. Props can't emote. 32 levels have disguises (posts, plants,
-  crates, vases, snowmen...); the F1 page says how many the level you're in
-  has. Hunters find props by hitting them with any attack (not torch fire) : a
-  hit prop dies and comes back as a hunter, and everyone hears who found whom.
-  A prop can't be hit for 3 seconds after arriving.
-
-### Fixed
-
-- Hide and seek (and prop hunt) : L1 + the d-pad no longer brings out an item
-  too when JoyToKey (or the like) maps the d-pad to the keyboard's item keys.
 
 ## 0.3.6 (2026-12-16)
 
