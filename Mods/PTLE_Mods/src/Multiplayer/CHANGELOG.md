@@ -64,16 +64,20 @@ title; players with another version are marked on its Players page.
 - **Prop hunt** (F1, Gamemodes; work in progress) : a third game mode beside
   hide and seek. Each player is a hunter or a prop : hold L1 (or Left Shift)
   and press down to switch. Props' hide time adds up and their name tags are
-  hidden, as hiders' are. A prop disguises as one of the level's objects (L1
-  + left or right goes through them, back to Harry past the end) and can lock
+  hidden, as hiders' are. A prop disguises as one of the level's objects (L1 +
+  left or right goes through them, back to Harry past the end) and can lock
   itself in place at once, wherever it is, even mid-jump or mid-animation (L1
   + up; the camera still turns). A disguise follows its prop on vines, ropes
-  and ledges. Props can't emote. L1 + the d-pad no longer brings out items
-  when JoyToKey (or the like) maps the d-pad to the item keys. 32 levels have
-  disguises (posts, plants, crates, vases, snowmen...); the F1 page says
-  how many the level you're in has. Hunters find props by hitting them with any attack (not
-  torch fire) : a hit prop dies and comes back as a hunter, and everyone hears
-  who found whom. A prop can't be hit for 3 seconds after arriving.
+  and ledges. Props can't emote. 32 levels have disguises (posts, plants,
+  crates, vases, snowmen...); the F1 page says how many the level you're in
+  has. Hunters find props by hitting them with any attack (not torch fire) : a
+  hit prop dies and comes back as a hunter, and everyone hears who found whom.
+  A prop can't be hit for 3 seconds after arriving.
+
+### Fixed
+
+- Hide and seek (and prop hunt) : L1 + the d-pad no longer brings out an item
+  too when JoyToKey (or the like) maps the d-pad to the keyboard's item keys.
 
 ## 0.3.6 (2026-12-16)
 
