@@ -284,6 +284,15 @@ void ChangeMyOutfit( int outfit )
 	g_outfitChanged = true;
 }
 
+// Note : the first level loaded from the main menu has no load event (onLoadLevel), and
+// the game clears its cheats as it starts : Harry came without a cheat outfit (Nicole,
+// Native, Retro Harry) until the next level. Whatever the load gave him, the chosen
+// outfit goes on at his first tick there (nothing changes if he wears it already).
+void CheckMyOutfit()
+{
+	g_outfitChanged = true;
+}
+
 // EICharacter::SetModel, called so that the registers a caller expects kept (EBX, ESI,
 // EDI, EBP) really are. Note : it loads the model (0x621120), which other mods hook, and
 // a hook made with an older MAKE_THISCALL_WRAPPER (Gizmod 0.3.0's builds) changes EDI

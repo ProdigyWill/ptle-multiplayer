@@ -43,6 +43,8 @@ void ApplyPuppetOutfit( EIEvilHarryP* p, Peer* peer );
 void ApplyMyOutfit();
 	/// Chosen in the menu : worn from Harry's next tick (WearMyOutfit), not just from the next level load.
 void ChangeMyOutfit( int outfit );
+	/// A new level : WearMyOutfit puts the chosen outfit on if the level load didn't.
+void CheckMyOutfit();
 	/// Called each Harry tick : puts on an outfit ChangeMyOutfit chose.
 void WearMyOutfit( EIHarry* harry );
 void InstallHarryModelHook();

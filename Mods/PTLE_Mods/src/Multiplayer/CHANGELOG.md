@@ -17,6 +17,11 @@ title; players with another version are marked on its Players page.
   wheel match. Every setting is still there; the Keys page is now Controls, and
   Display groups its settings (name tags, the player list, the others' moves).
 
+### Fixed
+
+- Nicole, Native and Retro Harry weren't worn in the first level loaded from the
+  main menu (the outfit showed only after the next loadzone).
+
 ## 0.3.6 (2026-12-16)
 
 ### Changed

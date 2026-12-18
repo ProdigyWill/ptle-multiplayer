@@ -20,8 +20,15 @@ void StepOutfits( EIHarry* harry, DWORD now )
 	case 700: {
 		static int failures = 0;
 		static ERModel* drawn = 0;   // Harry's model before an outfit change in the level : what's drawn changes too, not just the CRC.
+		static bool firstChecked = false;
 		DWORD t = now - phaseStart;
 		EIEvilHarryP* b = MainPeer()->puppet.beast;
+		if ( !firstChecked ) {   // Nicole was chosen before the game started : she's on from the first level.
+			firstChecked = true;
+			bool ok = g_firstLevelModel == OUTFITS[1].model;
+			mp_log( "[AT] Outfit : Nicole chosen before the first level, worn there (model 0x%.8X) : %s\n", g_firstLevelModel, ok ? "ok" : "WRONG" );
+			if ( !ok ) failures++;
+		}
 		if ( step < NUM_OUTFITS ) {
 			if ( !b ) { InterlockedExchange( &g_autotestDone, 2 ); break; }
 			g_testOutfit = step;
