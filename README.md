@@ -30,9 +30,9 @@ as a copy of his.
    and unzip it into the game's `Game` folder (the one with
    `PITFALL The Lost Expedition.exe`). `Multiplayer.asi` goes in `Game\mods` and
    `Multiplayer.ini` in `Game\config\Multiplayer`.
-3. Open `Game\config\Multiplayer\Multiplayer.ini` in Notepad: set `Name` to your
-   name and `Room` to the same room name as your friends.
-4. Start the game. **F1** opens the multiplayer menu.
+3. Start the game. **F1** opens the multiplayer menu. On its **Connection** page,
+   type your name and the same room name as your friends, then **Join**. (They're
+   also `Name` and `Room` in `Game\config\Multiplayer\Multiplayer.ini`.)
 
 Updating? Replace only `mods\Multiplayer.asi` and keep your own
 `Multiplayer.ini` (it has your name, room and emotes). What changed in each
