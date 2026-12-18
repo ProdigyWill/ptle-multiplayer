@@ -300,7 +300,7 @@ void StepMenu( EIHarry* harry, DWORD now )
 			if ( t < 600 ) break;
 			Local::Check( "Clicking a row changes it (name tags back on)", g_showTags );
 			RequestSnapshot( "menu_4_mouse" );
-			g_menu.TabCenter( 8, &g_testMouse.x, &g_testMouse.y ); g_testMouse.down = true;
+			g_menu.TabCenter( 8, &g_testMouse.x, &g_testMouse.y ); g_testMouse.down = true;   // (After Prop hunt's page and Custom skins : the ninth.)
 			step = 90; phaseStart = now; break;
 		case 90:   // Its Room field (the second row) : clicked, emptied, typed.
 			if ( t < 300 ) break;
