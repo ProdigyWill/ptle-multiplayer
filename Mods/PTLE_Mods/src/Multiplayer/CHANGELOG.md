@@ -10,6 +10,11 @@ title; players with another version are marked on its Players page.
 - An outfit chosen in F1 is worn at once, by you and as the others see you : no
   more waiting for the next loadzone.
 
+### Fixed
+
+- Nicole, Native and Retro Harry weren't worn in the first level loaded from the
+  main menu (the outfit showed only after the next loadzone).
+
 ## 0.3.6 (2026-12-16)
 
 ### Changed

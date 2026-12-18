@@ -319,6 +319,7 @@ static void __stdcall _EIHarry_Tick_Hook( EIHarry* self )
 		currentCRC = Gizmod::getCurrentLevelCRC();
 
 		ForgetPuppets();
+		CheckMyOutfit();
 	}
 	DropLostPuppets();
 	ReplaceStalledPuppets();

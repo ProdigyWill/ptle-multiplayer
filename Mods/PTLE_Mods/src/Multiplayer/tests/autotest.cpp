@@ -117,6 +117,7 @@ int g_aimTest = 0;   // 2 : with the raft out instead (Down looks from Harry's h
 int g_distTest = 0;                        // PTLE_MP_DISTTEST=1 : the autotest moves the puppet away, to see how far it's drawn; two games : 2 runs away, 3 watches. PTLE_MP_FADEALLOW=1 : puppets fade as before.
 static int g_emoteTest = 0;                       // PTLE_MP_EMOTETEST=1 : emotes, one game.
 int g_hsTest = 0;                          // PTLE_MP_HSTEST=1 : hide and seek, one game (role, hide time).
+uint32_t g_firstLevelModel = 0;                  // Harry's model in the first level (the one loaded from the main menu).
 static bool g_skinTest = false;                  // PTLE_MP_SKINTEST=1 : the autotest puts each outfit's model on the puppet.
 static bool g_menuTest = false;                  // PTLE_MP_MENUTEST=1 : the autotest drives the menu (F1).
 static bool g_viewerTest = false;                // PTLE_MP_VIEWERTEST=1 : the autotest drives the animation viewer.
@@ -278,6 +279,7 @@ static void AutotestStep( EIHarry* harry )
 			break;
 		}
 		if ( now - phaseStart < 3000 ) break;
+		g_firstLevelModel = harry->m_modelCRC;
 		mp_log( "[AT] Going to level 0x%.8X (from level 0x%.8X).\n", AUTOTEST_LEVEL, Gizmod::getCurrentLevelCRC() );
 		ScheduleWorldLoad( (void*) 0x917028, AUTOTEST_LEVEL, false );
 		phase = -2; phaseStart = now; lastLevel = Gizmod::getCurrentLevelCRC();
@@ -790,6 +792,8 @@ void EnableTests()
 	if ( GetEnvironmentVariableA("PTLE_MP_SKINTEST", env, sizeof(env)) && env[0] == '1' ) {
 		g_skinTest = true;
 		g_showList = false;
+		g_myOutfit = 1;   // Nicole, chosen before the first level loads (as in Multiplayer.ini).
+		ApplyMyOutfit();
 		mp_log( "[AT] Outfit test.\n" );
 	}
 	if ( GetEnvironmentVariableA("PTLE_MP_MENUTEST", env, sizeof(env)) && env[0] == '1' ) {
