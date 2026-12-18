@@ -66,7 +66,9 @@ title; players with another version are marked on its Players page.
   and press down to switch. Props' hide time adds up and their name tags are
   hidden, as hiders' are. A prop disguises as one of the level's objects (L1
   + left or right goes through them, back to Harry past the end) and can lock
-  itself in place (L1 + up; the camera still turns). 32 levels have
+  itself in place at once, wherever it is, even mid-jump or mid-animation (L1
+  + up; the camera still turns). A disguise follows its prop on vines, ropes
+  and ledges. Props can't emote. 32 levels have
   disguises (posts, plants, crates, vases, snowmen...); the F1 page says
   how many the level you're in has. Hunters find props by hitting them with any attack (not
   torch fire) : a hit prop dies and comes back as a hunter, and everyone hears

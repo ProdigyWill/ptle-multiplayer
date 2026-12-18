@@ -5,6 +5,7 @@
 class EIHarry;
 class Matrix4f;
 struct Disguise;
+struct PlayerSnapshot;
 
 
 // Prop hunt (the "PTLE Multiplayer: Prop Hunt Plan" doc). Built like hide and seek :
@@ -14,7 +15,8 @@ struct Disguise;
 //
 // A prop can disguise as one of the level's objects (Disguises.h) : the swap key or
 // L1 held, then left or right, goes through the level's list (and back to Harry past
-// its end). Up locks the prop where it stands; the camera still turns.
+// its end). Up locks the prop at once, wherever it is (in the air, mid-animation); the
+// camera still turns.
 //
 // A hunter finds a prop by hitting it (Hits.h) : the prop dies and becomes a hunter.
 //
@@ -29,6 +31,7 @@ extern bool g_phLocked;     // We're locked in place.
 // Definitions.
 
 bool PlayingPropHunt();   // The game mode is prop hunt.
+bool PhIsProp();          // We're a prop in prop hunt (no emotes).
 
 	/// Prop to hunter or back, with a message. how : what did it, for the log.
 void PhToggleRole( const char* how );
@@ -40,11 +43,12 @@ void PhToggleLock( const char* how );
 
 	/// Our disguise now (the test's, if it set one), or 0.
 const Disguise* PhMyDisguise();
-	/// The input hooks keep Harry where he is (but for the camera).
+	/// Locked : Harry's tick isn't run (main.cpp), so he stays as he is, even in the air or
+	/// mid-animation, and the input hooks keep the keys from the game (but for the camera's).
 bool PhHoldsHarry();
-	/// A puppet's render : player id's disguise, at the puppet's transform, if they're a
-	/// disguised prop. False : not disguised (draw the puppet).
-bool PhDrawPuppetDisguise( int id, const Matrix4f& at, void* context, void* arg );
+	/// A puppet's render : player id's disguise, at the puppet's transform (following
+	/// their pose, body), if they're a disguised prop. False : not disguised (draw the puppet).
+bool PhDrawPuppetDisguise( int id, const Matrix4f& at, const PlayerSnapshot* body, void* context, void* arg );
 
 	/// Each of Harry's ticks : no disguise or lock unless we're a prop in prop hunt.
 void PhUpdate( EIHarry* harry );

@@ -4,6 +4,8 @@
 
 #include <stdint.h>
 
+struct PlayerSnapshot;
+
 
 // Prop hunt's disguises : a hand-made list of each level's own objects (disguises.txt,
 // made into disguises_data.h by scripts/make-disguises.py). A disguise is drawn in a
@@ -30,8 +32,9 @@ const Disguise* GetDisguise( uint32_t level, int index );
 
 	/// Draws disguise in place of whoever stands at base (Harry's or a puppet's
 	/// transform), from their render. slot : whose copy it is (a peer's id; ours is
-	/// MAX_PEERS). False : not drawn (no object with its model in this level).
-bool DrawDisguise( int slot, const Disguise& disguise, const Matrix4f& base, void* context, void* arg );
+	/// MAX_PEERS). body : their pose, followed where it leaves the transform (vines,
+	/// ropes, ledges), or 0. False : not drawn (no object with its model in this level).
+bool DrawDisguise( int slot, const Disguise& disguise, const Matrix4f& base, const PlayerSnapshot* body, void* context, void* arg );
 
 	/// A level is loading or loaded : the copies' level objects are gone.
 void ForgetDisguiseCopies();

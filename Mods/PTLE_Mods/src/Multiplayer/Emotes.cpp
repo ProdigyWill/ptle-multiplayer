@@ -10,6 +10,7 @@
 #include "ui.h"
 #include "net/transport.h"
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
+#include "gamemodes/PropHunt/PropHunt.h"
 #include "tests.h"
 
 #include "ptle/EIHarry.h"
@@ -280,9 +281,12 @@ static void StopEmote( EIHarry* harry, const char* why, uint32_t fadeMs = EMOTE_
 	mp_log( "[EM] Emote ended (%s) after %u ms, %d play%s.\n", why, NetNowMs() - s.start, s.plays, s.plays == 1 ? "" : "s" );
 }
 
+static const char* const PROPS_NO_EMOTES = "Props can't emote";   // (An object dancing gives it away.)
+
 // Why Harry can't emote now, 0 if he can.
 static const char* WhyNoEmote( EIHarry* harry )
 {
+	if ( PhIsProp() ) return PROPS_NO_EMOTES;
 	if ( harry->m_healthValue <= 0 ) return "You can't emote now";
 	if ( GetHeldItem(harry) >= 0 ) return "Put your item away to emote";
 	if ( !harry->m_onGround ) return "Land first to emote";
@@ -344,6 +348,7 @@ static bool EndEmoteIfOver( EIHarry* harry, EmoteState& s, const EmoteDef& d )
 	if ( !over && dx * dx + dy * dy + dz * dz > EMOTE_MOVE * EMOTE_MOVE ) over = "moved";
 	if ( !over && !harry->m_onGround ) over = "off the ground";
 	if ( !over && GetHeldItem( harry ) >= 0 ) over = "an item";
+	if ( !over && PhIsProp() ) over = "a prop";
 	if ( !over && harry->m_healthValue < s.health ) over = "hurt";
 	if ( over ) {
 		bool held = EmoteHoldsHarry();
@@ -489,6 +494,11 @@ bool EmoteWheelShown()
 
 void EmoteWheelOpen( const DIJOYSTATE2* pad )
 {
+	if ( PhIsProp() ) {   // No wheel at all (the button is still kept from the game).
+		const bool swap = pad ? g_emoteButton == g_swapButton : g_emoteKey == g_swapKey;   // (Then it's the role swap's too : no message.)
+		if ( !swap ) Toast( "%s", PROPS_NO_EMOTES );
+		return;
+	}
 	memset( &g_wheelUi, 0, sizeof(g_wheelUi) );
 	g_wheelUi.open = true;
 	g_wheelUi.byPad = pad != 0;
