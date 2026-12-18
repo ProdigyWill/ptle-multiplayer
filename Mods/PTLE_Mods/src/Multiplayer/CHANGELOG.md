@@ -76,6 +76,15 @@ title; players with another version are marked on its Players page.
 - Nicole, Native and Retro Harry weren't worn in the first level loaded from the
   main menu (the outfit showed only after the next loadzone).
 
+### Changed
+
+- The **emote wheel** opens with **button 9** on a controller now (Select or
+  Share; on an Xbox controller, clicking the left stick), not L1 : L1 is the
+  role swap's. If you had L1 for the wheel (the old default), it moves to button
+  9; a button you chose yourself stays. You can change it in F1, Keys.
+- **Hide and seek** : swap between hider and seeker with L1 (or Left Shift) +
+  **down**, as in prop hunt (it was left or right).
+
 ### Added
 
 - **Prop hunt** (F1, Gamemodes; work in progress) : a third game mode beside

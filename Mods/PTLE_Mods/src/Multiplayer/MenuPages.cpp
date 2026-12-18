@@ -307,6 +307,7 @@ static const char* PadButtonName( int button )
 	if ( button < 0 ) strcpy_s( out, 40, "None" );
 	else if ( button == 4 ) strcpy_s( out, 40, "L1 / LB (button 5)" );
 	else if ( button == 5 ) strcpy_s( out, 40, "R1 / RB (button 6)" );
+	else if ( button == 8 ) strcpy_s( out, 40, "Select / Share (button 9)" );
 	else sprintf_s( out, 40, "button %d", button + 1 );
 	return out;
 }
@@ -655,7 +656,7 @@ static void HideAndSeekPage()
 		"On : you're playing. You get a role, your hide time adds up while you're a hider, and seekers can catch you. "
 		"Everyone who plays turns it on. Off : you just see each other.",
 		{ "Seeker", "Hider" },
-		"Also without the menu : hold %s (controller) or %s (keyboard) and press left or right. "
+		"Also without the menu : hold %s (controller) or %s (keyboard) and press down. "
 		"Caught : you're a seeker. Only seekers see name tags.",
 		0,
 	};
@@ -791,19 +792,19 @@ static void ControlsPage()
 #endif
 	g_menu.Section( "Game modes" );
 	if ( g_menu.Button( "Swap roles : controller, hold", BoundPad( &g_swapButton ),
-		"Hide and seek : hold it and press left or right on the d-pad to switch between hider and seeker. "
-		"Prop hunt : down switches between prop and hunter. "
+		"Hold it and press down on the d-pad to switch between hider and seeker (prop and hunter in prop hunt). "
+		"Prop hunt : left or right, a disguise; up, locked in place. "
 		"Enter, then press the button to use.", Waiting( &g_swapButton ) ) ) StartBinding( BIND_BUTTON, &g_swapButton );
 	if ( g_menu.Button( "Swap roles : keyboard, hold", BoundKey( &g_swapKey ),
-		"Hide and seek : hold it and press the left or right arrow to switch between hider and seeker. "
-		"Prop hunt : the down arrow switches between prop and hunter. "
+		"Hold it and press the down arrow to switch between hider and seeker (prop and hunter in prop hunt). "
+		"Prop hunt : the left or right arrow, a disguise; up, locked in place. "
 		"Enter, then press the key to use.", Waiting( &g_swapKey ) ) ) StartBinding( BIND_KEY, &g_swapKey );
 	g_menu.Section( "Emote wheel" );
 	if ( g_menu.Button( "Controller : hold", BoundPad( &g_emoteButton ),
 		"Hold it for the emote wheel, point the right stick at an emote and let go to play it. R1 : the next wheel. "
 		"Enter, then press the button to use.", Waiting( &g_emoteButton ) ) ) StartBinding( BIND_BUTTON, &g_emoteButton );
 	if ( g_menu.Toggle( "Controller : needs R1 too", &g_emoteNeedsR1,
-		"On : the wheel opens only with R1 held as well (L1 + R1), so the button alone does nothing new. "
+		"On : the wheel opens only with R1 held as well (the wheel's button + R1), so the button alone does nothing new. "
 		"R1 pressed again while it's open : the next wheel." ) ) SaveSettings();
 	if ( g_menu.Button( "Keyboard : hold", BoundKey( &g_emoteKey ),
 		"Hold it for the emote wheel, point the mouse or the arrows at an emote (or press 1 - 8) and let go to play it. "
