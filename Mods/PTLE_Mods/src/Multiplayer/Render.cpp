@@ -9,6 +9,7 @@
 
 #include "overlay.h"
 #include "menu.h"
+#include "ui.h"
 #include "net/transport.h"
 #include "util/MatrixUtils.h"
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
@@ -508,16 +509,10 @@ bool PlaceNameTag( const Peer& peer, IDirect3DDevice9* dev, float* x, float* y, 
 // "joined" / "left" messages.
 // --------------------------------------------------------------------------------
 
-static uint32_t WithAlpha( uint32_t color, float alpha )
-{
-	if ( alpha < 0.0F ) alpha = 0.0F;
-	if ( alpha > 1.0F ) alpha = 1.0F;
-	return (color & 0x00FFFFFF) | ((uint32_t) (((color >> 24) & 0xFF) * alpha + 0.5F) << 24);
-}
-
 // The other players' names, over their heads (as the game drew them this frame),
-// fading out with the camera distance.
-static void DrawNameTags( IDirect3DDevice9* dev, float h, float pad )
+// fading out with the camera distance : a dot of their color and their name, in a
+// pill pointing down at them.
+static void DrawNameTags( IDirect3DDevice9* dev, float h )
 {
 	for ( int i = 0; i < MAX_PEERS; i++ ) {
 		const Peer& p = g_peers[i];
@@ -529,97 +524,144 @@ static void DrawNameTags( IDirect3DDevice9* dev, float h, float pad )
 		const float alpha = to > from ? 1.0F - (tagDepth - from) / (to - from) : (tagDepth < from ? 1.0F : 0.0F);
 		if ( alpha <= 0.0F ) continue;
 
+		OverlaySetAlpha( alpha );
+		OverlaySetFont( FONT_BOLD );
 		const char* name = PlayerName( p.id );
-		float w = OverlayTextWidth( name );
-		float x = floorf( tagX - w * 0.5F ), y = floorf( tagY - h * 1.2F );
-		OverlayRect( x - pad, y - pad * 0.5F, w + 2.0F * pad, h + pad, WithAlpha(0x80000000, alpha) );
-		OverlayText( x, y, name, WithAlpha(0xFFFFFFFF, alpha) );
+		const float dot = floorf( h * 0.22F ), gap = floorf( h * 0.45F ), ph = floorf( h * 1.5F );
+		const float w = floorf( OverlayTextWidth( name ) + dot * 2.0F + gap + h * 1.1F );
+		const float x = floorf( tagX - w * 0.5F ), mid = floorf( tagY - h * 1.35F ), y = mid - ph * 0.5F;
+		OverlayRoundRect( x, y, w, ph, ph * 0.5F, 0xB8101412 );
+		OverlayTriangle( tagX - h * 0.3F, y + ph - 1.0F, tagX + h * 0.3F, y + ph - 1.0F, tagX, y + ph + h * 0.3F, 0xB8101412 );
+		OverlayCircle( x + h * 0.55F + dot, mid, dot, PlayerColor( p.id ) );
+		OverlayTextMid( x + h * 0.55F + dot * 2.0F + gap, mid, name, UI_TEXT );
 	}
+	OverlaySetAlpha( 1.0F );
+	OverlaySetFont( FONT_BODY );
 }
 
-// The player list, top right (F1, Display).
-static void DrawPlayerList( float sw, float h, float pad )
+// The player list, top right (F1, Display) : the room, then each player with their
+// avatar, and where they are.
+static void DrawPlayerList( float sw, float h )
 {
 	if ( !g_showList || g_menu.IsOpen() ) return;
 
-	char left[MAX_LIST_ROWS][96], right[MAX_LIST_ROWS][64];
-	uint32_t colors[MAX_LIST_ROWS];
-	int rows = BuildPlayerRows( left, right, colors, "F1 : menu", false );
+	PlayerRow rows[MAX_LIST_ROWS];
+	const int count = BuildPlayerRows( rows );
+	uint32_t statusColor;
+	int ping;
+	const char* status = RoomStatus( &statusColor, &ping );
 
-	float gap = h * 1.5F;
-	float wl = 0.0F, wr = 0.0F;
-	for ( int r = 0; r < rows; r++ ) {
-		float a = OverlayTextWidth( left[r] ), b = OverlayTextWidth( right[r] );
-		if ( a > wl ) wl = a;
-		if ( b > wr ) wr = b;
+	const float pad = floorf( h * 0.8F ), rowH = floorf( h * 1.75F ), headH = floorf( h * 2.2F ), footH = floorf( h * 1.9F );
+	const float radius = floorf( h * 0.55F ), gap = floorf( h * 1.2F );
+
+	// As wide as the longest row needs, up to 40% of the screen : long names and areas
+	// are cut short ("..."), the areas first.
+	OverlaySetFont( FONT_BOLD );
+	float widest = OverlayTextWidth( status ) + h * 3.0F;
+	for ( int i = 0; i < count; i++ ) {
+		OverlaySetFont( FONT_BODY );
+		float a = OverlayTextWidth( rows[i].name );
+		OverlaySetFont( FONT_SMALL );
+		float b = OverlayTextWidth( rows[i].where );
+		if ( radius * 2.0F + h * 0.6F + a + gap + b > widest ) widest = radius * 2.0F + h * 0.6F + a + gap + b;
+	}
+	float most = floorf( sw * 0.4F );
+	float w = floorf( widest + 2.0F * pad );
+	if ( w > most ) w = most;
+	if ( w < h * 14.0F ) w = floorf( h * 14.0F );
+	const float ph = headH + count * rowH + footH + (count ? pad * 0.4F : 0.0F);
+	const float x = floorf( sw - w - h ), y = floorf( h );
+	UiPanel( x, y, w, ph, floorf( h * 0.6F ), true );
+
+	// The room, its dot, and the ping.
+	float mid = floorf( y + headH * 0.5F );
+	OverlayCircle( x + pad + 4.0F, mid, 4.0F, statusColor );
+	OverlaySetFont( FONT_BOLD );
+	char text[96];
+	const float signalW = ping >= 0 ? floorf( h * 1.0F ) : 0.0F;
+	OverlayFitText( status, w - 2.0F * pad - h * 0.8F - signalW - h * 0.4F, text, sizeof(text) );
+	OverlayTextMid( x + pad + h * 0.8F, mid, text, UI_TEXT );
+	if ( ping >= 0 ) {
+		int bars = ping < 80 ? 4 : ping < 150 ? 3 : ping < 250 ? 2 : 1;
+		UiSignal( x + w - pad - signalW, floorf( mid + h * 0.45F ), floorf( h * 0.9F ), bars, bars >= 3 ? UI_GOOD : bars == 2 ? UI_WARN : UI_BAD );
+	}
+	OverlayRect( x + pad * 0.5F, y + headH, w - pad, 1.0F, UI_HAIRLINE );
+
+	// The players.
+	for ( int i = 0; i < count; i++ ) {
+		const PlayerRow& r = rows[i];
+		mid = floorf( y + headH + pad * 0.2F + (i + 0.5F) * rowH );
+		UiAvatar( x + pad + radius, mid, radius, r.id, r.name );
+		const float nx = x + pad + radius * 2.0F + h * 0.6F, right = x + w - pad;
+		OverlaySetFont( FONT_SMALL );
+		char where[64];
+		float whereMax = (right - nx) * 0.5F;
+		OverlayFitText( r.where, whereMax, where, sizeof(where) );
+		const float ww = OverlayTextWidth( where );
+		OverlayTextMid( right - ww, mid, where, strcmp( r.where, "Here" ) == 0 ? UI_GOOD : UI_TEXT_DIM );
+		OverlaySetFont( FONT_BODY );
+		char name[64];
+		OverlayFitText( r.name, right - ww - gap - nx, name, sizeof(name) );
+		OverlayTextMid( nx, mid, name, r.version[0] ? UI_WARN : UI_TEXT );
 	}
 
-	// At most 60% of the screen wide, clear of the hide and seek box at the top
-	// left : long names are cut short ("..."), the areas' first (down to half).
-	const float most = floorf( sw * 0.6F ) - h - 2.0F * pad - gap;
-	if ( wl + wr > most ) {
-		float maxRight = most - wl;
-		if ( maxRight < most * 0.5F ) maxRight = most * 0.5F;
-		char cut[96];
-		wr = 0.0F;
-		for ( int r = 0; r < rows; r++ ) {
-			OverlayFitText( right[r], maxRight, cut, sizeof(cut) );
-			strcpy_s( right[r], cut );
-			float b = OverlayTextWidth( right[r] );
-			if ( b > wr ) wr = b;
-		}
-		wl = 0.0F;
-		for ( int r = 0; r < rows; r++ ) {
-			OverlayFitText( left[r], most - wr, cut, sizeof(cut) );
-			strcpy_s( left[r], cut );
-			float a = OverlayTextWidth( left[r] );
-			if ( a > wl ) wl = a;
-		}
-	}
-	float bw = wl + gap + wr + 2.0F * pad, bh = rows * h * 1.3F + 2.0F * pad;
-	float bx = floorf( sw - bw - h ), by = h;
-	OverlayRect( bx, by, bw, bh, 0xA0000000 );
-	for ( int r = 0; r < rows; r++ ) {
-		float y = by + pad + r * h * 1.3F;
-		OverlayText( bx + pad, y, left[r], colors[r] );
-		OverlayText( bx + bw - pad - OverlayTextWidth( right[r] ), y, right[r], colors[r] );
-	}
+	// How to open the menu.
+	mid = floorf( y + ph - footH * 0.5F );
+	OverlayRect( x + pad * 0.5F, y + ph - footH, w - pad, 1.0F, UI_HAIRLINE );
+	UiKeys( x + pad, mid, "F1 : menu", UI_TEXT_FAINT );
+	OverlaySetFont( FONT_BODY );
 }
 
-// Messages ("joined", "left"...) : bottom middle, the newest lowest, fading out.
-static void DrawToasts( uint32_t now, float sw, float sh, float h, float pad )
+// Messages ("joined", "left"...) : bottom middle, the newest lowest; each rises and
+// fades in, then fades out over its last second.
+static void DrawToasts( uint32_t now, float sw, float sh, float h )
 {
-	float ty = floorf( sh - h * 3.5F );
+	float bottom = floorf( sh - h * 2.5F );
+	OverlaySetFont( FONT_BODY );
 	for ( int i = 0; i < MAX_TOASTS; i++ ) {
 		if ( !g_toasts[i].text[0] || now - g_toasts[i].time >= TOAST_MS ) continue;
-		float alpha = (TOAST_MS - (now - g_toasts[i].time)) / 1000.0F;   // Fades out over the last second.
-		float w = OverlayTextWidth( g_toasts[i].text );
-		float x = floorf( (sw - w) * 0.5F );
-		OverlayRect( x - pad, ty - pad * 0.5F, w + 2.0F * pad, h + pad, WithAlpha( 0xA0000000, alpha ) );
-		OverlayText( x, ty, g_toasts[i].text, WithAlpha( 0xFFFFE080, alpha ) );
-		ty -= h * 1.4F;
+		const uint32_t age = now - g_toasts[i].time;
+		float alpha = (TOAST_MS - age) / 1000.0F;   // Fades out over the last second.
+		float in = age / 180.0F;
+		if ( in > 1.0F ) in = 1.0F;
+		if ( alpha > in ) alpha = in;
+		const float rise = (1.0F - in) * (1.0F - in) * h * 0.8F;
+		const float ph = floorf( h * 1.9F ), dot = floorf( h * 0.2F );
+		const float w = floorf( OverlayTextWidth( g_toasts[i].text ) + h * 2.2F );
+		const float x = floorf( (sw - w) * 0.5F ), y = floorf( bottom - ph + rise );
+		OverlaySetAlpha( alpha );
+		UiPanel( x, y, w, ph, ph * 0.5F, true );
+		OverlayCircle( x + h * 0.75F, y + ph * 0.5F, dot, UI_ACCENT );
+		OverlayTextMid( x + h * 1.3F, floorf( y + ph * 0.5F ), g_toasts[i].text, UI_TEXT );
+		bottom -= ph + floorf( h * 0.45F );
 	}
+	OverlaySetAlpha( 1.0F );
 }
 
 // Hide and seek : our role and hide time, top left, under the game's health.
-static void DrawHideAndSeekBox( float sw, float sh, float h, float pad )
+static void DrawHideAndSeekBox( float sw, float sh, float h )
 {
 	if ( !PlayingHs() || g_menu.IsOpen() ) return;
 
-	char hidden[16], text[48];
+	char hidden[16];
 	FormatHideTime( g_hsMyHideMs, hidden, sizeof(hidden) );
-	const char* role = g_hsMyRole == ROLE_HIDER ? "HIDER" : "SEEKER";
-	sprintf_s( text, "%s   %s", role, hidden );
+	const bool hider = g_hsMyRole == ROLE_HIDER;
+	const char* role = hider ? "HIDER" : "SEEKER";
 
-	const float x = floorf( sw * (28.0F / 640.0F) + pad ), y = floorf( sh * 0.14F );   // The box's left : the first health box's (the game's HUD is laid out 640 wide).
-	const float w = OverlayTextWidth( text );
-	OverlayRect( x - pad, y - pad * 0.5F, w + 2.0F * pad, h + pad, 0xA0000000 );
-	OverlayText( x, y, role, g_hsMyRole == ROLE_HIDER ? 0xFFFFE080 : 0xFFFFFFFF );
-	OverlayText( x + w - OverlayTextWidth( hidden ), y, hidden, 0xFFFFFFFF );
+	const float x = floorf( sw * (28.0F / 640.0F) ), y = floorf( sh * 0.14F );   // The box's left : the first health box's (the game's HUD is laid out 640 wide).
+	OverlaySetFont( FONT_BOLD );
+	const float ph = floorf( h * 1.9F ), pad = floorf( h * 0.35F );
+	const float w = floorf( pad + UiPillWidth( role ) + h * 0.6F + OverlayTextWidth( hidden ) + h * 0.8F );
+	const float mid = floorf( y + ph * 0.5F );
+	UiPanel( x, y, w, ph, ph * 0.5F, true );
+	const float pw = UiPill( x + pad, mid, role, hider ? UI_ACCENT : UI_INFO, UI_ON_ACCENT );
+	OverlaySetFont( FONT_BOLD );
+	OverlayTextMid( x + pad + pw + h * 0.6F, mid, hidden, UI_TEXT );
+	OverlaySetFont( FONT_BODY );
 }
 
 // The animation viewer (F10, developer builds), bottom left : the clip and its notes.
-static void DrawAnimViewer( float sh, float h, float pad )
+static void DrawAnimViewer( float sh, float h )
 {
 	if ( !g_animViewer || g_animIndex >= g_animNoteCount ) return;
 
@@ -629,22 +671,24 @@ static void DrawAnimViewer( float sh, float h, float pad )
 		if ( g_animNotes[i].star ) { stars++; if ( i <= g_animIndex ) place++; }
 	}
 	char line[3][256];
-	uint32_t colors[3] = { n.star ? 0xFFFFE080 : 0xFFFFFFFF, 0xFFFFFFFF, 0xFFB0B0B0 };
+	uint32_t colors[3] = { n.star ? UI_ACCENT : UI_TEXT, UI_TEXT, UI_TEXT_DIM };
 	if ( g_animStarredOnly && stars )
 		sprintf_s( line[0], "%sAnimation #%03d   (starred %d of %d)   0x%.8X   %s", n.star ? "* " : "", n.num, place, stars, n.crc, n.source );
 	else
 		sprintf_s( line[0], "%sAnimation #%03d   (%d of %d)   0x%.8X   %s", n.star ? "* " : "", n.num, g_animIndex + 1, g_animNoteCount, n.crc, n.source );
 	if ( n.note[0] ) sprintf_s( line[1], "%s", n.note );
 	else sprintf_s( line[1], "(no notes yet : %%LOCALAPPDATA%%\\PTLE Multiplayer\\anim-notes.txt)" );
-	colors[1] = n.note[0] ? 0xFFFFFFFF : 0xFFB0B0B0;
+	colors[1] = n.note[0] ? UI_TEXT : UI_TEXT_DIM;
 	sprintf_s( line[2], "[ ] : previous / next (Shift : 10)   \\ : replay   F11 : star   ' : %s   F10 : close",
 		g_animStarredOnly ? "all clips" : "starred only" );
+	OverlaySetFont( FONT_BODY );
+	const float pad = floorf( h * 0.8F ), lineH = floorf( h * 1.4F );
 	float w = 0.0F;
 	for ( int r = 0; r < 3; r++ ) { float a = OverlayTextWidth( line[r] ); if ( a > w ) w = a; }
-	float bw = w + 2.0F * pad, bh = 3 * h * 1.3F + 2.0F * pad;
-	float bx = h, by = floorf( sh - bh - h );
-	OverlayRect( bx, by, bw, bh, 0xA0000000 );
-	for ( int r = 0; r < 3; r++ ) OverlayText( bx + pad, by + pad + r * h * 1.3F, line[r], colors[r] );
+	const float bw = w + 2.0F * pad, bh = 3 * lineH + 2.0F * pad * 0.7F;
+	const float bx = h, by = floorf( sh - bh - h );
+	UiPanel( bx, by, bw, bh, floorf( h * 0.6F ), true );
+	for ( int r = 0; r < 3; r++ ) OverlayTextMid( bx + pad, floorf( by + pad * 0.7F + (r + 0.5F) * lineH ), line[r], colors[r] );
 }
 
 // Each frame : everything the mod draws over the game (nothing when there's nothing to show).
@@ -666,20 +710,18 @@ static void DrawOverlay( IDirect3DDevice9* dev )
 	if ( !OverlayBegin(dev, h) ) return;
 	float sw, sh;
 	OverlayScreenSize( &sw, &sh );
-	float pad = h * 0.3F;
-
-	DrawNameTags( dev, h, pad );
-	DrawPlayerList( sw, h, pad );
-	DrawToasts( now, sw, sh, h, pad );
-	DrawHideAndSeekBox( sw, sh, h, pad );
+	DrawNameTags( dev, h );
+	DrawPlayerList( sw, h );
+	DrawHideAndSeekBox( sw, sh, h );
 	if ( EmoteWheelShown() && !g_menu.IsOpen() )
 		DrawWheel( sw, sh, h );
-	DrawAnimViewer( sh, h, pad );
+	DrawAnimViewer( sh, h );
 
 	if ( g_menu.IsOpen() ) {
 		DrawMenu( sw, sh, h );
 		SyncMenuOpen();   // Esc closed it.
 	}
+	DrawToasts( now, sw, sh, h );   // Over the menu : some come from it ("Wheel reset").
 
 	OverlayEnd();
 }

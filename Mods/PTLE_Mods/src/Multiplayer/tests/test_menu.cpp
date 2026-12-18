@@ -130,17 +130,19 @@ void StepMenu( EIHarry* harry, DWORD now )
 			if ( t < 700 ) break;
 			Local::Check( "Tab again goes to Display", g_menu.CurrentPage() == 3 );
 			InterlockedIncrement( &g_menuKeys[MK_ACCEPT] ); step = 4; phaseStart = now; break;
-		case 4:   // Down twice, right : the next playback delay.
+		case 4:   // Down four times, right : the next playback delay.
 			if ( t < 600 ) break;
 			Local::Check( "Enter turns name tags off", !g_showTags );
-			InterlockedIncrement( &g_menuKeys[MK_DOWN] ); InterlockedIncrement( &g_menuKeys[MK_DOWN] ); step++; phaseStart = now; break;
+			for ( int i = 0; i < 4; i++ ) InterlockedIncrement( &g_menuKeys[MK_DOWN] );
+			step++; phaseStart = now; break;
 		case 5:
 			if ( t < 300 ) break;
 			InterlockedIncrement( &g_menuKeys[MK_RIGHT] ); step++; phaseStart = now; break;
-		case 6:   // Down, right : name tags start fading further away.
+		case 6:   // Up three times, right : name tags start fading further away.
 			if ( t < 500 ) break;
 			Local::Check( "Right changes the playback delay", g_delayIndex == (START_DELAY + 1) % countof(DELAY_CHOICES) );
-			InterlockedIncrement( &g_menuKeys[MK_DOWN] ); step = 61; phaseStart = now; break;
+			for ( int i = 0; i < 3; i++ ) InterlockedIncrement( &g_menuKeys[MK_UP] );
+			step = 61; phaseStart = now; break;
 		case 61:
 			if ( t < 300 ) break;
 			InterlockedIncrement( &g_menuKeys[MK_RIGHT] ); step = 62; phaseStart = now; break;
@@ -175,6 +177,19 @@ void StepMenu( EIHarry* harry, DWORD now )
 		case 82:
 			if ( t < 400 ) break;
 			RequestSnapshot( "menu_1i_gamemodes" );
+			g_menu.TabCenter( 0, &g_testMouse.x, &g_testMouse.y ); g_testMouse.down = true;   // The players too.
+			step = 85; phaseStart = now; break;
+		case 85:
+			if ( t < 300 ) break;
+			g_testMouse.down = false;
+			if ( t < 700 ) break;
+			RequestSnapshot( "menu_1k_players" );
+			g_menu.TabCenter( 1, &g_testMouse.x, &g_testMouse.y ); g_testMouse.down = true;   // Back to Hide and seek.
+			step = 86; phaseStart = now; break;
+		case 86:
+			if ( t < 300 ) break;
+			g_testMouse.down = false;
+			if ( t < 600 ) break;
 			step = 83; phaseStart = now; break;
 		case 83:   // Click it again : closed, no page showing.
 			if ( t < 400 ) break;
@@ -195,8 +210,7 @@ void StepMenu( EIHarry* harry, DWORD now )
 			if ( t < 300 ) break;
 			g_testMouse.down = false;
 			if ( t < 500 ) break;
-			g_menu.TabCenter( 0, &g_testMouse.x, &g_testMouse.y );
-			g_testMouse.x += 400.0F;   // Same height as the first tab : the first row.
+			g_menu.RowCenter( 0, &g_testMouse.x, &g_testMouse.y );   // The first row.
 			g_testMouse.down = true; step++; phaseStart = now; break;
 		case 11:   // Esc closes it; Harry walks again.
 			if ( t < 300 ) break;
@@ -217,6 +231,21 @@ void StepMenu( EIHarry* harry, DWORD now )
 			if ( t < 1800 ) break;
 			Local::Check( "Harry walks again once it's closed (no pause book from its Esc)", Local::Moved( harry, from ) > 1.0F );
 			RequestSnapshot( "menu_5_closed" );
+			g_showList = true;   // For a picture of what shows while playing : the player list, a message, hide and seek's box.
+			g_gameMode = MODE_HIDE_AND_SEEK;
+			Local::AddPlayer( LONG_NAME_SLOT, "Somebody With A Very Long Name", levelCRC::ST_CLAIRE_EXCAVATION_CAMP_NIGHT, 0 );
+			Local::AddPlayer( LONG_NAME_SLOT + 1, "Blupee", levelCRC::BITTENBINDER_CAMP, 3723000 );
+			Toast( "Blupee joined" );
+			step++; phaseStart = now; break;
+		case 14:
+			if ( t < 900 ) break;
+			RequestSnapshot( "menu_6_hud" );
+			step++; phaseStart = now; break;
+		case 15:
+			if ( t < 500 ) break;
+			g_showList = false;
+			g_gameMode = MODE_OFF;
+			for ( int i = LONG_NAME_SLOT; i < LONG_NAME_SLOT + 2; i++ ) memset( &g_players[i], 0, sizeof(g_players[i]) );
 			g_delayIndex = START_DELAY;
 			g_tagFadeFrom = START_FADE;
 			InterlockedExchange( &g_autotestDone, failures ? 2 : 1 );

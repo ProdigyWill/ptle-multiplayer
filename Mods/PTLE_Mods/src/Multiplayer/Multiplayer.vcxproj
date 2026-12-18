@@ -97,6 +97,7 @@
     <ClCompile Include="Settings.cpp" />
     <ClCompile Include="overlay.cpp" />
     <ClCompile Include="menu.cpp" />
+    <ClCompile Include="ui.cpp" />
     <ClCompile Include="net\affine.cpp" />
     <ClCompile Include="net\protocol.cpp" />
     <ClCompile Include="net\remote.cpp" />
@@ -123,6 +124,7 @@
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="Emotes.h" />
+    <ClInclude Include="ui.h" />
     <ClInclude Include="emotes_data.h" />
     <ClInclude Include="Idles.h" />
     <ClInclude Include="gamemodes\HideAndSeek\HideAndSeek.h" />
