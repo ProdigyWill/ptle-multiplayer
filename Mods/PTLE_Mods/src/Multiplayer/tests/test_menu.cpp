@@ -241,13 +241,13 @@ void StepMenu( EIHarry* harry, DWORD now )
 			if ( t < 600 ) break;
 			Local::Check( "Clicking a row changes it (name tags back on)", g_showTags );
 			RequestSnapshot( "menu_4_mouse" );
-			g_menu.TabCenter( 6, &g_testMouse.x, &g_testMouse.y ); g_testMouse.down = true;
+			g_menu.TabCenter( 7, &g_testMouse.x, &g_testMouse.y ); g_testMouse.down = true;   // (After Prop hunt's page : the eighth.)
 			step = 90; phaseStart = now; break;
 		case 90:   // Its Room field (the second row) : clicked, emptied, typed.
 			if ( t < 300 ) break;
 			g_testMouse.down = false;
 			if ( t < 600 ) break;
-			Local::Check( "Clicking Connection opens it", g_menu.CurrentPage() == 6 );
+			Local::Check( "Clicking Connection opens it", g_menu.CurrentPage() == 7 );
 			g_menu.RowCenter( 1, &g_testMouse.x, &g_testMouse.y ); g_testMouse.down = true;
 			step = 91; phaseStart = now; break;
 		case 91:
