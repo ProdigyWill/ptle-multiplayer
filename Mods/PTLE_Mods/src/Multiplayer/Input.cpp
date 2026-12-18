@@ -407,8 +407,22 @@ void InstallInputHooks()
 // the role (hide and seek, prop hunt). Prop hunt : left and right go through the
 // disguises, up locks or frees the prop. From then until both are let go, the arrows
 // are hidden from the game (no item comes out).
+//
+// The controller's d-pad can come as keys too (JoyToKey and the like map it to the item
+// keys, numpad 5 and an arrow) : while the controller's swap button is in use, those keys
+// are hidden from the game as well.
+static const int KEY_BIND_ITEMS = 18;   // KEY_BINDINGS index (registry k0_18) : the item key, numpad 5.
+static bool g_padSwapMasking = false;   // RoleSwap_Gamepad hides the d-pad now.
+
 static void RoleSwap_Keyboard( uint8_t* keys )
 {
+	if ( g_padSwapMasking ) {
+		for ( int i = 0; i < 4; i++ )
+			keys[DIK_ARROWS[i]] = 0;
+		const int items = ((const int*) KEY_BINDINGS)[KEY_BIND_ITEMS];
+		if ( items > 0 && items < 256 ) keys[items] = 0;
+	}
+
 	bool held = g_swapKey > 0 && g_swapKey < 256 && (keys[g_swapKey] & 0x80);
 	bool left = (keys[0xCB] & 0x80) != 0, right = (keys[0xCD] & 0x80) != 0;
 	bool up = (keys[0xC8] & 0x80) != 0, down = (keys[0xD0] & 0x80) != 0;
@@ -457,7 +471,7 @@ static void RoleSwap_Gamepad( DIJOYSTATE2* state )
 	static bool masking = false;
 	if ( !PlayingRoles() ) {
 		lastDir = dir;
-		masking = false;
+		masking = g_padSwapMasking = false;
 		return;
 	}
 	if ( held && dir != lastDir ) {
@@ -472,6 +486,7 @@ static void RoleSwap_Gamepad( DIJOYSTATE2* state )
 		if ( !held && centred ) masking = false;
 		else hat = 0xFFFFFFFF;
 	}
+	g_padSwapMasking = masking;
 }
 
 // The player list key or button : a press shows or hides the list (F1's "Show

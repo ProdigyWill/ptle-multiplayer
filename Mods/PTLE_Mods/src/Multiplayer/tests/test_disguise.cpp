@@ -154,9 +154,14 @@ void StepDisguise( EIHarry* harry, DWORD now )
 		sub = 0; step = 1; phaseStart = now;
 		break;
 
-	case 1:   // L1 + right : the first disguise.
+	case 1:   // L1 + right : the first disguise. With JoyToKey the d-pad comes as keys too
+		      // (numpad 5 + Right, the item keys) : the game gets neither (no item comes out).
+		if ( sub == 1 && t >= 300 ) { InterlockedExchange( &g_testArrowFrames, 0 ); SendKey( VK_NUMPAD5, true ); SendKey( VK_RIGHT, true ); }
+		if ( sub == 2 && t >= 600 ) { SendKey( VK_RIGHT, false ); SendKey( VK_NUMPAD5, false ); }
 		PadStep( sub, t, 300 * sub, 9000, &sub );
 		if ( sub < 4 || t < 2500 ) break;
+		mp_log( "[AT] Disguise : L1 + d-pad and its keys : the game got the arrow in %d polls.\n", g_testArrowFrames );
+		Local::Check( "L1 + d-pad, as keys too (JoyToKey) : the game doesn't get them", g_testArrowFrames == 0 );
 		harryDraws = g_disguiseDraws[MAX_PEERS];
 		puppetDraws = g_disguiseDraws[puppet];
 		mp_log( "[AT] Disguise : me %d, the puppet's player %d; drawn as Harry %d times, as the puppet %d.\n", me, puppet, harryDraws, puppetDraws );
