@@ -114,10 +114,10 @@ static const uint32_t OTHER_LEVEL = 0x7652BAFC;   // Spinja Lair : no disguises 
 static void PadStep( int step, DWORD t, DWORD from, int hat, int* next )
 {
 	if ( t < from ) return;
-	if ( step == 0 ) g_testPad[PAD_BUTTONS + 4] = 0x80;
+	if ( step == 0 ) g_testPad[PAD_BUTTONS + g_swapButton] = 0x80;
 	if ( step == 1 ) *(DWORD*) (g_testPad + PAD_HAT) = hat;
 	if ( step == 2 ) *(DWORD*) (g_testPad + PAD_HAT) = 0xFFFFFFFF;
-	if ( step == 3 ) g_testPad[PAD_BUTTONS + 4] = 0;
+	if ( step == 3 ) g_testPad[PAD_BUTTONS + g_swapButton] = 0;
 	(*next)++;
 }
 

@@ -403,8 +403,8 @@ void InstallInputHooks()
 
 
 
-// Role swap controls (see g_swapKey) : the swap key held, then an arrow. Hide and
-// seek : left or right swaps. Prop hunt : down swaps, left and right go through the
+// Role swap controls (see g_swapKey) : the swap key held, then an arrow. Down swaps
+// the role (hide and seek, prop hunt). Prop hunt : left and right go through the
 // disguises, up locks or frees the prop. From then until both are let go, the arrows
 // are hidden from the game (no item comes out).
 static void RoleSwap_Keyboard( uint8_t* keys )
@@ -423,7 +423,7 @@ static void RoleSwap_Keyboard( uint8_t* keys )
 		masking = false;
 		return;
 	}
-	if ( held && PlayingHs() && ((left && !wasLeft) || (right && !wasRight)) )
+	if ( held && PlayingHs() && down && !wasDown )
 		HsToggleRole( "keyboard" );
 	if ( held && PlayingPropHunt() ) {
 		if ( down && !wasDown ) PhToggleRole( "keyboard" );
@@ -461,7 +461,7 @@ static void RoleSwap_Gamepad( DIJOYSTATE2* state )
 		return;
 	}
 	if ( held && dir != lastDir ) {
-		if ( PlayingHs() && (dir == -1 || dir == 1) ) HsToggleRole( "controller" );
+		if ( PlayingHs() && dir == 2 ) HsToggleRole( "controller" );
 		if ( PlayingPropHunt() && dir == 2 ) PhToggleRole( "controller" );
 		if ( PlayingPropHunt() && (dir == -1 || dir == 1) ) PhCycleDisguise( dir, "controller" );
 		if ( PlayingPropHunt() && dir == 3 ) PhToggleLock( "controller" );

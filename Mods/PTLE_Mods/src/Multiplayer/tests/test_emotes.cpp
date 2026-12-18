@@ -244,8 +244,8 @@ void StepEmotes( EIHarry* harry, DWORD now )
 			SendKey( 'W', false );
 			step = 9; phaseStart = now;
 		}
-		// The wheel, by controller : L1, the right stick to the right (Running Man), R1 twice, let go.
-		else if ( step == 9 && t >= 2500 ) { g_testPad[PAD_BUTTONS + 4] = 0x80; step = 10; phaseStart = now; }
+		// The wheel, by controller : its button, the right stick to the right (Running Man), R1 twice, let go.
+		else if ( step == 9 && t >= 2500 ) { g_testPad[PAD_BUTTONS + g_emoteButton] = 0x80; step = 10; phaseStart = now; }
 		else if ( step == 10 && t >= 300 ) {
 			*(LONG*) (g_testPad + 0x0C) = 1000; *(LONG*) (g_testPad + 0x18) = 1000;
 			arrowFrames = (uint32_t) g_testArrowFrames;
@@ -253,7 +253,7 @@ void StepEmotes( EIHarry* harry, DWORD now )
 			step = 11; phaseStart = now;
 		}
 		else if ( step == 11 && t >= 400 ) {
-			Local::Check( "L1 + the right stick : the wheel, Running Man picked", EmoteWheelShown() && g_wheelUi.byPad && g_wheelUi.hover == 2 );
+			Local::Check( "its button + the right stick : the wheel, Running Man picked", EmoteWheelShown() && g_wheelUi.byPad && g_wheelUi.hover == 2 );
 			Local::Check( "the game doesn't get the right stick (nor the slider it can be on)", *(LONG*) (0x940B78 + 0x0C) == 0 && *(LONG*) (0x940B78 + 0x18) == 0 );
 			Local::Check( "nor the arrows (JoyToKey's right stick)", (uint32_t) g_testArrowFrames == arrowFrames );
 			RequestSnapshot( "emote_4_wheel" );
@@ -272,13 +272,13 @@ void StepEmotes( EIHarry* harry, DWORD now )
 			g_testPad[PAD_BUTTONS + PAD_R1] = 0;
 			step = 16; phaseStart = now;
 		}
-		else if ( step == 16 && t >= 300 ) { g_testPad[PAD_BUTTONS + 4] = 0; step = 17; phaseStart = now; }
+		else if ( step == 16 && t >= 300 ) { g_testPad[PAD_BUTTONS + g_emoteButton] = 0; step = 17; phaseStart = now; }
 		else if ( step == 17 && t >= 300 ) {
 			Local::Check( "nor after, while it's still pushed", *(LONG*) (0x940B78 + 0x0C) == 0 && *(LONG*) (0x940B78 + 0x18) == 0 && (uint32_t) g_testArrowFrames == arrowFrames );
 			SendKey( VK_RIGHT, false );
 			*(LONG*) (g_testPad + 0x0C) = 0;
 			*(LONG*) (g_testPad + 0x18) = 0;
-			Local::Check( "letting go of L1 plays it", !g_wheelUi.open && g_emoteState.active && g_emoteState.emote == running );
+			Local::Check( "letting go of its button plays it", !g_wheelUi.open && g_emoteState.active && g_emoteState.emote == running );
 			step = 18; phaseStart = now;
 		}
 		else if ( step == 18 && t >= 2000 ) { *(LONG*) (g_testPad + 0) = 1000; step = 19; phaseStart = now; }

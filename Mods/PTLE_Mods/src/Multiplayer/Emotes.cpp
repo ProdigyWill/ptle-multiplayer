@@ -43,7 +43,7 @@ EmoteState g_emoteState;
 
 EmoteWheel g_emoteWheels[MAX_WHEELS];
 int g_wheelCount = 0;
-int g_emoteButton = 4;               // DirectInput button held for the wheel : L1 / LB.
+int g_emoteButton = 8;               // DirectInput button held for the wheel : the ninth, Select / Share (an Xbox pad's left stick click).
 bool g_emoteNeedsR1 = false;         // ... with R1 / RB too.
 int g_emoteKey = 0x14;               // DirectInput key code : T.
 int g_wheelIndex = 0;                // The wheel up in the game (kept between openings).
@@ -463,7 +463,7 @@ void EmoteTick( EIHarry* harry )
 }
 
 // --------------------------------------------------------------------------------
-// The emote wheel : held open (L1, or T), pointed at with the right stick (the
+// The emote wheel : held open (Select, or T), pointed at with the right stick (the
 // mouse or the arrows), played when let go (1-8 and a click play at once). R1 (Tab) :
 // the next wheel. While it's open the game doesn't get the right stick and R1 (the
 // arrows, Tab, 1-8). While Harry emotes, any other button or key, or the left stick,
@@ -477,7 +477,7 @@ bool IsCameraButton( int b )
 	return bind[14] == b + 11 || bind[15] == b + 11;
 }
 
-static const uint32_t WHEEL_SHOW_MS = 150;   // Held this long (or pointed) : the wheel shows (a tap of L1 doesn't).
+static const uint32_t WHEEL_SHOW_MS = 150;   // Held this long (or pointed) : the wheel shows (a tap of its button doesn't).
 static const uint32_t WHEEL_KEEP_MS = 300;   // The stick back in the middle : the choice stays this long.
 
 WheelUi g_wheelUi;
@@ -815,6 +815,7 @@ void DrawWheel( float sw, float sh, float h )
 	if ( g_wheelUi.byPad ) {
 		char button[24];
 		if ( g_emoteButton == 4 ) strcpy_s( button, "L1" );
+		else if ( g_emoteButton == 8 ) strcpy_s( button, "Select" );
 		else sprintf_s( button, "Button %d", g_emoteButton + 1 );
 		sprintf_s( hint, "Right stick : choose    %s : let go to play%s", button, g_wheelCount > 1 ? (g_emoteNeedsR1 ? "    R1 : again, next wheel" : "    R1 : next wheel") : "" );
 	}

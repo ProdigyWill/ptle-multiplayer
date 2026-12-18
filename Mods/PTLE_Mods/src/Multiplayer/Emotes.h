@@ -62,7 +62,7 @@ void RequestPlayEmote( int id );
 // Emotes.cpp's.
 
 extern int g_wheelCount;
-extern int g_emoteButton;   // DirectInput button held for the wheel : L1 / LB.
+extern int g_emoteButton;   // DirectInput button held for the wheel : Select / Share (button 9).
 extern bool g_emoteNeedsR1;   // ... with R1 / RB too.
 extern int g_emoteKey;   // DirectInput key code : T.
 extern int g_wheelIndex;   // The wheel up in the game (kept between openings).

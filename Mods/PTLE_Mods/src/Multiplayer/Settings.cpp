@@ -136,7 +136,13 @@ static void ReadSettings( const char* ini )
 		for ( int i = 0; i < NUM_MODES; i++ ) if ( _stricmp( name, MODE_NAMES[i] ) == 0 ) g_gameMode = i;
 		g_swapButton = GetPrivateProfileIntA( "Keys", "RoleSwapButton", 4, ini );
 		g_swapKey = GetPrivateProfileIntA( "Keys", "RoleSwapKey", 0x2A, ini );
-		g_emoteButton = GetPrivateProfileIntA( "Keys", "EmoteButton", 4, ini );
+		// The wheel's button, EmoteWheelButton since its default moved off L1 (the role swap's) :
+		// an older EmoteButton still counts, but for L1 itself (the old default, nearly always).
+		g_emoteButton = GetPrivateProfileIntA( "Keys", "EmoteWheelButton", -1, ini );
+		if ( g_emoteButton < 0 ) {
+			const int old = GetPrivateProfileIntA( "Keys", "EmoteButton", 8, ini );
+			g_emoteButton = old == 4 ? 8 : old;
+		}
 		g_emoteNeedsR1 = GetPrivateProfileIntA( "Keys", "EmoteNeedsR1", 0, ini ) != 0;
 		g_emoteKey = GetPrivateProfileIntA( "Keys", "EmoteKey", 0x14, ini );
 		g_listButton = GetPrivateProfileIntA( "Keys", "PlayerListButton", -1, ini );
@@ -233,7 +239,8 @@ void SaveSettings()
 		char n[16];
 		sprintf_s( n, "%d", g_swapButton ); WritePrivateProfileStringA( "Keys", "RoleSwapButton", n, g_iniPath );
 		sprintf_s( n, "%d", g_swapKey );    WritePrivateProfileStringA( "Keys", "RoleSwapKey", n, g_iniPath );
-		sprintf_s( n, "%d", g_emoteButton ); WritePrivateProfileStringA( "Keys", "EmoteButton", n, g_iniPath );
+		sprintf_s( n, "%d", g_emoteButton ); WritePrivateProfileStringA( "Keys", "EmoteWheelButton", n, g_iniPath );
+		WritePrivateProfileStringA( "Keys", "EmoteButton", 0, g_iniPath );   // (The old key, gone.)
 		WritePrivateProfileStringA( "Keys", "EmoteNeedsR1", g_emoteNeedsR1 ? "1" : "0", g_iniPath );
 		sprintf_s( n, "%d", g_emoteKey );   WritePrivateProfileStringA( "Keys", "EmoteKey", n, g_iniPath );
 		sprintf_s( n, "%d", g_listButton ); WritePrivateProfileStringA( "Keys", "PlayerListButton", n, g_iniPath );

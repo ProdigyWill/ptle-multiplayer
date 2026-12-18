@@ -69,29 +69,29 @@ void StepHideAndSeek( EIHarry* harry, DWORD now )
 			InterlockedExchange( &g_testArrowFrames, 0 );
 			SendKey( VK_LSHIFT, true ); step = 6;
 		}
-		else if ( step == 6 && t >= 13300 ) { SendKey( VK_RIGHT, true ); step = 7; }
-		else if ( step == 7 && t >= 13600 ) { SendKey( VK_RIGHT, false ); step = 8; }
+		else if ( step == 6 && t >= 13300 ) { SendKey( VK_DOWN, true ); step = 7; }
+		else if ( step == 7 && t >= 13600 ) { SendKey( VK_DOWN, false ); step = 8; }
 		else if ( step == 8 && t >= 13900 ) { SendKey( VK_LSHIFT, false ); step = 9; }
 		else if ( step == 9 && t >= 15500 ) {
 			int item = GetHeldItem( harry );
-			Local::Check( "Left Shift + Right : a hider", g_hsMyRole == ROLE_HIDER );
-			mp_log( "[AT] HS : with Shift, the game got the Right arrow in %d polls.\n", g_testArrowFrames );
+			Local::Check( "Left Shift + Down : a hider", g_hsMyRole == ROLE_HIDER );
+			mp_log( "[AT] HS : with Shift, the game got the Down arrow in %d polls.\n", g_testArrowFrames );
 			Local::Check( "and the arrow didn't reach the game (no item)", g_testArrowFrames == 0 && item == itemBefore );
 			RequestSnapshot( "hs_7_shortcut_hud" );
-			// The controller : L1 held, the d-pad's left.
+			// The controller : L1 held, the d-pad's down.
 			memset( g_testPad, 0, sizeof(g_testPad) );
 			for ( int i = 0; i < 4; i++ ) *(DWORD*) (g_testPad + PAD_HAT + 4 * i) = 0xFFFFFFFF;
 			g_testPadOn = true;
 			InterlockedExchange( &g_testHatFrames, 0 );
 			step = 10;
 		}
-		else if ( step == 10 && t >= 16000 ) { g_testPad[PAD_BUTTONS + 4] = 0x80; step = 11; }
-		else if ( step == 11 && t >= 16300 ) { *(DWORD*) (g_testPad + PAD_HAT) = 27000; step = 12; }
+		else if ( step == 10 && t >= 16000 ) { g_testPad[PAD_BUTTONS + g_swapButton] = 0x80; step = 11; }
+		else if ( step == 11 && t >= 16300 ) { *(DWORD*) (g_testPad + PAD_HAT) = 18000; step = 12; }
 		else if ( step == 12 && t >= 16600 ) { *(DWORD*) (g_testPad + PAD_HAT) = 0xFFFFFFFF; step = 13; }
-		else if ( step == 13 && t >= 16900 ) { g_testPad[PAD_BUTTONS + 4] = 0; step = 14; }
+		else if ( step == 13 && t >= 16900 ) { g_testPad[PAD_BUTTONS + g_swapButton] = 0; step = 14; }
 		else if ( step == 14 && t >= 18500 ) {
 			int item = GetHeldItem( harry );
-			Local::Check( "L1 + d-pad left : a seeker again", g_hsMyRole == ROLE_SEEKER );
+			Local::Check( "L1 + d-pad down : a seeker again", g_hsMyRole == ROLE_SEEKER );
 			mp_log( "[AT] HS : with L1, the game got the d-pad in %d polls.\n", g_testHatFrames );
 			Local::Check( "and the d-pad didn't reach the game (no item)", g_testHatFrames == 0 && item == itemBefore );
 			InterlockedExchange( &g_testHatFrames, 0 );
@@ -109,10 +109,10 @@ void StepHideAndSeek( EIHarry* harry, DWORD now )
 			InterlockedExchange( &g_testHatFrames, 0 );
 			step = 17;
 		}
-		else if ( step == 17 && t >= 21000 ) { g_testPad[PAD_BUTTONS + 4] = 0x80; step = 18; }
+		else if ( step == 17 && t >= 21000 ) { g_testPad[PAD_BUTTONS + g_swapButton] = 0x80; step = 18; }
 		else if ( step == 18 && t >= 21300 ) { *(DWORD*) (g_testPad + PAD_HAT) = 18000; step = 19; }
 		else if ( step == 19 && t >= 21600 ) { *(DWORD*) (g_testPad + PAD_HAT) = 0xFFFFFFFF; step = 20; }
-		else if ( step == 20 && t >= 21900 ) { g_testPad[PAD_BUTTONS + 4] = 0; step = 21; }
+		else if ( step == 20 && t >= 21900 ) { g_testPad[PAD_BUTTONS + g_swapButton] = 0; step = 21; }
 		else if ( step == 21 && t >= 23500 ) {
 			int item = GetHeldItem( harry );
 			Local::Check( "prop hunt : L1 + d-pad down : a prop", g_hsMyRole == ROLE_HIDER );

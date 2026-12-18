@@ -706,7 +706,7 @@ bool TestPollKeyboard( void (*poll)(), uint8_t* keysNow, uint8_t* keysBefore )
 
 void TestSawKeys( const uint8_t* keys )
 {
-	if ( keys[0xCD] & 0x80 )   // The right arrow.
+	if ( (keys[0xC8] | keys[0xD0] | keys[0xCB] | keys[0xCD]) & 0x80 )   // An arrow.
 		InterlockedIncrement( &g_testArrowFrames );
 }
 
