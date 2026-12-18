@@ -28,8 +28,9 @@
 // --------------------------------------------------------------------------------
 
 static uint32_t g_forceHarryModel = 0;   // The model Harry gets instead of the level's, when a level loads (0 : the level's).
-int g_myOutfit = OUTFIT_DEFAULT;         // The one chosen (Multiplayer.ini, [Appearance] Outfit, by name) : worn from the next level load.
+int g_myOutfit = OUTFIT_DEFAULT;         // The one chosen (Multiplayer.ini, [Appearance] Outfit, by name).
 int g_myWornOutfit = 0;          // The one Harry wears now : what the others are told.
+static bool g_outfitChanged = false;     // Chosen in the menu : Harry puts it on at his next tick.
 
 uint8_t g_myColors[RETRO_PARTS][3];          // Multiplayer.ini, [Appearance] RetroHair... (RRGGBB).
 
@@ -265,8 +266,8 @@ void ApplyPuppetOutfit( EIEvilHarryP* p, Peer* peer )
 	peer->puppet.shownOutfit = outfit;
 }
 
-// Our outfit : the game's cheat flag for it (and none of the others). Harry changes
-// when the next level loads.
+// Our outfit : the game's cheat flag for it (and none of the others), for the next
+// time a level loads Harry. ChangeMyOutfit puts it on him now too.
 void ApplyMyOutfit()
 {
 	for ( int i = 1; i < NUM_OUTFITS; i++ )
@@ -274,6 +275,67 @@ void ApplyMyOutfit()
 			*(uint8_t*) OUTFITS[i].cheatFlag = (i == g_myOutfit) ? 1 : 0;
 
 	g_forceHarryModel = g_myOutfit < 0 || OUTFITS[g_myOutfit].cheatFlag ? 0 : OUTFITS[g_myOutfit].model;   // Harry : the jungle one, even in the snow.
+}
+
+void ChangeMyOutfit( int outfit )
+{
+	g_myOutfit = outfit;
+	ApplyMyOutfit();
+	g_outfitChanged = true;
+}
+
+// EICharacter::SetModel, called so that the registers a caller expects kept (EBX, ESI,
+// EDI, EBP) really are. Note : it loads the model (0x621120), which other mods hook, and
+// a hook made with an older MAKE_THISCALL_WRAPPER (Gizmod 0.3.0's builds) changes EDI
+// (see CallHarryTick in main.cpp).
+static __declspec(naked) void __stdcall CallSetModel( EICharacter* character, uint32_t model )
+{
+	__asm {
+		push ebx
+		push esi
+		push edi
+		push ebp
+		mov  ecx, [esp + 20]
+		push dword ptr [esp + 24]
+		call dword ptr EICharacter_SetModel
+		pop  ebp
+		pop  edi
+		pop  esi
+		pop  ebx
+		ret  8
+	}
+}
+
+// The level's own Harry, as the game gives him when no cheat is on (0x4ADBF5) : the
+// level's player info is [[0x91702C] + 4], its model at +0x18, its character at +0x14.
+static const uint8_t* LevelPlayerInfo()
+{
+	const uint8_t* levels = *(const uint8_t**) 0x91702C;
+	return levels ? *(const uint8_t**) (levels + 4) : 0;
+}
+
+// The chosen outfit, now : the model and character the game would have given Harry
+// for it when the level loaded (a cheat outfit is both its model; ours keep the
+// level's character), and EICharacter::SetModel, as for the puppets. Note : SetModel
+// stores the model's CRC itself, and does nothing if it's the one already stored.
+void WearMyOutfit( EIHarry* harry )
+{
+	if ( !g_outfitChanged ) return;
+	g_outfitChanged = false;
+
+	const uint8_t* level = LevelPlayerInfo();
+	if ( !level ) return;   // No level : the next one that loads puts it on.
+	uint32_t model     = *(const uint32_t*) (level + 0x18);
+	uint32_t character = *(const uint32_t*) (level + 0x14);
+	if ( g_myOutfit >= 0 ) {
+		model = OUTFITS[g_myOutfit].model;
+		if ( OUTFITS[g_myOutfit].cheatFlag ) character = model;
+	}
+	if ( model == harry->m_modelCRC && character == harry->m_characterCRC ) return;
+
+	harry->m_characterCRC = character;
+	CallSetModel( harry, model );
+	mp_log( "[MP] Harry puts on the %s outfit now (model 0x%.8X).\n", g_myOutfit < 0 ? "Default" : OUTFITS[g_myOutfit].name, model );
 }
 
 

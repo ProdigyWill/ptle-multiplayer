@@ -6,6 +6,7 @@
 #include "util/common.h"
 
 class EIEvilHarryP;
+class EIHarry;
 
 struct Peer;
 
@@ -26,7 +27,7 @@ static const int NUM_OUTFITS = countof(OUTFITS);
 static const int RETRO_OUTFIT = 3;
 static const int SNOWY_OUTFIT = 4;
 static const int OUTFIT_DEFAULT = -1;   // Chosen : whatever the level gives Harry.
-extern int g_myOutfit;   // The one chosen (Multiplayer.ini, [Appearance] Outfit, by name) : worn from the next level load.
+extern int g_myOutfit;   // The one chosen (Multiplayer.ini, [Appearance] Outfit, by name).
 extern int g_myWornOutfit;   // The one Harry wears now : what the others are told.
 
 // Retro Harry's colours. His model takes all its colour from a 32x32 texture of four
@@ -40,6 +41,10 @@ void ForgetRetroTextures();
 void HookRetroPalette( void** vtable );
 void ApplyPuppetOutfit( EIEvilHarryP* p, Peer* peer );
 void ApplyMyOutfit();
+	/// Chosen in the menu : worn from Harry's next tick (WearMyOutfit), not just from the next level load.
+void ChangeMyOutfit( int outfit );
+	/// Called each Harry tick : puts on an outfit ChangeMyOutfit chose.
+void WearMyOutfit( EIHarry* harry );
 void InstallHarryModelHook();
 
 

@@ -5,6 +5,11 @@ title; players with another version are marked on its Players page.
 
 ## Unreleased (0.3.7)
 
+### Changed
+
+- An outfit chosen in F1 is worn at once, by you and as the others see you : no
+  more waiting for the next loadzone.
+
 ## 0.3.6 (2026-12-16)
 
 ### Changed
