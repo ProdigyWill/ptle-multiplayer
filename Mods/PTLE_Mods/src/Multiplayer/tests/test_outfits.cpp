@@ -72,19 +72,23 @@ void StepOutfits( EIHarry* harry, DWORD now )
 			if ( !ok ) failures++;
 			RequestSnapshot( "outfit_8_default_in_snow" );
 			drawn = harry->m_model;
-			ChangeMyOutfit( 1 );   // Then changed from the menu, in the level : Nicole, Default, Harry, each at once.
+			SpawnPuppet( MainPeer() );   // It replays us : what the others see.
+			ChangeMyOutfit( 1 );   // Then changed from the menu, in the level : Nicole, Default, Retro, Harry, each at once.
 			step = 110; phaseStart = now;
 		}
-		else if ( step >= 110 && step <= 112 ) {
-			static const int WANT[3] = { 1, SNOWY_OUTFIT, 0 };   // Default : the snowy clothes, the level's own.
-			static const char* const SHOTS[3] = { "outfit_9_live_nicole", "outfit_10_live_default", "outfit_11_live_harry" };
+		else if ( step >= 110 && step <= 113 ) {
+			static const int WANT[4] = { 1, SNOWY_OUTFIT, RETRO_OUTFIT, 0 };   // Default : the snowy clothes, the level's own.
+			static const char* const SHOTS[4] = { "outfit_9_live_nicole", "outfit_10_live_default", "outfit_11_live_retro", "outfit_12_live_harry" };
 			static bool checked = false;
 			if ( t < 1500 ) break;
 			if ( !checked ) {
 				int want = WANT[step - 110];
 				bool ok = Gizmod::getCurrentLevelCRC() == 0x7652BAFC && g_myWornOutfit == want && harry->m_modelCRC == OUTFITS[want].model
-					&& harry->m_model && harry->m_model != drawn;
-				mp_log( "[AT] Outfit : %s, changed in the level (model 0x%.8X, 0x%.8X) : %s\n", OUTFITS[want].name, harry->m_modelCRC, harry->m_model, ok ? "ok" : "WRONG" );
+					&& harry->m_model && harry->m_model != drawn
+					&& b && MainPeer()->puppet.shownOutfit == want   // The puppet that replays us wears it too.
+					&& (want != RETRO_OUTFIT || g_retroSwaps > 100);  // Retro : in our colours.
+				mp_log( "[AT] Outfit : %s, changed in the level (model 0x%.8X, 0x%.8X; the puppet's %d; %d pieces in our colours) : %s\n",
+					OUTFITS[want].name, harry->m_modelCRC, harry->m_model, MainPeer()->puppet.shownOutfit, g_retroSwaps, ok ? "ok" : "WRONG" );
 				drawn = harry->m_model;
 				if ( !ok ) failures++;
 				RequestSnapshot( SHOTS[step - 110] );
@@ -93,8 +97,10 @@ void StepOutfits( EIHarry* harry, DWORD now )
 			if ( t < 2000 ) break;   // The picture is taken a few frames later : not of the next outfit.
 			checked = false;
 			if ( step == 110 ) ChangeMyOutfit( OUTFIT_DEFAULT );
-			if ( step == 111 ) ChangeMyOutfit( 0 );
-			step = step == 112 ? 103 : step + 1;
+			if ( step == 111 ) ChangeMyOutfit( RETRO_OUTFIT );
+			if ( step == 112 ) ChangeMyOutfit( 0 );
+			g_retroSwaps = 0;
+			step = step == 113 ? 103 : step + 1;
 			phaseStart = now;
 		}
 		else if ( step == 103 ) {
