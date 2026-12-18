@@ -187,54 +187,53 @@ static void OpenChooser()
 }
 
 
-int BuildPlayerRows( char left[][96], char right[][64], uint32_t* colors, const char* lastRight, bool delays )
+int BuildPlayerRows( PlayerRow* rows )
 {
-	int rows = 0;
+	int count = 0;
 	int me = g_transport ? g_transport->PlayerId() : -1;
 	uint32_t here = ShownLevel();
-	int count = me >= 0 ? 1 : 0;
-	for ( int i = 0; i < MAX_PEERS; i++ ) if ( g_players[i].present && i != me ) count++;
-
-	if ( !g_networked ) {
-		sprintf_s( left[rows], 96, "Not online" );
-		sprintf_s( right[rows], 64, "(no Server in Multiplayer.ini)" );
+	{   // Us, online or not.
+		PlayerRow& r = rows[count++];
+		ZeroMemory( &r, sizeof(r) );
+		r.id = me >= 0 ? me : 0;
+		r.me = true;
+		strcpy_s( r.name, g_myName );
+		strcpy_s( r.where, LevelName( g_haveLocal ? here : 0 ) );
 	}
-	else if ( me < 0 ) {
-		sprintf_s( left[rows], 96, "Room \"%s\"", g_roomName );
-		sprintf_s( right[rows], 64, "connecting..." );
-	}
-	else {
-		sprintf_s( left[rows], 96, "Room \"%s\"", g_roomName );
-		sprintf_s( right[rows], 64, "%d player%s", count, count == 1 ? "" : "s" );
-	}
-	colors[rows++] = 0xFFFFE080;
-	if ( me >= 0 ) {
-		sprintf_s( left[rows], 96, "%s (you)", g_myName );
-		sprintf_s( right[rows], 64, "%s", LevelName( g_haveLocal ? here : 0 ) );
-		colors[rows++] = 0xFFA0FFA0;
-	}
-	for ( int i = 0; i < MAX_PEERS; i++ ) {
+	for ( int i = 0; i < MAX_PEERS && count < MAX_LIST_ROWS; i++ ) {
 		const PlayerInfo& info = g_players[i];
 		if ( !info.present || i == me ) continue;
-		bool sameVersion = strcmp( info.version, MP_VERSION ) == 0;
-		if ( sameVersion ) sprintf_s( left[rows], 96, "%s", info.name );
-		else sprintf_s( left[rows], 96, "%s (version %s)", info.name, info.version[0] ? info.version : "older" );
-		if ( HiddenFromMe( i ) ) sprintf_s( right[rows], 64, "hiding" );
-		else if ( info.level && info.level == here ) sprintf_s( right[rows], 64, "here" );
-		else sprintf_s( right[rows], 64, "%s", LevelName( info.level ) );
-		if ( delays && g_peers[i].heard && g_peers[i].delayMs > 0 ) {   // (Shown since we've had their moves.)
-			char shown[64];
-			sprintf_s( shown, "%s, %d ms behind", right[rows], g_peers[i].delayMs );
-			strcpy_s( right[rows], 64, shown );
-		}
-		colors[rows++] = sameVersion ? 0xFFFFFFFF : 0xFFFFA040;
+		PlayerRow& r = rows[count++];
+		ZeroMemory( &r, sizeof(r) );
+		r.id = i;
+		strcpy_s( r.name, info.name );
+		if ( strcmp( info.version, MP_VERSION ) != 0 ) strcpy_s( r.version, info.version[0] ? info.version : "older" );
+		if ( HiddenFromMe( i ) ) strcpy_s( r.where, "Hiding" );
+		else if ( info.level && info.level == here ) strcpy_s( r.where, "Here" );
+		else strcpy_s( r.where, LevelName( info.level ) );
+		if ( g_peers[i].heard && g_peers[i].delayMs > 0 ) r.delayMs = g_peers[i].delayMs;   // (Known since we've had their moves.)
 	}
-	int ping = g_transport ? g_transport->RoundTripMs() : -1;
-	if ( ping >= 0 ) sprintf_s( left[rows], 96, "Ping %d ms", ping );
-	else left[rows][0] = 0;
-	sprintf_s( right[rows], 64, "%s", lastRight );
-	colors[rows++] = 0xFFB0B0B0;
-	return rows;
+	return count;
+}
+
+const char* RoomStatus( uint32_t* color, int* ping )
+{
+	static char text[96];
+	int me = g_transport ? g_transport->PlayerId() : -1;
+	*ping = g_transport ? g_transport->RoundTripMs() : -1;
+	if ( !g_networked ) {
+		*color = UI_TEXT_FAINT;
+		return "Not online";
+	}
+	if ( me < 0 ) {
+		*color = UI_WARN;
+		return "Connecting" OVERLAY_ELLIPSIS;
+	}
+	int count = 1;
+	for ( int i = 0; i < MAX_PEERS; i++ ) if ( g_players[i].present && i != me ) count++;
+	sprintf_s( text, "%s  " OVERLAY_DOT "  %d player%s", g_roomName, count, count == 1 ? "" : "s" );
+	*color = UI_GOOD;
+	return text;
 }
 
 // The role swap's bindings : the Keys page waits for the next key or button.
@@ -344,19 +343,18 @@ static void PollBinding()
 Menu g_menu;
 
 static const char MENU_OUTFIT_DESC[] =
-	"What you look like, to you and to the others. "
-	"Default : as in the game, jungle or snowy clothes as the area has it. Harry : always the jungle clothes.";
+	"What you look like, to you and to the others. Default : jungle or snowy clothes, as the area has them. "
+	"Harry : always the jungle clothes.";
 
 static const char MENU_PLAYBACKDELAY_DESC[] =
-	"How far behind the others are shown. Auto : each as their connection needs, up to half a second "
-	"(the Players page shows it). Shorter : closer to live, but jerkier on a bad connection. Longer : "
-	"smoother, but further behind.";
+	"How far behind live the others are shown. Auto : as much as each one's connection needs, up to half a second "
+	"(the Players page shows it). Shorter : closer to live, but jerkier on a bad connection. Longer : smoother.";
 
 static const char MENU_NAMETAGSFADE_DESC[] =
-	"Distance from the camera where the others' names start to fade. The players themselves stay in view.";
+	"How far from the camera the others' names start to fade. The players themselves stay in view.";
 
 static const char MENU_NAMETAGSGONE_DESC[] =
-	"Distance from the camera where the others' names have faded out completely.";
+	"How far from the camera the others' names are gone completely.";
 
 static void EmotesPage()
 {
@@ -370,12 +368,12 @@ static void EmotesPage()
 		for ( int w = 0; w < g_wheelCount; w++ ) names[w] = g_emoteWheels[w].name[0] ? g_emoteWheels[w].name : "(no name)";
 		if ( g_menu.Choice( "Wheel", &g_editWheel, names, g_wheelCount,
 			"The wheel shown below. In the game, R1 (Tab on the keyboard) goes from one wheel to the next." ) ) g_armed = 0;
-		if ( g_menu.TextField( "Name", wheel.name, WHEEL_NAME_SIZE, "(no name)", "Its name, in the middle of the wheel. Enter, type it, Enter." ) ) SaveSettings();
+		if ( g_menu.TextField( "Name", wheel.name, WHEEL_NAME_SIZE, "No name", "Shown in the middle of the wheel. Enter, type it, Enter." ) ) SaveSettings();
 		const char* slots[WHEEL_SLOTS];
 		for ( int i = 0; i < WHEEL_SLOTS; i++ ) slots[i] = wheel.slot[i] >= 0 ? EMOTES[wheel.slot[i]].name : 0;
 		int from = 0;
 		switch ( g_menu.Ring( slots, &g_ringSlot, wheel.name, &from,
-			"Enter or a click : choose this slot's emote.  Left / Right : go round.  Delete : empty it.  Shift + Left / Right : move it round." ) ) {
+			"Enter or a click : choose the emote for this slot. Left / Right : go round. Delete : empty it. Shift + Left / Right : move it round." ) ) {
 		case Menu::RING_CHOOSE:
 			OpenChooser();
 			break;
@@ -391,7 +389,7 @@ static void EmotesPage()
 			break;
 		}
 		}
-		if ( g_wheelCount < MAX_WHEELS && g_menu.Action( "+ New wheel", "Another wheel, empty, to fill (up to 4)." ) ) {
+		if ( g_wheelCount < MAX_WHEELS && g_menu.Action( "New wheel", "Another wheel, empty, to fill (up to 4)." ) ) {
 			EmoteWheel& added = g_emoteWheels[g_wheelCount];
 			sprintf_s( added.name, "Wheel %d", g_wheelCount + 1 );
 			for ( int i = 0; i < WHEEL_SLOTS; i++ ) added.slot[i] = -1;
@@ -399,8 +397,8 @@ static void EmotesPage()
 			g_armed = 0;
 			SaveSettings();
 		}
-		if ( g_menu.Action( g_armed == 1 ? "Reset this wheel : press again" : "Reset this wheel",
-			"Puts it back as it was at first (Party and Silly; the others empty). Press twice." ) ) {
+		if ( g_menu.Action( g_armed == 1 ? "Reset this wheel : press again to be sure" : "Reset this wheel",
+			"Puts it back as it was at first (Party and Silly; the others empty). Press twice.", true ) ) {
 			if ( g_armed == 1 ) {
 				char name[WHEEL_NAME_SIZE];
 				strcpy_s( name, wheel.name );
@@ -412,7 +410,7 @@ static void EmotesPage()
 			}
 			else { g_armed = 1; g_armedAt = GetTickCount(); }
 		}
-		if ( g_wheelCount > 1 && g_menu.Action( g_armed == 2 ? "Delete this wheel : press again" : "Delete this wheel", "Gone for good. Press twice." ) ) {
+		if ( g_wheelCount > 1 && g_menu.Action( g_armed == 2 ? "Delete this wheel : press again to be sure" : "Delete this wheel", "Gone for good. Press twice.", true ) ) {
 			if ( g_armed == 2 ) {
 				for ( int w = g_editWheel; w < g_wheelCount - 1; w++ ) g_emoteWheels[w] = g_emoteWheels[w + 1];
 				g_wheelCount--;
@@ -428,11 +426,11 @@ static void EmotesPage()
 	}
 
 	// Choosing : the menu at the left, the preview at the right.
-	g_menu.SetKeys( "Enter : choose    Esc : back    Mouse : click, wheel" );
+	g_menu.SetKeys( "Enter : choose    Esc : back    " OVERLAY_UP OVERLAY_DOWN " : move    PgUp PgDn : faster" );
 	char title[64];
-	sprintf_s( title, "Choose an emote for %s, slot %d", wheel.name, g_ringSlot + 1 );
-	g_menu.Info( title, 0, Menu::GOLD );
-	if ( g_menu.TextField( "Search", g_emoteSearch, sizeof(g_emoteSearch), "(Enter to type)",
+	sprintf_s( title, "%s, slot %d", wheel.name, g_ringSlot + 1 );
+	g_menu.Info( "Choosing for", title, Menu::GOLD );
+	if ( g_menu.TextField( "Search", g_emoteSearch, sizeof(g_emoteSearch), "Enter to type",
 		"Only the emotes with this in their name. Enter, type, Enter." ) ) g_listCursor = g_listScroll = 0;
 	static const char* categories[2 + NUM_EMOTE_CATEGORIES];
 	categories[0] = "Favourites";
@@ -524,6 +522,35 @@ static bool ReadMenuInput( MenuInput& in, float sw, float sh )
 	return cursorShown;
 }
 
+// Who's in the room, and where they are.
+static void PlayersPage()
+{
+	uint32_t color;
+	int ping;
+	RoomStatus( &color, &ping );
+	g_menu.Section( "Connection" );
+	if ( !g_networked ) g_menu.Info( "Not online", "No Server in Multiplayer.ini", Menu::DIM );
+	else {
+		g_menu.Info( "Room", g_roomName );
+		char text[48];
+		if ( ping >= 0 ) sprintf_s( text, "%d ms", ping );
+		else strcpy_s( text, "Connecting" OVERLAY_ELLIPSIS );
+		g_menu.Info( "Ping", text );
+	}
+
+	static PlayerRow rows[MAX_LIST_ROWS];
+	const int count = BuildPlayerRows( rows );
+	g_menu.Section( "Players" );
+	for ( int i = 0; i < count; i++ ) {
+		const PlayerRow& r = rows[i];
+		char detail[96], tag[24] = "";
+		if ( r.delayMs > 0 ) sprintf_s( detail, "%s  " OVERLAY_DOT "  shown %d ms behind", r.where, r.delayMs );
+		else strcpy_s( detail, r.where );
+		if ( r.version[0] ) sprintf_s( tag, "Version %s", r.version );
+		g_menu.Person( r.id, r.name, r.me ? "You" : tag, r.me ? UI_GOOD : UI_WARN, detail, 0 );
+	}
+}
+
 // Gamemodes : hide and seek. Its settings, then who's playing.
 static void HideAndSeekPage()
 {
@@ -531,20 +558,21 @@ static void HideAndSeekPage()
 	bool on = g_gameMode == MODE_HIDE_AND_SEEK;
 	if ( g_menu.Toggle( "Enabled", &on,
 		"On : you're playing. You get a role, your hide time adds up while you're a hider, and seekers can catch you. "
-		"Everyone who plays turns it on. Off : just see each other." ) ) SetGameMode( on ? MODE_HIDE_AND_SEEK : MODE_OFF );
+		"Everyone who plays turns it on. Off : you just see each other." ) ) SetGameMode( on ? MODE_HIDE_AND_SEEK : MODE_OFF );
 	char hidden[16];
 	if ( on ) {
 		int role = g_hsMyRole;
 		static const char* const ROLES[] = { "Seeker", "Hider" };
 		char swapHint[200];
 		sprintf_s( swapHint, "Also without the menu : hold %s (controller) or %s (keyboard) and press left or right. "
-			"Caught : you're a seeker. Only seekers have name tags.", PadButtonName( g_swapButton ), KeyName( g_swapKey ) );
+			"Caught : you're a seeker. Only seekers see name tags.", PadButtonName( g_swapButton ), KeyName( g_swapKey ) );
 		if ( g_menu.Choice("Your role", &role, ROLES, 2, swapHint) ) HsSetRole( role );
 		FormatHideTime( g_hsMyHideMs, hidden, sizeof(hidden) );
 		g_menu.Info( "Your hide time", hidden );
 		static uint32_t resetAsked = 0;
 		bool asking = resetAsked && GetTickCount() - resetAsked < 4000;
-		if ( g_menu.Action(asking ? "Reset my timer : press again to be sure" : "Reset my timer", "Your hide time back to 0:00. Only you can reset it : leaving, restarting and being caught keep it.") ) {
+		if ( g_menu.Action(asking ? "Reset my timer : press again to be sure" : "Reset my timer",
+			"Your hide time back to 0:00. Only you can reset it : leaving, restarting and being caught keep it.", true) ) {
 			if ( asking ) {
 				mp_log( "[HS] Hide time reset (was %u ms).\n", g_hsMyHideMs );
 				HsResetHideTime();
@@ -574,8 +602,8 @@ static void HideAndSeekPage()
 		FormatHideTime( mine ? g_hsMyHideMs : info.hideMs, hidden, sizeof(hidden) );
 		sprintf_s( name, "%s%s", mine ? g_myName : info.name, mine ? " (you)" : "" );
 		uint32_t level = mine ? (g_haveLocal ? here : 0) : info.level;
-		if ( HiddenFromMe(i) ) strcpy_s( where, "hiding" );
-		else if ( !mine && level && level == here ) strcpy_s( where, "here" );
+		if ( HiddenFromMe(i) ) strcpy_s( where, "Hiding" );
+		else if ( !mine && level && level == here ) strcpy_s( where, "Here" );
 		else strcpy_s( where, LevelName(level) );
 		const char* cells[4] = { name, r == ROLE_HIDER ? "Hider" : "Seeker", where, hidden };
 		g_menu.TableRow( cells, 4, mine ? Menu::GREEN : (r == ROLE_HIDER ? Menu::GOLD : Menu::WHITE) );
@@ -601,7 +629,7 @@ static void AppearancePage()
 		ChangeMyOutfit( ORDER[choice] );
 		SaveSettings();
 	}
-	if ( g_myOutfit == OUTFIT_DEFAULT && g_myWornOutfit == SNOWY_OUTFIT ) g_menu.Info( "", "his snowy clothes, in this area", Menu::DIM );
+	if ( g_myOutfit == OUTFIT_DEFAULT && g_myWornOutfit == SNOWY_OUTFIT ) g_menu.Info( "", "Snowy clothes, in this area", Menu::DIM );
 	if ( g_myOutfit == RETRO_OUTFIT ) {
 		// A row of ready colours per part (the first is the game's own), and sliders for any other.
 		static const uint8_t READY[][3] = { { 220, 50, 40 }, { 240, 140, 30 }, { 240, 215, 60 }, { 60, 190, 220 }, { 50, 100, 220 },
@@ -618,14 +646,16 @@ static void AppearancePage()
 				swatches[i] = (c[0] << 16) | (c[1] << 8) | c[2];
 				if ( memcmp( c, g_myColors[part], 3 ) == 0 ) index = i;
 			}
-			if ( g_menu.Swatches( RETRO_PART_NAMES[part], &index, swatches, NUM_READY + 1, "Left / Right or click : pick a color. Shows straight away." ) && index >= 0 ) {
+			if ( g_menu.Swatches( RETRO_PART_NAMES[part], &index, swatches, NUM_READY + 1,
+				"Left / Right or a click : pick a color (the first is the game's own). Everyone sees it straight away." ) && index >= 0 ) {
 				memcpy( g_myColors[part], index == 0 ? RETRO_DEFAULT[part] : READY[index - 1], 3 );
 				editing = part;
 				changed = true;
 			}
 		}
-		g_menu.Choice( "Mix a color for", &editing, RETRO_PART_NAMES, RETRO_PARTS, "Which part the color and the three sliders below change." );
-		changed |= g_menu.Colour("Color", g_myColors[editing], "Enter : type a hex code (#DC3228) or red, green, blue (220, 50, 40). Ctrl + V pastes one, Ctrl + C copies this one." );
+		g_menu.Choice( "Mix a color for", &editing, RETRO_PART_NAMES, RETRO_PARTS, "Which part the color and the sliders below change." );
+		changed |= g_menu.Colour( "Color", g_myColors[editing],
+			"Enter : type a hex code (#DC3228) or red, green, blue (220, 50, 40). Ctrl + V pastes one, Ctrl + C copies this one." );
 
 		static const char* const CHANNELS[3] = { "Red", "Green", "Blue" };
 		for ( int ch = 0; ch < 3; ch++ ) {
@@ -635,7 +665,7 @@ static void AppearancePage()
 				changed = true;
 			}
 		}
-		if ( g_menu.Action("Reset colors to default", "Retro Harry's own colors, for all four parts.") ) {
+		if ( g_menu.Action("Reset colors to default", "Retro Harry's own colors, for all four parts.", true) ) {
 			memcpy( g_myColors, RETRO_DEFAULT, sizeof(g_myColors) );
 			changed = true;
 		}
@@ -650,51 +680,55 @@ static void AppearancePage()
 static void DisplayPage()
 {
 	bool changed = false;
-	changed |= g_menu.Toggle( "Name tags", &g_showTags, "Names above the other players." );
-	changed |= g_menu.Toggle( "Player list while playing", &g_showList, "Keeps the player list in the corner of the screen." );
-	changed |= g_menu.Choice( "Playback delay", &g_delayIndex, DELAY_NAMES, countof(DELAY_NAMES), MENU_PLAYBACKDELAY_DESC );
-	if ( g_menu.Slider("Name tags start fading at", &g_tagFadeFrom, 0, TAG_FADE_MAX - TAG_FADE_STEP, TAG_FADE_STEP, MENU_NAMETAGSFADE_DESC) ) {
+	g_menu.Section( "Name tags" );
+	changed |= g_menu.Toggle( "Show name tags", &g_showTags, "The others' names, over their heads." );
+	if ( g_menu.Slider("Start fading at", &g_tagFadeFrom, 0, TAG_FADE_MAX - TAG_FADE_STEP, TAG_FADE_STEP, MENU_NAMETAGSFADE_DESC) ) {
 		if ( g_tagFadeTo < g_tagFadeFrom + TAG_FADE_STEP )
 			g_tagFadeTo = g_tagFadeFrom + TAG_FADE_STEP;
 		changed = true;
 	}
-	if ( g_menu.Slider("Name tags gone at", &g_tagFadeTo, TAG_FADE_STEP, TAG_FADE_MAX, TAG_FADE_STEP, MENU_NAMETAGSGONE_DESC) ) {
+	if ( g_menu.Slider("Gone at", &g_tagFadeTo, TAG_FADE_STEP, TAG_FADE_MAX, TAG_FADE_STEP, MENU_NAMETAGSGONE_DESC) ) {
 		if ( g_tagFadeFrom > g_tagFadeTo - TAG_FADE_STEP )
 			g_tagFadeFrom = g_tagFadeTo - TAG_FADE_STEP;
 		changed = true;
 	}
+	g_menu.Section( "Player list" );
+	changed |= g_menu.Toggle( "Show while playing", &g_showList, "Keeps the list of players in the top right corner of the screen." );
+	g_menu.Section( "The others' moves" );
+	changed |= g_menu.Choice( "Playback delay", &g_delayIndex, DELAY_NAMES, countof(DELAY_NAMES), MENU_PLAYBACKDELAY_DESC );
 	if ( changed ) SaveSettings();
 }
 
-// The keys and buttons : the ones that can be changed, and the fixed ones.
-static void KeysPage()
+// What a binding row shows : the button or key, or that it's waiting for one.
+static const char* BoundPad( int* target ) { return g_binding == BIND_BUTTON && g_bindTarget == target ? "Press a button" OVERLAY_ELLIPSIS : PadButtonName( *target ); }
+static const char* BoundKey( int* target ) { return g_binding == BIND_KEY && g_bindTarget == target ? "Press a key" OVERLAY_ELLIPSIS : KeyName( *target ); }
+static bool Waiting( int* target ) { return g_binding != BIND_NONE && g_bindTarget == target; }
+
+// The keys and buttons : the fixed ones, and the ones that can be changed.
+static void ControlsPage()
 {
-	g_menu.Info( "F1", "This menu" );
-	{
-		// What each binding row shows : the button or key, or that it's waiting for one.
-		struct Bound {
-			static const char* Pad( int* target ) { return g_binding == BIND_BUTTON && g_bindTarget == target ? "press a button... (Esc : leave it)" : PadButtonName( *target ); }
-			static const char* Key( int* target ) { return g_binding == BIND_KEY && g_bindTarget == target ? "press a key... (Esc : leave it)" : KeyName( *target ); }
-		};
-		if ( g_menu.Button( "Swap roles, controller : hold", Bound::Pad( &g_swapButton ),
-			"Hide and seek : hold this and press left or right on the d-pad to switch between hider and seeker. "
-			"Enter, then press the button to use." ) ) StartBinding( BIND_BUTTON, &g_swapButton );
-		if ( g_menu.Button( "Swap roles, keyboard : hold", Bound::Key( &g_swapKey ),
-			"Hide and seek : hold this and press the left or right arrow to switch between hider and seeker. "
-			"Enter, then press the key to use." ) ) StartBinding( BIND_KEY, &g_swapKey );
-		if ( g_menu.Button( "Emote wheel, controller : hold", Bound::Pad( &g_emoteButton ),
-			"Hold it for the emote wheel, point the right stick at an emote and let go to play it. R1 : the next wheel. "
-			"Enter, then press the button to use." ) ) StartBinding( BIND_BUTTON, &g_emoteButton );
-		if ( g_menu.Toggle( "Emote wheel : needs R1 too", &g_emoteNeedsR1,
-			"On : the wheel opens only with R1 held as well (L1 + R1), so the button alone does nothing new. "
-			"R1 pressed again while it's open : the next wheel." ) ) SaveSettings();
-		if ( g_menu.Button( "Emote wheel, keyboard : hold", Bound::Key( &g_emoteKey ),
-			"Hold it for the emote wheel, point the mouse or the arrows at an emote (or press 1 - 8) and let go to play it. Tab : the next wheel. "
-			"Enter, then press the key to use." ) ) StartBinding( BIND_KEY, &g_emoteKey );
-	}
+	g_menu.Section( "Menu" );
+	g_menu.Shortcut( "Open or close this menu", "F1" );
 #ifdef PTLE_MP_DEVTOOLS
-	g_menu.Info( "F10", "Animation viewer ( [ ] \\ ' and F11 inside it)", Menu::DIM );
+	g_menu.Shortcut( "Animation viewer ([ ] \\ ' and F11 inside it)", "F10" );
 #endif
+	g_menu.Section( "Hide and seek" );
+	if ( g_menu.Button( "Swap roles : controller, hold", BoundPad( &g_swapButton ),
+		"Hold it and press left or right on the d-pad to switch between hider and seeker. "
+		"Enter, then press the button to use.", Waiting( &g_swapButton ) ) ) StartBinding( BIND_BUTTON, &g_swapButton );
+	if ( g_menu.Button( "Swap roles : keyboard, hold", BoundKey( &g_swapKey ),
+		"Hold it and press the left or right arrow to switch between hider and seeker. "
+		"Enter, then press the key to use.", Waiting( &g_swapKey ) ) ) StartBinding( BIND_KEY, &g_swapKey );
+	g_menu.Section( "Emote wheel" );
+	if ( g_menu.Button( "Controller : hold", BoundPad( &g_emoteButton ),
+		"Hold it for the emote wheel, point the right stick at an emote and let go to play it. R1 : the next wheel. "
+		"Enter, then press the button to use.", Waiting( &g_emoteButton ) ) ) StartBinding( BIND_BUTTON, &g_emoteButton );
+	if ( g_menu.Toggle( "Controller : needs R1 too", &g_emoteNeedsR1,
+		"On : the wheel opens only with R1 held as well (L1 + R1), so the button alone does nothing new. "
+		"R1 pressed again while it's open : the next wheel." ) ) SaveSettings();
+	if ( g_menu.Button( "Keyboard : hold", BoundKey( &g_emoteKey ),
+		"Hold it for the emote wheel, point the mouse or the arrows at an emote (or press 1 - 8) and let go to play it. "
+		"Tab : the next wheel. Enter, then press the key to use.", Waiting( &g_emoteKey ) ) ) StartBinding( BIND_KEY, &g_emoteKey );
 }
 
 // The menu's pages. Each setting is one row here.
@@ -703,10 +737,6 @@ void DrawMenu( float sw, float sh, float h )
 	MenuInput in;
 	const bool cursorShown = ReadMenuInput( in, sw, sh );
 
-	static char left[MAX_LIST_ROWS][96], right[MAX_LIST_ROWS][64];
-	static uint32_t colors[MAX_LIST_ROWS];
-	int rows = BuildPlayerRows( left, right, colors, "", true );
-
 	if ( !g_menu.IsOpen() ) g_binding = BIND_NONE;
 	if ( g_binding != BIND_NONE ) {   // Waiting for a key or a button : the menu doesn't get them.
 		PollBinding();
@@ -714,27 +744,30 @@ void DrawMenu( float sw, float sh, float h )
 		in.del = in.pageUp = in.pageDown = in.shiftLeft = in.shiftRight = in.wheel = 0;
 		in.mouseClicked = false;
 	}
+	uint32_t statusColor;
+	int ping;
+	const char* status = RoomStatus( &statusColor, &ping );
 	g_menu.SetNarrow( g_chooser );
-	g_menu.Begin( in, sw, sh, h, "Multiplayer " MP_VERSION, right[0][0] ? right[0] : 0 );
-	if ( g_menu.Page( "Players" ) ) {
-		for ( int r = 0; r < rows; r++ ) g_menu.Info( left[r], r == 0 ? "" : right[r], colors[r] );
-	}
+	g_menu.Begin( in, sw, sh, h, "Multiplayer", MP_VERSION, status, statusColor );
+	if ( g_binding != BIND_NONE ) g_menu.SetKeys( "Esc : cancel" );
+	if ( g_menu.Page( "Players", "Who's in your room, and where they are.", ICON_PLAYERS ) )
+		PlayersPage();
 	// Game modes : one page each, under a heading. One on at a time (g_gameMode); each
 	// page's Enabled turns its own on, or all off.
-	g_menu.Group( "Gamemodes" );
-	if ( g_menu.Page("Hide and seek") )
+	g_menu.Group( "Game modes", ICON_MODES );
+	if ( g_menu.Page("Hide and seek", "Hiders hide, seekers find them. Your hide time adds up while you're a hider.") )
 		HideAndSeekPage();
 	g_menu.EndGroup();
-	if ( g_menu.Page("Appearance") )
+	if ( g_menu.Page("Appearance", "How you look, to you and to everyone else.", ICON_APPEARANCE) )
 		AppearancePage();
-	if ( g_menu.Page("Display") )
+	if ( g_menu.Page("Display", "Name tags, the player list, and how the others move.", ICON_DISPLAY) )
 		DisplayPage();
-	bool emotes = g_menu.Page( "Emotes" );
+	bool emotes = g_menu.Page( "Emotes", g_chooser ? "Choose an emote for the slot." : "Your emote wheels : hold the wheel's key or button in the game, point, let go.", ICON_EMOTES );
 	if ( emotes )
 		EmotesPage();
 	else { g_chooser = false; g_previewWant = -2; }
-	if ( g_menu.Page("Keys") )
-		KeysPage();
+	if ( g_menu.Page("Controls", "Keys and buttons. Enter on one, then press the one to use.", ICON_CONTROLS) )
+		ControlsPage();
 	g_menu.End();
 	InterlockedExchange( &g_menuTyping, g_menu.IsTyping() ? 1 : 0 );
 	if ( const char* copy = g_menu.CopyText() )
@@ -742,8 +775,9 @@ void DrawMenu( float sw, float sh, float h )
 
 	// Our own pointer where the game hides Windows'.
 	if ( in.mouseInside && !cursorShown ) {
-		OverlayRect( in.mouseX - 1.0F, in.mouseY - 1.0F, 10.0F, 10.0F, 0xFF000000 );
-		OverlayRect( in.mouseX, in.mouseY, 8.0F, 8.0F, 0xFFFFFFFF );
+		const float x = floorf( in.mouseX ), y = floorf( in.mouseY ), s = floorf( h * 0.75F );
+		OverlayTriangle( x - 1.5F, y - 3.0F, x - 1.5F, y + s + 3.0F, x + s * 0.8F + 3.0F, y + s * 0.72F + 1.0F, 0xC0000000 );
+		OverlayTriangle( x, y, x, y + s, x + s * 0.72F, y + s * 0.7F, 0xFFFFFFFF );
 	}
 }
 

@@ -2,6 +2,8 @@
 
 #include "overlay.h"
 
+#include <Windows.h>
+
 #include <ctype.h>
 #include <math.h>
 #include <stdio.h>
@@ -10,15 +12,20 @@
 
 
 static const int MAX_ROWS = 13;            // The body's height, in rows.
-static const int HINT_LINES = 3;           // The footer's hint, at most.
-static const float LINE_GAP = 1.3F;        // Footer lines, in text heights.
-static const uint32_t PANEL = 0xD0000000, LINE = 0x30FFFFFF, SELECTED = 0x38FFFFFF, TAB_ON = 0x38FFE080;
+static const int HINT_LINES = 3;           // The selected row's hint, at most.
+static const DWORD OPEN_MS = 160;          // The menu fades in.
+
+static const char DEFAULT_KEYS[] = OVERLAY_UP OVERLAY_DOWN " : move    " OVERLAY_LEFT OVERLAY_RIGHT " : change    Enter : select    Tab : next page    Esc : close";
+static const char COLOUR_KEYS[] = "Type a color    Enter : set it    Esc : leave it    Ctrl + V : paste";
+static const char TEXT_KEYS[] = "Type    Enter : done    Esc : done    Ctrl + V : paste";
 
 void Menu::Open()
 {
 	m_open = true;
 	m_row = 0;
 	m_editing = false;
+	m_openedAt = GetTickCount();
+	m_snap = true;
 }
 
 void Menu::Close()
@@ -31,7 +38,21 @@ bool Menu::Hit( const Rect& r ) const
 	return m_in.mouseInside && m_in.mouseX >= r.x && m_in.mouseX < r.x + r.w && m_in.mouseY >= r.y && m_in.mouseY < r.y + r.h;
 }
 
-void Menu::Begin( const MenuInput& input, float screenW, float screenH, float textHeight, const char* title, const char* status )
+float Menu::Ease( int index, float target )
+{
+	if ( index < 0 || index >= MAX_ANIMS ) return target;
+	float& v = m_anim[index];
+	if ( m_snap ) v = target;
+	else {
+		float k = m_dt * 16.0F;
+		v += (target - v) * (k > 1.0F ? 1.0F : k);
+		if ( fabsf( target - v ) < 0.002F ) v = target;
+	}
+	return v;
+}
+
+void Menu::Begin( const MenuInput& input, float screenW, float screenH, float textHeight, const char* title, const char* version,
+	const char* status, uint32_t statusColor )
 {
 	m_in = input;
 	m_h = textHeight;
@@ -42,44 +63,109 @@ void Menu::Begin( const MenuInput& input, float screenW, float screenH, float te
 	m_captureNext = -1;
 	m_listKeys = m_capture >= 0 && m_capture == m_row;
 	if ( m_editing ) m_in.up = m_in.down = m_in.left = m_in.right = m_in.nextPage = m_in.prevPage = 0;   // Typing : the keys are the text's.
-	m_rowH = floorf( m_h * 1.55F );
-	m_pad = floorf( m_h * 0.6F );
+
+	DWORD now = GetTickCount();
+	m_dt = m_lastTick ? (now - m_lastTick) / 1000.0F : 0.0F;
+	if ( m_dt > 0.1F ) m_dt = 0.1F;
+	m_lastTick = now;
 
 	// Keys : pages, then rows (wrapping), from what was declared last frame.
+	int pageBefore = m_page;
 	if ( m_pageCount > 0 ) {
 		int from = m_page >= 0 ? m_page : (m_in.nextPage ? -1 : 0);   // (No page showing : Tab, the first; Shift + Tab, the last.)
 		int page = m_page < 0 && !m_in.nextPage && !m_in.prevPage ? -1 : (from + m_in.nextPage - m_in.prevPage) % m_pageCount;
 		if ( page < 0 && (m_in.nextPage || m_in.prevPage) ) page += m_pageCount;
 		if ( page != m_page ) { m_page = page; m_row = 0; m_rowCount = 0; }
 	}
+	if ( m_page != pageBefore ) m_snap = true;
 	if ( m_rowCount > 0 && m_capture != m_row ) {
 		m_row = (m_row + m_in.down - m_in.up) % m_rowCount;
 		if ( m_row < 0 ) m_row += m_rowCount;
 	}
 
-	float w = m_h * 40.0F;
-	if ( w > screenW - 2.0F * m_h ) w = screenW - 2.0F * m_h;
-	if ( m_narrow && w > floorf( screenW * 0.6F ) - 2.0F * m_h ) w = floorf( screenW * 0.6F ) - 2.0F * m_h;
-	float h = m_rowH + m_pad * 0.5F + m_rowH * MAX_ROWS + m_pad * 0.5F   // Title, body,
-		+ m_pad * 0.8F + m_h * LINE_GAP * HINT_LINES + m_pad * 0.6F + m_h + m_pad;   // the hint's lines, the keys.
-	m_panel.x = m_narrow ? floorf( m_h ) : floorf( (screenW - w) * 0.5F );
-	m_panel.y = floorf( (screenH - h) * 0.5F );
-	m_panel.w = floorf( w );
-	m_panel.h = floorf( h );
-	m_tabs.x = m_panel.x;
-	m_tabs.y = m_panel.y + m_rowH + m_pad * 0.5F;
-	m_tabs.w = floorf( m_h * 8.5F );
-	m_tabs.h = m_rowH * MAX_ROWS;
-	m_body.x = m_tabs.x + m_tabs.w + m_pad;
-	m_body.y = m_tabs.y;
-	m_body.w = m_panel.x + m_panel.w - m_pad - m_body.x;
-	m_body.h = m_tabs.h;
+	// The layout, in text heights : the header, the page's title, its rows, the hint and
+	// the keys. The rows get what height is left (within reason).
+	const float h = m_h;
+	m_pad = floorf( h * 0.9F );
+	m_inset = floorf( h * 0.85F );
+	const float headH = floorf( h * 2.7F ), titleH = floorf( h * 4.0F ), hintH = floorf( h * 3.4F ), footH = floorf( h * 2.5F );
+	const float fixed = headH + titleH + hintH + footH;
+	m_rowH = floorf( (screenH - 2.0F * h - fixed) / MAX_ROWS );
+	if ( m_rowH > floorf( h * 1.75F ) ) m_rowH = floorf( h * 1.75F );
+	if ( m_rowH < floorf( h * 1.4F ) ) m_rowH = floorf( h * 1.4F );
 
-	OverlayRect( m_panel.x, m_panel.y, m_panel.w, m_panel.h, PANEL );
-	OverlayText( m_panel.x + m_pad, m_panel.y + (m_rowH - m_h) * 0.5F, title, GOLD );
-	if ( status ) OverlayText( m_panel.x + m_panel.w - m_pad - OverlayTextWidth( status ), m_panel.y + (m_rowH - m_h) * 0.5F, status, DIM );
-	OverlayRect( m_panel.x, m_panel.y + m_rowH, m_panel.w, 1.0F, LINE );
-	OverlayRect( m_tabs.x + m_tabs.w, m_panel.y + m_rowH, 1.0F, m_tabs.h + m_pad, LINE );
+	float w = h * 46.0F;
+	if ( w > screenW - 2.0F * h ) w = screenW - 2.0F * h;
+	if ( m_narrow && w > floorf( screenW * 0.6F ) - 2.0F * h ) w = floorf( screenW * 0.6F ) - 2.0F * h;
+	const float ph = fixed + m_rowH * MAX_ROWS;
+
+	// Opening : a fade, and a little rise.
+	float t = (now - m_openedAt) / (float) OPEN_MS;
+	if ( t > 1.0F ) t = 1.0F;
+	float ease = 1.0F - (1.0F - t) * (1.0F - t) * (1.0F - t);
+	OverlaySetAlpha( ease );
+
+	m_panel.x = m_narrow ? floorf( h ) : floorf( (screenW - w) * 0.5F );
+	m_panel.y = floorf( (screenH - ph) * 0.5F + (1.0F - ease) * h * 1.2F );
+	m_panel.w = floorf( w );
+	m_panel.h = floorf( ph );
+	const float sideW = floorf( h * (m_narrow ? 3.4F : 10.5F) );   // Narrow : the pages' icons only.
+	m_tabs.x = m_panel.x;
+	m_tabs.y = m_panel.y + headH;
+	m_tabs.w = sideW;
+	m_tabs.h = m_panel.h - headH - footH;
+	m_titleX = m_tabs.x + sideW + m_pad * 1.3F;
+	m_titleY = m_tabs.y + floorf( h * 1.0F );
+	m_body.x = m_titleX;
+	m_body.y = m_tabs.y + titleH;
+	m_body.w = m_panel.x + m_panel.w - m_pad * 1.3F - m_body.x;
+	m_body.h = m_rowH * MAX_ROWS;
+	m_hintArea.x = m_body.x;
+	m_hintArea.y = m_body.y + m_body.h;
+	m_hintArea.w = m_body.w;
+	m_hintArea.h = hintH;
+	m_foot.x = m_panel.x;
+	m_foot.y = m_panel.y + m_panel.h - footH;
+	m_foot.w = m_panel.w;
+	m_foot.h = footH;
+
+	// The panel : over the game darkened (a little, when it's to show beside it).
+	OverlayRect( 0.0F, 0.0F, screenW, screenH, m_narrow ? 0x26000000 : UI_BACKDROP );
+	const float radius = floorf( h * 0.75F );
+	UiPanel( m_panel.x, m_panel.y, m_panel.w, m_panel.h, radius, false );
+	OverlayRect( m_tabs.x, m_tabs.y, m_tabs.w, m_tabs.h, UI_SIDEBAR );
+	OverlayRect( m_tabs.x + m_tabs.w, m_tabs.y, 1.0F, m_tabs.h, UI_HAIRLINE );
+	OverlayRect( m_panel.x, m_tabs.y, m_panel.w, 1.0F, UI_HAIRLINE );
+	OverlayRect( m_panel.x, m_foot.y, m_panel.w, 1.0F, UI_HAIRLINE );
+
+	// The header : the mod's badge, name and version; the status at the right.
+	const float mid = floorf( m_panel.y + headH * 0.5F ), badge = floorf( h * 1.6F );
+	const float bx = m_panel.x + m_pad;
+	OverlayRoundRectGradient( bx, mid - badge * 0.5F, badge, badge, floorf( badge * 0.28F ), 0xFFFFCB5C, 0xFFE59A1E );
+	OverlaySetFont( FONT_SMALL );
+	OverlayTextMid( floorf( bx + (badge - OverlayTextWidth( "MP" )) * 0.5F ), mid, "MP", UI_ON_ACCENT );
+	OverlaySetFont( FONT_BOLD );
+	float x = bx + badge + floorf( h * 0.65F );
+	OverlayTextMid( x, mid, title, UI_TEXT );
+	x += OverlayTextWidth( title ) + floorf( h * 0.5F );
+	if ( version ) {
+		OverlaySetFont( FONT_SMALL );
+		OverlayTextMid( x, mid, version, UI_TEXT_FAINT );
+		x += OverlayTextWidth( version );
+	}
+	if ( status ) {
+		OverlaySetFont( FONT_SMALL );
+		char fitted[96];   // (A long room name : cut short rather than over the title.)
+		OverlayFitText( status, m_panel.x + m_panel.w - m_pad - x - h * 3.0F, fitted, sizeof(fitted) );
+		status = fitted;
+		const float dot = floorf( h * 0.22F ), sw = OverlayTextWidth( status ), pillH = floorf( h * 1.45F );
+		const float pw = floorf( sw + dot * 2.0F + h * 1.55F ), px = m_panel.x + m_panel.w - m_pad - pw;
+		OverlayRoundRect( px, mid - pillH * 0.5F, pw, pillH, pillH * 0.5F, UI_FIELD );
+		OverlayCircle( px + h * 0.6F + dot, mid, dot + 2.0F, UiAlpha( statusColor, 0.25F ) );
+		OverlayCircle( px + h * 0.6F + dot, mid, dot, statusColor );
+		OverlayTextMid( px + h * 0.95F + dot * 2.0F, mid, status, UI_TEXT_DIM );
+	}
+	OverlaySetFont( FONT_BODY );
 
 	m_declPage = 0;
 	m_declY = 0.0F;
@@ -88,20 +174,59 @@ void Menu::Begin( const MenuInput& input, float screenW, float screenH, float te
 	m_declGroup = 0;
 	m_group = -1;
 	m_onPage = false;
+	m_cardOpen = false;
 	m_hint = 0;
 	for ( int i = 0; i < MAX_PAGES; i++ ) m_nextTabY[i] = 0.0F;
 	for ( int i = 0; i < MAX_GROUPS; i++ ) m_nextGroupY[i] = 0.0F;
+	for ( int i = 0; i < MAX_ANIMS; i++ ) m_nextRowY[i] = 0.0F;
 }
 
+
+
+// --------------------------------------------------------------------------------
+// The page list.
+// --------------------------------------------------------------------------------
 Menu::Rect Menu::NextTab()
 {
-	Rect tab = { m_tabs.x, m_tabs.y + m_declTab * m_rowH, m_tabs.w, m_rowH };
+	const float tabH = floorf( m_h * 2.05F ), margin = floorf( m_h * 0.45F );
+	Rect tab = { m_tabs.x + margin, m_tabs.y + margin + m_declTab * tabH, m_tabs.w - 2.0F * margin, tabH };
 	m_declTab++;
 	return tab;
 }
 
-void Menu::Group( const char* name )
+void Menu::DrawTab( const Rect& tab, const char* name, int icon, bool current, bool child )
 {
+	const float r = floorf( m_h * 0.4F ), mid = floorf( tab.y + tab.h * 0.5F );
+	if ( current ) {
+		OverlayRoundRect( tab.x, tab.y + 1.0F, tab.w, tab.h - 2.0F, r, UI_ACCENT_SOFT );
+		OverlayRoundRect( tab.x, mid - tab.h * 0.25F, 3.0F, tab.h * 0.5F, 1.5F, UI_ACCENT );
+	}
+	else if ( Hit( tab ) ) OverlayRoundRect( tab.x, tab.y + 1.0F, tab.w, tab.h - 2.0F, r, 0x0DFFFFFF );
+	if ( m_narrow ) {   // Icons only (a dot for a page that has none).
+		if ( icon != ICON_NONE ) UiIcon( icon, floorf( tab.x + tab.w * 0.5F ), mid, floorf( m_h * 1.0F ), current ? UI_ACCENT : UI_TEXT_DIM );
+		else OverlayCircle( floorf( tab.x + tab.w * 0.5F ), mid, 3.0F, current ? UI_ACCENT : UI_TEXT_FAINT );
+		return;
+	}
+	float x = tab.x + floorf( m_h * 0.7F );
+	if ( child ) {   // Under its group : a line down from it, a dot for this page.
+		const float lx = tab.x + floorf( m_h * 1.15F );
+		OverlayRect( lx, tab.y, 1.0F, tab.h, UI_HAIRLINE );
+		OverlayCircle( lx + 0.5F, mid, current ? 3.0F : 2.0F, current ? UI_ACCENT : UI_TEXT_FAINT );
+		x = tab.x + floorf( m_h * 2.2F );
+	}
+	else if ( icon != ICON_NONE ) {
+		UiIcon( icon, x + m_h * 0.5F, mid, floorf( m_h * 1.0F ), current ? UI_ACCENT : UI_TEXT_DIM );
+		x += floorf( m_h * 1.55F );
+	}
+	OverlaySetFont( FONT_BODY );
+	char text[64];
+	OverlayFitText( name, tab.x + tab.w - x - m_h * 0.4F, text, sizeof(text) );
+	OverlayTextMid( x, mid, text, current ? UI_TEXT : UI_TEXT_DIM );
+}
+
+void Menu::Group( const char* name, int icon )
+{
+	CloseCard();
 	if ( m_group >= 0 ) EndGroup();
 	if ( m_declGroup >= MAX_GROUPS ) return;
 	int g = m_group = m_declGroup++;
@@ -116,6 +241,7 @@ void Menu::Group( const char* name )
 			m_page = first;
 			m_row = 0;
 			m_rowCount = 0;
+			m_snap = true;
 		}
 		else {   // Closed, and none of its pages showing.
 			m_groupOpened[g] = shown = false;
@@ -124,17 +250,11 @@ void Menu::Group( const char* name )
 	}
 	m_groupShown[g] = shown;
 	m_nextGroupY[g] = tab.y + tab.h * 0.5F;
-	if ( Hit( tab ) ) OverlayRect( tab.x, tab.y, tab.w, tab.h, LINE );
-	float y = tab.y + (m_rowH - m_h) * 0.5F;
-	OverlayText( tab.x + m_pad, y, name, holdsCurrent ? GOLD : 0xFFD8D8D8 );
-	// A small triangle : pointing down when open, right when closed.
-	// Its middle at the middle of the capitals (a bit below the text's box's).
-	float size = floorf( m_h * 0.45F ), cx = tab.x + tab.w - m_pad - size, cy = floorf( y + m_h * 0.62F - size * 0.5F );
-	for ( int i = 0; i < (int) size; i++ ) {
-		float f = (float) i / size, len = floorf( size * (1.0F - f) );
-		if ( shown ) OverlayRect( cx + floorf( (size - len) * 0.5F ), cy + i, len, 1.0F, DIM );   // Rows, narrowing downwards.
-		else OverlayRect( cx + i, cy + floorf( (size - len) * 0.5F ), 1.0F, len, DIM );           // Columns, narrowing rightwards.
-	}
+	DrawTab( tab, name, icon, false, false );
+	if ( m_narrow ) return;
+	// A chevron : down when open, right when closed.
+	const float size = floorf( m_h * 0.55F );
+	UiChevron( tab.x + tab.w - m_h * 0.8F, floorf( tab.y + tab.h * 0.5F ), size, shown ? 3 : 1, 1.6F, holdsCurrent ? UI_TEXT : UI_TEXT_FAINT );
 }
 
 void Menu::EndGroup()
@@ -145,8 +265,9 @@ void Menu::EndGroup()
 	m_group = -1;
 }
 
-bool Menu::Page( const char* name )
+bool Menu::Page( const char* name, const char* description, int icon )
 {
+	CloseCard();
 	int index = m_declPage++;
 	bool inGroup = m_group >= 0;
 	if ( !inGroup || m_groupShown[m_group] ) {   // (In a closed group : no tab.)
@@ -155,45 +276,94 @@ bool Menu::Page( const char* name )
 			m_page = index;
 			m_row = 0;
 			m_rowCount = 0;
+			m_snap = true;
 		}
-		bool current = index == m_page;
-		if ( current ) OverlayRect( tab.x, tab.y, tab.w, tab.h, TAB_ON );
-		else if ( Hit( tab ) ) OverlayRect( tab.x, tab.y, tab.w, tab.h, LINE );
-		float indent = inGroup ? m_pad * 2.0F : m_pad;
-		OverlayText( tab.x + indent, tab.y + (m_rowH - m_h) * 0.5F, name, current ? GOLD : 0xFFD8D8D8 );
+		DrawTab( tab, name, icon, index == m_page, inGroup );
 		if ( index < MAX_PAGES ) m_nextTabY[index] = tab.y + tab.h * 0.5F;
 	}
 	bool current = index == m_page;
 	m_onPage = current;
-	if ( current ) { m_declY = 0.0F; m_declSelectable = 0; m_columnCount = 0; }
+	if ( current ) {
+		m_declY = 0.0F;
+		m_declSelectable = 0;
+		m_columnCount = 0;
+		// Its title, and what it's for.
+		OverlaySetFont( FONT_TITLE );
+		OverlayTextMid( m_titleX, floorf( m_titleY + OverlayFontSize() * 0.4F ), name, UI_TEXT );
+		if ( description ) {
+			OverlaySetFont( FONT_SMALL );
+			char text[160];
+			OverlayFitText( description, m_body.w, text, sizeof(text) );
+			OverlayTextMid( m_titleX, floorf( m_titleY + m_h * 1.85F ), text, UI_TEXT_DIM );
+		}
+		OverlaySetFont( FONT_BODY );
+	}
 	return current;
+}
+
+
+
+// --------------------------------------------------------------------------------
+// Rows, in cards.
+// --------------------------------------------------------------------------------
+void Menu::OpenCard()
+{
+	if ( m_cardOpen ) return;
+	m_cardOpen = true;
+	m_cardMark = OverlayMark();
+	m_cardTop = m_body.y + m_declY;
+	m_cardRows = 0;
+	m_declY += floorf( m_h * 0.2F );
+}
+
+void Menu::CloseCard()
+{
+	if ( !m_cardOpen ) return;
+	m_cardOpen = false;
+	m_declY += floorf( m_h * 0.2F );
+	const float bottom = m_body.y + m_declY;
+	const size_t from = OverlayMark();
+	OverlayRoundRect( m_body.x, m_cardTop, m_body.w, bottom - m_cardTop, floorf( m_h * 0.55F ), UI_CARD );
+	OverlayRoundRectOutline( m_body.x, m_cardTop, m_body.w, bottom - m_cardTop, floorf( m_h * 0.55F ), 1.0F, UI_CARD_EDGE );
+	OverlayMoveBehind( m_cardMark, from );
+	m_declY += floorf( m_h * 0.7F );   // Room before what comes next.
 }
 
 Menu::Rect Menu::NextRow( float height )
 {
 	if ( height <= 0.0F ) height = m_rowH;
-	Rect r = { m_body.x, floorf( m_body.y + m_declY ), m_body.w, height };
+	OpenCard();
+	Rect r = { m_body.x + m_inset, floorf( m_body.y + m_declY ), m_body.w - 2.0F * m_inset, height };
+	if ( m_cardRows > 0 ) OverlayRect( r.x, r.y, r.w, 1.0F, UI_HAIRLINE );   // Between this row and the one above.
+	m_cardRows++;
 	m_declY += height;
 	return r;
 }
 
 void Menu::Section( const char* title, const char* const* columns, int count )
 {
-	if ( m_declY > 0.0F ) m_declY += floorf( m_rowH * 0.5F );   // Room above, after other rows.
-	Rect r = NextRow();
-	float y = r.y + (m_rowH - m_h) * 0.5F;
-	char caps[64];
-	int n = 0;
-	for ( const char* c = title; *c && n < 63; c++ ) caps[n++] = (char) toupper( (unsigned char) *c );
-	caps[n] = 0;
-	OverlayText( r.x, y, caps, GOLD );
-	if ( columns && count > 0 && m_columnCount > 0 ) {   // The columns' titles.
-		for ( int i = 1; i < count && i < m_columnCount; i++ ) {
-			float x = i == m_columnCount - 1 ? r.x + r.w - OverlayTextWidth( columns[i] ) : r.x + r.w * m_columns[i];
-			OverlayText( x, y, columns[i], DIM );
-		}
+	CloseCard();
+	// Its title over the card, in small capitals spread out a little.
+	OverlaySetFont( FONT_SMALL );
+	const float y = floorf( m_body.y + m_declY + m_h * 0.55F ), spacing = floorf( m_h * 0.08F + 0.5F );
+	float x = m_body.x + floorf( m_h * 0.15F );
+	for ( const char* c = title; *c; c++ ) {
+		char one[2] = { (char) toupper( (unsigned char) *c ), 0 };
+		OverlayTextMid( x, y, one, UI_TEXT_FAINT );
+		x += OverlayTextWidth( one ) + spacing;
 	}
-	OverlayRect( r.x, r.y + r.h - 2.0F, r.w, 1.0F, LINE );
+	OverlaySetFont( FONT_BODY );
+	m_declY += floorf( m_h * 1.3F );
+	OpenCard();
+	if ( columns && count > 0 && m_columnCount > 0 ) {   // The columns' titles, at the card's top.
+		Rect r = NextRow( floorf( m_h * 1.35F ) );
+		OverlaySetFont( FONT_SMALL );
+		for ( int i = 0; i < count && i < m_columnCount; i++ ) {
+			float cx = i == m_columnCount - 1 && i > 0 ? r.x + r.w - OverlayTextWidth( columns[i] ) : r.x + r.w * m_columns[i];
+			OverlayTextMid( cx, floorf( r.y + r.h * 0.5F ), columns[i], UI_TEXT_FAINT );
+		}
+		OverlaySetFont( FONT_BODY );
+	}
 }
 
 void Menu::Columns( const float* at, int count )
@@ -204,8 +374,8 @@ void Menu::Columns( const float* at, int count )
 
 void Menu::TableRow( const char* const* cells, int count, uint32_t color )
 {
-	Rect r = NextRow( floorf( m_h * 1.25F ) );
-	float y = r.y + (r.h - m_h) * 0.5F;
+	Rect r = NextRow( floorf( m_h * 1.45F ) );
+	const float mid = floorf( r.y + r.h * 0.5F );
 	if ( count > m_columnCount ) count = m_columnCount;
 
 	// Right to left : each cell is cut short ("...") where the next one starts, so a
@@ -216,7 +386,7 @@ void Menu::TableRow( const char* const* cells, int count, uint32_t color )
 		float x = i == m_columnCount - 1 && i > 0 ? r.x + r.w - OverlayTextWidth( cells[i] ) : r.x + r.w * m_columns[i];
 		char text[128];
 		OverlayFitText( cells[i], next - m_pad - x, text, sizeof(text) );
-		OverlayText( x, y, text, color );
+		OverlayTextMid( x, mid, text, color );
 		next = x;
 	}
 }
@@ -224,10 +394,11 @@ void Menu::TableRow( const char* const* cells, int count, uint32_t color )
 void Menu::Info( const char* left, const char* right, uint32_t color )
 {
 	Rect r = NextRow();
-	float y = r.y + (m_rowH - m_h) * 0.5F;
-	if ( !left || !right ) {
-		if ( left ) OverlayText( r.x, y, left, color );
-		if ( right ) OverlayText( r.x + r.w - OverlayTextWidth( right ), y, right, color );
+	const float mid = floorf( r.y + r.h * 0.5F );
+	const uint32_t rightColor = color == WHITE ? UI_TEXT_DIM : color;
+	if ( !left || !left[0] || !right || !right[0] ) {
+		if ( left && left[0] ) OverlayTextMid( r.x, mid, left, color );
+		if ( right && right[0] ) OverlayTextMid( r.x + r.w - OverlayTextWidth( right ), mid, right, rightColor );
 		return;
 	}
 
@@ -240,39 +411,105 @@ void Menu::Info( const char* left, const char* right, uint32_t color )
 	OverlayFitText( right, rightMax, rt, sizeof(rt) );
 	const float rw = OverlayTextWidth( rt );
 	OverlayFitText( left, r.w - gap - rw, l, sizeof(l) );
-	OverlayText( r.x, y, l, color );
-	OverlayText( r.x + r.w - rw, y, rt, color );
+	OverlayTextMid( r.x, mid, l, color );
+	OverlayTextMid( r.x + r.w - rw, mid, rt, rightColor );
+}
+
+void Menu::Shortcut( const char* label, const char* key )
+{
+	Rect r = NextRow();
+	const float mid = floorf( r.y + r.h * 0.5F );
+	Label( r, label );
+	UiKeycap( r.x + r.w - UiKeycapWidth( key ), mid, key );
+}
+
+void Menu::Person( int id, const char* name, const char* tag, uint32_t tagColor, const char* detail, const char* note )
+{
+	Rect r = NextRow( floorf( m_rowH * 1.3F ) );
+	const float mid = floorf( r.y + r.h * 0.5F ), radius = floorf( m_h * 0.8F );
+	UiAvatar( r.x + radius, mid, radius, id, name );
+	float x = r.x + radius * 2.0F + floorf( m_h * 0.65F );
+	float noteW = 0.0F;
+	if ( note && note[0] ) {
+		OverlaySetFont( FONT_SMALL );
+		noteW = OverlayTextWidth( note );
+		OverlayTextMid( r.x + r.w - noteW, mid, note, UI_TEXT_DIM );
+		noteW += m_h;
+	}
+	const float lineMid = detail && detail[0] ? floorf( mid - m_h * 0.42F ) : mid;
+	OverlaySetFont( FONT_BOLD );
+	char text[96];
+	const float tagW = tag && tag[0] ? UiPillWidth( tag ) + floorf( m_h * 0.45F ) : 0.0F;
+	OverlayFitText( name, r.x + r.w - noteW - x - tagW, text, sizeof(text) );
+	OverlayTextMid( x, lineMid, text, UI_TEXT );
+	float after = x + OverlayTextWidth( text ) + floorf( m_h * 0.45F );
+	if ( tagW > 0.0F ) UiPill( after, lineMid, tag, UiAlpha( tagColor, 0.18F ), tagColor );
+	if ( detail && detail[0] ) {
+		OverlaySetFont( FONT_SMALL );
+		OverlayFitText( detail, r.x + r.w - noteW - x, text, sizeof(text) );
+		OverlayTextMid( x, floorf( mid + m_h * 0.55F ), text, UI_TEXT_DIM );
+	}
+	OverlaySetFont( FONT_BODY );
 }
 
 bool Menu::Selectable( const char* hint, Rect* row, bool* clicked, float height, bool highlight )
 {
 	*row = NextRow( height );
 	int index = m_declSelectable++;
+	if ( index < MAX_ANIMS ) m_nextRowY[index] = row->y + row->h * 0.5F;
 	bool over = Hit( *row );
 	if ( over && (m_in.mouseMoved || m_in.mouseClicked) ) m_row = index;   // The mouse selects what it points at.
 	*clicked = over && m_in.mouseClicked;
 	bool selected = index == m_row;
 	if ( selected ) {
-		if ( highlight ) OverlayRect( row->x - m_pad * 0.5F, row->y, row->w + m_pad, row->h, SELECTED );
 		m_hint = hint;
+		if ( highlight ) {
+			// The highlight glides to the selected row, behind the card's rows.
+			Rect to = { m_body.x + floorf( m_h * 0.3F ), row->y + 2.0F, m_body.w - floorf( m_h * 0.6F ), row->h - 4.0F };
+			if ( m_snap || m_sel.w <= 0.0F ) m_sel = to;
+			else {
+				float k = m_dt * 22.0F;
+				if ( k > 1.0F ) k = 1.0F;
+				m_sel.x += (to.x - m_sel.x) * k; m_sel.y += (to.y - m_sel.y) * k;
+				m_sel.w += (to.w - m_sel.w) * k; m_sel.h += (to.h - m_sel.h) * k;
+			}
+			const size_t from = OverlayMark();
+			OverlayRoundRect( m_sel.x, m_sel.y, m_sel.w, m_sel.h, floorf( m_h * 0.4F ), UI_ACCENT_SOFT );
+			OverlayRoundRect( m_sel.x, m_sel.y + m_sel.h * 0.22F, 3.0F, m_sel.h * 0.56F, 1.5F, UI_ACCENT );
+			OverlayMoveBehind( m_cardMark, from );
+		}
 	}
 	return selected;
 }
 
-void Menu::Label( const Rect& row, const char* label, bool selected )
+void Menu::Label( const Rect& row, const char* label, uint32_t color )
 {
-	OverlayText( row.x, row.y + (m_rowH - m_h) * 0.5F, label, WHITE );
+	OverlaySetFont( FONT_BODY );
+	OverlayTextMid( row.x, floorf( row.y + row.h * 0.5F ), label, color );
 }
 
+
+
+// --------------------------------------------------------------------------------
+// The rows that change something.
+// --------------------------------------------------------------------------------
 bool Menu::Toggle( const char* label, bool* value, const char* hint )
 {
 	Rect r; bool clicked;
+	const int index = m_declSelectable;
 	bool selected = Selectable( hint, &r, &clicked );
 	bool changed = clicked || (selected && (m_in.accept || m_in.left || m_in.right));
 	if ( changed ) *value = !*value;
-	Label( r, label, selected );
-	const char* text = *value ? "On" : "Off";
-	OverlayText( r.x + r.w - OverlayTextWidth( text ), r.y + (m_rowH - m_h) * 0.5F, text, *value ? GREEN : DIM );
+	Label( r, label );
+
+	// A switch : its knob slides across, the track lights up.
+	const float t = Ease( index, *value ? 1.0F : 0.0F );
+	const float th = floorf( m_h * 1.1F ), tw = floorf( th * 1.85F ), mid = floorf( r.y + r.h * 0.5F );
+	const float tx = r.x + r.w - tw, ty = mid - th * 0.5F, knob = th * 0.5F - 3.0F;
+	OverlayRoundRect( tx, ty, tw, th, th * 0.5F, UiMix( UI_FIELD_STRONG, UI_ACCENT, t ) );
+	const float kx = tx + th * 0.5F + (tw - th) * t;
+	OverlayCircle( kx, mid + 1.0F, knob, 0x40000000 );
+	OverlayCircle( kx, mid, knob, UiMix( 0xFFD9DDD8, 0xFFFFFFFF, t ) );
 	return changed;
 }
 
@@ -284,22 +521,29 @@ bool Menu::Choice( const char* label, int* index, const char* const* names, int 
 	if ( *index < 0 || *index >= count ) *index = 0;
 
 	// "<  name  >" at the right : the arrows are where the mouse steps back and forth.
-	float arrow = OverlayTextWidth( "<" ), gap = m_h * 0.6F, widest = 0.0F;
+	const float ar = floorf( m_h * 0.58F ), gap = floorf( m_h * 0.5F ), mid = floorf( r.y + r.h * 0.5F );
+	float widest = 0.0F;
 	for ( int i = 0; i < count; i++ ) { float w = OverlayTextWidth( names[i] ); if ( w > widest ) widest = w; }
-	float right = r.x + r.w, left = right - arrow - gap - widest - gap - arrow;
+	const float room = r.w - OverlayTextWidth( label ) - m_h - 4.0F * ar - 2.0F * gap;   // (A narrow menu : the names are cut short.)
+	if ( widest > room ) widest = room > m_h ? room : m_h;
+	const float rightC = r.x + r.w - ar, leftC = rightC - ar - gap - widest - gap - ar;
 	int step = 0;
 	if ( selected ) step = m_in.right + m_in.accept - m_in.left;
-	if ( clicked ) step = (m_in.mouseX < left + arrow + gap) ? -1 : 1;
+	if ( clicked ) step = (m_in.mouseX < leftC + ar + gap) ? -1 : 1;
 	if ( step ) {
 		*index = (*index + step) % count;
 		if ( *index < 0 ) *index += count;
 	}
-	Label( r, label, selected );
-	float y = r.y + (m_rowH - m_h) * 0.5F;
-	OverlayText( left, y, "<", selected ? GOLD : DIM );
-	OverlayText( right - arrow, y, ">", selected ? GOLD : DIM );
-	float w = OverlayTextWidth( names[*index] );
-	OverlayText( left + arrow + gap + (widest - w) * 0.5F, y, names[*index], GOLD );
+	Label( r, label );
+	const uint32_t arrowBack = selected ? UI_FIELD_STRONG : UI_FIELD, arrow = selected ? UI_ACCENT : UI_TEXT_DIM;
+	OverlayCircle( leftC, mid, ar, arrowBack );
+	OverlayCircle( rightC, mid, ar, arrowBack );
+	UiChevron( leftC - 1.0F, mid, floorf( ar * 0.75F ), 0, 1.8F, arrow );
+	UiChevron( rightC + 1.0F, mid, floorf( ar * 0.75F ), 1, 1.8F, arrow );
+	char name[96];
+	OverlayFitText( names[*index], widest, name, sizeof(name) );
+	const float w = OverlayTextWidth( name );
+	OverlayTextMid( floorf( leftC + ar + gap + (widest - w) * 0.5F ), mid, name, UI_TEXT );
 	return step != 0;
 }
 
@@ -308,9 +552,13 @@ bool Menu::Slider( const char* label, int* value, int min, int max, int step, co
 	Rect r; bool clicked;
 	bool selected = Selectable( hint, &r, &clicked );
 	int old = *value;
-	float number = OverlayTextWidth( "0000" );
-	Rect track = { r.x + r.w * 0.45F, r.y + m_rowH * 0.5F - 2.0F, r.w * 0.55F - number - m_pad, 4.0F };
-	Rect grab = { track.x - m_pad * 0.5F, r.y, track.w + m_pad, r.h };
+	const float mid = floorf( r.y + r.h * 0.5F );
+	const float boxW = floorf( OverlayTextWidth( "0000" ) + m_h * 0.8F ), boxH = floorf( m_h * 1.3F );
+	const float boxX = r.x + r.w - boxW;
+	const float th = floorf( m_h * 0.28F ) < 4.0F ? 4.0F : floorf( m_h * 0.28F );
+	Rect track = { floorf( r.x + r.w * 0.42F ), mid - th * 0.5F, 0.0F, th };
+	track.w = boxX - floorf( m_h * 1.1F ) - track.x;
+	Rect grab = { track.x - m_h * 0.5F, r.y, track.w + m_h, r.h };
 	if ( selected ) *value += (m_in.right - m_in.left) * step;
 	if ( m_in.mouseDown && Hit( grab ) && max > min ) {   // Click or drag along the track.
 		float f = (m_in.mouseX - track.x) / track.w;
@@ -321,14 +569,18 @@ bool Menu::Slider( const char* label, int* value, int min, int max, int step, co
 	if ( *value < min ) *value = min;
 	if ( *value > max ) *value = max;
 
-	Label( r, label, selected );
-	float f = max > min ? (float) (*value - min) / (float) (max - min) : 0.0F;
-	OverlayRect( track.x, track.y, track.w, track.h, 0x50FFFFFF );
-	OverlayRect( track.x, track.y, track.w * f, track.h, GOLD );
-	OverlayRect( track.x + track.w * f - 2.0F, track.y - 4.0F, 4.0F, track.h + 8.0F, WHITE );
+	Label( r, label );
+	const float f = max > min ? (float) (*value - min) / (float) (max - min) : 0.0F;
+	OverlayRoundRect( track.x, track.y, track.w, track.h, th * 0.5F, UI_FIELD_STRONG );
+	OverlayRoundRect( track.x, track.y, track.w * f < th ? th : track.w * f, track.h, th * 0.5F, UI_ACCENT );
+	const float kx = track.x + track.w * f, kr = floorf( m_h * 0.48F );
+	OverlayCircle( kx, mid + 1.5F, kr, 0x50000000 );
+	OverlayCircle( kx, mid, kr, 0xFFFFFFFF );
+	if ( selected ) OverlayCircleOutline( kx, mid, kr + 3.0F, 2.0F, UiAlpha( UI_ACCENT, 0.6F ) );
 	char text[16];
 	sprintf_s( text, "%d", *value );
-	OverlayText( r.x + r.w - OverlayTextWidth( text ), r.y + (m_rowH - m_h) * 0.5F, text, WHITE );
+	OverlayRoundRect( boxX, mid - boxH * 0.5F, boxW, boxH, floorf( m_h * 0.35F ), UI_FIELD );
+	OverlayTextMid( floorf( boxX + (boxW - OverlayTextWidth( text )) * 0.5F ), mid, text, UI_TEXT );
 	return *value != old;
 }
 
@@ -342,17 +594,18 @@ bool Menu::Swatches( const char* label, int* index, const uint32_t* colors, int 
 		*index = (*index + m_in.right - m_in.left) % count;
 		if ( *index < 0 ) *index += count;
 	}
-	float size = floorf( m_h * 1.05F ), gap = floorf( m_h * 0.3F );
-	float x0 = r.x + r.w - count * size - (count - 1) * gap, y = r.y + (m_rowH - size) * 0.5F;
+	const float size = floorf( m_h * 1.1F ), gap = floorf( m_h * 0.36F ), radius = floorf( size * 0.28F );
+	const float x0 = r.x + r.w - count * size - (count - 1) * gap - 3.0F, y = floorf( r.y + (r.h - size) * 0.5F );
 	for ( int i = 0; i < count; i++ ) {
-		Rect s = { x0 + i * (size + gap), y, size, size };
+		Rect s = { x0 + i * (size + gap) - gap * 0.5F, r.y, size + gap, r.h };
 		if ( clicked && Hit( s ) ) *index = i;
 	}
-	Label( r, label, selected );
+	Label( r, label );
 	for ( int i = 0; i < count; i++ ) {
 		float x = x0 + i * (size + gap);
-		if ( i == *index ) OverlayRect( x - 2.0F, y - 2.0F, size + 4.0F, size + 4.0F, WHITE );
-		OverlayRect( x, y, size, size, colors[i] | 0xFF000000 );
+		if ( i == *index ) OverlayRoundRectOutline( x - 4.0F, y - 4.0F, size + 8.0F, size + 8.0F, radius + 4.0F, 2.0F, selected ? UI_ACCENT : UI_TEXT );
+		OverlayRoundRect( x, y, size, size, radius, colors[i] | 0xFF000000 );
+		OverlayRoundRectOutline( x, y, size, size, radius, 1.0F, 0x26FFFFFF );
 	}
 	return *index != old;
 }
@@ -404,6 +657,16 @@ static bool ParseColour( const char* text, uint8_t rgb[3] )
 	return true;
 }
 
+// A field at the right of a row : its box, outlined while it's being typed into.
+static void Field( float x, float mid, float w, float h, bool editing )
+{
+	OverlayRoundRect( x, mid - h * 0.5F, w, h, floorf( h * 0.3F ), editing ? 0x40000000 : UI_FIELD );
+	if ( editing ) OverlayRoundRectOutline( x, mid - h * 0.5F, w, h, floorf( h * 0.3F ), 1.5F, UI_ACCENT );
+}
+
+// The typing cursor, blinking.
+static bool CaretOn() { return (GetTickCount() / 530) % 2 == 0; }
+
 bool Menu::Colour( const char* label, uint8_t rgb[3], const char* hint )
 {
 	Rect r; bool clicked;
@@ -437,49 +700,54 @@ bool Menu::Colour( const char* label, uint8_t rgb[3], const char* hint )
 	}
 	if ( selected && m_in.copy ) sprintf_s( m_copy, "#%02X%02X%02X", rgb[0], rgb[1], rgb[2] );
 
-	Label( r, label, selected );
-	float y = r.y + (m_rowH - m_h) * 0.5F;
-	float codeW = OverlayTextWidth( "#DDDDDD" );
-	float sw = floorf( m_h * 4.0F ), sh = floorf( m_rowH - 6.0F );
-	float sx = r.x + r.w - codeW - m_pad - sw;
-	OverlayRect( sx - 1.0F, r.y + 2.0F, sw + 2.0F, sh + 2.0F, 0x80FFFFFF );
-	OverlayRect( sx, r.y + 3.0F, sw, sh, 0xFF000000 | ((uint32_t) rgb[0] << 16) | ((uint32_t) rgb[1] << 8) | rgb[2] );
-	if ( editing ) {
-		char shown[40];
-		uint8_t c[3];
-		bool ok = !m_edit[0] || ParseColour( m_edit, c );
-		sprintf_s( shown, "%s_", m_edit );
-		float w = OverlayTextWidth( shown );
-		if ( w < codeW ) w = codeW;
-		float x = r.x + r.w - w;
-		if ( x < sx - 4.0F ) {   // Long : over the swatch.
-			OverlayRect( x - 6.0F, r.y + 2.0F, w + 6.0F, r.h - 4.0F, 0xE0202020 );
-		}
-		else OverlayRect( x - 6.0F, r.y + 2.0F, w + 6.0F, r.h - 4.0F, 0x60000000 );
-		OverlayText( x, y, shown, ok ? WHITE : 0xFFFF8080 );
-	}
-	else {
-		char code[16];
-		sprintf_s( code, "#%02X%02X%02X", rgb[0], rgb[1], rgb[2] );
-		OverlayText( r.x + r.w - OverlayTextWidth( code ), y, code, GOLD );
-	}
+	Label( r, label );
+	const float mid = floorf( r.y + r.h * 0.5F ), fh = floorf( m_h * 1.3F );
+	const uint32_t color = 0xFF000000 | ((uint32_t) rgb[0] << 16) | ((uint32_t) rgb[1] << 8) | rgb[2];
+	char shown[40];
+	uint8_t parsed[3];
+	const bool ok = !editing || !m_edit[0] || ParseColour( m_edit, parsed );
+	if ( editing ) sprintf_s( shown, "%s%s", m_edit, CaretOn() ? "|" : " " );
+	else sprintf_s( shown, "#%02X%02X%02X", rgb[0], rgb[1], rgb[2] );
+	const float codeW = OverlayTextWidth( "#DDDDDDD" );
+	float w = OverlayTextWidth( shown );
+	if ( w < codeW ) w = codeW;
+	const float fw = floorf( w + m_h * 0.9F ), fx = r.x + r.w - fw;
+	const float sw = floorf( m_h * 2.6F ), sx = fx - floorf( m_h * 0.5F ) - sw;
+	OverlayRoundRect( sx, mid - fh * 0.5F, sw, fh, floorf( fh * 0.3F ), color );
+	OverlayRoundRectOutline( sx, mid - fh * 0.5F, sw, fh, floorf( fh * 0.3F ), 1.0F, 0x33FFFFFF );
+	Field( fx, mid, fw, fh, editing );
+	OverlayTextMid( fx + floorf( m_h * 0.45F ), mid, shown, !ok ? UI_BAD : editing ? UI_TEXT : UI_TEXT_DIM );
 	return changed;
 }
 
-bool Menu::Button( const char* label, const char* value, const char* hint )
+bool Menu::Button( const char* label, const char* value, const char* hint, bool waiting )
 {
 	Rect r; bool clicked;
 	bool selected = Selectable( hint, &r, &clicked );
-	Label( r, label, selected );
-	if ( value ) OverlayText( r.x + r.w - OverlayTextWidth( value ), r.y + (m_rowH - m_h) * 0.5F, value, GOLD );
+	Label( r, label );
+	if ( value ) {
+		const float mid = floorf( r.y + r.h * 0.5F );
+		if ( waiting ) {   // Waiting for a key : the box pulses.
+			const float pulse = 0.55F + 0.45F * sinf( GetTickCount() * 0.008F );
+			OverlaySetFont( FONT_SMALL );
+			const float w = floorf( OverlayTextWidth( value ) + m_h * 1.2F ), fh = floorf( m_h * 1.3F ), x = r.x + r.w - w;
+			OverlayRoundRect( x, mid - fh * 0.5F, w, fh, floorf( fh * 0.3F ), UI_ACCENT_SOFT );
+			OverlayRoundRectOutline( x, mid - fh * 0.5F, w, fh, floorf( fh * 0.3F ), 1.5F, UiAlpha( UI_ACCENT, pulse ) );
+			OverlayTextMid( x + floorf( m_h * 0.6F ), mid, value, UI_ACCENT );
+			OverlaySetFont( FONT_BODY );
+		}
+		else UiKeycap( r.x + r.w - UiKeycapWidth( value ), mid, value );
+	}
 	return clicked || (selected && m_in.accept);
 }
 
-bool Menu::Action( const char* label, const char* hint )
+bool Menu::Action( const char* label, const char* hint, bool danger )
 {
 	Rect r; bool clicked;
 	bool selected = Selectable( hint, &r, &clicked );
-	OverlayText( r.x, r.y + (m_rowH - m_h) * 0.5F, label, GOLD );
+	const uint32_t color = danger ? UI_BAD : UI_ACCENT;
+	Label( r, label, color );
+	UiChevron( r.x + r.w - m_h * 0.4F, floorf( r.y + r.h * 0.5F ), floorf( m_h * 0.55F ), 1, 1.8F, selected ? color : UI_TEXT_FAINT );
 	return clicked || (selected && m_in.accept);
 }
 
@@ -508,16 +776,20 @@ bool Menu::TextField( const char* label, char* text, int size, const char* place
 		m_editRow = index;
 	}
 	if ( selected && m_in.copy && text[0] ) strncpy_s( m_copy, text, _TRUNCATE );
-	if ( editing ) m_keys = "Type    Enter or Esc : done    Ctrl + V : paste";
+	if ( editing ) m_keys = TEXT_KEYS;
 
-	Label( r, label, selected );
-	float y = r.y + (m_rowH - m_h) * 0.5F;
+	Label( r, label );
+	const float mid = floorf( r.y + r.h * 0.5F ), fh = floorf( m_h * 1.3F );
+	float fw = floorf( r.w - OverlayTextWidth( label ) - m_h * 1.2F );
+	if ( fw > floorf( r.w * 0.5F ) ) fw = floorf( r.w * 0.5F );
+	const float fx = r.x + r.w - fw;
+	Field( fx, mid, fw, fh, editing );
 	char shown[256];
-	if ( editing ) sprintf_s( shown, "%s_", text );
+	if ( editing ) sprintf_s( shown, "%s%s", text, CaretOn() ? "|" : "" );
 	else strncpy_s( shown, text[0] ? text : (placeholder ? placeholder : ""), _TRUNCATE );
-	float w = OverlayTextWidth( shown );
-	if ( editing ) OverlayRect( r.x + r.w - w - 6.0F, r.y + 2.0F, w + 6.0F, r.h - 4.0F, 0x60000000 );
-	OverlayText( r.x + r.w - w, y, shown, editing ? WHITE : text[0] ? GOLD : DIM );
+	char fitted[256];
+	OverlayFitText( shown, fw - m_h * 0.9F, fitted, sizeof(fitted) );
+	OverlayTextMid( fx + floorf( m_h * 0.45F ), mid, fitted, editing || text[0] ? UI_TEXT : UI_TEXT_FAINT );
 	return changed;
 }
 
@@ -527,9 +799,9 @@ int Menu::Ring( const char* const* names, int* cursor, const char* centre, int* 
 	Rect r; bool clicked;
 	bool selected = Selectable( hint, &r, &clicked, floorf( m_rowH * 7.0F ), false );
 	int action = RING_NONE;
-	float boxW = floorf( m_h * 9.0F < r.w * 0.3F ? m_h * 9.0F : r.w * 0.3F ), boxH = floorf( m_rowH * 0.85F );
-	float cx = r.x + r.w * 0.5F, cy = r.y + r.h * 0.5F;
-	float rx = r.w * 0.5F - boxW * 0.5F, ry = r.h * 0.5F - boxH * 0.5F;
+	const float boxW = floorf( m_h * 8.5F < r.w * 0.3F ? m_h * 8.5F : r.w * 0.3F ), boxH = floorf( m_h * 1.55F );
+	const float cx = floorf( r.x + r.w * 0.5F ), cy = floorf( r.y + r.h * 0.5F );
+	const float rx = r.w * 0.5F - boxW * 0.5F, ry = r.h * 0.5F - boxH * 0.5F - floorf( m_h * 0.35F );
 	Rect boxes[SLOTS];
 	for ( int s = 0; s < SLOTS; s++ ) {
 		float a = s * 0.7853982F;
@@ -552,38 +824,43 @@ int Menu::Ring( const char* const* names, int* cursor, const char* centre, int* 
 		else if ( m_in.del ) action = RING_CLEAR;
 	}
 
-	// Lines from the middle to each slot, faint; the slots over them.
+	// The hub, with the wheel's name; spokes out to the slots; the slots over them.
+	const float hub = floorf( ry * 0.5F );
 	for ( int s = 0; s < SLOTS; s++ ) {
-		float a = s * 0.7853982F, steps = 24.0F;
-		for ( int k = 4; k < (int) steps - 3; k++ ) {
-			float f = k / steps;
-			OverlayRect( floorf( cx + sinf( a ) * rx * f ), floorf( cy - cosf( a ) * ry * f ), 2.0F, 2.0F, 0x30FFFFFF );
-		}
+		float a = s * 0.7853982F, sx = sinf( a ), sy = -cosf( a );
+		bool current = s == *cursor;
+		OverlayLine( cx + sx * hub, cy + sy * hub, cx + sx * rx * 0.78F, cy + sy * ry * 0.78F, current ? 2.0F : 1.0F,
+			current ? UiAlpha( UI_ACCENT, selected ? 0.7F : 0.35F ) : UI_HAIRLINE );
+	}
+	OverlayCircle( cx, cy, hub, 0x33000000 );
+	OverlayCircleOutline( cx, cy, hub, 1.5F, selected ? UiAlpha( UI_ACCENT, 0.45F ) : UI_CARD_EDGE );
+	if ( centre ) {
+		OverlaySetFont( FONT_BOLD );
+		char text[64];
+		OverlayFitText( centre, hub * 1.75F, text, sizeof(text) );
+		OverlayTextMid( floorf( cx - OverlayTextWidth( text ) * 0.5F ), cy, text, UI_ACCENT );
 	}
 	for ( int s = 0; s < SLOTS; s++ ) {
 		const Rect& b = boxes[s];
 		bool current = s == *cursor;
-		OverlayRect( b.x, b.y, b.w, b.h, current && selected ? TAB_ON : 0x28FFFFFF );
-		if ( current ) {
-			uint32_t edge = selected ? GOLD : DIM;
-			OverlayRect( b.x - 1.0F, b.y - 1.0F, b.w + 2.0F, 1.0F, edge );
-			OverlayRect( b.x - 1.0F, b.y + b.h, b.w + 2.0F, 1.0F, edge );
-			OverlayRect( b.x - 1.0F, b.y, 1.0F, b.h, edge );
-			OverlayRect( b.x + b.w, b.y, 1.0F, b.h, edge );
-		}
+		const float br = b.h * 0.5F, mid = floorf( b.y + b.h * 0.5F );
+		uint32_t fill = current && selected ? 0xFF4A3B17 : current ? 0xFF2E3530 : 0xFF232926;
+		OverlayShadow( b.x, b.y + 2.0F, b.w, b.h, br, 6.0F, 0x40000000 );
+		OverlayRoundRect( b.x, b.y, b.w, b.h, br, fill );
+		OverlayRoundRectOutline( b.x, b.y, b.w, b.h, br, current ? 1.5F : 1.0F, current ? (selected ? UI_ACCENT : UI_TEXT_DIM) : UI_CARD_EDGE );
+		// Its number in a dot at the left, the emote's name in the rest.
 		char number[4], name[96];
 		sprintf_s( number, "%d", s + 1 );
-		float nw = OverlayTextWidth( "8" ) + m_pad * 0.5F;
-		float ty = b.y + (b.h - m_h) * 0.5F;
-		OverlayText( b.x + m_pad * 0.35F, ty, number, DIM );
-		OverlayFitText( names[s] ? names[s] : "Empty", b.w - 2.0F * nw, name, sizeof(name) );
-		OverlayText( floorf( b.x + (b.w - OverlayTextWidth( name )) * 0.5F ), ty, name, !names[s] ? DIM : current && selected ? GOLD : WHITE );
+		const float dot = floorf( b.h * 0.33F ), dx = b.x + br;
+		OverlayCircle( dx, mid, dot, current && selected ? UI_ACCENT : UI_FIELD_STRONG );
+		OverlaySetFont( FONT_SMALL );
+		OverlayTextMid( floorf( dx - OverlayTextWidth( number ) * 0.5F + 0.5F ), mid, number, current && selected ? UI_ON_ACCENT : UI_TEXT );
+		OverlaySetFont( names[s] ? FONT_BODY : FONT_SMALL );
+		const float left = dx + dot + floorf( m_h * 0.4F ), room = b.x + b.w - br * 0.6F - left;
+		OverlayFitText( names[s] ? names[s] : "Empty", room, name, sizeof(name) );
+		OverlayTextMid( floorf( left + (room - OverlayTextWidth( name )) * 0.5F ), mid, name, !names[s] ? UI_TEXT_FAINT : current && selected ? UI_TEXT : UI_TEXT_DIM );
 	}
-	if ( centre ) {
-		char text[64];
-		OverlayFitText( centre, rx * 1.2F, text, sizeof(text) );
-		OverlayText( floorf( cx - OverlayTextWidth( text ) * 0.5F ), floorf( cy - m_h * 0.5F ), text, GOLD );
-	}
+	OverlaySetFont( FONT_BODY );
 	return action;
 }
 
@@ -591,8 +868,10 @@ bool Menu::List( const char* const* names, const char* const* tags, int count, i
 {
 	Rect r; bool clicked;
 	int index = m_declSelectable;
-	float itemH = floorf( m_h * 1.35F );
-	bool selected = Selectable( hint, &r, &clicked, itemH * visible, false );
+	const float itemH = floorf( m_h * 1.5F );
+	bool selected = Selectable( hint, &r, &clicked, itemH * visible + 4.0F, false );
+	r.y += 2.0F;
+	r.h -= 4.0F;
 	m_list = r;
 	m_captureNext = index;
 	bool chosen = false;
@@ -623,31 +902,36 @@ bool Menu::List( const char* const* names, const char* const* tags, int count, i
 	if ( *scroll > count - visible ) *scroll = count - visible;
 	if ( *scroll < 0 ) *scroll = 0;
 
-	bool bar = count > visible;
-	float barW = bar ? 4.0F : 0.0F;
+	const bool bar = count > visible;
+	const float barW = bar ? floorf( m_h * 0.25F ) : 0.0F;
+	OverlaySetFont( FONT_BODY );
 	for ( int i = *scroll; i < count && i < *scroll + visible; i++ ) {
-		Rect item = { r.x, r.y + (i - *scroll) * itemH, r.w - barW - (bar ? m_pad * 0.5F : 0.0F), itemH };
+		Rect item = { r.x, r.y + (i - *scroll) * itemH, r.w - barW - (bar ? m_h * 0.5F : 0.0F), itemH };
 		if ( Hit( item ) ) {
 			if ( m_in.mouseMoved || m_in.mouseClicked ) *cursor = i;
 			if ( m_in.mouseClicked ) chosen = true;
 		}
-		bool current = i == *cursor;
-		if ( current ) OverlayRect( item.x - m_pad * 0.5F, item.y, item.w + m_pad * 0.5F, item.h, selected ? SELECTED : 0x14FFFFFF );
-		float ty = item.y + (item.h - m_h) * 0.5F;
+		const bool current = i == *cursor;
+		const float mid = floorf( item.y + item.h * 0.5F );
+		if ( current ) {
+			OverlayRoundRect( item.x - m_h * 0.4F, item.y + 1.0F, item.w + m_h * 0.4F, item.h - 2.0F, floorf( m_h * 0.35F ), selected ? UI_ACCENT_SOFT : 0x12FFFFFF );
+			if ( selected ) OverlayRoundRect( item.x - m_h * 0.4F, item.y + item.h * 0.25F, 3.0F, item.h * 0.5F, 1.5F, UI_ACCENT );
+		}
 		float tagW = 0.0F;
 		if ( tags && tags[i] && tags[i][0] ) {
-			tagW = OverlayTextWidth( tags[i] ) + m_pad;
-			OverlayText( item.x + item.w - OverlayTextWidth( tags[i] ), ty, tags[i], DIM );
+			tagW = UiPillWidth( tags[i] );
+			UiPill( item.x + item.w - tagW - m_h * 0.2F, mid, tags[i], UI_FIELD, UI_TEXT_DIM );
+			tagW += m_h * 0.8F;
 		}
 		char name[128];
 		OverlayFitText( names[i], item.w - tagW, name, sizeof(name) );
-		OverlayText( item.x, ty, name, current && selected ? GOLD : WHITE );
+		OverlayTextMid( item.x, mid, name, current && selected ? UI_TEXT : UI_TEXT_DIM );
 	}
-	if ( count <= 0 ) OverlayText( r.x, r.y + (itemH - m_h) * 0.5F, "Nothing found", DIM );
+	if ( count <= 0 ) OverlayTextMid( r.x, floorf( r.y + itemH * 0.5F ), "Nothing found", UI_TEXT_FAINT );
 	if ( bar ) {   // Where the rows shown are in the whole list.
-		float x = r.x + r.w - barW, h = r.h;
-		OverlayRect( x, r.y, barW, h, 0x20FFFFFF );
-		OverlayRect( x, floorf( r.y + h * *scroll / count ), barW, floorf( h * visible / count ), DIM );
+		const float x = r.x + r.w - barW, h = r.h;
+		OverlayRoundRect( x, r.y, barW, h, barW * 0.5F, 0x14FFFFFF );
+		OverlayRoundRect( x, floorf( r.y + h * *scroll / count ), barW, floorf( h * visible / count ), barW * 0.5F, 0x66FFFFFF );
 	}
 	return chosen;
 }
@@ -659,40 +943,68 @@ bool Menu::Back()
 	return true;
 }
 
+
+
+// --------------------------------------------------------------------------------
+// The bottom : the selected row's hint, then the keys.
+// --------------------------------------------------------------------------------
+void Menu::DrawHint()
+{
+	if ( !m_hint || !m_hint[0] ) return;
+	OverlaySetFont( FONT_SMALL );
+	const float iconX = m_hintArea.x + floorf( m_h * 0.5F ), textX = m_hintArea.x + floorf( m_h * 1.45F );
+	const float width = m_hintArea.x + m_hintArea.w - textX, lineH = floorf( OverlayLineHeight() * 1.08F );
+	char line[HINT_LINES][240] = { "", };
+	int n = 0;
+	const char* word = m_hint;
+	while ( *word && n < HINT_LINES ) {
+		const char* end = word;
+		while ( *end && *end != ' ' ) end++;
+		char trial[240];
+		sprintf_s( trial, "%s%s%.*s", line[n], line[n][0] ? " " : "", (int) (end - word), word );
+		if ( line[n][0] && OverlayTextWidth( trial ) > width ) { n++; continue; }
+		strcpy_s( line[n], trial );
+		word = *end ? end + 1 : end;
+	}
+	int used = 0;
+	for ( int i = 0; i < HINT_LINES; i++ ) if ( line[i][0] ) used = i + 1;
+	const float top = floorf( m_hintArea.y + (m_hintArea.h - used * lineH) * 0.5F );
+	UiIcon( ICON_INFO, iconX, floorf( top + lineH * 0.5F ), floorf( m_h * 0.85F ), UI_TEXT_FAINT );
+	for ( int i = 0; i < used; i++ ) OverlayTextMid( textX, floorf( top + lineH * (i + 0.5F) ), line[i], UI_TEXT_DIM );
+	OverlaySetFont( FONT_BODY );
+}
+
+void Menu::DrawFooter()
+{
+	const char* keys = m_keys ? m_keys : m_editing ? COLOUR_KEYS : DEFAULT_KEYS;
+	const float mid = floorf( m_foot.y + m_foot.h * 0.5F );
+	float w = UiKeysWidth( keys );
+	float x = m_panel.x + m_pad;
+	if ( w > m_panel.w - 2.0F * m_pad ) x = m_panel.x + floorf( (m_panel.w - w) * 0.5F );   // (Wider than the panel : centred, cut at both ends.)
+	UiKeys( x, mid, keys, UI_TEXT_DIM );
+}
+
 void Menu::End()
 {
+	CloseCard();
 	if ( m_group >= 0 ) EndGroup();
 	m_pageCount = m_declPage;
 	m_rowCount = m_declSelectable;
 	if ( m_row >= m_rowCount ) m_row = m_rowCount > 0 ? m_rowCount - 1 : 0;
 	for ( int i = 0; i < MAX_PAGES; i++ ) m_tabY[i] = m_nextTabY[i];
 	for ( int i = 0; i < MAX_GROUPS; i++ ) m_groupY[i] = m_nextGroupY[i];
+	for ( int i = 0; i < MAX_ANIMS; i++ ) m_rowY[i] = m_nextRowY[i];
 
-	float y = m_body.y + m_body.h + m_pad * 0.5F;
-	OverlayRect( m_panel.x, y, m_panel.w, 1.0F, LINE );
-	// The selected row's hint, on up to three lines, then the keys : centred.
-	float top = y + m_pad * 0.8F, width = m_panel.w - 2.0F * m_pad, mid = m_panel.x + m_panel.w * 0.5F;
-	if ( m_hint ) {
-		char line[HINT_LINES][200] = { "", };
-		int n = 0;
-		const char* word = m_hint;
-		while ( *word && n < HINT_LINES ) {
-			const char* end = word;
-			while ( *end && *end != ' ' ) end++;
-			char trial[200];
-			sprintf_s( trial, "%s%s%.*s", line[n], line[n][0] ? " " : "", (int) (end - word), word );
-			if ( line[n][0] && OverlayTextWidth( trial ) > width ) { n++; continue; }
-			strcpy_s( line[n], trial );
-			word = *end ? end + 1 : end;
-		}
-		int used = 0;
-		for ( int i = 0; i < HINT_LINES; i++ ) if ( line[i][0] ) used = i + 1;
-		float first = top + (HINT_LINES - used) * m_h * LINE_GAP * 0.5F;   // Fewer lines : in the middle of their space.
-		for ( int i = 0; i < used; i++ ) OverlayText( floorf( mid - OverlayTextWidth( line[i] ) * 0.5F ), first + i * m_h * LINE_GAP, line[i], DIM );
+	if ( m_page < 0 ) {   // No page showing (its group was closed).
+		OverlaySetFont( FONT_SMALL );
+		const char* text = "Choose a page on the left.";
+		OverlayTextMid( m_body.x, floorf( m_body.y + m_h ), text, UI_TEXT_FAINT );
+		OverlaySetFont( FONT_BODY );
 	}
-	const char* keys = m_keys ? m_keys : m_editing ? "Type a color    Enter : set it    Esc : leave it    Ctrl + V : paste"
-		: "Arrows : move, change    Tab : next page    Esc : close    Mouse : click";
-	OverlayText( floorf( mid - OverlayTextWidth( keys ) * 0.5F ), top + m_h * LINE_GAP * HINT_LINES + m_pad * 0.6F, keys, 0xFF909090 );
+	DrawHint();
+	DrawFooter();
+	m_snap = false;
+	OverlaySetAlpha( 1.0F );
 
 	if ( m_in.back && !m_keepOpen ) Close();
 }

@@ -5,15 +5,28 @@
 #include "menu.h"
 
 
-// The menu's pages (F1) : players, display, keys, game modes and emotes.
+// The menu's pages (F1) : players, game modes, appearance, display, emotes and controls.
 
 
 void EmotePreviewTick( EIHarry* harry );
 
-// The player list's rows : the room, us, the others, the ping.
-static const int MAX_LIST_ROWS = MAX_PEERS + 3;
+// A player, as the player lists show them.
+struct PlayerRow
+{
+	int id;
+	char name[48];
+	char where[64];      // "Here", "Hiding", an area's name.
+	int delayMs;         // How far behind they're shown (0 : not known yet).
+	bool me;
+	char version[16];    // Their version, when it isn't ours (empty : the same).
+};
+static const int MAX_LIST_ROWS = MAX_PEERS;
 
-int BuildPlayerRows( char left[][96], char right[][64], uint32_t* colors, const char* lastRight, bool delays );   // delays : how far behind each is shown.
+// The players in the room, us first. Returns how many.
+int BuildPlayerRows( PlayerRow* rows );
+// The room in a few words ("Room \"jungle\"  3 players", "Not online"...), and the
+// color of its dot. ping : the round trip (-1 : not known).
+const char* RoomStatus( uint32_t* color, int* ping );
 const char* KeyName( int dik );
 
 extern Menu g_menu;

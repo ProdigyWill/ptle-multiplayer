@@ -1,21 +1,25 @@
 #pragma once
 
-// The in-game menu (F1) : pages down the left, the current page's rows on the
-// right, driven by the keyboard and the mouse. Drawn with the overlay.
+// The in-game menu (F1) : a panel with the pages down the left and the current
+// page on the right, its rows grouped in cards, driven by the keyboard and the
+// mouse. Drawn with the overlay, in the look of ui.h.
 //
 // It is rebuilt every frame from the code that owns the settings ("immediate
 // mode") : between Begin and End, each page is declared with Page(), and if that
 // returns true (it's the one showing) its rows are declared in order. A row that
 // edits a value returns true on the frame the player changed it :
 //
-//     menu.Begin( input, w, h, textHeight, "Multiplayer", "3 players" );
-//     if ( menu.Page( "Display" ) ) {
+//     menu.Begin( input, w, h, textHeight, "Multiplayer", "0.3.7", "3 players", UI_GOOD );
+//     if ( menu.Page( "Display", "How the others look on screen." ) ) {
 //         if ( menu.Toggle( "Name tags", &showTags, "Names above the other players." ) ) Save();
 //     }
 //     menu.End();
 //
 // Adding a setting is one line where its value lives; adding a page is one Page().
 
+#include "ui.h"
+
+#include <stddef.h>
 #include <stdint.h>
 
 
@@ -42,7 +46,8 @@ struct MenuInput
 class Menu
 {
 public:
-	static const uint32_t WHITE = 0xFFFFFFFF, DIM = 0xFFB0B0B0, GOLD = 0xFFFFE080, GREEN = 0xFFA0FFA0;
+	// Text colors for the rows that take one.
+	static const uint32_t WHITE = UI_TEXT, DIM = UI_TEXT_DIM, GOLD = UI_ACCENT, GREEN = UI_GOOD;
 
 	bool IsOpen() const { return m_open; }
 	int CurrentPage() const { return m_page; }
@@ -51,6 +56,15 @@ public:
 	bool TabCenter( int page, float* x, float* y ) const { return Center( page >= 0 && page < MAX_PAGES ? m_tabY[page] : -1.0F, x, y ); }
 	bool GroupCenter( int group, float* x, float* y ) const { return Center( group >= 0 && group < MAX_GROUPS ? m_groupY[group] : -1.0F, x, y ); }
 	bool GroupOpen( int group ) const { return group >= 0 && group < MAX_GROUPS && m_groupShown[group]; }
+	// Where a selectable row of the current page was drawn last frame, for the tests to
+	// click; false : not shown.
+	bool RowCenter( int row, float* x, float* y ) const
+	{
+		if ( row < 0 || row >= MAX_ANIMS || m_rowY[row] <= 0.0F ) return false;
+		*x = m_body.x + m_body.w * 0.5F;
+		*y = m_rowY[row];
+		return true;
+	}
 	// Where the last List was drawn, for the tests to point at; false : none yet.
 	bool ListCenter( float* x, float* y ) const
 	{
@@ -64,22 +78,30 @@ public:
 	// Narrow : the menu keeps to the left of the screen (the game shows at the right). Before Begin.
 	void SetNarrow( bool narrow ) { m_narrow = narrow; }
 
-	// status : shown at the right of the title bar (may be 0).
-	void Begin( const MenuInput& input, float screenW, float screenH, float textHeight, const char* title, const char* status );
+	// title, version : at the top left. status : at the top right, after a dot of
+	// statusColor (may be 0).
+	void Begin( const MenuInput& input, float screenW, float screenH, float textHeight, const char* title, const char* version,
+		const char* status, uint32_t statusColor );
 
 	// Declares a page. True : it's the current one, declare its rows now.
-	bool Page( const char* name );
+	// description : a line under its title (may be 0). icon : beside its tab (UiIcon).
+	bool Page( const char* name, const char* description = 0, int icon = ICON_NONE );
 	// A heading in the page list with pages under it, declared between Group and
 	// EndGroup. Clicking it shows them and opens the first; it stays open while one of
 	// them is showing. Tab goes through them all the same.
-	void Group( const char* name );
+	void Group( const char* name, int icon = ICON_NONE );
 	void EndGroup();
 
 	// Rows that only show something. A long right side is cut short ("...") rather
 	// than run into the left.
 	void Info( const char* left, const char* right, uint32_t color = WHITE );
-	// A section's title, in capitals and underlined (with some room above it, after
-	// other rows). columns : the titles of a table's columns, on the same line.
+	// A key and what it does : the key drawn as a key, at the right.
+	void Shortcut( const char* label, const char* key );
+	// A player : their avatar (in PlayerColor( id )), their name, a tag after it (may
+	// be 0 : "You", a version...) and a line under it; a note at the right (may be 0).
+	void Person( int id, const char* name, const char* tag, uint32_t tagColor, const char* detail, const char* note );
+	// A section's title over the rows that follow it, which are grouped in a card.
+	// columns : the titles of a table's columns, at the card's top.
 	void Section( const char* title, const char* const* columns = 0, int count = 0 );
 	// A table : where its columns start (fractions of the row's width; the last
 	// column is put against the right edge), then its rows, closer together than
@@ -87,15 +109,17 @@ public:
 	void Columns( const float* at, int count );
 	void TableRow( const char* const* cells, int count, uint32_t color = WHITE );
 
-	// Rows the player can change (true : changed this frame). hint : a line shown
-	// at the bottom while the row is selected (may be 0).
+	// Rows the player can change (true : changed this frame). hint : shown at the
+	// bottom while the row is selected (may be 0).
 	bool Toggle( const char* label, bool* value, const char* hint = 0 );
 	bool Choice( const char* label, int* index, const char* const* names, int count, const char* hint = 0 );
 	bool Slider( const char* label, int* value, int min, int max, int step, const char* hint = 0 );
 	bool Swatches( const char* label, int* index, const uint32_t* colors, int count, const char* hint = 0 );
-	bool Action( const char* label, const char* hint = 0 );
+	// danger : it loses something (reset, delete) : in red.
+	bool Action( const char* label, const char* hint = 0, bool danger = false );
 	// A row with a value at the right; Enter or a click : true (e.g. "press a key to use").
-	bool Button( const char* label, const char* value, const char* hint = 0 );
+	// waiting : the value is being chosen (it pulses).
+	bool Button( const char* label, const char* value, const char* hint = 0, bool waiting = false );
 	// A colour : a swatch of it and its hex code. Enter : type a hex code or R, G, B
 	// (Enter again sets it, Esc gives up); Ctrl + V pastes one; Ctrl + C copies it.
 	bool Colour( const char* label, uint8_t rgb[3], const char* hint = 0 );
@@ -115,7 +139,7 @@ public:
 	bool List( const char* const* names, const char* const* tags, int count, int* cursor, int* scroll, int visible, const char* hint = 0 );
 	// Esc, this frame : taken by the page (back out of something), the menu stays open.
 	bool Back();
-	// The footer's keys line, this frame (0 : the usual).
+	// The footer's keys, this frame (0 : the usual) : "Enter : choose    Esc : back".
 	void SetKeys( const char* keys ) { m_keys = keys; }
 
 	// Text for the clipboard (Ctrl + C on a row that has some), this frame; 0 : none.
@@ -126,7 +150,7 @@ public:
 	void End();
 
 private:
-	static const int MAX_PAGES = 16, MAX_GROUPS = 4, MAX_COLUMNS = 6;
+	static const int MAX_PAGES = 16, MAX_GROUPS = 4, MAX_COLUMNS = 6, MAX_ANIMS = 64;
 	struct Rect { float x, y, w, h; };
 	bool Center( float y, float* outX, float* outY ) const
 	{
@@ -135,12 +159,18 @@ private:
 		return y > 0.0F;
 	}
 	Rect NextTab();
+	void DrawTab( const Rect& tab, const char* name, int icon, bool current, bool child );
 	// Starts a row the player can select (height 0 : a row's; highlight : drawn when
 	// selected); true : it's the selected one.
 	bool Selectable( const char* hint, Rect* row, bool* clicked, float height = 0.0F, bool highlight = true );
-	Rect NextRow( float height = 0.0F );   // (0 : a row's height.)
+	Rect NextRow( float height = 0.0F );   // (0 : a row's height.) Inside the card, which it opens if none is.
+	void OpenCard();
+	void CloseCard();
 	bool Hit( const Rect& r ) const;
-	void Label( const Rect& row, const char* label, bool selected );
+	void Label( const Rect& row, const char* label, uint32_t color = WHITE );
+	float Ease( int index, float target );   // A value easing towards target (an animation), per selectable row.
+	void DrawHint();
+	void DrawFooter();
 
 	bool m_open = false;
 	int m_page = 0, m_row = 0;            // Current page; selected row among its selectable ones.
@@ -148,13 +178,26 @@ private:
 
 	// This frame.
 	MenuInput m_in;
-	float m_h, m_rowH, m_pad;
-	Rect m_panel, m_tabs, m_body;
+	float m_h, m_rowH, m_pad, m_inset;
+	Rect m_panel, m_tabs, m_body, m_hintArea, m_foot;
+	float m_titleX, m_titleY;
 	Rect m_list = { 0, 0, 0, 0 };         // The last List's.
 	int m_declPage, m_declSelectable, m_declTab, m_declGroup;
 	float m_declY;                        // Where the next row goes, below the body's top.
 	bool m_onPage;
 	int m_group = -1;                     // The group being declared (-1 : none).
+	bool m_cardOpen = false;              // Rows are going into a card.
+	size_t m_cardMark = 0;                // Where its drawing began (its background goes behind).
+	float m_cardTop = 0.0F;
+	int m_cardRows = 0;
+	float m_dt = 0.0F;                    // Seconds since the last frame (animations).
+	unsigned long m_lastTick = 0, m_openedAt = 0;
+	bool m_snap = true;                   // Animations jump to where they're going (a new page).
+
+	// The selected row's highlight, gliding from row to row.
+	Rect m_sel = { 0, 0, 0, 0 };
+	float m_anim[MAX_ANIMS];
+	float m_rowY[MAX_ANIMS] = { 0, }, m_nextRowY[MAX_ANIMS] = { 0, };   // Each selectable row's middle (0 : not shown).
 
 	// The page list, as drawn last frame (and this one's, as it's declared) : each tab's
 	// middle (0 : not shown) and the groups.

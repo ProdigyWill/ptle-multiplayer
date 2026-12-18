@@ -7,6 +7,7 @@
 
 #include "emotes_data.h"
 #include "overlay.h"
+#include "ui.h"
 #include "net/transport.h"
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
 #include "tests.h"
@@ -703,68 +704,82 @@ static void DrawWheelLabel( float x, float y, const char* name, float maxW, floa
 		float m = max( OverlayTextWidth( first ), OverlayTextWidth( c + 1 ) );
 		if ( m < bestW ) { bestW = m; split = n; }
 	}
-	if ( split < 0 ) { OverlayText( floorf( x - w * 0.5F ), floorf( y - lh * 0.5F ), name, color ); return; }
+	if ( split < 0 ) { OverlayTextMid( floorf( x - w * 0.5F ), floorf( y ), name, color ); return; }
 	memcpy( first, name, split ); first[split] = 0;
 	const char* second = name + split + 1;
-	OverlayText( floorf( x - OverlayTextWidth( first ) * 0.5F ), floorf( y - lh ), first, color );
-	OverlayText( floorf( x - OverlayTextWidth( second ) * 0.5F ), floorf( y ), second, color );
+	OverlayTextMid( floorf( x - OverlayTextWidth( first ) * 0.5F ), floorf( y - lh * 0.5F ), first, color );
+	OverlayTextMid( floorf( x - OverlayTextWidth( second ) * 0.5F ), floorf( y + lh * 0.5F ), second, color );
 }
 
-// A ring's piece, angles from the top, clockwise.
-static void WheelSector( float cx, float cy, float r0, float r1, float a0, float a1, uint32_t color )
-{
-	const int N = 10;
-	for ( int k = 0; k < N; k++ ) {
-		float b0 = a0 + (a1 - a0) * k / N, b1 = a0 + (a1 - a0) * (k + 1) / N;
-		float s0 = sinf( b0 ), c0 = cosf( b0 ), s1 = sinf( b1 ), c1 = cosf( b1 );
-		OverlayTriangle( cx + s0 * r0, cy - c0 * r0, cx + s0 * r1, cy - c0 * r1, cx + s1 * r1, cy - c1 * r1, color );
-		OverlayTriangle( cx + s0 * r0, cy - c0 * r0, cx + s1 * r1, cy - c1 * r1, cx + s1 * r0, cy - c1 * r0, color );
-	}
-}
-
-// The emote wheel, middle of the screen : 8 wedges round the wheel's name.
+// The emote wheel, middle of the screen : 8 wedges round the wheel's name. The one
+// pointed at lights up and moves out a little.
 void DrawWheel( float sw, float sh, float h )
 {
 	const float PI = 3.14159265F, STEP = PI / 4.0F;
 	const EmoteWheel& wheel = g_emoteWheels[g_wheelIndex];
-	float cx = floorf( sw * 0.5F ), cy = floorf( sh * 0.47F );
-	float outer = floorf( sh * 0.3F ), inner = floorf( outer * 0.36F ), mid = (inner + outer) * 0.5F;
-	float lh = h * 1.15F;
-	float gap = (3.0F / mid) * 0.5F;   // Half the angle between two wedges (3 pixels, midway).
-	for ( int q = 0; q < 4; q++ ) WheelSector( cx, cy, 0.0F, inner - 3.0F, q * PI * 0.5F, (q + 1) * PI * 0.5F, 0xC0000000 );
+	const float cx = floorf( sw * 0.5F ), cy = floorf( sh * 0.47F );
+	const float outer = floorf( sh * 0.3F ), inner = floorf( outer * 0.38F ), mid = (inner + outer) * 0.5F;
+	const float gap = (4.0F / mid) * 0.5F;   // Half the angle between two wedges (4 pixels, midway).
+
+	// Each wedge's lift, easing towards 1 while it's pointed at.
+	static float lift[WHEEL_SLOTS];
+	static DWORD last = 0;
+	DWORD now = GetTickCount();
+	float k = last ? (now - last) / 1000.0F * 18.0F : 1.0F;
+	if ( k > 1.0F ) k = 1.0F;
+	last = now;
+
+	OverlayShadow( cx - outer, cy - outer, outer * 2.0F, outer * 2.0F, outer, floorf( h * 2.5F ), 0x8C000000 );
+	OverlaySetFont( FONT_BODY );
+	const float lh = OverlayLineHeight() * 0.92F;
 	for ( int s = 0; s < WHEEL_SLOTS; s++ ) {
-		bool on = s == g_wheelUi.hover;
-		int e = wheel.slot[s];
-		float a0 = (s - 0.5F) * STEP + gap, a1 = (s + 0.5F) * STEP - gap, ac = s * STEP;
-		WheelSector( cx, cy, inner, outer, a0, a1, on ? 0xE0503C0C : 0xC0000000 );
-		if ( on ) WheelSector( cx, cy, outer + 3.0F, outer + 7.0F, a0, a1, 0xFFFFE080 );
-		float maxW = (s == 2 || s == 6) ? (outer - inner) * 0.9F : 2.0F * mid * sinf( STEP * 0.5F ) * 0.9F;
-		DrawWheelLabel( cx + sinf( ac ) * mid, cy - cosf( ac ) * mid, e >= 0 ? EMOTES[e].name : "Empty", maxW, lh,
-			e < 0 ? 0xFF808080 : on ? 0xFFFFE080 : 0xFFFFFFFF );
-		if ( !g_wheelUi.byPad ) {   // The number keys.
+		const bool on = s == g_wheelUi.hover;
+		lift[s] += ((on ? 1.0F : 0.0F) - lift[s]) * k;
+		const int e = wheel.slot[s];
+		const float out = lift[s] * h * 0.5F, a0 = (s - 0.5F) * STEP + gap, a1 = (s + 0.5F) * STEP - gap, ac = s * STEP;
+		const float ox = sinf( ac ) * out, oy = -cosf( ac ) * out;
+		OverlaySector( cx + ox, cy + oy, inner, outer, a0, a1, UiMix( 0xE61A201D, 0xF5F4B740, lift[s] ) );
+		const float maxW = (s == 2 || s == 6) ? (outer - inner) * 0.86F : 2.0F * mid * sinf( STEP * 0.5F ) * 0.86F;
+		const uint32_t text = e < 0 ? UI_TEXT_FAINT : UiMix( UI_TEXT, UI_ON_ACCENT, lift[s] );
+		OverlaySetFont( e < 0 ? FONT_SMALL : FONT_BODY );
+		DrawWheelLabel( cx + ox + sinf( ac ) * mid, cy + oy - cosf( ac ) * mid, e >= 0 ? EMOTES[e].name : "Empty", maxW, lh, text );
+		if ( !g_wheelUi.byPad ) {   // The number keys, in dots round the outside.
 			char n[4];
 			sprintf_s( n, "%d", s + 1 );
-			float r = outer + h * 1.1F;
-			OverlayText( floorf( cx + sinf( ac ) * r - OverlayTextWidth( n ) * 0.5F ), floorf( cy - cosf( ac ) * r - h * 0.5F ), n, 0xFFB0B0B0 );
+			const float r = outer + h * 1.2F, nx = cx + sinf( ac ) * r, ny = cy - cosf( ac ) * r, d = floorf( h * 0.62F );
+			OverlayCircle( nx, ny, d, on ? UI_ACCENT : 0xD9141816 );
+			OverlayCircleOutline( nx, ny, d, 1.0F, UI_EDGE );
+			OverlaySetFont( FONT_SMALL );
+			OverlayTextMid( floorf( nx - OverlayTextWidth( n ) * 0.5F + 0.5F ), floorf( ny ), n, on ? UI_ON_ACCENT : UI_TEXT_DIM );
 		}
 	}
 	// The middle : the wheel's name (and which of how many).
+	OverlayCircle( cx, cy, inner - 6.0F, 0xF0111513 );
+	OverlayCircleOutline( cx, cy, inner - 6.0F, 1.0F, UI_EDGE );
 	char count[16];
 	sprintf_s( count, "%d / %d", g_wheelIndex + 1, g_wheelCount );
-	float ny = g_wheelCount > 1 ? cy - lh : cy - h * 0.5F;
-	OverlayText( floorf( cx - OverlayTextWidth( wheel.name ) * 0.5F ), floorf( ny ), wheel.name, 0xFFFFE080 );
-	if ( g_wheelCount > 1 ) OverlayText( floorf( cx - OverlayTextWidth( count ) * 0.5F ), floorf( ny + lh ), count, 0xFFB0B0B0 );
+	OverlaySetFont( FONT_BOLD );
+	char name[64];
+	OverlayFitText( wheel.name, (inner - 10.0F) * 1.7F, name, sizeof(name) );
+	const float ny = g_wheelCount > 1 ? cy - h * 0.45F : cy;
+	OverlayTextMid( floorf( cx - OverlayTextWidth( name ) * 0.5F ), floorf( ny ), name, UI_ACCENT );
+	if ( g_wheelCount > 1 ) {
+		OverlaySetFont( FONT_SMALL );
+		OverlayTextMid( floorf( cx - OverlayTextWidth( count ) * 0.5F ), floorf( cy + h * 0.65F ), count, UI_TEXT_DIM );
+	}
+
 	// What to do, under it.
-	char hint[160];
+	char hint[200];
 	if ( g_wheelUi.byPad ) {
 		char button[24];
 		if ( g_emoteButton == 4 ) strcpy_s( button, "L1" );
-		else sprintf_s( button, "button %d", g_emoteButton + 1 );
-		sprintf_s( hint, "Right stick : choose   Let go of %s : play%s", button, g_wheelCount > 1 ? (g_emoteNeedsR1 ? "   R1 again : next wheel" : "   R1 : next wheel") : "" );
+		else sprintf_s( button, "Button %d", g_emoteButton + 1 );
+		sprintf_s( hint, "Right stick : choose    %s : let go to play%s", button, g_wheelCount > 1 ? (g_emoteNeedsR1 ? "    R1 : again, next wheel" : "    R1 : next wheel") : "" );
 	}
-	else sprintf_s( hint, "Mouse, arrows or 1 - 8 : choose   Let go of %s : play%s", KeyName( g_emoteKey ), g_wheelCount > 1 ? "   Tab : next wheel" : "" );
-	float hw = OverlayTextWidth( hint ), hy = floorf( cy + outer + h * 2.0F );
-	float pad = h * 0.3F;
-	OverlayRect( floorf( cx - hw * 0.5F ) - pad, hy - pad * 0.5F, hw + 2.0F * pad, h + pad, 0xA0000000 );
-	OverlayText( floorf( cx - hw * 0.5F ), hy, hint, 0xFFD8D8D8 );
+	else sprintf_s( hint, "1 - 8 : choose    %s : let go to play%s", KeyName( g_emoteKey ), g_wheelCount > 1 ? "    Tab : next wheel" : "" );
+	const float hw = UiKeysWidth( hint ), ph = floorf( h * 2.0F ), pw = floorf( hw + h * 1.6F );
+	const float px = floorf( cx - pw * 0.5F ), py = floorf( cy + outer + h * 2.6F );
+	UiPanel( px, py, pw, ph, ph * 0.5F, true );
+	UiKeys( floorf( cx - hw * 0.5F ), floorf( py + ph * 0.5F ), hint, UI_TEXT_DIM );
+	OverlaySetFont( FONT_BODY );
 }
