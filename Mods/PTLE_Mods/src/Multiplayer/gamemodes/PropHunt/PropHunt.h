@@ -43,8 +43,9 @@ void PhToggleLock( const char* how );
 
 	/// Our disguise now (the test's, if it set one), or 0.
 const Disguise* PhMyDisguise();
-	/// Locked : Harry's tick isn't run (main.cpp), so he stays as he is, even in the air or
-	/// mid-animation, and the input hooks keep the keys from the game (but for the camera's).
+	/// Locked : only the start of Harry's tick runs (his controls, for the camera; main.cpp),
+	/// so he stays as he is, even in the air or mid-animation, and the input hooks keep the
+	/// keys from the game (but for the camera's).
 bool PhHoldsHarry();
 	/// A puppet's render : player id's disguise, at the puppet's transform (following
 	/// their pose, body), if they're a disguised prop. False : not disguised (draw the puppet).

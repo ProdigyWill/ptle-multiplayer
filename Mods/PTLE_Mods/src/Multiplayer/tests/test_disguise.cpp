@@ -110,6 +110,12 @@ static void StepSurvey( EIHarry* harry, DWORD now )
 
 static const uint32_t OTHER_LEVEL = 0x7652BAFC;   // Spinja Lair : no disguises (too few objects).
 
+// Which way the camera looks (degrees, about the vertical).
+static float CameraYaw()
+{
+	return atan2f( g_cameraWorld.data[0][1], g_cameraWorld.data[0][0] ) * 57.29578F;
+}
+
 // The controller's L1 (the swap button) held, then the d-pad (hundredths of a degree).
 static void PadStep( int step, DWORD t, DWORD from, int hat, int* next )
 {
@@ -134,6 +140,7 @@ void StepDisguise( EIHarry* harry, DWORD now )
 	static int failures = 0, sub = 0, harryDraws = 0, puppetDraws = 0;
 	static Vector3f from;
 	static Matrix4f pose;
+	static float camYaw, camMost;
 	struct Local {
 		static void Check( const char* what, bool ok ) { mp_log( "[AT] Disguise : %s : %s\n", what, ok ? "ok" : "WRONG" ); if ( !ok ) failures++; }
 		static float Moved( EIHarry* h, const Vector3f& a ) { const float dx = h->m_position.x - a.x, dy = h->m_position.y - a.y; return sqrtf( dx * dx + dy * dy ); }
@@ -241,7 +248,6 @@ void StepDisguise( EIHarry* harry, DWORD now )
 		mp_log( "[AT] Disguise : locked mid-jump at height %.2f (%s).\n", harry->m_position.z, harry->m_onGround ? "ground" : "air" );
 		Local::Check( "locked in the air", g_phLocked && !harry->m_onGround );
 		RequestSnapshot( "disguise_5_midair" );
-		InterlockedExchange( &g_holdMs, 800 ); InterlockedExchange( &g_holdKey, VK_LEFT );   // The camera.
 		sub = 0; step = 21; phaseStart = now;
 		break;
 
@@ -254,8 +260,8 @@ void StepDisguise( EIHarry* harry, DWORD now )
 			Local::Check( "locked mid-jump : Harry stays in the air", Local::Moved( harry, from ) < 0.05F && fabsf( dz ) < 0.05F && !harry->m_onGround );
 			Local::Check( "locked mid-jump : his pose stays", still );
 		}
-		RequestSnapshot( "disguise_6_midair_camera" );   // (The camera turned left meanwhile.)
-		step = 22; phaseStart = now;
+		RequestSnapshot( "disguise_6_midair_camera" );
+		sub = 0; step = 22; phaseStart = now;
 		break;
 
 	case 22:   // Free : he falls and lands.
@@ -289,7 +295,35 @@ void StepDisguise( EIHarry* harry, DWORD now )
 		Local::Check( "another level : no disguise", g_phDisguise == NO_DISGUISE );
 		PhCycleDisguise( 1, "test" );
 		Local::Check( "a level with no list : nothing to choose", g_phDisguise == NO_DISGUISE );
-		step = 9; phaseStart = now;
+		sub = 0; step = 30; phaseStart = now;
+		break;
+
+	case 30:   // The camera turns (numpad 7 : L2, the camera's key), free, then locked too.
+	case 31:
+		if ( sub == 0 ) {
+			if ( step == 31 ) PhToggleLock( "test" );
+			sub = 1;
+		}
+		if ( t >= 500 && sub == 1 ) {
+			camYaw = CameraYaw();
+			camMost = 0.0F;
+			InterlockedExchange( &g_holdMs, 800 ); InterlockedExchange( &g_holdKey, VK_NUMPAD7 );
+			sub = 2;
+		}
+		if ( sub == 2 ) {
+			float turned = fabsf( CameraYaw() - camYaw );
+			if ( turned > 180.0F ) turned = 360.0F - turned;
+			camMost = max( camMost, turned );
+		}
+		if ( t < 1600 ) break;
+		mp_log( "[AT] Disguise : %s, numpad 7 (L2) held : the camera turned %.1f degrees.\n", g_phLocked ? "locked" : "free", camMost );
+		Local::Check( step == 30 ? "free : L2 turns the camera" : "locked : L2 still turns the camera", camMost > 10.0F && g_phLocked == (step == 31) );
+		if ( step == 31 ) {
+			PhToggleLock( "test" );
+			step = 9;
+		}
+		else step = 31;
+		sub = 0; phaseStart = now;
 		break;
 
 	case 9:   // The disguise browser (F9) : Harry wears the level's models, ] the next.
