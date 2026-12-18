@@ -14,7 +14,11 @@
 // SaveSettings (Multiplayer.h) when they change.
 
 
-// How to connect (the plugin connects with it once, at the start).
+// The public relay, as the released Multiplayer.ini has it (the menu's "use the
+// default server").
+static const char DEFAULT_SERVER[] = "15.204.239.19:27777";
+
+// How to connect, at the start (the menu's Connection page can join another room).
 struct NetConfig
 {
 	char server[128];
@@ -27,3 +31,5 @@ struct NetConfig
 	/// Finds the settings file (making it the first time) and reads all of it : the
 	/// connection into c, everything else into its globals.
 void ReadSettingsFile( NetConfig* c );
+	/// The server, room and name, for the next start ([Network] in Multiplayer.ini).
+void SaveConnection( const char* server, const char* room, const char* name );

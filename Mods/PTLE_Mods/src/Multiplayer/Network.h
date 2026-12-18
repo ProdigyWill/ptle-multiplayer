@@ -11,6 +11,7 @@ extern char g_myVersion[MAX_VERSION + 1];   // Sent to the others (tests : PTLE_
 extern char g_myName[MAX_NAME + 1];
 extern int g_myNameLen;
 extern char g_roomName[64];
+extern char g_serverName[128];   // The relay, "host:port" (empty : not online).
 extern uint32_t g_lastInfoSent;
 extern uint32_t g_lastNetUpdate;
 extern bool g_levelLeaving;
@@ -44,6 +45,12 @@ struct NetStats
 
 PlayerSnapshot* LatestSnapshot();
 void ResetHistory();
+	/// Joins a room : leaves the one we're in (if any), forgets its players, and
+	/// connects to server as name (server empty : not online, the puppet replays us).
+	/// echo : the server sends our own moves back too (testing alone).
+void JoinRoom( const char* server, const char* room, const char* name, bool echo );
+	/// The last JoinRoom asked the server for our own moves back too.
+bool JoinedWithEcho();
 void NetUpdate();
 void PushLocalSnapshot( EIHarry* harry );
 const PlayerSnapshot* GetPuppetTarget( const Peer* peer );

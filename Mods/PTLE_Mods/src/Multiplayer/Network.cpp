@@ -34,6 +34,7 @@ char g_myVersion[MAX_VERSION + 1] = MP_VERSION;          // Sent to the others (
 char g_myName[MAX_NAME + 1] = "Harry";
 int g_myNameLen = 5;
 char g_roomName[64] = "";
+char g_serverName[128] = "";
 uint32_t g_lastInfoSent = 0;
 uint32_t g_lastNetUpdate = 0;
 
@@ -183,6 +184,82 @@ void ResetHistory()
 	g_haveLocal = false;
 	for ( int i = 0; i < MAX_PEERS; i++ ) ResetPeer( &g_peers[i], i );
 	g_mainId = -1;
+}
+
+
+
+// --------------------------------------------------------------------------------
+// Joining a room (at the start, and from the menu).
+// --------------------------------------------------------------------------------
+
+// Transports left behind whose address lookup still ran : deleted once it's done.
+static Transport* g_retired[8];
+static int g_retiredCount = 0;
+static bool g_echo = false;
+
+static void DeleteRetired()
+{
+	for ( int i = 0; i < g_retiredCount; ) {
+		if ( g_retired[i]->CanDelete() ) {
+			delete g_retired[i];
+			g_retired[i] = g_retired[--g_retiredCount];
+		}
+		else i++;
+	}
+}
+
+static void Retire( Transport* t )
+{
+	t->Leave();
+	if ( t->CanDelete() ) delete t;
+	else if ( g_retiredCount < (int) countof(g_retired) ) g_retired[g_retiredCount++] = t;
+	// (Else : left as it is. Only a player switching servers again and again, each
+	// one not found, gets there.)
+}
+
+void JoinRoom( const char* server, const char* room, const char* name, bool echo )
+{
+	// The room we were in : the others there see us leave; we forget them (their
+	// puppets stay, hidden, for whoever has their place in the next room).
+	if ( g_transport ) Retire( g_transport );
+	g_transport = 0;
+	for ( int i = 0; i < MAX_PEERS; i++ ) {
+		g_players[i].present = false;
+		g_players[i].name[0] = 0;
+	}
+	ResetHistory();
+
+	g_myNameLen = CleanName( name, (int) strlen(name), g_myName );
+	if ( !g_myName[0] ) {
+		strcpy_s( g_myName, "Harry" );
+		g_myNameLen = 5;
+	}
+	strncpy_s( g_roomName, room[0] ? room : "default", _TRUNCATE );
+	strncpy_s( g_serverName, server, _TRUNCATE );
+	g_echo = echo;
+	g_lastInfoSent = 0;   // The new room hears about us at once.
+	if ( server[0] ) {
+		g_networked = true;
+		g_transport = CreateUdpTransport( server, g_roomName, g_myName, echo );
+		mp_log( "[NET] Server %s, room \"%s\", name \"%s\"%s.\n", server, g_roomName, g_myName, echo ? ", echo" : "" );
+	}
+	else {
+		// Loopback (the puppet replays us), with simulated network conditions
+		// from PTLE_MP_NETSIM="latency,jitter,loss" (ms, ms, fraction).
+		g_networked = false;
+		NetSimulation sim = { 0, 0, 0.0F };
+		char simEnv[64] = { 0, };
+		if ( GetEnvironmentVariableA( "PTLE_MP_NETSIM", simEnv, sizeof(simEnv) ) ) {
+			sscanf_s( simEnv, "%d,%d,%f", &sim.latencyMs, &sim.jitterMs, &sim.loss );
+		}
+		g_transport = CreateLoopbackTransport( sim );
+		mp_log( "[NET] No server : loopback (latency %d ms, jitter %d ms, loss %.0f%%).\n", sim.latencyMs, sim.jitterMs, sim.loss * 100.0F );
+	}
+}
+
+bool JoinedWithEcho()
+{
+	return g_echo;
 }
 
 // Sends the local snapshot once it's complete (the tick after it was recorded :
@@ -495,6 +572,7 @@ static void UpdatePlayback( uint32_t now, uint32_t level )
 // Takes in what arrived and picks what the puppet shows this tick.
 void NetUpdate()
 {
+	DeleteRetired();
 	uint32_t now = NetNowMs();
 	if ( !g_transport ) return;
 	// A while since we last read (a level loading, the game paused) : what's waiting

@@ -67,6 +67,7 @@ extern volatile LONG g_tapLaterAt;        // tick (the test script) doesn't run 
 
 // Which test (EnableTests, from the PTLE_MP_*TEST variables).
 extern int g_pitTest, g_iceTest, g_pauseTest, g_aimTest, g_distTest, g_hsTest;
+extern int g_roomTest;                     // PTLE_MP_ROOMTEST=1 / 2 : joining another room (two games).
 
 // The puppet, as the tests place and dress it.
 extern Vector3f g_puppetOffset;           // Beside Harry, this far.
@@ -116,6 +117,7 @@ void StepPit( EIHarry* harry, DWORD now );
 void StepRaft( EIHarry* harry, DWORD now );
 void StepHideAndSeek( EIHarry* harry, DWORD now );
 void StepPause( EIHarry* harry, DWORD now );
+void StepRooms( EIHarry* harry, DWORD now );
 void StepEmotes( EIHarry* harry, DWORD now );
 void StepPlayback( EIHarry* harry, DWORD now );
 

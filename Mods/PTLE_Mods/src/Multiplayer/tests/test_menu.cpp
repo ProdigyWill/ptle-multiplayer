@@ -151,7 +151,7 @@ void StepMenu( EIHarry* harry, DWORD now )
 			Local::Check( "Right moves where name tags start fading", g_tagFadeFrom == START_FADE + TAG_FADE_STEP && g_tagFadeTo > g_tagFadeFrom );
 			RequestSnapshot( "menu_2_display" );
 			from = harry->m_position; Local::HoldW(); step = 7; phaseStart = now; break;
-		case 7:   // The mouse : click the last page's tab (Keys).
+		case 7:   // The mouse : click Controls' tab.
 			if ( t < 1800 ) break;
 			Local::Check( "Harry stays put while it's open", Local::Moved( harry, from ) < 0.5F );
 			g_menu.TabCenter( 5, &g_testMouse.x, &g_testMouse.y );
@@ -215,15 +215,46 @@ void StepMenu( EIHarry* harry, DWORD now )
 			if ( t < 500 ) break;
 			g_menu.RowCenter( 0, &g_testMouse.x, &g_testMouse.y );   // The first row.
 			g_testMouse.down = true; step++; phaseStart = now; break;
-		case 11:   // Esc closes it; Harry walks again.
+		case 11:   // The Connection page : another room.
 			if ( t < 300 ) break;
 			g_testMouse.down = false;
 			if ( t < 600 ) break;
 			Local::Check( "Clicking a row changes it (name tags back on)", g_showTags );
 			RequestSnapshot( "menu_4_mouse" );
+			g_menu.TabCenter( 6, &g_testMouse.x, &g_testMouse.y ); g_testMouse.down = true;
+			step = 90; phaseStart = now; break;
+		case 90:   // Its Room field (the second row) : clicked, emptied, typed.
+			if ( t < 300 ) break;
+			g_testMouse.down = false;
+			if ( t < 600 ) break;
+			Local::Check( "Clicking Connection opens it", g_menu.CurrentPage() == 6 );
+			g_menu.RowCenter( 1, &g_testMouse.x, &g_testMouse.y ); g_testMouse.down = true;
+			step = 91; phaseStart = now; break;
+		case 91:
+			if ( t < 300 ) break;
+			g_testMouse.down = false;
+			if ( t < 500 ) break;
+			Local::Check( "Clicking the Room field starts typing", g_menu.IsTyping() );
+			for ( int i = 0; i < 20; i++ ) AddTyped( '\b' );
+			for ( const char* c = "test room"; *c; c++ ) AddTyped( *c );
+			step = 92; phaseStart = now; break;
+		case 92:   // Enter, then Join (the fifth row : Name, Room, Server, Use the default server, Join).
+			if ( t < 400 ) break;
+			InterlockedIncrement( &g_menuKeys[MK_ACCEPT] );
+			step = 93; phaseStart = now; break;
+		case 93:
+			if ( t < 400 ) break;
+			RequestSnapshot( "menu_7_connection" );
+			g_menu.RowCenter( 4, &g_testMouse.x, &g_testMouse.y ); g_testMouse.down = true;
+			step = 94; phaseStart = now; break;
+		case 94:   // Esc closes it; Harry walks again.
+			if ( t < 300 ) break;
+			g_testMouse.down = false;
+			if ( t < 800 ) break;
+			Local::Check( "Join : in the room typed, still offline", strcmp( g_roomName, "test room" ) == 0 && !g_networked && g_transport );
 			g_testMouse.active = false;
 			SendKey( VK_ESCAPE, true );   // Still held as the menu closes : the game mustn't take it (the pause book).
-			InterlockedIncrement( &g_menuKeys[MK_BACK] ); step++; phaseStart = now; break;
+			InterlockedIncrement( &g_menuKeys[MK_BACK] ); step = 12; phaseStart = now; break;
 		case 12:
 			if ( t < 500 ) break;
 			SendKey( VK_ESCAPE, false );
