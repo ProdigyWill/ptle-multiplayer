@@ -2,6 +2,7 @@
 
 #include "Multiplayer.h"
 #include "Network.h"
+#include "Settings.h"
 #include "Puppets.h"
 #include "PuppetAnims.h"
 #include "Render.h"
@@ -731,6 +732,65 @@ static void ControlsPage()
 		"Tab : the next wheel. Enter, then press the key to use.", Waiting( &g_emoteKey ) ) ) StartBinding( BIND_KEY, &g_emoteKey );
 }
 
+// Our name, the room and the server : typed in, then joined (JoinRoom). The fields
+// hold what we joined with whenever the page opens.
+static char g_editName[MAX_NAME + 1], g_editRoom[64], g_editServer[128];
+static bool g_editLoaded = false;
+
+static void LoadConnectionFields()
+{
+	strcpy_s( g_editName, g_myName );
+	strcpy_s( g_editRoom, g_roomName );
+	strcpy_s( g_editServer, g_serverName );
+	g_editLoaded = true;
+}
+
+// Without the spaces at either end ("host:port " typed or pasted).
+static void Trim( char* s )
+{
+	size_t n = strlen( s );
+	while ( n > 0 && s[n - 1] == ' ' ) s[--n] = 0;
+	size_t first = 0;
+	while ( s[first] == ' ' ) first++;
+	if ( first ) memmove( s, s + first, n - first + 1 );
+}
+
+static void ConnectionPage()
+{
+	if ( !g_editLoaded ) LoadConnectionFields();
+	g_menu.Section( "You" );
+	g_menu.TextField( "Name", g_editName, sizeof(g_editName), "Harry",
+		"What the others see over your head and in their player list. Enter, type it, Enter; then Join below." );
+	g_menu.Section( "Room" );
+	g_menu.TextField( "Room", g_editRoom, sizeof(g_editRoom), "default",
+		"Everyone in the same room on the same server plays together. Pick a name only your friends know for a private game." );
+	g_menu.TextField( "Server", g_editServer, sizeof(g_editServer), "Not online",
+		"The relay to connect through (host:port). Empty : you play alone, offline." );
+	if ( strcmp( g_editServer, DEFAULT_SERVER ) != 0 && g_menu.Action( "Use the default server", "The public relay the mod comes with." ) )
+		strcpy_s( g_editServer, DEFAULT_SERVER );
+	const bool changed = strcmp( g_editName, g_myName ) != 0 || strcmp( g_editRoom, g_roomName ) != 0 || strcmp( g_editServer, g_serverName ) != 0;
+	if ( g_menu.Action( changed ? "Join" : "Join again",
+		changed ? "Leaves the room you're in and joins this one, with this name. Kept for next time."
+		        : "Leaves the room and joins it again : a fresh connection." ) ) {
+		Trim( g_editName );
+		Trim( g_editRoom );
+		Trim( g_editServer );
+		SaveConnection( g_editServer, g_editRoom, g_editName );
+		JoinRoom( g_editServer, g_editRoom, g_editName, JoinedWithEcho() );
+		LoadConnectionFields();   // As joined (the name cleaned up, no room : "default").
+		if ( g_networked ) Toast( "Joining room \"%s\"", g_roomName );
+		else Toast( "Not online : playing alone" );
+	}
+	g_menu.Section( "Now" );
+	uint32_t color;
+	int ping;
+	const char* status = RoomStatus( &color, &ping );
+	char text[96];
+	if ( g_networked && ping >= 0 ) sprintf_s( text, "%s  " OVERLAY_DOT "  %d ms", status, ping );
+	else strcpy_s( text, status );
+	g_menu.Info( "Status", text );
+}
+
 // The menu's pages. Each setting is one row here.
 void DrawMenu( float sw, float sh, float h )
 {
@@ -768,6 +828,9 @@ void DrawMenu( float sw, float sh, float h )
 	else { g_chooser = false; g_previewWant = -2; }
 	if ( g_menu.Page("Controls", "Keys and buttons. Enter on one, then press the one to use.", ICON_CONTROLS) )
 		ControlsPage();
+	if ( g_menu.Page("Connection", "Your name, the room you play in, and the server it's on.", ICON_CONNECTION) )
+		ConnectionPage();
+	else g_editLoaded = false;   // (Shown again : what we joined with, not what was left typed.)
 	g_menu.End();
 	InterlockedExchange( &g_menuTyping, g_menu.IsTyping() ? 1 : 0 );
 	if ( const char* copy = g_menu.CopyText() )

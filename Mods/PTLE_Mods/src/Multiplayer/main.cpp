@@ -464,13 +464,6 @@ public:
 		NetConfig config;
 		ReadSettingsFile( &config );
 		ApplyMyOutfit();   // Before the first level loads.
-		ResetHistory();
-		g_myNameLen = CleanName( config.name, (int) strlen(config.name), g_myName );
-		if ( !g_myName[0] ) {
-			strcpy_s( g_myName, "Harry" );
-			g_myNameLen = 5;
-		}
-		strncpy_s( g_roomName, config.room, _TRUNCATE );
 		if ( !HookGameExitProcess() ) mp_log( "[NET] Couldn't hook the game's exit : the others drop us after a timeout.\n" );
 		g_delayIndex = DELAY_AUTO;
 		if ( config.delayMs > 0 ) {   // The nearest of the fixed choices.
@@ -482,22 +475,7 @@ public:
 			}
 		}
 		mp_log( "[NET] Playback delay : %s.\n", DELAY_NAMES[g_delayIndex] );
-		if ( config.server[0] ) {
-			g_networked = true;
-			g_transport = CreateUdpTransport( config.server, config.room, config.name, config.echo );
-			mp_log( "[NET] Server %s, room \"%s\", name \"%s\"%s.\n", config.server, config.room, config.name, config.echo ? ", echo" : "" );
-		}
-		else {
-			// Loopback (the puppet replays us), with simulated network conditions
-			// from PTLE_MP_NETSIM="latency,jitter,loss" (ms, ms, fraction).
-			NetSimulation sim = { 0, 0, 0.0F };
-			char simEnv[64] = { 0, };
-			if ( GetEnvironmentVariableA( "PTLE_MP_NETSIM", simEnv, sizeof(simEnv) ) ) {
-				sscanf_s( simEnv, "%d,%d,%f", &sim.latencyMs, &sim.jitterMs, &sim.loss );
-			}
-			g_transport = CreateLoopbackTransport( sim );
-			mp_log( "[NET] No server : loopback (latency %d ms, jitter %d ms, loss %.0f%%).\n", sim.latencyMs, sim.jitterMs, sim.loss * 100.0F );
-		}
+		JoinRoom( config.server, config.room, config.name, config.echo );
 
 		InstallHarryModelHook();
 

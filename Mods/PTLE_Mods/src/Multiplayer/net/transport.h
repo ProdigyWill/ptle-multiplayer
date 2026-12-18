@@ -35,9 +35,13 @@ public:
 	// True if every packet we send also comes back to us (the puppet shows us).
 	virtual bool Echoes() const = 0;
 
-	// Tells the server we leave (the game is closing), so the others drop our
-	// puppet at once. Safe from any thread; only the first call sends.
+	// Tells the server we leave (the game is closing, or another room), so the others
+	// drop our puppet at once. Safe from any thread; only the first call sends.
 	virtual void Leave() {}
+
+	// False while another thread still uses it (looking up the server's address) :
+	// not to be deleted yet. Leave() makes that thread stop.
+	virtual bool CanDelete() const { return true; }
 };
 
 // Network conditions to simulate on top of the transport.

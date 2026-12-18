@@ -28,7 +28,7 @@ class UdpTransport : public Transport
 public:
 	UdpTransport( const char* server, const char* room, const char* name, bool echo )
 		: m_socket( INVALID_SOCKET ), m_resolved( 0 ), m_state( WAITING_FOR_ADDRESS ), m_id( -1 ), m_echo( echo ),
-		  m_nonce( 0 ), m_lastJoin( 0 ), m_lastPing( 0 ), m_lastHeard( 0 ), m_rtt( -1 ), m_left( 0 )
+		  m_nonce( 0 ), m_lastJoin( 0 ), m_lastPing( 0 ), m_lastHeard( 0 ), m_rtt( -1 ), m_left( 0 ), m_stop( 0 ), m_lookupDone( 1 )
 	{
 		strncpy_s( m_serverText, server, _TRUNCATE );
 		strncpy_s( m_room, room, _TRUNCATE );
@@ -51,7 +51,8 @@ public:
 
 		m_nonce = GetTickCount() ^ (GetCurrentProcessId() << 16);
 		// Looking up the server's address can take a while : not on the game thread.
-		CreateThread( 0, 0, ResolveThread, this, 0, 0 );
+		m_lookupDone = 0;
+		if ( !CreateThread( 0, 0, ResolveThread, this, 0, 0 ) ) m_lookupDone = 1;
 	}
 
 	~UdpTransport()
@@ -62,11 +63,17 @@ public:
 
 	void Leave() override
 	{
+		InterlockedExchange( &m_stop, 1 );   // The address lookup gives up too.
 		if ( m_socket == INVALID_SOCKET || m_state != JOINED ) return;
 		if ( InterlockedExchange( &m_left, 1 ) ) return;
 		// Twice : it's UDP, and there's no waiting for an answer.
 		SendControl( PACKET_LEAVE, 0, 0, 0 );
 		SendControl( PACKET_LEAVE, 0, 0, 0 );
+	}
+
+	bool CanDelete() const override
+	{
+		return m_lookupDone != 0;
 	}
 
 	void Update() override
@@ -194,10 +201,15 @@ private:
 				inet_ntop( AF_INET, &t->m_server.sin_addr, ip, sizeof(ip) );
 				g_netLog( "[NET] Server %s is %s:%d.\n", t->m_serverText, ip, ntohs( t->m_server.sin_port ) );
 				InterlockedExchange( &t->m_resolved, 1 );
+				InterlockedExchange( &t->m_lookupDone, 1 );   // (Last : t may be deleted from then on.)
 				return 0;
 			}
 			if ( attempt == 0 ) g_netLog( "[NET] Can't find server %s (%d), retrying.\n", t->m_serverText, WSAGetLastError() );
-			Sleep( 5000 );
+			for ( int i = 0; i < 50 && !t->m_stop; i++ ) Sleep( 100 );   // 5 seconds, unless it's left.
+			if ( t->m_stop ) {
+				InterlockedExchange( &t->m_lookupDone, 1 );
+				return 0;
+			}
 		}
 	}
 
@@ -211,6 +223,8 @@ private:
 	uint32_t m_lastJoin, m_lastPing, m_lastHeard;
 	int m_rtt;
 	volatile LONG m_left;
+	volatile LONG m_stop;         // Left : the address lookup gives up.
+	volatile LONG m_lookupDone;   // The lookup's thread is done with this.
 	char m_serverText[128];
 	char m_room[64];
 	char m_name[64];

@@ -116,6 +116,7 @@ int g_aimTest = 0;   // 2 : with the raft out instead (Down looks from Harry's h
 // PTLE_MP_AIMTEST=1 : the autotest holds Down (first-person look) with the puppet ahead, to check its tag.
 int g_distTest = 0;                        // PTLE_MP_DISTTEST=1 : the autotest moves the puppet away, to see how far it's drawn; two games : 2 runs away, 3 watches. PTLE_MP_FADEALLOW=1 : puppets fade as before.
 static int g_emoteTest = 0;                       // PTLE_MP_EMOTETEST=1 : emotes, one game.
+int g_roomTest = 0;                        // PTLE_MP_ROOMTEST=1 / 2 : joining another room (two games).
 int g_hsTest = 0;                          // PTLE_MP_HSTEST=1 : hide and seek, one game (role, hide time).
 uint32_t g_firstLevelModel = 0;                  // Harry's model in the first level (the one loaded from the main menu).
 static bool g_skinTest = false;                  // PTLE_MP_SKINTEST=1 : the autotest puts each outfit's model on the puppet.
@@ -314,6 +315,7 @@ static void AutotestStep( EIHarry* harry )
 		if ( g_menuTest ) { phase = 600; phaseStart = now; step = 0; break; }
 		if ( g_skinTest ) { phase = 700; phaseStart = now; step = 0; break; }
 		if ( g_hsTest ) { phase = g_hsTest >= 2 ? 1210 : 1200; phaseStart = now; step = 0; break; }
+		if ( g_roomTest ) { phase = 1230; phaseStart = now; step = 0; break; }
 		if ( g_emoteTest ) { phase = 1300; phaseStart = now; step = 0; break; }
 		if ( g_distTest ) { phase = 500; phaseStart = now; step = 0; break; }
 		if ( g_aimTest ) { phase = 900; phaseStart = now; step = 0; break; }
@@ -377,6 +379,9 @@ static void AutotestStep( EIHarry* harry )
 		break;
 	case 1220:
 		StepPause( harry, now );
+		break;
+	case 1230:
+		StepRooms( harry, now );
 		break;
 	case 1300:
 		StepEmotes( harry, now );
@@ -783,6 +788,10 @@ void EnableTests()
 	if ( GetEnvironmentVariableA( "PTLE_MP_EMOTETEST", env, sizeof(env) ) && env[0] >= '1' && env[0] <= '9' ) {
 		g_emoteTest = env[0] - '0';
 		mp_log( "[AT] Emote test %d.\n", g_emoteTest );
+	}
+	if ( GetEnvironmentVariableA("PTLE_MP_ROOMTEST", env, sizeof(env)) && (env[0] == '1' || env[0] == '2') ) {
+		g_roomTest = env[0] - '0';
+		mp_log( "[AT] Room test %d.\n", g_roomTest );
 	}
 	if ( GetEnvironmentVariableA("PTLE_MP_HSTEST", env, sizeof(env)) && env[0] >= '1' && env[0] <= '9' ) {
 		g_hsTest = env[0] - '0';

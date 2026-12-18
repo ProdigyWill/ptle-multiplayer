@@ -16,6 +16,10 @@ title; players with another version are marked on its Players page.
   list use too. Messages, the player list, the hide and seek box and the emote
   wheel match. Every setting is still there; the Keys page is now Controls, and
   Display groups its settings (name tags, the player list, the others' moves).
+- A Connection page in F1 : your name, the room and the server, typed in, then
+  Join. You leave the room you're in and join the new one at once, no restart,
+  and it's kept for next time. "Use the default server" puts the public relay
+  back.
 
 ### Fixed
 

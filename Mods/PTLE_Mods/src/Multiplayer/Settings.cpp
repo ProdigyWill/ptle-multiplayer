@@ -212,6 +212,15 @@ void ReadSettingsFile( NetConfig* c )
 // Saving.
 // --------------------------------------------------------------------------------
 // The menu's settings, kept in the ini (not the autotests' : they leave it alone).
+void SaveConnection( const char* server, const char* room, const char* name )
+{
+	if ( g_autotest || !g_iniPath[0] ) return;   // (The tests leave the player's settings alone.)
+
+	WritePrivateProfileStringA( "Network", "Server", server, g_iniPath );
+	WritePrivateProfileStringA( "Network", "Room", room, g_iniPath );
+	WritePrivateProfileStringA( "Network", "Name", name, g_iniPath );
+}
+
 void SaveSettings()
 {
 	if ( g_autotest || !g_iniPath[0] ) return;   // (The tests leave the player's settings alone.)

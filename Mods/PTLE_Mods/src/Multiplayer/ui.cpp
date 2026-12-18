@@ -221,6 +221,17 @@ void UiIcon( int icon, float cx, float cy, float s, uint32_t color )
 		OverlayCircle( cx + s * 0.3F, cy + s * 0.07F, s * 0.055F, color );
 		break;
 	}
+	case ICON_CONNECTION: {   // A globe.
+		const float r = s * 0.44F;
+		OverlayCircleOutline( cx, cy, r, line, color );
+		const int N = 12;
+		for ( int k = 0; k < N; k++ ) {   // A meridian : an ellipse, half as wide.
+			float a0 = 6.2831853F * k / N, a1 = 6.2831853F * (k + 1) / N;
+			OverlayLine( cx + cosf( a0 ) * r * 0.45F, cy + sinf( a0 ) * r, cx + cosf( a1 ) * r * 0.45F, cy + sinf( a1 ) * r, line, color );
+		}
+		OverlayLine( cx - r, cy, cx + r, cy, line, color );
+		break;
+	}
 	case ICON_INFO:
 		OverlayCircleOutline( cx, cy, s * 0.45F, line, color );
 		OverlayCircle( cx, cy - s * 0.2F, s * 0.065F, color );
