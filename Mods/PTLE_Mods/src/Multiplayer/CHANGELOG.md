@@ -5,6 +5,10 @@ title; players with another version are marked on its Players page.
 
 ## Unreleased (0.3.8)
 
+### Fixed
+
+- The hint under F1's hide and seek page could be blank on "Your role".
+
 ## 0.3.7 (2026-12-18)
 
 ### Changed

@@ -209,6 +209,7 @@ private:
 	float m_columns[MAX_COLUMNS];
 	int m_columnCount = 0;
 	const char* m_hint;
+	char m_hintText[400];                 // A copy : a page may build its hint in a buffer of its own, gone by End.
 	bool m_editing = false;               // Typing into the selected row (a Colour).
 	int m_editRow = -1;
 	char m_edit[32] = { 0, };

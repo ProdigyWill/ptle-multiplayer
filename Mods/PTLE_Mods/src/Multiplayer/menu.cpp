@@ -462,7 +462,11 @@ bool Menu::Selectable( const char* hint, Rect* row, bool* clicked, float height,
 	*clicked = over && m_in.mouseClicked;
 	bool selected = index == m_row;
 	if ( selected ) {
-		m_hint = hint;
+		m_hint = 0;
+		if ( hint ) {
+			strncpy_s( m_hintText, hint, _TRUNCATE );
+			m_hint = m_hintText;
+		}
 		if ( highlight ) {
 			// The highlight glides to the selected row, behind the card's rows.
 			Rect to = { m_body.x + floorf( m_h * 0.3F ), row->y + 2.0F, m_body.w - floorf( m_h * 0.6F ), row->h - 4.0F };
