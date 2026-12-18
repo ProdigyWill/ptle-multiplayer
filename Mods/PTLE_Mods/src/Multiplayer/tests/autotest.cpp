@@ -135,6 +135,7 @@ Vector3f g_puppetOffset = { 0, 0, 0 };
 
 
 static const DWORD AUTOTEST_MENU_TIMEOUT_MS  = 180000;
+static const DWORD SETTLE_MS                 = 4000;     // After arriving in the test level, before the puppet spawns (the level's own start is skipped by then).
 static DWORD AUTOTEST_TOTAL_TIMEOUT_MS = 360000;   // Longer for the level survey.
 
 // Level survey (PTLE_MP_SURVEY=1) : instead of the scripted test, visit these levels
@@ -276,10 +277,10 @@ static void AutotestStep( EIHarry* harry )
 		if ( !g_settled ) { phaseStart = now; break; }
 		if ( AUTOTEST_LEVEL == 0 ) {
 			mp_log( "[AT] Testing in the start level 0x%.8X.\n", Gizmod::getCurrentLevelCRC() );
-			phase = 0; phaseStart = now - 5000;   // Already settled : shorter wait.
+			phase = 0; phaseStart = now - 1000;   // Already settled : shorter wait.
 			break;
 		}
-		if ( now - phaseStart < 3000 ) break;
+		if ( now - phaseStart < 1000 ) break;
 		g_firstLevelModel = harry->m_modelCRC;
 		mp_log( "[AT] Going to level 0x%.8X (from level 0x%.8X).\n", AUTOTEST_LEVEL, Gizmod::getCurrentLevelCRC() );
 		ScheduleWorldLoad( (void*) 0x917028, AUTOTEST_LEVEL, false );
@@ -298,7 +299,7 @@ static void AutotestStep( EIHarry* harry )
 		break;
 
 	case 0:   // Let the level settle (cutscenes are auto-skipped).
-		if ( now - phaseStart < 8000 ) break;
+		if ( now - phaseStart < SETTLE_MS ) break;
 		LogTelemetry( harry, "before spawn" );
 		RequestSnapshot( "01_before_spawn" );
 		base = harry->m_rigidBodyMatrix;
@@ -452,7 +453,7 @@ static DWORD WINAPI AutotestThread( void* )
 	// Make sure the game runs freely before the script starts : while a menu or the
 	// journal is open Harry doesn't tick, so a stalled tick count means press Esc.
 	// (The randomizer's start area plays no cutscene; others are auto-skipped.)
-	Sleep( 3000 );
+	Sleep( 1000 );
 	for ( int attempt = 0; ; attempt++ ) {
 		LONG t0 = g_harryTicks;
 		Sleep( 1000 );

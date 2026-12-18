@@ -185,34 +185,36 @@ void StepFull( EIHarry* harry, DWORD now )
 		// slot (the menu's hand). "move" steps hold an arrow alone : it moves the item
 		// in hand (torch aside, shield over the head, mask on, drink).
 		static const int KEEP = -2, EMPTY = -1;
-		static const struct { LONG key; bool move; int upItem; int expect; const char* name; } STEPS[] = {
-			{ 0,        false, KEEP,                    -1,                      "empty handed" },
-			{ VK_RIGHT, false, KEEP,                    InventoryItem::PICKAXES, "pickaxes out" },
-			{ VK_RIGHT, false, KEEP,                    -1,                      "pickaxes away" },
-			{ VK_DOWN,  false, KEEP,                    InventoryItem::TORCH,    "torch out" },
-			{ VK_LEFT,  true,  KEEP,                    InventoryItem::TORCH,    "torch moved" },
-			{ VK_DOWN,  false, KEEP,                    -1,                      "torch away" },
-			{ VK_UP,    false, KEEP,                    InventoryItem::RAFT,     "raft out" },
-			{ VK_UP,    false, KEEP,                    -1,                      "raft away" },
-			{ VK_LEFT,  false, KEEP,                    InventoryItem::TNT,      "TNT out" },
-			{ VK_LEFT,  false, KEEP,                    -1,                      "TNT away" },
-			{ VK_UP,    false, InventoryItem::SLING,    InventoryItem::SLING,    "sling out" },
-			{ VK_UP,    false, KEEP,                    -1,                      "sling away" },
-			{ VK_UP,    false, InventoryItem::SHIELD,   InventoryItem::SHIELD,   "shield out" },
-			{ VK_UP,    true,  KEEP,                    InventoryItem::SHIELD,   "shield raised" },
-			{ VK_UP,    false, KEEP,                    -1,                      "shield away" },
-			{ VK_UP,    false, InventoryItem::GAS_MASK, InventoryItem::GAS_MASK, "gas mask out" },
-			{ VK_UP,    true,  KEEP,                    InventoryItem::GAS_MASK, "gas mask on" },
-			{ VK_UP,    false, KEEP,                    -1,                      "gas mask away" },
-			{ VK_UP,    false, InventoryItem::CANTEEN,  InventoryItem::CANTEEN,  "canteen out" },
-			{ VK_UP,    true,  KEEP,                    InventoryItem::CANTEEN,  "canteen drink" },
-			{ VK_UP,    false, KEEP,                    -1,                      "canteen away" },
-			{ VK_UP,    false, EMPTY,                   -1,                      "empty slot" },
+		static const DWORD STEP_MS = 3000, SLOW_STEP_MS = 4500;   // Putting an item away : its animation comes late (the raft's and the sling's most).
+		static const struct { LONG key; bool move; int upItem; int expect; const char* name; DWORD ms; } STEPS[] = {
+			{ 0,        false, KEEP,                    -1,                      "empty handed",  STEP_MS },
+			{ VK_RIGHT, false, KEEP,                    InventoryItem::PICKAXES, "pickaxes out",  STEP_MS },
+			{ VK_RIGHT, false, KEEP,                    -1,                      "pickaxes away", SLOW_STEP_MS },
+			{ VK_DOWN,  false, KEEP,                    InventoryItem::TORCH,    "torch out",     STEP_MS },
+			{ VK_LEFT,  true,  KEEP,                    InventoryItem::TORCH,    "torch moved",   STEP_MS },
+			{ VK_DOWN,  false, KEEP,                    -1,                      "torch away",    SLOW_STEP_MS },
+			{ VK_UP,    false, KEEP,                    InventoryItem::RAFT,     "raft out",      STEP_MS },
+			{ VK_UP,    false, KEEP,                    -1,                      "raft away",     SLOW_STEP_MS },
+			{ VK_LEFT,  false, KEEP,                    InventoryItem::TNT,      "TNT out",       STEP_MS },
+			{ VK_LEFT,  false, KEEP,                    -1,                      "TNT away",      SLOW_STEP_MS },
+			{ VK_UP,    false, InventoryItem::SLING,    InventoryItem::SLING,    "sling out",     STEP_MS },
+			{ VK_UP,    false, KEEP,                    -1,                      "sling away",    SLOW_STEP_MS },
+			{ VK_UP,    false, InventoryItem::SHIELD,   InventoryItem::SHIELD,   "shield out",    STEP_MS },
+			{ VK_UP,    true,  KEEP,                    InventoryItem::SHIELD,   "shield raised", STEP_MS },
+			{ VK_UP,    false, KEEP,                    -1,                      "shield away",   SLOW_STEP_MS },
+			{ VK_UP,    false, InventoryItem::GAS_MASK, InventoryItem::GAS_MASK, "gas mask out",  STEP_MS },
+			{ VK_UP,    true,  KEEP,                    InventoryItem::GAS_MASK, "gas mask on",   STEP_MS },
+			{ VK_UP,    false, KEEP,                    -1,                      "gas mask away", SLOW_STEP_MS },
+			{ VK_UP,    false, InventoryItem::CANTEEN,  InventoryItem::CANTEEN,  "canteen out",   STEP_MS },
+			{ VK_UP,    true,  KEEP,                    InventoryItem::CANTEEN,  "canteen drink", STEP_MS },
+			{ VK_UP,    false, KEEP,                    -1,                      "canteen away",  SLOW_STEP_MS },
+			{ VK_UP,    false, EMPTY,                   -1,                      "empty slot",    STEP_MS },
 		};
 		static const int NUM = sizeof(STEPS) / sizeof(STEPS[0]);
 		static int drawsAtStart = 0, posesAtStart = 0, aloneAtStart = 0;
 		DWORD t = now - phaseStart;
-		if ( step == 0 || t >= 4500 ) {
+		const DWORD len = step > 0 ? STEPS[step - 1].ms : 0;   // This step's length : the checks are timed from its end.
+		if ( step == 0 || t >= len ) {
 			if ( step >= NUM ) { g_puppetOffset.x = 6.0F; phase = 3; phaseStart = now; step = 0; break; }
 			if ( step == 0 ) {
 				GiveTestItems( harry );
@@ -220,7 +222,7 @@ void StepFull( EIHarry* harry, DWORD now )
 			}
 			if ( STEPS[step].upItem != KEEP ) harry->m_inventory->m_hotbar[0] = STEPS[step].upItem == EMPTY ? 0 : GetItemObject( STEPS[step].upItem );
 			if ( STEPS[step].key && STEPS[step].move ) {
-				InterlockedExchange( &g_holdMs, 3500 );   // Held past the check, so the puppet still shows it.
+				InterlockedExchange( &g_holdMs, STEPS[step].ms - 1000 );   // Held past the check, so the puppet still shows it.
 				InterlockedExchange( &g_holdKey, STEPS[step].key );
 			}
 			else if ( STEPS[step].key ) {
@@ -242,12 +244,12 @@ void StepFull( EIHarry* harry, DWORD now )
 			RequestSnapshot( name );
 			snapped = true;
 		}
-		else if ( t >= 3000 && t < 3100 ) {   // After the delayed put-away animation (the raft takes longest).
+		else if ( t >= len - 1500 && t < len - 1400 ) {   // After the delayed put-away animation (the raft takes longest).
 			snapped = false;
 			drawsAtStart = g_puppetItemDraws;
 			posesAtStart = g_puppetPoseCopies;
 		}
-		else if ( !snapped && t >= 4000 ) {   // Past the replay delay.
+		else if ( !snapped && t >= len - 500 ) {   // Past the replay delay.
 			int i = step - 1;
 			int held = GetHeldItem( harry );
 			EInstance* m0 = MainPeer()->puppet.beast ? MainPeer()->puppet.beast->m_pickaxeModel0 : 0;
