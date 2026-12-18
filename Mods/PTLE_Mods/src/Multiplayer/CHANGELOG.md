@@ -9,6 +9,13 @@ title; players with another version are marked on its Players page.
 
 - An outfit chosen in F1 is worn at once, by you and as the others see you : no
   more waiting for the next loadzone.
+- A new look for the F1 menu and everything the mod shows over the game : a
+  page list with icons, page titles, settings grouped in cards, switches and
+  sliders, keys drawn as keys, and sharper text. The Players page shows each
+  player with an avatar in their own color, which their name tag and the player
+  list use too. Messages, the player list, the hide and seek box and the emote
+  wheel match. Every setting is still there; the Keys page is now Controls, and
+  Display groups its settings (name tags, the player list, the others' moves).
 
 ## 0.3.6 (2026-12-16)
 
