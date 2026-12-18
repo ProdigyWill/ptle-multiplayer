@@ -177,9 +177,9 @@ void UiIcon( int icon, float cx, float cy, float s, uint32_t color )
 {
 	const float line = s / 11.0F < 1.5F ? 1.5F : s / 11.0F;
 	switch ( icon ) {
-	case ICON_PLAYERS:
-		Person( cx + s * 0.17F, cy, s * 0.85F, UiAlpha( color, 0.55F ) );
-		Person( cx - s * 0.12F, cy + s * 0.04F, s, color );
+	case ICON_PLAYERS:   // (Its shapes reach further down than up : raised to be centred.)
+		Person( cx + s * 0.17F, cy - s * 0.055F, s * 0.85F, UiAlpha( color, 0.55F ) );
+		Person( cx - s * 0.12F, cy - s * 0.015F, s, color );
 		break;
 	case ICON_MODES: {   // A flag.
 		float x = cx - s * 0.3F;
@@ -197,9 +197,9 @@ void UiIcon( int icon, float cx, float cy, float s, uint32_t color )
 		break;
 	}
 	case ICON_DISPLAY:   // A screen.
-		OverlayRoundRectOutline( cx - s * 0.45F, cy - s * 0.36F, s * 0.9F, s * 0.6F, s * 0.08F, line, color );
-		OverlayLine( cx, cy + s * 0.24F, cx, cy + s * 0.4F, line, color );
-		OverlayLine( cx - s * 0.22F, cy + s * 0.42F, cx + s * 0.22F, cy + s * 0.42F, line, color );
+		OverlayRoundRectOutline( cx - s * 0.45F, cy - s * 0.4F, s * 0.9F, s * 0.6F, s * 0.08F, line, color );
+		OverlayLine( cx, cy + s * 0.2F, cx, cy + s * 0.36F, line, color );
+		OverlayLine( cx - s * 0.22F, cy + s * 0.38F, cx + s * 0.22F, cy + s * 0.38F, line, color );
 		break;
 	case ICON_EMOTES: {   // A smile.
 		OverlayCircleOutline( cx, cy, s * 0.44F, line, color );

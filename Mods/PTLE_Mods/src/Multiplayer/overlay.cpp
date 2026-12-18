@@ -48,7 +48,7 @@ struct Face
 	Glyph glyph[NUM_GLYPHS];
 	float size;      // Pixels (the em).
 	float line;      // A line's height.
-	float capMid;    // From the line's top to the middle of the capitals.
+	float capMid;    // From the line's top to the middle of the capitals (measured once drawn).
 };
 
 // The fonts belong to one device and one text height : another (the window was
@@ -203,6 +203,24 @@ static bool CreateFonts( IDirect3DDevice9* dev, int textHeight )
 		DeleteObject( fonts[f] );
 	}
 	GdiFlush();
+
+	// Where the capitals are, measured on the 'H' as drawn : the metrics GDI gives put
+	// them a few pixels off (text sat above the middle of the shapes beside it).
+	for ( int f = 0; f < FONT_COUNT; f++ ) {
+		const Placed& p = placed[f]['H' - FIRST_CHAR];
+		const Glyph& g = g_faces[f].glyph['H' - FIRST_CHAR];
+		int top = -1, bottom = -1;
+		for ( int row = p.y; row < p.y + (int) g.h && row < atlasH; row++ ) {
+			const uint32_t* src = (const uint32_t*) bits + row * ATLAS_W;
+			for ( int col = p.x; col < p.x + (int) g.w; col++ ) {
+				if ( ((src[col] >> 8) & 0xFF) < 128 ) continue;
+				if ( top < 0 ) top = row;
+				bottom = row;
+				break;
+			}
+		}
+		if ( top >= 0 ) g_faces[f].capMid = (top + bottom + 1) * 0.5F - (p.y + GLYPH_PAD);
+	}
 
 	// Coverage to alpha, a little fuller (GDI's is thin on a dark background).
 	uint8_t curve[256];
