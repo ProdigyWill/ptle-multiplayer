@@ -285,6 +285,20 @@ void StepEmotes( EIHarry* harry, DWORD now )
 		else if ( step == 19 && (!g_emoteState.active || t > 3000) ) {
 			Local::Check( "the left stick ends it", !g_emoteState.active );
 			*(LONG*) (g_testPad + 0) = 0;
+			step = 150; phaseStart = now;
+		}
+		// The right stick held to the right, then L1, then the stick let go : the wheel's
+		// centre is where the stick rests, so it points nowhere (not to the left).
+		else if ( step == 150 && t >= 1000 ) { *(LONG*) (g_testPad + 0x0C) = 1000; step = 151; phaseStart = now; }
+		else if ( step == 151 && t >= 500 ) { g_testPad[PAD_BUTTONS + 4] = 0x80; step = 152; phaseStart = now; }
+		else if ( step == 152 && t >= 300 ) { *(LONG*) (g_testPad + 0x0C) = 0; step = 153; phaseStart = now; }
+		else if ( step == 153 && t >= 600 ) {
+			Local::Check( "the right stick held as the wheel opens, then let go : the wheel points nowhere", g_wheelUi.open && g_wheelUi.hover == -1 );
+			g_testPad[PAD_BUTTONS + 4] = 0;
+			step = 154; phaseStart = now;
+		}
+		else if ( step == 154 && t >= 300 ) {
+			Local::Check( "and letting go of L1 plays nothing", !g_wheelUi.open && !g_emoteState.active );
 			g_testPadOn = false;
 			step = 20; phaseStart = now;
 		}

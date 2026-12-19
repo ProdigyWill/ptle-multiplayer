@@ -14,6 +14,7 @@
 
 #include "ptle/EIHarry.h"
 #include "ptle/EIEvilHarryP.h"
+#include "ptle/ERCharacter.h"
 #include "utils/func.h"
 
 #include <Windows.h>
@@ -243,7 +244,80 @@ void HookRetroPalette( void** vtable )
 
 
 
-// The puppet wears its player's outfit (ours, when it replays us).
+// --------------------------------------------------------------------------------
+// Skeletons. A character's skeleton (ERCharacter, in the characters archive) is its
+// anim controller's m_characterResource. Harry's, Nicole's and Native's have the same
+// 76 bones (names, parents), but not the same rest pose : Nicole's model on Harry's or
+// Native's skeleton had her eyes where theirs are. The game's own SetCharacter
+// (0x60F3D0, 0x618620) also clears the anim layers and the pose buffers, and doing
+// that in the middle of a level corrupted the heap (Harry's code keeps pointers into
+// them) : only the skeleton changes here, when it has as many bones.
+// --------------------------------------------------------------------------------
+GET_METHOD( 0x621120, ERCharacter*, LoadCharacterAsset, void*, uint32_t, void*, void* );
+GET_METHOD( 0x6180B0, void, ReleaseResource, EResource* );
+
+// LoadAsset, called so that the registers a caller expects kept (EBX, ESI, EDI, EBP)
+// really are. Note : other mods hook it, and a hook made with an older
+// MAKE_THISCALL_WRAPPER (Gizmod 0.3.0's builds) changes EDI (see CallHarryTick in main.cpp).
+static __declspec(naked) ERCharacter* __stdcall CallLoadCharacter( uint32_t crc )
+{
+	__asm {
+		push ebx
+		push esi
+		push edi
+		push ebp
+		push 0
+		push 0
+		push dword ptr [esp + 28]
+		mov  ecx, 0x91EB78   // The characters archive.
+		call dword ptr LoadCharacterAsset
+		pop  ebp
+		pop  edi
+		pop  esi
+		pop  ebx
+		ret  4
+	}
+}
+
+// The character's CRC, and its skeleton if it has the same bones (it always has, for
+// the outfits). Returns false if the skeleton stayed.
+static bool WearCharacter( EICharacter* who, uint32_t character )
+{
+	who->m_characterCRC = character;
+	EAnimController* anim = &who->m_animController;
+	ERCharacter* old = anim->m_characterResource;
+	if ( old && old->m_crc == character ) return true;
+	ERCharacter* skeleton = CallLoadCharacter( character );
+	if ( !skeleton ) return false;
+	if ( old && skeleton->m_numBones != old->m_numBones ) {
+		ReleaseResource( skeleton );
+		mp_log( "[MP] Character 0x%.8X : %d bones, not %d : the skeleton stays.\n", character, skeleton->m_numBones, old->m_numBones );
+		return false;
+	}
+	anim->m_characterResource = skeleton;
+	if ( old ) ReleaseResource( old );
+	return true;
+}
+
+// The level's own Harry, as the game gives him when no cheat is on (0x4ADBF5) : the
+// level's player info is [[0x91702C] + 4], its model at +0x18, its character at +0x14.
+static const uint8_t* LevelPlayerInfo()
+{
+	const uint8_t* levels = *(const uint8_t**) 0x91702C;
+	return levels ? *(const uint8_t**) (levels + 4) : 0;
+}
+
+// The character an outfit goes with, as the game picks it at a level load : a cheat
+// outfit is both its model and character, ours keep the level's. 0 : no level.
+static uint32_t OutfitCharacter( int outfit )
+{
+	if ( outfit >= 0 && OUTFITS[outfit].cheatFlag ) return OUTFITS[outfit].model;
+	const uint8_t* level = LevelPlayerInfo();
+	return level ? *(const uint32_t*) (level + 0x14) : 0;
+}
+
+
+// The puppet wears its player's outfit (ours, when it replays us), on its skeleton.
 GET_METHOD( 0x60F770, void, EICharacter_SetModel, EICharacter*, uint32_t );
 void ApplyPuppetOutfit( EIEvilHarryP* p, Peer* peer )
 {
@@ -257,9 +331,10 @@ void ApplyPuppetOutfit( EIEvilHarryP* p, Peer* peer )
 		outfit = testOutfit;
 	if ( outfit == peer->puppet.shownOutfit ) return;
 
-	uint32_t model = OUTFITS[outfit].model;
+	uint32_t model     = OUTFITS[outfit].model;
+	uint32_t character = OutfitCharacter( outfit );
 	p->m_modelCRC = model;
-	p->m_characterCRC = model;
+	if ( character ) WearCharacter( p, character );
 	EICharacter_SetModel( p, model );
 
 	mp_log( "[MP] Player %d's puppet wears the %s outfit.\n", peer->id, OUTFITS[outfit].name );
@@ -315,17 +390,9 @@ static __declspec(naked) void __stdcall CallSetModel( EICharacter* character, ui
 	}
 }
 
-// The level's own Harry, as the game gives him when no cheat is on (0x4ADBF5) : the
-// level's player info is [[0x91702C] + 4], its model at +0x18, its character at +0x14.
-static const uint8_t* LevelPlayerInfo()
-{
-	const uint8_t* levels = *(const uint8_t**) 0x91702C;
-	return levels ? *(const uint8_t**) (levels + 4) : 0;
-}
-
 // The chosen outfit, now : the model and character the game would have given Harry
 // for it when the level loaded (a cheat outfit is both its model; ours keep the
-// level's character), and EICharacter::SetModel, as for the puppets. Note : SetModel
+// level's character) with its skeleton, and EICharacter::SetModel, as for the puppets. Note : SetModel
 // stores the model's CRC itself, and does nothing if it's the one already stored.
 void WearMyOutfit( EIHarry* harry )
 {
@@ -342,7 +409,7 @@ void WearMyOutfit( EIHarry* harry )
 	}
 	if ( model == harry->m_modelCRC && character == harry->m_characterCRC ) return;
 
-	harry->m_characterCRC = character;
+	WearCharacter( harry, character );
 	CallSetModel( harry, model );
 	mp_log( "[MP] Harry puts on the %s outfit now (model 0x%.8X).\n", g_myOutfit < 0 ? "Default" : OUTFITS[g_myOutfit].name, model );
 }
