@@ -3,6 +3,8 @@
 
 #include "tests/autotest.h"
 
+#include "ptle/ERCharacter.h"
+
 #ifdef PTLE_MP_EMBEDTESTS
 
 GET_METHOD( 0x5EBA90, void, ScheduleWorldLoad, void*, uint32_t, bool );
@@ -90,12 +92,18 @@ void StepOutfits( EIHarry* harry, DWORD now )
 			if ( t < 1500 ) break;
 			if ( !checked ) {
 				int want = WANT[step - 110];
+				// The character's own skeleton, for Harry and the puppet : Nicole's eyes were wrong on another's.
+				ERCharacter* skeleton = harry->m_animController.m_characterResource;
+				ERCharacter* puppetSkeleton = b ? b->m_animController.m_characterResource : 0;
 				bool ok = Gizmod::getCurrentLevelCRC() == 0x7652BAFC && g_myWornOutfit == want && harry->m_modelCRC == OUTFITS[want].model
 					&& harry->m_model && harry->m_model != drawn
+					&& skeleton && skeleton->m_crc == harry->m_characterCRC
+					&& puppetSkeleton && puppetSkeleton->m_crc == harry->m_characterCRC
 					&& b && MainPeer()->puppet.shownOutfit == want   // The puppet that replays us wears it too.
 					&& (want != RETRO_OUTFIT || g_retroSwaps > 100);  // Retro : in our colours.
-				mp_log( "[AT] Outfit : %s, changed in the level (model 0x%.8X, 0x%.8X; the puppet's %d; %d pieces in our colours) : %s\n",
-					OUTFITS[want].name, harry->m_modelCRC, harry->m_model, MainPeer()->puppet.shownOutfit, g_retroSwaps, ok ? "ok" : "WRONG" );
+				mp_log( "[AT] Outfit : %s, changed in the level (model 0x%.8X, 0x%.8X; character 0x%.8X, skeletons 0x%.8X and the puppet's 0x%.8X; the puppet's %d; %d pieces in our colours) : %s\n",
+					OUTFITS[want].name, harry->m_modelCRC, harry->m_model, harry->m_characterCRC, skeleton ? skeleton->m_crc : 0, puppetSkeleton ? puppetSkeleton->m_crc : 0,
+					MainPeer()->puppet.shownOutfit, g_retroSwaps, ok ? "ok" : "WRONG" );
 				drawn = harry->m_model;
 				if ( !ok ) failures++;
 				RequestSnapshot( SHOTS[step - 110] );
