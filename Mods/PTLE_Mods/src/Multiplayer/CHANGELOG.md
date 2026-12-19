@@ -5,6 +5,11 @@ title; players with another version are marked on its Players page.
 
 ## Unreleased (0.3.9)
 
+### Fixed
+
+- Nicole's eyes (and the other outfits' faces) were wrong after changing outfit in a level :
+  the outfit now goes on with its own skeleton, for you and on the other players' screens.
+
 ## 0.3.8 (2026-12-18)
 
 ### Fixed
