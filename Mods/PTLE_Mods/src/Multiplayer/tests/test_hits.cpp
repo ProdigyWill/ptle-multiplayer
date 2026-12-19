@@ -7,9 +7,69 @@
 #include "gamemodes/PropHunt/PropHunt.h"
 #include "gamemodes/PropHunt/Disguises.h"
 #include "gamemodes/PropHunt/Hits.h"
+#include "gamemodes/PropHunt/Collision.h"
+#include "ptle/EIStaticModel.h"
 
 #ifdef PTLE_MP_EMBEDTESTS
 
+
+// Abandoned Cavern has no plants. Use the same crate at two scales and with
+// the plant movement setting, so the only difference is what we're testing.
+static int CheckHitboxes( EIHarry* harry, int id )
+{
+	const Peer& peer = g_peers[id];
+	EIEvilHarryP* p = peer.puppet.beast;
+	PlayerInfo& info = g_players[id];
+	const Disguise* crate = GetDisguise( info.level, info.disguise );
+	if ( !crate ) return 1;
+
+	GET_METHOD( *(void**) (EIEvilHarryP::VTABLE + 0x44), bool, Segment, EIEvilHarryP*, uint32_t*, Vector3f*, Vector3f*, void* );
+	GET_METHOD( *(void**) (EIEvilHarryP::VTABLE + 0x48), bool, Sweep, EIEvilHarryP*, uint32_t*, Vector3f*, Vector3f*, float, void* );
+	GET_METHOD( 0x6298C0, bool, WorldSweep, ERLevel*, uint32_t*, Vector3f*, Vector3f*, float, void* );
+	GET_METHOD( 0x613B80, void, SetInstanceBounds, EInstance*, const AABB* );
+	uint8_t result[128] = {};
+	uint32_t attack[4];
+	GET_METHOD( 0x4B98B0, void, AttackFilter, EIHarry*, uint32_t* );
+	AttackFilter( harry, attack );
+	const PlayerSnapshot* body = GetPuppetTarget( &peer );
+	Disguise d = *crate;
+	d.scale = 2.0F;
+	EIStaticModel* model = PlaceDisguise( id, d, p->m_transformMatrix, body );
+	if ( !model ) return 1;
+
+	const Vector3f& at = p->m_position;
+	Vector3f start = { at.x - 20.0F, at.y, at.z + 8.0F };
+	Vector3f end   = { at.x + 20.0F, at.y, start.z };
+	int failures = 0;
+	auto Check = [&]( const char* what, bool ok ) {
+		mp_log( "[AT] Hits : %s : %s\n", what, ok ? "ok" : "WRONG" );
+		if ( !ok ) failures++;
+	};
+	Check( "tall crate above Harry", Sweep( p, attack, &start, &end, 0.2F, result ) && *(void**) (result + 0x28) == p );
+	SetInstanceBounds( p, &model->m_bounds );
+	Check( "the level finds the tall crate above Harry", WorldSweep( p->m_world, attack, &start, &end, 0.2F, result ) && *(void**) (result + 0x28) == p );
+	start.z = end.z = at.z + 3.0F;
+	Check( "solid crate blocks movement", Sweep( p, &harry->m_collisionFilter, &start, &end, 0.2F, result ) );
+	d.scale = 0.25F;
+	PlaceDisguise( id, d, p->m_transformMatrix, body );
+	Check( "above a small crate misses", !Segment( p, attack, &start, &end, result ) );
+
+	d.scale = 1.0F;
+	d.passable = true;
+	PlaceDisguise( id, d, p->m_transformMatrix, body );
+	Check( "through foliage", !Sweep( p, &harry->m_collisionFilter, &start, &end, 0.2F, result ) );
+	Check( "foliage takes a hit", Sweep( p, attack, &start, &end, 0.2F, result ) && *(void**) (result + 0x28) == p );
+	Check( "foliage takes a segment hit", Segment( p, attack, &start, &end, result ) );
+	Vector3f inside = { at.x, at.y, start.z };
+	Check( "a swing starts inside foliage", Sweep( p, attack, &inside, &end, 0.2F, result ) );
+	const int saved = info.disguise;
+	info.disguise = NO_DISGUISE;
+	Check( "back to Harry", Sweep( p, &harry->m_collisionFilter, &start, &end, 0.2F, result ) );
+	info.disguise = saved;
+	PhPlaceHitbox( id, p, body );
+	Check( "the world tests the placed crate's bounds", p->m_bounds.m_max.z == model->m_bounds.m_max.z );
+	return failures;
+}
 
 void StepHits( EIHarry* harry, DWORD now )
 {
@@ -73,6 +133,7 @@ void StepHits( EIHarry* harry, DWORD now )
 			const float dx = at.x - harry->m_position.x, dy = at.y - harry->m_position.y;
 			mp_log( "[AT] Hits : the prop's puppet is %.2f away.\n", sqrtf( dx * dx + dy * dy ) );
 			Local::Check( "the prop's puppet is solid here", p->puppet.beast->m_enableCollision && PhPuppetSolid( other ) );
+			failures += CheckHitboxes( harry, other );
 			RequestSnapshot( "hit_1_hunter_view" );
 			SendKey( VK_NUMPAD4, true );   // Attack (the game's default key).
 			attackAt = now;

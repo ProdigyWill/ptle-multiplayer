@@ -20,8 +20,7 @@ struct PlayerSnapshot;
 //
 // A hunter finds a prop by hitting it (Hits.h) : the prop dies and becomes a hunter.
 //
-// TODO : the hit volume is the puppet's (Harry's), not its object's : a big object's far
-// side may not count. Playtest it before sizing it to the object.
+// TODO : playtest hits at the far edges of large props and on hanging props.
 
 
 extern int  g_phDisguise;   // Our disguise : its number in this level's list, or NO_DISGUISE.

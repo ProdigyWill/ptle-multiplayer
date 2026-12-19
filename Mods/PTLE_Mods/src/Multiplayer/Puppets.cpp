@@ -11,6 +11,7 @@
 #include "tests.h"
 #include "gamemodes/PropHunt/PropHunt.h"
 #include "gamemodes/PropHunt/Hits.h"
+#include "gamemodes/PropHunt/Collision.h"
 
 #include "net/snapshot.h"
 
@@ -363,6 +364,9 @@ static void DrivePuppet( EIEvilHarryP* p, Peer* peer )
 	p->m_transformMatrix.data[3][1] = world.data[3][1];
 	p->m_transformMatrix.data[3][2] = world.data[3][2];
 	p->m_previousPosition = pos;
+
+	if ( p->m_enableCollision && t && !g_levelLeaving && PhPuppetSolid(peer->id) )
+		PhPlaceHitbox( peer->id, p, t );
 }
 
 

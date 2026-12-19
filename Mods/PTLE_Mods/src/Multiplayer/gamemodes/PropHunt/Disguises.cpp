@@ -69,6 +69,7 @@ struct DisguiseCopy
 	uint32_t       modelCRC;     // What it's a copy of now (0 : nothing).
 	uint32_t       generation;   // g_generation when it was made : older, its level object may be gone.
 	bool           found;        // The level had an object with that model.
+	bool           passable;
 	void*          items;        // Its render items (ours).
 	Matrix4f       shape;        // The level object's rotation and scale.
 };
@@ -306,18 +307,34 @@ static void FollowBody( int slot, const Matrix4f& base, const PlayerSnapshot* bo
 		out.data[3][j] += now[0] * base.data[0][j] + now[1] * base.data[1][j] + now[2] * base.data[2][j];
 }
 
-bool DrawDisguise( int slot, const Disguise& disguise, const Matrix4f& base, const PlayerSnapshot* body, void* context, void* arg )
+EIStaticModel* PlacedDisguise( int slot, const Disguise& disguise, bool& passable )
 {
-	if ( slot < 0 || slot > MAX_PEERS ) return false;
+	if ( slot < 0 || slot > MAX_PEERS ) return 0;
+	const DisguiseCopy& c = g_copies[slot];
+	passable = c.passable;
+	return c.found && c.generation == g_generation && c.modelCRC == disguise.model ? c.model : 0;
+}
+
+EIStaticModel* PlaceDisguise( int slot, const Disguise& disguise, const Matrix4f& base, const PlayerSnapshot* body )
+{
+	if ( slot < 0 || slot > MAX_PEERS ) return 0;
 
 	DisguiseCopy& c = g_copies[slot];
 	if ( c.modelCRC != disguise.model || c.generation != g_generation )
 		MakeCopy( c, disguise.model );
-	if ( !c.found ) return false;
+	if ( !c.found ) return 0;
 
 	Matrix4f at;
 	FollowBody( slot, base, body, at );
 	PlaceCopy( c, disguise, at );
-	EIStaticModel_Render( c.model, context, arg );
+	c.passable = disguise.passable;
+	return c.model;
+}
+
+bool DrawDisguise( int slot, const Disguise& disguise, const Matrix4f& base, const PlayerSnapshot* body, void* context, void* arg )
+{
+	EIStaticModel* model = PlaceDisguise( slot, disguise, base, body );
+	if ( !model ) return false;
+	EIStaticModel_Render( model, context, arg );
 	return true;
 }

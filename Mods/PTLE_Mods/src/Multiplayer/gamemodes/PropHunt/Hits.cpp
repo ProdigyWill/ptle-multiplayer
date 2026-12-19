@@ -1,6 +1,7 @@
 #include "Hits.h"
 
 #include "PropHunt.h"
+#include "Collision.h"
 
 #include "Network.h"
 #include "tests.h"
@@ -137,6 +138,7 @@ MAKE_THISCALL_WRAPPER( EIEvilHarryP_OnHit_Hook, _EIEvilHarryP_OnHit_Hook );
 
 void InstallPuppetHitHook()
 {
+	InstallPropCollisionHooks();
 	const uint32_t slot = EIEvilHarryP::VTABLE + VTABLE_SLOT_ONHIT;
 	g_puppetOnHit = injector::ReadMemory<void*>( slot );
 	injector::WriteMemory( slot, &EIEvilHarryP_OnHit_Hook );

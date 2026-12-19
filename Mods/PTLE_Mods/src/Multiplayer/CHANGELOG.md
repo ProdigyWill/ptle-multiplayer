@@ -7,6 +7,11 @@ title; players with another version are marked on its Players page.
 
 ### Changed
 
+- Hunters can walk through leafy plants, grass tufts, red-leaf bushes and leaf
+  mounds and still hit them. Hits follow the size and position of the disguise.
+- The coconut disguise is now called **Coconut** in all seven levels where it
+  was labelled **Rock**.
+
 - The **emote wheel** opens with **button 9** on a controller now (Select or
   Share; on an Xbox controller, clicking the left stick), not L1 : L1 is the
   role swap's. If you had L1 for the wheel (the old default), it moves to button

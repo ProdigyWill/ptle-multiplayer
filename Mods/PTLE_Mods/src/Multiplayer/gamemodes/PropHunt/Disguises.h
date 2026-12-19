@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 struct PlayerSnapshot;
+class EIStaticModel;
 
 
 // Prop hunt's disguises : a hand-made list of each level's own objects (disguises.txt,
@@ -17,6 +18,7 @@ struct Disguise
 	uint32_t    model;   // The model's CRC (EIStaticModel::m_modelCRC).
 	float       scale;   // Times the level object's own size.
 	float       lift;    // Up (or down) from its lowest point at Harry's feet.
+	bool        passable;   // Hunters walk through it, but can still hit it.
 	const char* name;
 };
 
@@ -29,6 +31,11 @@ static const int NO_DISGUISE = 0xFF;   // Sent in PACKET_INFO : not disguised.
 int NumDisguises( uint32_t level );
 	/// The level's disguise number index, or 0 if there's no such disguise.
 const Disguise* GetDisguise( uint32_t level, int index );
+
+	/// Place the same model for collision and drawing, even when it's off screen.
+EIStaticModel* PlaceDisguise( int slot, const Disguise& disguise, const Matrix4f& base, const PlayerSnapshot* body );
+	/// The last placement, only while it belongs to this level and model.
+EIStaticModel* PlacedDisguise( int slot, const Disguise& disguise, bool& passable );
 
 	/// Draws disguise in place of whoever stands at base (Harry's or a puppet's
 	/// transform), from their render. slot : whose copy it is (a peer's id; ours is

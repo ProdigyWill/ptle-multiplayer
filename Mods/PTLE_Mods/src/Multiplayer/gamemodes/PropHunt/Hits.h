@@ -12,8 +12,8 @@ class EIHarry;
 // (they never react). The hunter's game tells the prop (PACKET_HIT, sent a few
 // times); the prop's game decides, as a caught hider's does : not while it's safe
 // after arriving, otherwise Harry dies and the room hears it (PACKET_CAUGHT).
-// Note : an attack that starts inside the prop's puppet doesn't hit it (a hunter on top
-// of a prop steps back first); one 6 units away hit a crate (Multiplayer findings.md).
+// Collision.cpp supplies the shape. Plants ignore movement but take hits even
+// when the swing starts inside them.
 static const uint32_t HIT_TORCH_FIRE = 0x800;   // A lit torch burns a solid puppet about 60 times a second : not a hit.
 static const uint32_t HIT_SLING_ROCK = 0x1;     // A sling rock (its source a type with no registered name).
 static const int HIT_SENDS = 5;                 // The HIT packet, this many times...
