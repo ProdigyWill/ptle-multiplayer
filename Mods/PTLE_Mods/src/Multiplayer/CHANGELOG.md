@@ -5,6 +5,11 @@ title; players with another version are marked on its Players page.
 
 ## Unreleased (0.3.9)
 
+### Added
+
+- A key and a controller button to show or hide the player list while playing (F1, Controls,
+  Player list; none by default).
+
 ## 0.3.8 (2026-12-18)
 
 ### Fixed

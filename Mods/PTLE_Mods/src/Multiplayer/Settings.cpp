@@ -139,6 +139,8 @@ static void ReadSettings( const char* ini )
 		g_emoteButton = GetPrivateProfileIntA( "Keys", "EmoteButton", 4, ini );
 		g_emoteNeedsR1 = GetPrivateProfileIntA( "Keys", "EmoteNeedsR1", 0, ini ) != 0;
 		g_emoteKey = GetPrivateProfileIntA( "Keys", "EmoteKey", 0x14, ini );
+		g_listButton = GetPrivateProfileIntA( "Keys", "PlayerListButton", -1, ini );
+		g_listKey = GetPrivateProfileIntA( "Keys", "PlayerListKey", -1, ini );
 		LoadEmoteWheels( ini );
 		GetPrivateProfileStringA( "Appearance", "Outfit", "Default", name, sizeof(name), ini );
 		g_myOutfit = OUTFIT_DEFAULT;
@@ -234,6 +236,8 @@ void SaveSettings()
 		sprintf_s( n, "%d", g_emoteButton ); WritePrivateProfileStringA( "Keys", "EmoteButton", n, g_iniPath );
 		WritePrivateProfileStringA( "Keys", "EmoteNeedsR1", g_emoteNeedsR1 ? "1" : "0", g_iniPath );
 		sprintf_s( n, "%d", g_emoteKey );   WritePrivateProfileStringA( "Keys", "EmoteKey", n, g_iniPath );
+		sprintf_s( n, "%d", g_listButton ); WritePrivateProfileStringA( "Keys", "PlayerListButton", n, g_iniPath );
+		sprintf_s( n, "%d", g_listKey );    WritePrivateProfileStringA( "Keys", "PlayerListKey", n, g_iniPath );
 	}
 	SaveEmoteWheels( g_iniPath );
 	for ( int i = 0; i < RETRO_PARTS; i++ ) {
