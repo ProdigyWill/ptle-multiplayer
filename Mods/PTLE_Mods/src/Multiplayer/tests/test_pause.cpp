@@ -1,9 +1,13 @@
 // Pausing (PTLE_MP_PAUSETEST=1, 2; two games) : one pauses mid-run, the other watches its puppet.
+// Its ping check needs a server far away : RELAY_ARGS="--pong-delay 60" bash suite.sh (a local
+// relay answers within the same network update, so a pong never waits there).
 
 #include "tests/autotest.h"
 
 #ifdef PTLE_MP_EMBEDTESTS
 
+
+static int s_pauseFailures = 0;   // The pausing game's.
 
 void StepPause( EIHarry* harry, DWORD now )
 {
@@ -25,8 +29,16 @@ void StepPause( EIHarry* harry, DWORD now )
 				InterlockedExchange( &g_tapKey, VK_ESCAPE );
 				step = 2;
 			}
-			else if ( step == 2 && t >= 17500 ) { mp_log( "[AT] Pause : going on (Harry at %.2f, %.2f).\n", harry->m_position.x, harry->m_position.y ); step = 3; }
-			else if ( step == 3 && t >= 40000 ) InterlockedExchange( &g_autotestDone, 1 );
+			else if ( step == 2 && t >= 17500 ) {
+				// Paused, the network is read every 250 ms : a pong waits in the socket, and
+				// mustn't count as a slow connection (the player list's bars).
+				int ping = g_transport ? g_transport->RoundTripMs() : -1;
+				mp_log( "[AT] Pause : going on (Harry at %.2f, %.2f). Ping after the pause : %d ms : %s\n", harry->m_position.x, harry->m_position.y,
+					ping, ping >= 0 && ping < 100 ? "ok" : "WRONG" );
+				if ( ping < 0 || ping >= 100 ) s_pauseFailures++;
+				step = 3;
+			}
+			else if ( step == 3 && t >= 40000 ) InterlockedExchange( &g_autotestDone, s_pauseFailures ? 2 : 1 );
 		}
 		else {
 			// Every tick : what we have of the other (their snapshot's time and place) and where their puppet is.
