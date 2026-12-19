@@ -13,6 +13,15 @@
 #ifdef PTLE_MP_EMBEDTESTS
 
 
+static void*    g_testCamera = 0;   // The last camera that asked whether a puppet is seen...
+static uint32_t g_testCameraFlags = 0;   // ...and its flags.
+
+void TestSawCamera( void* camera, uint32_t flags )
+{
+	g_testCamera      = camera;
+	g_testCameraFlags = flags;
+}
+
 // Abandoned Cavern has no plants. Use the same crate at two scales and with
 // the plant movement setting, so the only difference is what we're testing.
 static int CheckHitboxes( EIHarry* harry, int id )
@@ -50,6 +59,10 @@ static int CheckHitboxes( EIHarry* harry, int id )
 	Check( "the level finds the tall crate above Harry", WorldSweep( p->m_world, attack, &start, &end, 0.2F, result ) && *(void**) (result + 0x28) == p );
 	start.z = end.z = at.z + 3.0F;
 	Check( "solid crate blocks movement", Sweep( p, &harry->m_collisionFilter, &start, &end, 0.2F, result ) );
+	// Harry lands on the crate itself : on a character he'd be pushed off (0x4AFF5E).
+	Vector3f above = { at.x + 1.5F, at.y, at.z + 40.0F };
+	Vector3f below = { above.x, above.y, at.z - 5.0F };
+	Check( "Harry lands on the crate, not on a character", Sweep( p, &harry->m_collisionFilter, &above, &below, 0.2F, result ) && *(void**) (result + 0x28) == model );
 	d.scale = 0.25F;
 	PlaceDisguise( id, d, p->m_transformMatrix, body );
 	Check( "above a small crate misses", !Segment( p, attack, &start, &end, result ) );
@@ -66,6 +79,15 @@ static int CheckHitboxes( EIHarry* harry, int id )
 	info.disguise = NO_DISGUISE;
 	Check( "back to Harry", Sweep( p, &harry->m_collisionFilter, &start, &end, 0.2F, result ) );
 	info.disguise = saved;
+	// Seen by its own box : with Evil Harry's sphere (+0x11C) moved far below the level,
+	// the crate in front of us is still drawn.
+	GET_METHOD( *(void**) (EIEvilHarryP::VTABLE + 0x30), uint32_t, Visible, EIEvilHarryP*, void*, uint32_t );
+	float* sphere = (float*) ((uint8_t*) p + 0x11C);
+	const float sphereZ = sphere[2];
+	sphere[2] -= 10000.0F;
+	const uint32_t seen = g_testCamera ? Visible( p, g_testCamera, g_testCameraFlags ) : 0;
+	sphere[2] = sphereZ;
+	Check( "the crate is seen while Harry's sphere isn't", seen != 0 );
 	PhPlaceHitbox( id, p, body );
 	Check( "the world tests the placed crate's bounds", p->m_bounds.m_max.z == model->m_bounds.m_max.z );
 	return failures;

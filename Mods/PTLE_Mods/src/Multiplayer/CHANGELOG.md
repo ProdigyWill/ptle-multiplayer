@@ -55,6 +55,8 @@ title; players with another version are marked on its Players page.
 
 ### Fixed
 
+- Prop hunt : a big disguise no longer disappears when it reaches the edge of
+  the screen, and you can stand on top of a solid disguise without sliding off.
 - Hide and seek (and prop hunt) : L1 + the d-pad no longer brings out an item
   too when JoyToKey (or the like) maps the d-pad to the keyboard's item keys.
 - Keep your custom skin visible as you walk into a load zone.

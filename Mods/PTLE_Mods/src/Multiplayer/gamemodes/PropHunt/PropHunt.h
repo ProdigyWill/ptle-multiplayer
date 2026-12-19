@@ -59,3 +59,5 @@ void PhExit();
 
 	/// Harry's render : his disguise instead of him, when he has one.
 void InstallHarryRenderHook();
+	/// Harry's and the puppets' visibility : a disguise is seen by its own box.
+void InstallDisguiseVisibilityHooks();

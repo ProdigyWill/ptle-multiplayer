@@ -162,7 +162,8 @@ static bool Intersect( EIEvilHarryP* self, uint32_t* filter, Vector3f* start, Ve
 
 	// Harry's attacks use a separate filter, even during a moving strike.
 	EIHarry* harry = Gizmod::getHarry();
-	if ( passable && harry && filter == &harry->m_collisionFilter ) return false;
+	const bool movement = harry && filter == &harry->m_collisionFilter;
+	if ( passable && movement ) return false;
 
 	const uint32_t COLLISION_RESOURCE = 0x15C;
 	bool found;
@@ -173,8 +174,10 @@ static bool Intersect( EIEvilHarryP* self, uint32_t* filter, Vector3f* start, Ve
 	else
 		found = ModelSegment( model, filter, start, end, hit );
 
-	// OnHit belongs to the puppet. The copy isn't a level object.
-	if ( found ) hit->instance = self;
+	// OnHit belongs to the puppet. The copy isn't a level object. But Harry standing
+	// on a character is pushed off it (0x4AFF5E), so his own movement gets the copy,
+	// which is never freed.
+	if ( found ) hit->instance = movement ? (EInstance*) model : self;
 	return found;
 }
 

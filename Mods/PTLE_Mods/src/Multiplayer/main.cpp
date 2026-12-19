@@ -491,6 +491,7 @@ public:
 		InstallPuppetRenderHook();
 		InstallShotHooks();
 		InstallHarryRenderHook();
+		InstallDisguiseVisibilityHooks();
 		InstallPuppetHitHook();
 		InstallPitHooks();
 		InstallFadeHooks();

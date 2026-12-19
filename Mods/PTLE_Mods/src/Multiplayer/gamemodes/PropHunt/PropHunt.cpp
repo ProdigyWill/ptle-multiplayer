@@ -3,6 +3,7 @@
 #include "Disguises.h"
 #include "DisguiseBrowser.h"
 
+#include "AnimViewer.h"
 #include "Multiplayer.h"
 #include "Network.h"
 #include "tests.h"
@@ -10,7 +11,9 @@
 
 #include "gizmod/Gizmod.h"
 
+#include "ptle/EIEvilHarryP.h"
 #include "ptle/EIHarry.h"
+#include "ptle/EIStaticModel.h"
 
 #include "utils/func.h"
 #include "injector/injector.hpp"
@@ -95,12 +98,17 @@ bool PhHoldsHarry()
 	return g_phLocked && PhIsProp();
 }
 
-bool PhDrawPuppetDisguise( int id, const Matrix4f& at, const PlayerSnapshot* body, void* context, void* arg )
+// A player's disguise, if they're a prop wearing one.
+static const Disguise* PlayerDisguise( int id )
 {
 	const PlayerInfo& info = g_players[id];
-	if ( info.mode != MODE_PROP_HUNT || info.role != ROLE_HIDER || info.disguise == NO_DISGUISE ) return false;
+	if ( info.mode != MODE_PROP_HUNT || info.role != ROLE_HIDER || info.disguise == NO_DISGUISE ) return 0;
+	return GetDisguise( info.level, info.disguise );
+}
 
-	const Disguise* d = GetDisguise( info.level, info.disguise );
+bool PhDrawPuppetDisguise( int id, const Matrix4f& at, const PlayerSnapshot* body, void* context, void* arg )
+{
+	const Disguise* d = PlayerDisguise( id );
 	if ( !d || !DrawDisguise( id, *d, at, body, context, arg ) ) return false;
 
 	TestDrewDisguise( id );
@@ -136,20 +144,20 @@ void PhExit()
 
 static void* g_harryRender = 0;   // What was in Harry's render slot (the game's, or another mod's hook).
 
-// A render function called so that the registers a caller expects kept (EBX, ESI, EDI,
-// EBP) really are : another mod's hook made with an older MAKE_THISCALL_WRAPPER changes
-// EDI (see CallHarryTick in main.cpp).
-static __declspec(naked) void __stdcall CallRender( void* render, EIHarry* self, void* context, void* arg )
+// A slot that takes two arguments (render, visible), called so that the registers a
+// caller expects kept (EBX, ESI, EDI, EBP) really are : another mod's hook made with an
+// older MAKE_THISCALL_WRAPPER changes EDI (see CallHarryTick in main.cpp).
+static __declspec(naked) uint32_t __stdcall CallSlot( void* slot, void* self, void* a, void* b )
 {
 	__asm {
 		push ebx
 		push esi
 		push edi
 		push ebp
-		push dword ptr [esp + 32]   // arg
-		push dword ptr [esp + 32]   // context
+		push dword ptr [esp + 32]   // b
+		push dword ptr [esp + 32]   // a
 		mov  ecx, [esp + 32]        // self
-		call dword ptr [esp + 28]   // render
+		call dword ptr [esp + 28]   // slot
 		pop  ebp
 		pop  edi
 		pop  esi
@@ -165,7 +173,7 @@ static void __stdcall _EIHarry_Render_Hook( EIHarry* self, void* context, void* 
 		TestDrewDisguise( MAX_PEERS );
 		return;   // The disguise instead of Harry.
 	}
-	CallRender( g_harryRender, self, context, arg );
+	CallSlot( g_harryRender, self, context, arg );
 }
 MAKE_THISCALL_WRAPPER( EIHarry_Render_Hook, _EIHarry_Render_Hook );
 
@@ -174,4 +182,62 @@ void InstallHarryRenderHook()
 	const uint32_t slot = EIHarry::VTABLE + VTABLE_SLOT_RENDER;
 	g_harryRender = injector::ReadMemory<void*>( slot );
 	injector::WriteMemory( slot, &EIHarry_Render_Hook );
+}
+
+
+// --------------------------------------------------------------------------------
+// Visibility.
+// --------------------------------------------------------------------------------
+
+// Before it draws an instance, the level asks its visibility slot whether the camera
+// sees it (the loop at 0x6284BD) and draws it only if so. Harry's and Evil Harry's
+// test a Harry-sized sphere (+0x11C, 0x60FA10), so a big disguise vanished at the edge
+// of the screen while most of it was still in view. A disguise is tested by its own
+// box instead, as the level's objects are (0x620050).
+static const uint32_t VTABLE_SLOT_VISIBLE = 0x30;      // EInstance::IsVisible( camera, flags ).
+static const uint32_t PUPPET_VISIBILITY   = 0x2F8;     // Where Evil Harry's keeps its answer.
+GET_METHOD( 0x6378A0, uint32_t, CameraSeesBox, void*, const AABB*, uint32_t );
+
+static void* g_harryVisible  = 0;   // What was in each slot (the game's, or another mod's hook).
+static void* g_puppetVisible = 0;
+
+static uint32_t __stdcall _EIHarry_Visible_Hook( EIHarry* self, void* camera, uint32_t flags )
+{
+	const Disguise* d = self == Gizmod::getHarry() ? PhMyDisguise() : 0;
+	EIStaticModel* model = d ? PlaceDisguise( MAX_PEERS, *d, self->m_transformMatrix, g_haveLocal ? &g_local : 0 ) : 0;
+	if ( model ) return CameraSeesBox( camera, &model->m_bounds, flags );
+	return CallSlot( g_harryVisible, self, camera, (void*) flags );
+}
+MAKE_THISCALL_WRAPPER( EIHarry_Visible_Hook, _EIHarry_Visible_Hook );
+
+// The puppet's render draws the disguise in the same cases (Puppets.cpp).
+static EIStaticModel* PlacePuppetDisguise( EIEvilHarryP* self )
+{
+	const Peer* peer = FindPeerFromBeast( self );
+	if ( !peer || g_levelLeaving || IsViewerPeer(peer) || IsParkedPeer(peer) ) return 0;
+	const PlayerSnapshot* body = GetPuppetTarget( peer );
+	const Disguise* d = body ? PlayerDisguise( peer->id ) : 0;
+	return d ? PlaceDisguise( peer->id, *d, self->m_transformMatrix, body ) : 0;
+}
+
+static uint32_t __stdcall _EIEvilHarryP_Visible_Hook( EIEvilHarryP* self, void* camera, uint32_t flags )
+{
+	TestSawCamera( camera, flags );
+	EIStaticModel* model = PlacePuppetDisguise( self );
+	if ( !model ) return CallSlot( g_puppetVisible, self, camera, (void*) flags );
+
+	const uint32_t seen = CameraSeesBox( camera, &model->m_bounds, flags );
+	*(uint32_t*) ((uint8_t*) self + PUPPET_VISIBILITY) = seen;
+	return seen;
+}
+MAKE_THISCALL_WRAPPER( EIEvilHarryP_Visible_Hook, _EIEvilHarryP_Visible_Hook );
+
+void InstallDisguiseVisibilityHooks()
+{
+	const uint32_t harry  = EIHarry::VTABLE + VTABLE_SLOT_VISIBLE;
+	const uint32_t puppet = EIEvilHarryP::VTABLE + VTABLE_SLOT_VISIBLE;
+	g_harryVisible  = injector::ReadMemory<void*>( harry );
+	g_puppetVisible = injector::ReadMemory<void*>( puppet );
+	injector::WriteMemory( harry, &EIHarry_Visible_Hook );
+	injector::WriteMemory( puppet, &EIEvilHarryP_Visible_Hook );
 }
