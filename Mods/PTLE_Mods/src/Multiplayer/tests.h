@@ -8,6 +8,7 @@
 class EIHarry;
 class EIEvilHarryP;
 class EItemBase;
+class EIProjectile;
 class Vector3f;
 
 struct DIJOYSTATE2;
@@ -34,6 +35,8 @@ void TestAfterHarryTick( EIHarry* harry );
 
 // The puppets.
 bool TestSpawnsPuppet( const Peer* peer );          // The test spawns this one itself (not when its player arrives).
+void TestFiredShot( int player, EIProjectile* shot );   // Another player's shot left their puppet.
+void TestBlockedShot( const char* what, const EIProjectile* shot );   // A shown shot's hit, blast... was held back.
 void TestMovePuppetTarget( Vector3f* position );    // Pinned where the test wants it, or beside Harry.
 int  TestPuppetOutfit();                            // Every puppet wears this one (-1 : their own).
 bool TestStallsPuppet( EIEvilHarryP* puppet );      // Its tick is skipped (as if a pitfall caught it).
@@ -66,6 +69,8 @@ static inline void TestBeforeHarryTick() { }
 static inline void TestAfterHarryTick( EIHarry* ) { }
 
 static inline bool TestSpawnsPuppet( const Peer* ) { return false; }
+static inline void TestFiredShot( int, EIProjectile* ) { }
+static inline void TestBlockedShot( const char*, const EIProjectile* ) { }
 static inline void TestMovePuppetTarget( Vector3f* ) { }
 static inline int  TestPuppetOutfit() { return -1; }
 static inline bool TestStallsPuppet( EIEvilHarryP* ) { return false; }

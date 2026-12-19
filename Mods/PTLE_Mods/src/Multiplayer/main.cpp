@@ -53,6 +53,7 @@ Do NOT remove them, I use these to Ctrl+F locations that require my attention.
 #include "PuppetAnims.h"
 #include "PuppetItems.h"
 #include "PuppetFixes.h"
+#include "Projectiles.h"
 #include "Render.h"
 #include "Outfits.h"
 #include "Input.h"
@@ -333,6 +334,7 @@ static void __stdcall _EIHarry_Tick_Hook( EIHarry* self )
 	WearMyOutfit( self );
 	PushLocalSnapshot( self );
 	NetUpdate();
+	FireShots( NetNowMs() );   // Other players' shots, as their puppets fire them.
 	HsUpdate( self );
 	// Another player in this level : show them (Evil Harry appears on his own).
 	// (The autotest spawns the main peer's itself, when its steps need it.)
@@ -415,11 +417,13 @@ static bool HookGameExitProcess()
 }
 
 #include "gizmod/event/HarryDeathEvent.h"
+#include "gizmod/event/ProjectileShootEvent.h"
 
 class MultiplayerPlugin : public GizmodPlugin
 	, public ILoadLevelListener
 	, public ILevelLoadedListener
 	, public IHarryDeathListener
+	, public IProjectileShootListener
 {
 public:
 
@@ -451,6 +455,7 @@ public:
 
 		InstallItemDrawHooks();
 		InstallPuppetRenderHook();
+		InstallShotHooks();
 		InstallPitHooks();
 		InstallFadeHooks();
 		InstallNoIdleVariations();
@@ -459,6 +464,7 @@ public:
 		Gizmod::getInstance()->getEventListener()->registerEvent<LoadLevelEvent>( this );
 		Gizmod::getInstance()->getEventListener()->registerEvent<LevelLoadedEvent>( this );
 		Gizmod::getInstance()->getEventListener()->registerEvent<HarryDeathEvent>( this );
+		Gizmod::getInstance()->getEventListener()->registerEvent<ProjectileShootEvent>( this );
 
 		g_netLog = mp_log;
 		NetConfig config;
@@ -491,6 +497,12 @@ public:
 
 	}
 
+	// Our sling rocks and TNT, for the others to see.
+	virtual void onProjectileShoot( ProjectileShootEvent& e )
+	{
+		NoteShot( e.getProjectileTypeCRC(), e.getSource(), e.getPosition(), e.getDirection() );
+	}
+
 	virtual void onLoadLevel( LoadLevelEvent& e )
 	{
 		mp_log( "[MP] Loading level 0x%.8X.\n", e.getLevelCRC() );
@@ -498,6 +510,7 @@ public:
 		ApplyMyOutfit();   // The game clears its cheats while it starts : set again before each level loads.
 		ForgetRetroTextures();
 		ForgetPuppets();
+		ForgetShots();
 	}
 
 	virtual void onLevelLoaded( LevelLoadedEvent& e )

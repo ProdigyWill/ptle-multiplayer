@@ -5,6 +5,7 @@
 #include "PuppetAnims.h"
 #include "PuppetItems.h"
 #include "Outfits.h"
+#include "Projectiles.h"
 #include "AnimViewer.h"
 
 #include "version.h"
@@ -348,6 +349,13 @@ static void ReceiveCaught( const Arrival& a )
 	HsReceiveCaught( a.header.player, a.packet[PACKET_HEADER_SIZE], a.header.sequence, a.me );
 }
 
+// A sling rock or TNT a player fired (Projectiles.cpp).
+static void ReceiveShotPacket( const Arrival& a )
+{
+	if ( FromOurselves(a) ) return;
+	if ( !ReceiveShot( a.header.player, a.header.sequence, a.packet, a.length ) ) g_netStats.badPackets++;
+}
+
 // Who a player is and where (see SendInfo for the layout).
 static void ReceiveInfo( const Arrival& a )
 {
@@ -464,6 +472,7 @@ static void ReceivePackets( uint32_t now, bool timely, int me )
 		case PACKET_CAUGHT:   ReceiveCaught( a );   break;
 		case PACKET_INFO:     ReceiveInfo( a );     break;
 		case PACKET_SNAPSHOT: ReceiveSnapshot( a ); break;
+		case PACKET_SHOT:     ReceiveShotPacket( a ); break;
 		}
 	}
 }
@@ -589,6 +598,7 @@ void NetUpdate()
 	const uint32_t level = ShownLevel();
 	ForgetLostPlayers( now );
 	SendCaught( me, now );
+	SendShots( me, now );
 	SendInfo( me, now, level );
 	UpdatePlayback( now, level );
 
