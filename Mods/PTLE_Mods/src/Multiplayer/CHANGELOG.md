@@ -5,6 +5,11 @@ title; players with another version are marked on its Players page.
 
 ## Unreleased (0.3.9)
 
+### Fixed
+
+- The connection bars in the player list no longer drop while the game is paused,
+  loading or in a cutscene : the connection was fine, only the measure was late.
+
 ## 0.3.8 (2026-12-18)
 
 ### Fixed

@@ -21,6 +21,9 @@
 static const uint32_t JOIN_RETRY_MS = 500;
 static const uint32_t PING_EVERY_MS = 1000;
 static const uint32_t SERVER_SILENT_MS = 5000;   // Then : join again.
+static const uint32_t PONG_LATE_MS = 50;         // A pong read this long after the socket was last emptied may have waited
+                                                 // in it (paused, loading, a cutscene : read every 250 ms or not at all) :
+                                                 // it says nothing of the connection, so the last round trip stays.
 static const int RECEIVE_BUFFER = 1 << 20;       // 7 players x 60 snapshots/s x ~1 KB, with room.
 
 class UdpTransport : public Transport
@@ -28,7 +31,7 @@ class UdpTransport : public Transport
 public:
 	UdpTransport( const char* server, const char* room, const char* name, bool echo )
 		: m_socket( INVALID_SOCKET ), m_resolved( 0 ), m_state( WAITING_FOR_ADDRESS ), m_id( -1 ), m_echo( echo ),
-		  m_nonce( 0 ), m_lastJoin( 0 ), m_lastPing( 0 ), m_lastHeard( 0 ), m_rtt( -1 ), m_left( 0 ), m_stop( 0 ), m_lookupDone( 1 )
+		  m_nonce( 0 ), m_lastJoin( 0 ), m_lastPing( 0 ), m_lastHeard( 0 ), m_drainedAt( 0 ), m_rtt( -1 ), m_left( 0 ), m_stop( 0 ), m_lookupDone( 1 )
 	{
 		strncpy_s( m_serverText, server, _TRUNCATE );
 		strncpy_s( m_room, room, _TRUNCATE );
@@ -121,7 +124,10 @@ public:
 			sockaddr_in from;
 			int fromLen = sizeof(from);
 			int length = recvfrom( m_socket, (char*) buffer, capacity, 0, (sockaddr*) &from, &fromLen );
-			if ( length <= 0 ) return 0;   // Nothing more (WSAEWOULDBLOCK), or an error.
+			if ( length <= 0 ) {   // Nothing more (WSAEWOULDBLOCK), or an error.
+				m_drainedAt = NetNowMs();
+				return 0;
+			}
 			if ( from.sin_addr.s_addr != m_server.sin_addr.s_addr || from.sin_port != m_server.sin_port ) continue;
 			PacketHeader h;
 			if ( !DecodeHeader( buffer, length, &h ) ) continue;
@@ -143,7 +149,7 @@ public:
 				m_state = REJECTED;
 				continue;
 			case PACKET_PONG:
-				if ( length >= PACKET_HEADER_SIZE + 4 ) {
+				if ( length >= PACKET_HEADER_SIZE + 4 && now - m_drainedAt <= PONG_LATE_MS ) {
 					uint32_t sent;
 					memcpy( &sent, buffer + PACKET_HEADER_SIZE, 4 );
 					m_rtt = (int) (now - sent);
@@ -221,6 +227,7 @@ private:
 	bool m_echo;
 	uint32_t m_nonce;
 	uint32_t m_lastJoin, m_lastPing, m_lastHeard;
+	uint32_t m_drainedAt;         // When a read last found the socket empty.
 	int m_rtt;
 	volatile LONG m_left;
 	volatile LONG m_stop;         // Left : the address lookup gives up.
