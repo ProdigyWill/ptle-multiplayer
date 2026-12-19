@@ -16,9 +16,9 @@ their own enemies, pickups and story progress.
   (pickaxes, torch, sling, TNT, raft, shield...), rolls, jumps and climbs.
 - Outfits and colors so you can tell each other apart, including Retro Harry
   with your own colors.
-- An emote wheel with nearly all of Harry's animations: hold **L1 / LB** (or
-  **T** on the keyboard) and pick one.
-- A **hide and seek** mode: seekers catch hiders by touching them.
+- An emote wheel with nearly all of Harry's animations. Hold **T** or
+  **controller button 9** and pick one. Change bindings in **F1 > Controls**.
+- **Hide and seek** and **Prop hunt**. See [Game modes](#game-modes) below.
 - An in-game menu on **F1** for all the settings.
 
 ## Install
@@ -101,6 +101,27 @@ with names like `Space Cat.skin`. Use 1 to 31 English letters, digits,
 spaces, underscores or hyphens before the extension. Avoid leading or trailing
 spaces, Windows device names and the reserved name `Off`. If a file fails to load, the regular
 outfit stays visible.
+
+## Game modes
+
+Choose a mode in **F1 > Game modes**. Hold **L1 / LB** or **Left Shift** and
+press **Down** to switch roles. Look under the left tip of the health bar
+for your role icon and total time spent hiding.
+
+| Mode | Finding | Hiding |
+|---|---|---|
+| Hide and seek | Binoculars (seeker) | Leaves (hider) |
+| Prop hunt | Target (hunter) | Crate (prop) |
+
+In **Hide and seek**, touch a hider to catch them. In **Prop hunt**, land a
+hit on a prop to turn them into a hunter. Hunters can walk through leafy
+plants and still hit them.
+
+As a prop, hold **L1 / LB** or **Left Shift** and press **Left** or **Right**
+to cycle through the level's disguises and back to Harry. You can still be
+hit as Harry. Press **Up** with the same button held to lock or unlock your
+position. The timer stays beside the crate icon, followed by the disguise
+name and an amber padlock when locked.
 
 ## Privacy and the relay server
 

@@ -667,7 +667,8 @@ static void DrawHideAndSeekBox( float sw, float sh, float h )
 	const Disguise* disguise = role == ROLE_ICON_PROP ? PhMyDisguise() : 0;
 	const bool locked = role == ROLE_ICON_PROP && g_phLocked;
 
-	const float x    = floorf( sw * (28.0F / 640.0F) );
+	// Align with the outer end of the health bar, including its gold tip.
+	const float x    = floorf( sw * (22.0F / 640.0F) );
 	const float y    = floorf( sh * 0.14F );
 	const float size = floorf( h * 2.4F );
 	const float mid  = y + floorf( size * 0.5F );
@@ -676,8 +677,10 @@ static void DrawHideAndSeekBox( float sw, float sh, float h )
 
 	const size_t mark = OverlayMark();
 	float tx = x + size + floorf( h * 0.22F );
-	// The lenses and the bottom of the target hang below the timer's edge.
-	const float lift = hiding ? 0.0F : floorf( size * 0.05F + 0.5F );
+	// The bullseye is 5 pixels below the middle of its 64-pixel cell because of the dart.
+	float lift = 0.0F;
+	if ( role == ROLE_ICON_HUNTER ) lift = floorf( size * (5.0F / 64.0F) + 0.5F );
+	if ( role == ROLE_ICON_SEEKER ) lift = floorf( size * 0.05F + 0.5F );
 	if ( !OverlayRoleIcon( role, x, y - lift, size ) ) {
 		static const char* const names[] = { "SEEKER", "HUNTER", "HIDER", "PROP" };
 		tx = x + gap;
