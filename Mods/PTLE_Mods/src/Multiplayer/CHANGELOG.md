@@ -5,6 +5,11 @@ title; players with another version are marked on its Players page.
 
 ## Unreleased (0.3.9)
 
+### Fixed
+
+- The emote wheel no longer points the wrong way when the right stick was held as
+  it opened and then let go.
+
 ## 0.3.8 (2026-12-18)
 
 ### Fixed

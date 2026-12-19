@@ -532,6 +532,44 @@ static void WheelPlay( int slot, const char* how )
 	if ( e >= 0 ) g_emoteRequest = e;
 }
 
+// Where each right-stick axis rests : its last reading that stayed near the middle
+// for a while (a stick let go). A trigger resting at one end never counts. The wheel
+// takes its centre from here when the stick is held as it opens : the stick let go
+// would point the wheel the other way otherwise.
+static const uint32_t REST_STEADY_MS = 1000;
+static LONG     g_axisRest[8];
+static bool     g_axisRestKnown[8];
+static LONG     g_axisSteadyAt[8];
+static uint32_t g_axisSteadySince[8];
+
+static void LearnAxisRests( const LONG* axes, const bool* big )
+{
+	uint32_t now = NetNowMs();
+	for ( int i = 2; i < 6; i++ ) {
+		float scale  = big[i] ? 32767.0F : 1000.0F;
+		LONG  middle = big[i] ? 32767 : 0;
+		if ( fabsf( (axes[i] - g_axisSteadyAt[i]) / scale ) > 0.02F ) {
+			g_axisSteadyAt[i]    = axes[i];
+			g_axisSteadySince[i] = now;
+		}
+		else if ( now - g_axisSteadySince[i] >= REST_STEADY_MS && fabsf( (axes[i] - middle) / scale ) < 0.25F ) {
+			g_axisRest[i]      = axes[i];
+			g_axisRestKnown[i] = true;
+		}
+	}
+}
+
+// The right stick held as the wheel opens : its centre is where the stick rests.
+static void CentreOnRest( const bool* big )
+{
+	for ( int i = 2; i < 6; i++ ) {
+		float scale = big[i] ? 32767.0F : 1000.0F;
+		if ( !g_axisRestKnown[i] || fabsf( (g_wheelUi.centre[i] - g_axisRest[i]) / scale ) <= 0.25F ) continue;
+		mp_log( "[EM] Wheel : axis %d held as it opened (%ld), its centre is where it rests (%ld).\n", i, g_wheelUi.centre[i], g_axisRest[i] );
+		g_wheelUi.centre[i] = g_axisRest[i];
+	}
+}
+
 // The slot a direction points at (dy : down), the first at the top, clockwise.
 static int WedgeAt( float dx, float dy )
 {
@@ -557,7 +595,11 @@ void Emote_Gamepad( DIJOYSTATE2* state )
 	uint8_t raw[32];
 	memcpy( raw, buttons, sizeof(raw) );
 
-	if ( combo && !comboWas && !g_wheelUi.open ) EmoteWheelOpen( state );
+	LearnAxisRests( axes, big );
+	if ( combo && !comboWas && !g_wheelUi.open ) {
+		EmoteWheelOpen( state );
+		CentreOnRest( big );
+	}
 	comboWas = combo;
 	if ( g_wheelUi.open && g_wheelUi.byPad ) {
 		if ( !held ) {
