@@ -8,7 +8,8 @@ title; players with another version are marked on its Players page.
 ### Added
 
 - Other players' sling rocks and TNT : you see them fly from their character and the TNT
-  go off. They're only for show : they don't hurt you or break anything in your game.
+  go off. They're only for show : they don't hurt you or break anything in your game, and
+  they go through characters, as they do on the thrower's screen.
 
 ## 0.3.9 (2026-12-18)
 

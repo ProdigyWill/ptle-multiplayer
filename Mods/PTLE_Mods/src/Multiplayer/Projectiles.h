@@ -34,5 +34,6 @@ uint32_t ShotsFired();
 	/// Whether a projectile is one we fired for another player (it hits nothing).
 bool IsShownShot( const EIProjectile* projectile );
 
-	/// Keeps the shown shots from hitting, blasting or pushing anything.
+	/// Keeps the shown shots from hitting, blasting or pushing anything, and lets them through
+	/// Harry and the puppets (as their thrower's real one goes through puppets).
 void InstallShotHooks();

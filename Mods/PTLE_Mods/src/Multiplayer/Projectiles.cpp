@@ -2,6 +2,7 @@
 
 #include "Multiplayer.h"
 #include "Network.h"
+#include "Puppets.h"
 #include "net/protocol.h"
 #include "net/transport.h"
 #include "tests.h"
@@ -306,6 +307,49 @@ static __declspec(naked) void __stdcall CallThis4( void* function, void* self, u
 	}
 }
 
+static __declspec(naked) uint32_t __stdcall CallThis2( void* function, void* self, uint32_t a, uint32_t b )
+{
+	__asm {
+		push ebx
+		push esi
+		push edi
+		push ebp
+		push dword ptr [esp + 32]   // b
+		push dword ptr [esp + 32]   // a
+		mov  ecx, [esp + 32]        // self
+		call dword ptr [esp + 28]   // function
+		pop  ebp
+		pop  edi
+		pop  esi
+		pop  ebx
+		ret  16
+	}
+}
+
+// In flight, a projectile sweeps its path for the first thing in the way (vtable +0x144,
+// 0x55AD30 in the three projectile vtables), which it then bounces off or hits. The game
+// drops its thrower afterwards; a shown shot drops Harry and the puppets the same way, as
+// its thrower's real one passes through them on their screen (puppets aren't solid there).
+static const uint32_t SWEEP_SLOTS[] = { 0x893210 + 0x144, 0x897028 + 0x144, 0x86A850 + 0x144 };
+static const uint32_t SWEEP_HIT_INSTANCE = 0x28;   // In the hit the sweep fills.
+static void* g_sweep[_countof(SWEEP_SLOTS)];
+
+static bool Sweep( int slot, EIProjectile* self, uint8_t* hit, uint32_t b )
+{
+	const bool found = (CallThis2( g_sweep[slot], self, (uint32_t) hit, b ) & 0xFF) != 0;
+	if ( !found || !IsShownShot(self) ) return found;
+	EInstance* what = *(EInstance**) (hit + SWEEP_HIT_INSTANCE);
+	if ( !what || (what != (EInstance*) Gizmod::getHarry() && !IsAnyPuppet(what)) ) return true;
+	TestBlockedShot( "touch of a character", self );
+	return false;
+}
+static uint32_t __stdcall _Sweep0( EIProjectile* self, uint8_t* hit, uint32_t b ) { return Sweep( 0, self, hit, b ); }
+static uint32_t __stdcall _Sweep1( EIProjectile* self, uint8_t* hit, uint32_t b ) { return Sweep( 1, self, hit, b ); }
+static uint32_t __stdcall _Sweep2( EIProjectile* self, uint8_t* hit, uint32_t b ) { return Sweep( 2, self, hit, b ); }
+MAKE_THISCALL_WRAPPER( Sweep0, _Sweep0 );
+MAKE_THISCALL_WRAPPER( Sweep1, _Sweep1 );
+MAKE_THISCALL_WRAPPER( Sweep2, _Sweep2 );
+
 // In flight, what a projectile touches gets its hit (Hit 0x559200, from the update
 // 0x55B0D0 and 0x55A420). Note : CheatLab's Ender Pearl puts its own call at these
 // two sites while it's on, and the game's back when it's turned off : a shot shown then
@@ -363,6 +407,11 @@ static void* HookCall( uint32_t site, void (*hook)() )
 
 void InstallShotHooks()
 {
+	void (*sweeps[])() = { Sweep0, Sweep1, Sweep2 };
+	for ( int i = 0; i < _countof(SWEEP_SLOTS); i++ ) {
+		g_sweep[i] = injector::ReadMemory<void*>( SWEEP_SLOTS[i], true );
+		injector::WriteMemory<void*>( SWEEP_SLOTS[i], (void*) sweeps[i], true );
+	}
 	g_hit[0] = HookCall( HIT_SITES[0], Hit0 );
 	g_hit[1] = HookCall( HIT_SITES[1], Hit1 );
 	g_blast  = HookCall( BLAST_SITE, Blast );
