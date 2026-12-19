@@ -2,6 +2,7 @@
 
 #include "Multiplayer.h"
 #include "MenuPages.h"
+#include "Render.h"
 
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
 #include "tests.h"
@@ -20,6 +21,12 @@
 // reach the game : no item comes out.
 int g_swapButton = 4;            // DirectInput button : the fifth, L1 / LB.
 int g_swapKey = 0x2A;            // DirectInput key code : Left Shift.
+
+// Showing or hiding the player list without the menu ([Keys] PlayerListButton,
+// PlayerListKey) : none by default, as the game uses every button. The one chosen
+// doesn't reach the game.
+int g_listButton = -1;
+int g_listKey = -1;
 
 // --------------------------------------------------------------------------------
 // Hotkeys & menu typing.
@@ -448,16 +455,46 @@ static void RoleSwap_Gamepad( DIJOYSTATE2* state )
 	}
 }
 
-// What the mod takes from the game's input when the menu isn't open : emotes, then
-// the role swap.
+// The player list key or button : a press shows or hides the list (F1's "Show
+// while playing"), and it doesn't reach the game.
+static void PlayerListPress( bool down, bool* wasDown, const char* from )
+{
+	if ( down && !*wasDown ) {
+		g_showList = !g_showList;
+		mp_log( "[MP] Player list %s (%s).\n", g_showList ? "shown" : "hidden", from );
+		SaveSettings();
+	}
+	*wasDown = down;
+}
+
+static void PlayerList_Keyboard( uint8_t* keys )
+{
+	static bool wasDown = false;
+	if ( g_listKey <= 0 || g_listKey >= 256 ) return;
+	PlayerListPress( (keys[g_listKey] & 0x80) != 0, &wasDown, "keyboard" );
+	keys[g_listKey] = 0;
+}
+
+static void PlayerList_Gamepad( DIJOYSTATE2* state )
+{
+	static bool wasDown = false;
+	if ( g_listButton < 0 || g_listButton >= 128 ) return;
+	PlayerListPress( (state->rgbButtons[g_listButton] & 0x80) != 0, &wasDown, "controller" );
+	state->rgbButtons[g_listButton] = 0;
+}
+
+// What the mod takes from the game's input when the menu isn't open : the player
+// list, emotes, then the role swap.
 static void CustomGameInput_Keyboard( uint8_t* keys )
 {
+	PlayerList_Keyboard( keys );
 	Emote_Keyboard( keys );
 	RoleSwap_Keyboard( keys );
 }
 
 static void CustomGameInput_Gamepad( DIJOYSTATE2* pad )
 {
+	PlayerList_Gamepad( pad );
 	Emote_Gamepad( pad );
 	RoleSwap_Gamepad( pad );
 }

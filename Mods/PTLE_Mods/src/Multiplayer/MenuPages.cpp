@@ -237,7 +237,7 @@ const char* RoomStatus( uint32_t* color, int* ping )
 	return text;
 }
 
-// The role swap's bindings : the Keys page waits for the next key or button.
+// The bindings : the Controls page waits for the next key or button.
 enum { BIND_NONE, BIND_BUTTON, BIND_KEY };
 static int g_binding = BIND_NONE;
 static bool g_bindArmed = false;   // Everything was let go since (the Enter that started it doesn't count).
@@ -245,6 +245,17 @@ static bool g_bindArmed = false;   // Everything was let go since (the Enter tha
 static int* g_bindTarget = 0;      // The setting it goes in (g_swapButton, g_emoteKey, ...).
 
 static void StartBinding( int what, int* target ) { g_binding = what; g_bindTarget = target; g_bindArmed = false; }
+
+// What a binding is for, in the log.
+static const char* BindingName( const int* target )
+{
+	if ( target == &g_swapButton || target == &g_swapKey ) return "Role swap";
+	if ( target == &g_listButton || target == &g_listKey ) return "Player list";
+	return "Emote wheel";
+}
+
+// The player list's can be none : Backspace while it waits.
+static bool MayBeNone( const int* target ) { return target == &g_listButton || target == &g_listKey; }
 
 static void SetGameMode( int mode )
 {
@@ -273,7 +284,8 @@ const char* KeyName( int dik )
 	static int next = 0;
 	char* out = name[next++ & 3];
 	LONG lp = ((dik & 0x7F) << 16) | ((dik & 0x80) ? (1 << 24) : 0);
-	if ( dik == 0x2A ) strcpy_s( out, 40, "Left Shift" );
+	if ( dik <= 0 ) strcpy_s( out, 40, "None" );
+	else if ( dik == 0x2A ) strcpy_s( out, 40, "Left Shift" );
 	else if ( dik == 0x36 ) strcpy_s( out, 40, "Right Shift" );
 	else if ( dik == 0x1D ) strcpy_s( out, 40, "Left Ctrl" );
 	else if ( dik == 0x9D ) strcpy_s( out, 40, "Right Ctrl" );
@@ -288,7 +300,8 @@ static const char* PadButtonName( int button )
 	static char name[4][40];
 	static int next = 0;
 	char* out = name[next++ & 3];
-	if ( button == 4 ) strcpy_s( out, 40, "L1 / LB (button 5)" );
+	if ( button < 0 ) strcpy_s( out, 40, "None" );
+	else if ( button == 4 ) strcpy_s( out, 40, "L1 / LB (button 5)" );
 	else if ( button == 5 ) strcpy_s( out, 40, "R1 / RB (button 6)" );
 	else sprintf_s( out, 40, "button %d", button + 1 );
 	return out;
@@ -298,6 +311,14 @@ static void PollBinding()
 {
 	if ( g_binding == BIND_NONE ) return;
 	bool escape = (GetAsyncKeyState( VK_ESCAPE ) & 0x8000) != 0;
+	bool backspace = (GetAsyncKeyState( VK_BACK ) & 0x8000) != 0;
+	if ( g_bindArmed && backspace && MayBeNone( g_bindTarget ) ) {
+		*g_bindTarget = -1;
+		mp_log( "[MP] %s : none.\n", BindingName( g_bindTarget ) );
+		g_binding = BIND_NONE;
+		SaveSettings();
+		return;
+	}
 	if ( g_binding == BIND_KEY ) {
 		int down = -1;
 		for ( int vk = 0x08; vk < 0xFF; vk++ ) {
@@ -309,7 +330,7 @@ static void PollBinding()
 		if ( down == VK_ESCAPE ) { g_binding = BIND_NONE; return; }
 		if ( down == VK_LEFT || down == VK_RIGHT || down == VK_UP || down == VK_DOWN ) return;   // They're the directions.
 		*g_bindTarget = VkToDik( down );
-		mp_log( "[MP] %s key : %s (%d).\n", g_bindTarget == &g_swapKey ? "Role swap" : "Emote wheel", KeyName( *g_bindTarget ), *g_bindTarget );
+		mp_log( "[MP] %s key : %s (%d).\n", BindingName( g_bindTarget ), KeyName( *g_bindTarget ), *g_bindTarget );
 	}
 	else {
 		int down = -1;
@@ -329,7 +350,7 @@ static void PollBinding()
 		}
 		if ( down < 0 ) return;
 		*g_bindTarget = down;
-		mp_log( "[MP] %s button : %d.\n", g_bindTarget == &g_swapButton ? "Role swap" : "Emote wheel", down + 1 );
+		mp_log( "[MP] %s button : %d.\n", BindingName( g_bindTarget ), down + 1 );
 	}
 	g_binding = BIND_NONE;
 	SaveSettings();
@@ -730,6 +751,13 @@ static void ControlsPage()
 	if ( g_menu.Button( "Keyboard : hold", BoundKey( &g_emoteKey ),
 		"Hold it for the emote wheel, point the mouse or the arrows at an emote (or press 1 - 8) and let go to play it. "
 		"Tab : the next wheel. Enter, then press the key to use.", Waiting( &g_emoteKey ) ) ) StartBinding( BIND_KEY, &g_emoteKey );
+	g_menu.Section( "Player list" );
+	if ( g_menu.Button( "Show or hide : controller", BoundPad( &g_listButton ),
+		"A press shows or hides the list of players while playing; the game doesn't get it. "
+		"Enter, then press the button to use (Backspace : none).", Waiting( &g_listButton ) ) ) StartBinding( BIND_BUTTON, &g_listButton );
+	if ( g_menu.Button( "Show or hide : keyboard", BoundKey( &g_listKey ),
+		"A press shows or hides the list of players while playing; the game doesn't get it. "
+		"Enter, then press the key to use (Backspace : none).", Waiting( &g_listKey ) ) ) StartBinding( BIND_KEY, &g_listKey );
 }
 
 // Our name, the room and the server : typed in, then joined (JoinRoom). The fields

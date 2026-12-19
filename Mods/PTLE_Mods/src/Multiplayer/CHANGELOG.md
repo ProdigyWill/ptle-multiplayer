@@ -5,8 +5,11 @@ title; players with another version are marked on its Players page.
 
 ## Unreleased (0.3.9)
 
-### Fixed
+### Added
 
+- A key and a controller button to show or hide the player list while playing (F1, Controls,
+  Player list; none by default).
+### Fixed
 - Nicole's eyes (and the other outfits' faces) were wrong after changing outfit in a level :
   the outfit now goes on with its own skeleton, for you and on the other players' screens.
 - The connection bars in the player list no longer drop while the game is paused,

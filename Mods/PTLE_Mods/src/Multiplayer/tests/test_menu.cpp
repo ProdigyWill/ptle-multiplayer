@@ -282,6 +282,25 @@ void StepMenu( EIHarry* harry, DWORD now )
 			for ( int i = LONG_NAME_SLOT; i < LONG_NAME_SLOT + 2; i++ ) memset( &g_players[i], 0, sizeof(g_players[i]) );
 			g_delayIndex = START_DELAY;
 			g_tagFadeFrom = START_FADE;
+			g_listKey = 0x26;   // Then the player list's key (L) and button (the tenth) : a press shows or hides it.
+			InterlockedExchange( &g_holdMs, 300 ); InterlockedExchange( &g_holdKey, 'L' );
+			step++; phaseStart = now; break;
+		case 16:
+			if ( t < 1200 ) break;
+			Local::Check( "The player list key shows the list", g_showList );
+			g_listButton = 9;
+			memset( g_testPad, 0, sizeof(g_testPad) );
+			for ( int i = 0; i < 4; i++ ) *(DWORD*) (g_testPad + PAD_HAT + 4 * i) = 0xFFFFFFFF;
+			g_testPad[PAD_BUTTONS + 9] = 0x80;
+			g_testPadOn = true;
+			step++; phaseStart = now; break;
+		case 17:
+			if ( t < 300 ) break;
+			g_testPad[PAD_BUTTONS + 9] = 0;
+			if ( t < 1000 ) break;
+			Local::Check( "The player list button hides it", !g_showList );
+			g_testPadOn = false;
+			g_listKey = g_listButton = -1;
 			InterlockedExchange( &g_autotestDone, failures ? 2 : 1 );
 			break;
 		}
