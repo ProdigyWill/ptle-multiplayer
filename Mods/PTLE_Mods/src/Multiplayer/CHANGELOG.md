@@ -9,7 +9,6 @@ title; players with another version are marked on its Players page.
 
 - Prop hunt now has 319 disguises across 32 levels. Cycle past the original
   choices to try wells, tents, cages, tiny treasures and more.
-
 - The role display under the health bar uses binoculars for seeker, a target
   for hunter, leaves for hider and a crate for prop. The timer stays beside
   the icon. The panel lines up with the left tip of the health bar, and
@@ -60,7 +59,6 @@ title; players with another version are marked on its Players page.
 
 - Prop hunt disguises now pick up the light where the player stands, both
   on their own screen and for other players.
-
 - Prop hunt : a big disguise no longer disappears when it reaches the edge of
   the screen, and you can stand on top of a solid disguise without sliding off.
 - Hide and seek (and prop hunt) : L1 + the d-pad no longer brings out an item
