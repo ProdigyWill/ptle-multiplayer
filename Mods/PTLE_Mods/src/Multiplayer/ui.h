@@ -78,6 +78,9 @@ void UiAvatar( float cx, float cy, float radius, int id, const char* name );
 // An icon, size pixels across, centred on cx, cy.
 void UiIcon( int icon, float cx, float cy, float size, uint32_t color );
 
+	/// A closed padlock, centred on cx, cy.
+void UiPadlock( float cx, float cy, float size );
+
 // A chevron pointing left (0), right (1), up (2) or down (3).
 void UiChevron( float cx, float cy, float size, int direction, float thickness, uint32_t color );
 

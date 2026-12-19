@@ -655,40 +655,61 @@ static void DrawToasts( uint32_t now, float sw, float sh, float h )
 	OverlaySetAlpha( 1.0F );
 }
 
-// Hide and seek, prop hunt : our role and hide time, top left, under the game's health.
-// A prop's disguise and lock between them.
+// Under the health bar. Keep the timer beside the role when a prop changes
+// disguises : only the right end of the panel grows or shrinks.
 static void DrawHideAndSeekBox( float sw, float sh, float h )
 {
 	if ( !PlayingRoles() || g_menu.IsOpen() ) return;
 
-	char hidden[16], prop[64] = "";
-	FormatHideTime( g_hsMyHideMs, hidden, sizeof(hidden) );
-	const bool hider = g_hsMyRole == ROLE_HIDER;
-	const char* role = PlayingPropHunt() ? (hider ? "PROP" : "HUNTER") : (hider ? "HIDER" : "SEEKER");
-	if ( PlayingPropHunt() && hider ) {
-		const Disguise* d = PhMyDisguise();
-		if ( d && g_phLocked ) sprintf_s( prop, "%s, locked", d->name );
-		else if ( d ) sprintf_s( prop, "%s", d->name );
-		else if ( g_phLocked ) sprintf_s( prop, "locked" );
+	const bool hiding = g_hsMyRole == ROLE_HIDER;
+	const bool hunt   = PlayingPropHunt();
+	const OverlayRole role = hunt ? (hiding ? ROLE_ICON_PROP : ROLE_ICON_HUNTER) : (hiding ? ROLE_ICON_HIDER : ROLE_ICON_SEEKER);
+	const Disguise* disguise = role == ROLE_ICON_PROP ? PhMyDisguise() : 0;
+	const bool locked = role == ROLE_ICON_PROP && g_phLocked;
+
+	const float x    = floorf( sw * (28.0F / 640.0F) );
+	const float y    = floorf( sh * 0.14F );
+	const float size = floorf( h * 2.4F );
+	const float mid  = y + floorf( size * 0.5F );
+	const float gap  = floorf( h * 0.55F );
+	const float half = floorf( h * 0.92F );
+
+	const size_t mark = OverlayMark();
+	float tx = x + size + floorf( h * 0.22F );
+	if ( !OverlayRoleIcon( role, x, y, size ) ) {
+		static const char* const names[] = { "SEEKER", "HUNTER", "HIDER", "PROP" };
+		tx = x + gap;
+		tx += UiPill( tx, mid, names[role], hiding ? UI_ACCENT : UI_INFO, UI_ON_ACCENT ) + gap;
 	}
 
-	const float x = floorf( sw * (28.0F / 640.0F) ), y = floorf( sh * 0.14F );   // The box's left : the first health box's (the game's HUD is laid out 640 wide).
-	const float ph = floorf( h * 1.9F ), pad = floorf( h * 0.35F ), gap = floorf( h * 0.6F );
-	OverlaySetFont( FONT_BODY );
-	const float propW = prop[0] ? OverlayTextWidth( prop ) + gap : 0.0F;
-	OverlaySetFont( FONT_BOLD );
-	const float w = floorf( pad + UiPillWidth( role ) + gap + propW + OverlayTextWidth( hidden ) + h * 0.8F );
-	const float mid = floorf( y + ph * 0.5F );
-	UiPanel( x, y, w, ph, ph * 0.5F, true );
-	float tx = x + pad + UiPill( x + pad, mid, role, hider ? UI_ACCENT : UI_INFO, UI_ON_ACCENT ) + gap;
-	if ( prop[0] ) {
-		OverlaySetFont( FONT_BODY );
-		OverlayTextMid( tx, mid, prop, UI_TEXT_DIM );
-		tx += propW;
-	}
+	char hidden[16];
+	FormatHideTime( g_hsMyHideMs, hidden, sizeof(hidden) );
 	OverlaySetFont( FONT_BOLD );
 	OverlayTextMid( tx, mid, hidden, UI_TEXT );
+	tx += OverlayTextWidth( hidden );
 	OverlaySetFont( FONT_BODY );
+
+	if ( disguise || locked ) {
+		tx += gap;
+		OverlayRect( tx, mid - gap, 1.0F, gap * 2.0F, UI_FIELD_STRONG );
+		tx += gap;
+		if ( disguise ) {
+			char name[64];
+			const float right = g_showList ? sw - fmaxf( sw * 0.4F, h * 14.0F ) - h * 2 : sw - x;
+			OverlayFitText( disguise->name, right - tx - gap * 1.5F - (locked ? h * 1.3F : 0.0F), name, sizeof(name) );
+			OverlayTextMid( tx, mid, name, UI_TEXT_DIM );
+			tx += OverlayTextWidth( name );
+			if ( locked && name[0] ) tx += floorf( h * 0.4F );
+		}
+		if ( locked ) {
+			UiPadlock( tx + h * 0.45F, mid, h * 0.9F );
+			tx += h * 0.9F;
+		}
+	}
+
+	const size_t panel = OverlayMark();
+	UiPanel( x, mid - half, tx - x + floorf( h * 0.75F ), half * 2, half, true );
+	OverlayMoveBehind( mark, panel );
 }
 
 // The animation viewer (F10, developer builds), bottom left : the clip and its notes.

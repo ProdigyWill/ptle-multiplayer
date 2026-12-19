@@ -205,6 +205,7 @@ void StepDisguise( EIHarry* harry, DWORD now )
 		PadStep( sub, t, 300 * sub, 0, &sub );
 		if ( sub < 4 || t < 1500 ) break;
 		Local::Check( "L1 + up : locked", g_phLocked );
+		PhCycleDisguise( -1, "test" );   // Porcupine crate : a long name beside the padlock.
 		from = harry->m_position;
 		InterlockedExchange( &g_holdMs, 1200 ); InterlockedExchange( &g_holdKey, 'W' );
 		step = 4; phaseStart = now;

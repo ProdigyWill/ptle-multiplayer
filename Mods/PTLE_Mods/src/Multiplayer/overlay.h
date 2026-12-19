@@ -2,7 +2,7 @@
 
 // Text and shapes drawn on top of the game's frame, right before it's presented
 // (the menu, name tags, the player list...). The fonts are drawn once with GDI into
-// a texture, at the exact sizes used; everything else is screen-space triangles,
+// a texture alongside the role icons. Shapes are screen-space triangles,
 // their edges smoothed over a pixel. Everything is drawn in the order it was asked
 // for. The game's Direct3D state is saved and put back around the drawing.
 
@@ -55,6 +55,12 @@ void OverlayFitText( const char* text, float maxW, char* out, size_t size );
 // shadow (for text on a panel).
 void OverlayText( float x, float y, const char* text, uint32_t color );
 void OverlayTextMid( float x, float y, const char* text, uint32_t color );
+
+// The four cells in RoleIcons.bmp, in reading order.
+enum OverlayRole { ROLE_ICON_SEEKER, ROLE_ICON_HUNTER, ROLE_ICON_HIDER, ROLE_ICON_PROP };
+
+	/// Draw the role at x, y. False if the bitmap is missing (show the role name).
+bool OverlayRoleIcon( OverlayRole role, float x, float y, float size );
 
 // Shapes, their edges smoothed. radius : of the corners (0 : square; half the
 // height : a pill or a circle).

@@ -25,6 +25,9 @@ static const char ELLIPSIS[] = "\x86";
 
 static const int ATLAS_W = 1024;
 static const int GLYPH_PAD = 2;      // Clear pixels round each glyph.
+static const int ROLE_SIZE = 64;
+static const int ROLE_SHEET = ROLE_SIZE * 2;
+static int g_roleY = -1;   // The first row below the fonts, or no icons.
 static const int WHITE_SIZE = 4;     // The plain white corner.
 
 struct FontSpec { const char* face; int weight; const char* fallback; int fallbackWeight; float scale; };
@@ -111,6 +114,21 @@ static void ReleaseFonts()
 	g_atlas = 0;
 }
 
+// The bitmap lives in Multiplayer.asi. Read its rows directly so the icons
+// keep their alpha, and share the fonts' texture and drawing order.
+extern "C" IMAGE_DOS_HEADER __ImageBase;
+
+static const uint32_t* RolePixels()
+{
+	HMODULE mod = (HMODULE) &__ImageBase;
+	HRSRC res = FindResourceA( mod, "ROLE_ICONS", MAKEINTRESOURCEA(2) );   // RT_BITMAP.
+	if ( !res || SizeofResource( mod, res ) < sizeof(BITMAPINFOHEADER) + ROLE_SHEET * ROLE_SHEET * 4 ) return 0;
+	const BITMAPINFOHEADER* header = (const BITMAPINFOHEADER*) LockResource( LoadResource( mod, res ) );
+	if ( !header || header->biSize != sizeof(BITMAPINFOHEADER) || header->biBitCount != 32 || header->biCompression != BI_RGB ) return 0;
+	if ( header->biWidth != ROLE_SHEET || header->biHeight != ROLE_SHEET ) return 0;
+	return (const uint32_t*) (header + 1);
+}
+
 // Measures every glyph of every font, places them in rows, draws them, and copies
 // the result into the texture.
 static bool CreateFonts( IDirect3DDevice9* dev, int textHeight )
@@ -159,7 +177,9 @@ static bool CreateFonts( IDirect3DDevice9* dev, int textHeight )
 		}
 		SelectObject( dc, old );
 	}
-	const int used = y + rowH;
+	const int glyphRows = y + rowH;
+	const uint32_t* roles = glyphRows + ROLE_SHEET <= 4096 ? RolePixels() : 0;
+	const int used = glyphRows + (roles ? ROLE_SHEET : 0);
 	int atlasH = 64;
 	while ( atlasH < used ) atlasH *= 2;
 	if ( atlasH > 4096 ) {
@@ -237,6 +257,14 @@ static bool CreateFonts( IDirect3DDevice9* dev, int textHeight )
 					uint32_t a = curve[(src[col] >> 8) & 0xFF];   // Green : antialiased, not ClearType.
 					if ( row < WHITE_SIZE && col < WHITE_SIZE ) a = 0xFF;
 					dst[col] = (a << 24) | 0x00FFFFFF;
+				}
+			}
+			g_roleY = roles ? glyphRows : -1;
+			if ( roles ) {
+				for ( int row = 0; row < ROLE_SHEET; row++ ) {
+					const uint32_t* src = roles + (ROLE_SHEET - 1 - row) * ROLE_SHEET;   // BMP rows run bottom up.
+					uint8_t* dst = (uint8_t*) lr.pBits + (g_roleY + row) * lr.Pitch;
+					memcpy( dst, src, ROLE_SHEET * sizeof(uint32_t) );
 				}
 			}
 			tex->UnlockRect( 0 );
@@ -336,6 +364,15 @@ static void Quad( float x0, float y0, float x1, float y1, float u0, float v0, fl
 {
 	Vert( x0, y0, color, u0, v0 ); Vert( x1, y0, color, u1, v0 ); Vert( x1, y1, color, u1, v1 );
 	Vert( x0, y0, color, u0, v0 ); Vert( x1, y1, color, u1, v1 ); Vert( x0, y1, color, u0, v1 );
+}
+
+bool OverlayRoleIcon( OverlayRole role, float x, float y, float size )
+{
+	if ( g_roleY < 0 ) return false;
+	const float u = (float) ((role % 2) * ROLE_SIZE) / ATLAS_W;
+	const float v = (float) (g_roleY + (role / 2) * ROLE_SIZE) / g_atlasH;
+	Quad( x, y, x + size, y + size, u, v, u + (float) ROLE_SIZE / ATLAS_W, v + (float) ROLE_SIZE / g_atlasH, Tint( 0xFFFFFFFF ) );
+	return true;
 }
 
 // One quad per character, from its glyph, the pen on whole pixels.

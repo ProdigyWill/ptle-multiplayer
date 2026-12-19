@@ -178,6 +178,10 @@
     <ClInclude Include="net\snapshot.h" />
     <ClInclude Include="net\transport.h" />
   </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="Multiplayer.rc" />
+    <Image Include="RoleIcons.bmp" />
+  </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">
   </ImportGroup>
