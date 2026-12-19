@@ -10,12 +10,24 @@
 #include <stdlib.h>
 
 
-// Debug experiment. Only read a local, explicitly selected rigid mesh.
+// Debug experiment. Only read a local, explicitly selected mesh.
 // The OBJ subset here is the one Scout uses, with positive position indices.
 namespace ModelTest
 {
 	struct Point { float x, y, z; };
-	struct Vertex { Point position; DWORD color; };
+	struct Vertex { Point position; DWORD color; float u, v; };
+
+	// SKN1 records match the little-endian layout written by scout.py.
+	struct WeightedCorner
+	{
+		Point rest;
+		float u, v;
+		uint8_t bones[4];
+		float weights[4];
+	};
+	static_assert( sizeof(WeightedCorner) == 40, "Unexpected skin layout" );
+	static WeightedCorner skin[30000];
+	static IDirect3DTexture9* atlas = 0;
 	struct Corner { Point rest; int bone; DWORD color; };
 
 	static Corner corners[30000];
@@ -79,17 +91,75 @@ namespace ModelTest
 		return count && !ferror(file);
 	}
 
-	static bool Ready( ERCharacter* rig )
+	static bool ReadSkin( FILE* file, IDirect3DDevice9* dev )
+	{
+		uint32_t size = 0;
+		if ( fread(&size, sizeof(size), 1, file) != 1 ) return false;
+		if ( !size || size > _countof(skin) || size % 3 ) return false;
+		if ( fread(skin, sizeof(WeightedCorner), size, file) != size ) return false;
+		int blended = 0;
+		for ( uint32_t i = 0; i < size; i++ ) {
+			const WeightedCorner& c = skin[i];
+			if ( !(fabsf(c.rest.x) <= 12 && fabsf(c.rest.y) <= 12 && fabsf(c.rest.z) <= 12) ) return false;
+			if ( !(c.u >= 0 && c.u <= 1 && c.v >= 0 && c.v <= 1) ) return false;
+			float sum = 0;
+			int influences = 0;
+			for ( int j = 0; j < 4; j++ ) {
+				if ( c.bones[j] >= 76 || !(c.weights[j] >= 0 && c.weights[j] <= 1) ) return false;
+				sum += c.weights[j];
+				if ( c.weights[j] > 0 ) influences++;
+			}
+			if ( fabsf(sum - 1) > 0.0001F ) return false;
+			if ( influences > 1 ) blended++;
+		}
+
+		// Managed textures survive a reset during a level change.
+		IDirect3DTexture9* texture = 0;
+		if ( FAILED(dev->CreateTexture(512, 512, 1, 0, D3DFMT_A8R8G8B8, D3DPOOL_MANAGED, &texture, 0)) ) return false;
+		D3DLOCKED_RECT lock;
+		if ( FAILED(texture->LockRect(0, &lock, 0, 0)) ) {
+			texture->Release();
+			return false;
+		}
+		int row = 0;
+		for ( ; row < 512; row++ ) {
+			uint8_t* dest = (uint8_t*) lock.pBits + row * lock.Pitch;
+			if ( fread(dest, 4, 512, file) != 512 ) break;
+		}
+		if ( FAILED(texture->UnlockRect(0)) || row != 512 || fgetc(file) != EOF || ferror(file) ) {
+			texture->Release();
+			return false;
+		}
+		atlas = texture;
+		count = size;
+		mp_log( "[AT] Scout : 512x512 atlas, %d blended corners.\n", blended );
+		return true;
+	}
+
+	static bool Ready( ERCharacter* rig, IDirect3DDevice9* dev )
 	{
 		static bool tried = false;
+		if ( g_autotestDone ) {
+			if ( atlas ) atlas->Release();
+			atlas = 0;
+			count = 0;
+			return false;
+		}
 		if ( !tried ) {
 			tried = true;
 			char path[MAX_PATH];
 			DWORD length = GetEnvironmentVariableA( "PTLE_MP_MODELTEST", path, MAX_PATH );
 			if ( !length || length >= MAX_PATH ) return false;
 			FILE* file = 0;
-			if ( !fopen_s(&file, path, "r") ) {
-				if ( !ReadMesh(file, rig) ) count = 0;
+			if ( !fopen_s(&file, path, "rb") ) {
+				char magic[4];
+				if ( fread(magic, 1, 4, file) == 4 && !memcmp(magic, "SKN1", 4) ) {
+					if ( !ReadSkin(file, dev) ) count = 0;
+				}
+				else {
+					rewind( file );
+					if ( !ReadMesh(file, rig) ) count = 0;
+				}
 				fclose( file );
 			}
 			mp_log( "[AT] Scout : %d triangles loaded.\n", count / 3 );
@@ -113,8 +183,21 @@ namespace ModelTest
 		for ( int i = 0; i < count; i += 3 ) {
 			Point p[3];
 			for ( int j = 0; j < 3; j++ ) {
-				const Corner& c = corners[i + j];
-				p[j] = Skin( c.rest, pose[c.bone] );
+				if ( !atlas ) {
+					const Corner& c = corners[i + j];
+					p[j] = Skin( c.rest, pose[c.bone] );
+					continue;
+				}
+				const WeightedCorner& c = skin[i + j];
+				p[j] = {};
+				for ( int k = 0; k < 4; k++ ) {
+					float weight = c.weights[k];
+					if ( !weight ) continue;
+					Point q = Skin( c.rest, pose[c.bones[k]] );
+					p[j].x += weight * q.x;
+					p[j].y += weight * q.y;
+					p[j].z += weight * q.z;
+				}
 			}
 			Point a = { p[1].x - p[0].x, p[1].y - p[0].y, p[1].z - p[0].z };
 			Point b = { p[2].x - p[0].x, p[2].y - p[0].y, p[2].z - p[0].z };
@@ -122,10 +205,28 @@ namespace ModelTest
 			float y = a.z * b.x - a.x * b.z;
 			float z = a.x * b.y - a.y * b.x;
 			float light = 0.77F + 0.20F * (0.4F * x + 0.2F * y + z) / sqrtf( x * x + y * y + z * z + 1e-12F );
-			DWORD rgb = corners[i].color;
+			DWORD rgb = atlas ? 0xFFFFFF : corners[i].color;
 			DWORD shaded = D3DCOLOR_XRGB( int((rgb >> 16) * light), int(((rgb >> 8) & 255) * light), int((rgb & 255) * light) );
-			for ( int j = 0; j < 3; j++ ) vertices[i + j] = { p[j], shaded };
+			for ( int j = 0; j < 3; j++ ) vertices[i + j] = { p[j], shaded, skin[i + j].u, skin[i + j].v };
 		}
+	}
+
+	// Short, opt-in sequences from the movement test. Capture the game's
+	// back buffer only, using the same path as the animation survey.
+	static void FilmMovement()
+	{
+		static const bool film = GetEnvironmentVariableA( "PTLE_MP_MODELFILM", 0, 0 ) > 1;
+		if ( !film || g_cropPending || g_fullPart != 1 ) return;
+		bool walk = g_phase == 1 && g_step >= 1 && g_step <= 4;
+		bool jump = g_phase == 5 && g_step == 1;
+		if ( !walk && !jump ) return;
+		static int frames[5] = {};
+		int clip = jump ? 4 : g_step - 1;
+		DWORD elapsed = GetTickCount() - g_phaseStart;
+		if ( elapsed >= 1900 || elapsed * 24 < 1000u * frames[clip] ) return;
+		g_crop = { 320, 304, 960, 1008 };
+		sprintf_s( g_cropName, "scout_%d_%03d", clip, frames[clip]++ );
+		InterlockedExchange( &g_cropPending, 1 );
 	}
 
 	// Keep the scene depth buffer. Restore the stream and shaders before the
@@ -142,7 +243,7 @@ namespace ModelTest
 		dev->SetTransform( D3DTS_PROJECTION, (const D3DMATRIX*) &projection );
 		dev->SetVertexShader( 0 );
 		dev->SetPixelShader( 0 );
-		dev->SetFVF( D3DFVF_XYZ | D3DFVF_DIFFUSE );
+		dev->SetFVF( D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1 );
 		dev->SetRenderState( D3DRS_LIGHTING, FALSE );
 		dev->SetRenderState( D3DRS_FOGENABLE, FALSE );
 		dev->SetRenderState( D3DRS_CULLMODE, D3DCULL_NONE );
@@ -151,7 +252,19 @@ namespace ModelTest
 		dev->SetRenderState( D3DRS_ZFUNC, D3DCMP_LESSEQUAL );
 		dev->SetRenderState( D3DRS_ALPHATESTENABLE, FALSE );
 		dev->SetRenderState( D3DRS_ALPHABLENDENABLE, FALSE );
-		dev->SetTextureStageState( 0, D3DTSS_COLOROP, D3DTOP_SELECTARG1 );
+		if ( atlas ) {
+			if ( !SetModelTexture(dev, atlas) ) {
+				saved->Apply();
+				saved->Release();
+				return false;
+			}
+			dev->SetSamplerState( 0, D3DSAMP_MINFILTER, D3DTEXF_LINEAR );
+			dev->SetSamplerState( 0, D3DSAMP_MAGFILTER, D3DTEXF_LINEAR );
+			dev->SetTextureStageState( 0, D3DTSS_TEXCOORDINDEX, 0 );
+			dev->SetTextureStageState( 0, D3DTSS_TEXTURETRANSFORMFLAGS, D3DTTFF_DISABLE );
+			dev->SetTextureStageState( 0, D3DTSS_COLORARG2, D3DTA_TEXTURE );
+		}
+		dev->SetTextureStageState( 0, D3DTSS_COLOROP, atlas ? D3DTOP_MODULATE : D3DTOP_SELECTARG1 );
 		dev->SetTextureStageState( 0, D3DTSS_COLORARG1, D3DTA_DIFFUSE );
 		dev->SetTextureStageState( 0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1 );
 		dev->SetTextureStageState( 0, D3DTSS_ALPHAARG1, D3DTA_DIFFUSE );
@@ -174,7 +287,7 @@ bool TestModelDraw( IDirect3DDevice9* dev )
 	if ( !harry ) return false;
 	int bones = 0;
 	Matrix4f* pose = GetPose( &harry->m_animController, &bones );
-	if ( !pose || bones != 76 || !ModelTest::Ready(harry->m_animController.m_characterResource) ) return false;
+	if ( !pose || bones != 76 || !ModelTest::Ready(harry->m_animController.m_characterResource, dev) ) return false;
 	D3DVIEWPORT9 vp;
 	if ( FAILED(dev->GetViewport(&vp)) || vp.Width < 640 ) return false;
 	// The first palette entry is transposed into shader registers 44 to 46.
@@ -204,6 +317,7 @@ bool TestModelDraw( IDirect3DDevice9* dev )
 		Matrix4f view;
 		if ( !MatInverseAffine(g_cameraWorld, &view) ) return false;
 		if ( !ModelTest::Draw(dev, pose, view, *TestProjection()) ) return false;
+		ModelTest::FilmMovement();
 		drawn = g_presentCount;
 		return true;
 	}

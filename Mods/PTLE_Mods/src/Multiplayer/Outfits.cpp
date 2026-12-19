@@ -222,6 +222,14 @@ static HRESULT __stdcall SetTexture_Hook( IDirect3DDevice9* dev, DWORD stage, ID
 	return g_origSetTexture( dev, stage, tex );
 }
 
+#ifdef PTLE_MP_EMBEDTESTS
+// The test texture is temporary. Keep the Retro hook's record of the game's texture.
+bool SetModelTexture( IDirect3DDevice9* dev, IDirect3DTexture9* texture )
+{
+	return SUCCEEDED( g_origSetTexture(dev, 0, texture) );
+}
+#endif
+
 static HRESULT __stdcall DrawPrim_Hook( IDirect3DDevice9* dev, D3DPRIMITIVETYPE type, UINT start, UINT prims )
 {
 #ifdef PTLE_MP_EMBEDTESTS
