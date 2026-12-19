@@ -126,6 +126,13 @@ static const PerspectiveFunc MakePerspective = (PerspectiveFunc) 0x6EE990;
 static Matrix4f g_cameraProj;
 static bool g_haveProj = false;
 
+#ifdef PTLE_MP_EMBEDTESTS
+const Matrix4f* TestProjection()
+{
+	return g_haveProj ? &g_cameraProj : 0;
+}
+#endif
+
 // The projection the game renders with, kept for placing name tags.
 static Matrix4f* __fastcall Perspective_Hook( Matrix4f* self, void*, float a, float b, float c, float d )
 {

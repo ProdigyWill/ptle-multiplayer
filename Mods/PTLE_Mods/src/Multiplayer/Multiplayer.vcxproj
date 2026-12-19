@@ -111,6 +111,7 @@
     <ClCompile Include="tests\test_distance.cpp" />
     <ClCompile Include="tests\test_emotes.cpp" />
     <ClCompile Include="tests\test_full.cpp" />
+    <ClCompile Include="tests\test_model.cpp" />
     <ClCompile Include="tests\test_hideandseek.cpp" />
     <ClCompile Include="tests\test_ice.cpp" />
     <ClCompile Include="tests\test_menu.cpp" />

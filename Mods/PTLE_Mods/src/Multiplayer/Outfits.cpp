@@ -224,6 +224,11 @@ static HRESULT __stdcall SetTexture_Hook( IDirect3DDevice9* dev, DWORD stage, ID
 
 static HRESULT __stdcall DrawPrim_Hook( IDirect3DDevice9* dev, D3DPRIMITIVETYPE type, UINT start, UINT prims )
 {
+#ifdef PTLE_MP_EMBEDTESTS
+	if ( g_autotest && g_haveLocal && !g_levelLeaving ) {
+		if ( TestModelDraw(dev) ) return D3D_OK;
+	}
+#endif
 	IDirect3DTexture9* own = g_stage0Retro ? RetroTextureHere( dev ) : 0;
 	if ( !own ) return g_origDrawPrim( dev, type, start, prims );
 	g_origSetTexture( dev, 0, own );

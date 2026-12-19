@@ -1,0 +1,213 @@
+#include "tests/autotest.h"
+
+#ifdef PTLE_MP_EMBEDTESTS
+
+#include "util/MatrixUtils.h"
+
+#include "ptle/ERCharacter.h"
+
+#include <math.h>
+#include <stdlib.h>
+
+
+// Debug experiment. Only read a local, explicitly selected rigid mesh.
+// The OBJ subset here is the one Scout uses, with positive position indices.
+namespace ModelTest
+{
+	struct Point { float x, y, z; };
+	struct Vertex { Point position; DWORD color; };
+	struct Corner { Point rest; int bone; DWORD color; };
+
+	static Corner corners[30000];
+	static Vertex vertices[30000];
+	static int count = 0;
+
+	static bool ReadMesh( FILE* file, ERCharacter* rig )
+	{
+		static Point positions[10000];
+		int size = 0;
+		int bone = -1;
+		DWORD color = 0xFFFFFF;
+		char line[1024];
+		while ( fgets(line, sizeof(line), file) ) {
+			if ( !strchr(line, '\n') && !feof(file) ) return false;
+			line[strcspn(line, "\r\n")] = 0;
+			if ( !line[0] || line[0] == '#' ) continue;
+			if ( !strncmp(line, "v ", 2) ) {
+				if ( size == _countof(positions) ) return false;
+				Point& p = positions[size++];
+				if ( sscanf_s(line + 2, "%f %f %f", &p.x, &p.y, &p.z) != 3 ) return false;
+				if ( !(fabsf(p.x) <= 12 && fabsf(p.y) <= 12 && fabsf(p.z) <= 12) ) return false;
+			}
+			else if ( !strncmp(line, "g ", 2) ) {
+				bone = -1;
+				for ( int i = 0; i < rig->m_numBones; i++ ) {
+					const char* name = rig->m_boneList[i].m_name;
+					if ( name && !strcmp(name, line + 2) ) bone = i;
+				}
+				if ( bone < 0 ) return false;
+			}
+			else if ( !strncmp(line, "usemtl ", 7) ) {
+				if ( strlen(line + 7) != 6 || strspn(line + 7, "0123456789abcdefABCDEF") != 6 ) return false;
+				color = strtoul( line + 7, 0, 16 );
+			}
+			else if ( !strncmp(line, "f ", 2) ) {
+				if ( bone < 0 ) return false;
+				int n = 0;
+				Point first = {}, previous = {};
+				char* token = line + 2;
+				while ( *token ) {
+					char* end = 0;
+					long index = strtol( token, &end, 10 );
+					if ( index < 1 || index > size || (*end && *end != ' ') ) return false;
+					Point p = positions[index - 1];
+					if ( !n ) first = p;
+					if ( n >= 2 ) {
+						if ( count + 3 > _countof(corners) ) return false;
+						corners[count++] = { first, bone, color };
+						corners[count++] = { previous, bone, color };
+						corners[count++] = { p, bone, color };
+					}
+					previous = p;
+					n++;
+					token = end + strspn( end, " " );
+				}
+				if ( n < 3 ) return false;
+			}
+			else return false;
+		}
+		return count && !ferror(file);
+	}
+
+	static bool Ready( ERCharacter* rig )
+	{
+		static bool tried = false;
+		if ( !tried ) {
+			tried = true;
+			char path[MAX_PATH];
+			DWORD length = GetEnvironmentVariableA( "PTLE_MP_MODELTEST", path, MAX_PATH );
+			if ( !length || length >= MAX_PATH ) return false;
+			FILE* file = 0;
+			if ( !fopen_s(&file, path, "r") ) {
+				if ( !ReadMesh(file, rig) ) count = 0;
+				fclose( file );
+			}
+			mp_log( "[AT] Scout : %d triangles loaded.\n", count / 3 );
+		}
+		return count > 0;
+	}
+
+	static Point Skin( Point p, const Matrix4f& pose )
+	{
+		const float (*m)[4] = pose.data;
+		return {
+			p.x * m[0][0] + p.y * m[1][0] + p.z * m[2][0] + m[3][0],
+			p.x * m[0][1] + p.y * m[1][1] + p.z * m[2][1] + m[3][1],
+			p.x * m[0][2] + p.y * m[1][2] + p.z * m[2][2] + m[3][2]
+		};
+	}
+
+	// The game already includes the inverse bind transform in each world-space matrix.
+	static void BuildMesh( const Matrix4f* pose )
+	{
+		for ( int i = 0; i < count; i += 3 ) {
+			Point p[3];
+			for ( int j = 0; j < 3; j++ ) {
+				const Corner& c = corners[i + j];
+				p[j] = Skin( c.rest, pose[c.bone] );
+			}
+			Point a = { p[1].x - p[0].x, p[1].y - p[0].y, p[1].z - p[0].z };
+			Point b = { p[2].x - p[0].x, p[2].y - p[0].y, p[2].z - p[0].z };
+			float x = a.y * b.z - a.z * b.y;
+			float y = a.z * b.x - a.x * b.z;
+			float z = a.x * b.y - a.y * b.x;
+			float light = 0.77F + 0.20F * (0.4F * x + 0.2F * y + z) / sqrtf( x * x + y * y + z * z + 1e-12F );
+			DWORD rgb = corners[i].color;
+			DWORD shaded = D3DCOLOR_XRGB( int((rgb >> 16) * light), int(((rgb >> 8) & 255) * light), int((rgb & 255) * light) );
+			for ( int j = 0; j < 3; j++ ) vertices[i + j] = { p[j], shaded };
+		}
+	}
+
+	// Keep the scene depth buffer. Restore the stream and shaders before the
+	// game draws the next item, even when the replacement draw fails.
+	static bool Draw( IDirect3DDevice9* dev, const Matrix4f* pose, const Matrix4f& view, const Matrix4f& projection )
+	{
+		BuildMesh( pose );
+		IDirect3DStateBlock9* saved = 0;
+		if ( FAILED(dev->CreateStateBlock(D3DSBT_ALL, &saved)) ) return false;
+		D3DMATRIX world = {};
+		world._11 = world._22 = world._33 = world._44 = 1;
+		dev->SetTransform( D3DTS_WORLD, &world );
+		dev->SetTransform( D3DTS_VIEW, (const D3DMATRIX*) &view );
+		dev->SetTransform( D3DTS_PROJECTION, (const D3DMATRIX*) &projection );
+		dev->SetVertexShader( 0 );
+		dev->SetPixelShader( 0 );
+		dev->SetFVF( D3DFVF_XYZ | D3DFVF_DIFFUSE );
+		dev->SetRenderState( D3DRS_LIGHTING, FALSE );
+		dev->SetRenderState( D3DRS_FOGENABLE, FALSE );
+		dev->SetRenderState( D3DRS_CULLMODE, D3DCULL_NONE );
+		dev->SetRenderState( D3DRS_ZENABLE, D3DZB_TRUE );
+		dev->SetRenderState( D3DRS_ZWRITEENABLE, TRUE );
+		dev->SetRenderState( D3DRS_ZFUNC, D3DCMP_LESSEQUAL );
+		dev->SetRenderState( D3DRS_ALPHATESTENABLE, FALSE );
+		dev->SetRenderState( D3DRS_ALPHABLENDENABLE, FALSE );
+		dev->SetTextureStageState( 0, D3DTSS_COLOROP, D3DTOP_SELECTARG1 );
+		dev->SetTextureStageState( 0, D3DTSS_COLORARG1, D3DTA_DIFFUSE );
+		dev->SetTextureStageState( 0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1 );
+		dev->SetTextureStageState( 0, D3DTSS_ALPHAARG1, D3DTA_DIFFUSE );
+		dev->SetTextureStageState( 1, D3DTSS_COLOROP, D3DTOP_DISABLE );
+		HRESULT hr = dev->DrawPrimitiveUP( D3DPT_TRIANGLELIST, count / 3, vertices, sizeof(Vertex) );
+		saved->Apply();
+		saved->Release();
+		static int logged = 0;
+		if ( logged++ < 3 ) mp_log( "[AT] Scout : %d triangles drawn, hr %08X.\n", count / 3, hr );
+		return SUCCEEDED(hr);
+	}
+}
+
+bool TestModelDraw( IDirect3DDevice9* dev )
+{
+	static uint32_t drawn = 0;
+	static const bool enabled = GetEnvironmentVariableA( "PTLE_MP_MODELTEST", 0, 0 ) > 1;
+	if ( !enabled || !g_haveCamera || !TestProjection() ) return false;
+	EIHarry* harry = Gizmod::getHarry();
+	if ( !harry ) return false;
+	int bones = 0;
+	Matrix4f* pose = GetPose( &harry->m_animController, &bones );
+	if ( !pose || bones != 76 || !ModelTest::Ready(harry->m_animController.m_characterResource) ) return false;
+	D3DVIEWPORT9 vp;
+	if ( FAILED(dev->GetViewport(&vp)) || vp.Width < 640 ) return false;
+	// The first palette entry is transposed into shader registers 44 to 46.
+	// Check rotation as well as location to avoid swapping a nearby puppet.
+	float rows[3][4];
+	if ( FAILED(dev->GetVertexShaderConstantF(44, &rows[0][0], 3)) ) return false;
+	for ( int i = 0; i < bones; i++ ) {
+		const float* t = pose[i].data[3];
+		if ( !(fabsf(t[0] - rows[0][3]) < 0.01F) ) continue;
+		if ( !(fabsf(t[1] - rows[1][3]) < 0.01F) ) continue;
+		if ( !(fabsf(t[2] - rows[2][3]) < 0.01F) ) continue;
+		bool match = true;
+		for ( int r = 0; r < 3; r++ ) {
+			for ( int c = 0; c < 3; c++ ) {
+				if ( !(fabsf(pose[i].data[c][r] - rows[r][c]) < 0.001F) ) match = false;
+			}
+		}
+		if ( !match ) continue;
+
+		IDirect3DVertexBuffer9* buffer = 0;
+		UINT offset = 0, stride = 0;
+		if ( FAILED(dev->GetStreamSource(0, &buffer, &offset, &stride)) || !buffer ) return false;
+		buffer->Release();
+		if ( stride != 48 && stride != 64 ) return false;
+		// Suppress later matching chunks only after the mesh was submitted.
+		if ( drawn == g_presentCount ) return true;
+		Matrix4f view;
+		if ( !MatInverseAffine(g_cameraWorld, &view) ) return false;
+		if ( !ModelTest::Draw(dev, pose, view, *TestProjection()) ) return false;
+		drawn = g_presentCount;
+		return true;
+	}
+	return false;
+}
+
+#endif // PTLE_MP_EMBEDTESTS
