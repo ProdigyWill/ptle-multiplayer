@@ -9,7 +9,8 @@ title; players with another version are marked on its Players page.
 
 - The role display under the health bar uses binoculars for seeker, a target
   for hunter, leaves for hider and a crate for prop. The timer stays beside
-  the icon. An amber padlock shows when a prop is locked in place.
+  the icon. The binoculars and target sit slightly higher to line up with
+  the timer. An amber padlock shows when a prop is locked in place.
 
 - Hunters can walk through leafy plants, grass tufts, red-leaf bushes and leaf
   mounds and still hit them. Hits follow the size and position of the disguise.

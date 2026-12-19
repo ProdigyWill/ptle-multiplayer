@@ -676,7 +676,9 @@ static void DrawHideAndSeekBox( float sw, float sh, float h )
 
 	const size_t mark = OverlayMark();
 	float tx = x + size + floorf( h * 0.22F );
-	if ( !OverlayRoleIcon( role, x, y, size ) ) {
+	// The lenses and the bottom of the target hang below the timer's edge.
+	const float lift = hiding ? 0.0F : floorf( size * 0.05F + 0.5F );
+	if ( !OverlayRoleIcon( role, x, y - lift, size ) ) {
 		static const char* const names[] = { "SEEKER", "HUNTER", "HIDER", "PROP" };
 		tx = x + gap;
 		tx += UiPill( tx, mid, names[role], hiding ? UI_ACCENT : UI_INFO, UI_ON_ACCENT ) + gap;
