@@ -58,6 +58,9 @@ title; players with another version are marked on its Players page.
 
 ### Fixed
 
+- Prop hunt disguises now pick up the light where the player stands, both
+  on their own screen and for other players.
+
 - Prop hunt : a big disguise no longer disappears when it reaches the edge of
   the screen, and you can stand on top of a solid disguise without sliding off.
 - Hide and seek (and prop hunt) : L1 + the d-pad no longer brings out an item

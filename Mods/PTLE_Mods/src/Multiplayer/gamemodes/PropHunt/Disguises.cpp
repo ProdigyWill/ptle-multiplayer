@@ -58,6 +58,7 @@ const Disguise* GetDisguise( uint32_t level, int index )
 // (+0x140 .. +0x1DF) and render items of its own : Render fills one 0x38-byte item per
 // item of each of the model's parts (parts at ERModel +0x14, count +0x18, 16 bytes
 // each, item count at +4).
+GET_METHOD( 0x620020, void, EIStaticModel_UpdateLighting, EIStaticModel* );
 GET_METHOD( 0x620070, void, EIStaticModel_Render, EIStaticModel*, void*, void* );
 
 static const uint32_t RENDER_FIELDS = 0x140, RENDER_FIELDS_SIZE = 0xA0, RENDER_ITEMS = 0x158, RENDER_ITEM_SIZE = 0x38;
@@ -331,10 +332,25 @@ EIStaticModel* PlaceDisguise( int slot, const Disguise& disguise, const Matrix4f
 	return c.model;
 }
 
+// The level object came with lighting for its old position. A copy isn't in the
+// level's update list, so sample the light at its new centre before Render queues it.
+static void LightDisguise( EIStaticModel* model )
+{
+	if ( !model->bool0 ) return;   // Render doesn't use lighting for this model.
+
+	const AABB& bounds = model->m_bounds;
+	Vector3f& point = *(Vector3f*) ((uint8_t*) model + 0x148);
+	point.x = (bounds.m_min.x + bounds.m_max.x) * 0.5F;
+	point.y = (bounds.m_min.y + bounds.m_max.y) * 0.5F;
+	point.z = (bounds.m_min.z + bounds.m_max.z) * 0.5F;
+	EIStaticModel_UpdateLighting( model );
+}
+
 bool DrawDisguise( int slot, const Disguise& disguise, const Matrix4f& base, const PlayerSnapshot* body, void* context, void* arg )
 {
 	EIStaticModel* model = PlaceDisguise( slot, disguise, base, body );
 	if ( !model ) return false;
+	LightDisguise( model );
 	EIStaticModel_Render( model, context, arg );
 	return true;
 }

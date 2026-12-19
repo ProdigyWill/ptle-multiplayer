@@ -126,6 +126,33 @@ static void PadStep( int step, DWORD t, DWORD from, int hat, int* next )
 	(*next)++;
 }
 
+// The two crates used to keep the same lighting, from the far side of the cavern.
+// Ask the level what light there is at each crate and check what Render used.
+GET_METHOD( 0x639820, void, SampleLights, void*, EIStaticModel*, const Vector3f*, bool );
+
+static bool LitAtDisguise( int slot )
+{
+	const Disguise* disguise = PhMyDisguise();
+	if ( !disguise ) return false;
+	bool passable;
+	EIStaticModel* model = PlacedDisguise( slot, *disguise, passable );
+	if ( !model || !model->bool0 ) return false;
+
+	const AABB& b = model->m_bounds;
+	Vector3f centre;
+	centre.x = (b.m_min.x + b.m_max.x) * 0.5F;
+	centre.y = (b.m_min.y + b.m_max.y) * 0.5F;
+	centre.z = (b.m_min.z + b.m_max.z) * 0.5F;
+	float sample[32] = {};
+	SampleLights( sample, model, &centre, false );
+	const float* lights = (const float*) ((const uint8_t*) model + 0x160);
+	for ( int i = 0; i < 28; i++ ) {
+		if ( i % 4 == 3 ) continue;   // Only the three colour or direction components.
+		if ( fabsf( sample[i] - lights[i] ) > 0.02F ) return false;
+	}
+	return true;
+}
+
 void StepDisguise( EIHarry* harry, DWORD now )
 {
 	if ( g_disguiseTest == 2 ) {
@@ -175,6 +202,8 @@ void StepDisguise( EIHarry* harry, DWORD now )
 		Local::Check( "drawn instead of Harry", harryDraws > 20 );
 		Local::Check( "the room hears it", me >= 0 && g_players[me].disguise == 0 && g_players[me].mode == MODE_PROP_HUNT );
 		Local::Check( "the puppet is drawn as it too", puppetDraws > 20 );
+		Local::Check( "the crate is lit at Harry", LitAtDisguise( MAX_PEERS ) );
+		Local::Check( "the crate is lit at the puppet", LitAtDisguise( puppet ) );
 		RequestSnapshot( "disguise_1_first" );
 		RequestPlayEmote( FindEmoteByName( "Jig" ) );   // (Refused : checked next step.)
 		sub = 0; step = 2; phaseStart = now;
