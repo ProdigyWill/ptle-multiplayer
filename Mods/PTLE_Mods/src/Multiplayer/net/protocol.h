@@ -32,6 +32,9 @@ enum PacketType : uint8_t
 	PACKET_INFO     = 8,   // Who the sender is and where, about once a second (its layout : Network.cpp, SendInfo).
 	PACKET_CAUGHT   = 9,   // Hide and seek : the sender (a hider) was caught by u8 seeker. Sequence : the catch's
 	                       // number (sent a few times; the same number again is the same catch).
+	// 10 : prop hunt's PACKET_HIT (prop-hunt branch).
+	PACKET_SHOT     = 11,  // The sender fired a sling rock or threw TNT : u32 projectile type, 3 floats where,
+	                       // 3 floats direction (Projectiles.cpp). Sequence : the shot's number.
 };
 
 static const int MAX_NAME = 31;   // Display names, in bytes.

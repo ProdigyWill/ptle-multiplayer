@@ -92,6 +92,7 @@
     <ClCompile Include="PuppetAnims.cpp" />
     <ClCompile Include="PuppetFixes.cpp" />
     <ClCompile Include="PuppetItems.cpp" />
+    <ClCompile Include="Projectiles.cpp" />
     <ClCompile Include="Puppets.cpp" />
     <ClCompile Include="Render.cpp" />
     <ClCompile Include="Settings.cpp" />
@@ -119,6 +120,7 @@
     <ClCompile Include="tests\test_playback.cpp" />
     <ClCompile Include="tests\test_raft.cpp" />
     <ClCompile Include="tests\test_rooms.cpp" />
+    <ClCompile Include="tests\test_shots.cpp" />
     <ClCompile Include="tests\test_survey.cpp" />
     <ClCompile Include="tests\test_viewer.cpp" />
     <ClCompile Include="util\MatrixUtils.cpp" />
@@ -140,6 +142,7 @@
     <ClInclude Include="PuppetAnims.h" />
     <ClInclude Include="PuppetFixes.h" />
     <ClInclude Include="PuppetItems.h" />
+    <ClInclude Include="Projectiles.h" />
     <ClInclude Include="Puppets.h" />
     <ClInclude Include="Settings.h" />
     <ClInclude Include="Render.h" />

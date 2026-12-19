@@ -77,6 +77,15 @@ Functions:
   - Pushes physics objects with `0x55BEE0` (a sphere query for flag `0x40000`, then their vtable +0x2CC).
   So zeroing a projectile's damage doesn't stop its blast. (read)
 - The factory `0x557840(type)` looks the type up in `0x9115A0` and loads the type's assets if they aren't loaded yet. (read)
+- Gizmod's ProjectileShoot event comes from its patches of the throwers' calls to Shoot (`0x494253`, `0x501F12`, `0x556723`, `0x559B23`, `0x559EA5`, `0x559FFA`, `0x55E0A4`, Harry's sling `0x583711` / `0x583B77`, his TNT `0x595867` / `0x595960`). Calling Shoot directly raises no event. (read)
+- The throwers clear `+0x1F1` right after the factory, which sets it. Shoot puts the projectile in its thrower's world when its `+0xC` world is null (`0x5EB5F0` on `0x917028`, then `0x6265A0`). (read)
+- With TNT in hand, the first press of the item key (Up in the tests) readies it, a second throws it. The fuse runs about 1 s after landing. (tested)
+
+How the mod shows other players' shots (`Projectiles.cpp`, projectile-sync, 2026-12-19):
+- Sending : the plugin's `onProjectileShoot` keeps Harry's own sling rocks, super sling rocks and TNT (source == Harry), and sends type, position and direction twice, 50 ms apart, in `PACKET_SHOT` (11).
+- Firing : as late as the puppet's moves are shown (`peer->delayMs`), from Harry's tick (not `Present`), only if the puppet is in our world. Factory, `+0x1F1` = 0, then Shoot with the puppet as thrower and accuracy 1 (the sender's spread is already in its direction). Both through register-saving thunks. The copy lands in the world and flies : the tests see it move about 38 units in 110 ms (a sling rock). (tested)
+- Only for show : the mod remembers each copy and its thrower (the last 64), and patches five call sites, chaining to what was there before : Hit at `0x55B23C` and `0x55A523`, the blast `0x425060` at `0x55BD89` (so its Hits at `0x425455` don't run either), the broadcast at `0x55BE5A` and the push at `0x55BECD`. The sound and the effect still play. Tested : with these off, another player's TNT took a point of health from Harry; with them, none, and every hit, blast, noise and push of a copy is held back. (tested, autotest `PTLE_MP_SHOTTEST`)
+- Note : CheatLab's Ender Pearl patches the two Hit sites while it's on, and puts the game's call back when turned off : a copy fired after that hits for real until the game restarts. Not tried. Also not tried : a super sling rock, a TNT copy next to a breakable wall (the blast is skipped whole, so it shouldn't break), and the Release build firing a copy in game (the repro save is a boss arena with no items).
 
 ## Characters, skeletons and poses
 

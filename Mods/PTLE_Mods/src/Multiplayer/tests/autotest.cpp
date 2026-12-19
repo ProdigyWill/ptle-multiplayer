@@ -117,6 +117,7 @@ int g_aimTest = 0;   // 2 : with the raft out instead (Down looks from Harry's h
 int g_distTest = 0;                        // PTLE_MP_DISTTEST=1 : the autotest moves the puppet away, to see how far it's drawn; two games : 2 runs away, 3 watches. PTLE_MP_FADEALLOW=1 : puppets fade as before.
 static int g_emoteTest = 0;                       // PTLE_MP_EMOTETEST=1 : emotes, one game.
 int g_roomTest = 0;                        // PTLE_MP_ROOMTEST=1 / 2 : joining another room (two games).
+int g_shotTest = 0;                        // PTLE_MP_SHOTTEST=1 : fires a sling rock and a TNT; 2 : sees them, unhurt (two games).
 int g_fullPart = 0;                        // PTLE_MP_FULLPART=1 : the full test's moves only; 2 : its items only (two games at once : quicker).
 int g_hsTest = 0;                          // PTLE_MP_HSTEST=1 : hide and seek, one game (role, hide time).
 uint32_t g_firstLevelModel = 0;                  // Harry's model in the first level (the one loaded from the main menu).
@@ -318,6 +319,7 @@ static void AutotestStep( EIHarry* harry )
 		if ( g_skinTest ) { phase = 700; phaseStart = now; step = 0; break; }
 		if ( g_hsTest ) { phase = g_hsTest >= 2 ? 1210 : 1200; phaseStart = now; step = 0; break; }
 		if ( g_roomTest ) { phase = 1230; phaseStart = now; step = 0; break; }
+		if ( g_shotTest ) { phase = 1700; phaseStart = now; step = 0; break; }
 		if ( g_emoteTest ) { phase = 1300; phaseStart = now; step = 0; break; }
 		if ( g_distTest ) { phase = 500; phaseStart = now; step = 0; break; }
 		if ( g_aimTest ) { phase = 900; phaseStart = now; step = 0; break; }
@@ -384,6 +386,9 @@ static void AutotestStep( EIHarry* harry )
 		break;
 	case 1230:
 		StepRooms( harry, now );
+		break;
+	case 1700:
+		StepShots( harry, now );
 		break;
 	case 1300:
 		StepEmotes( harry, now );
@@ -625,7 +630,7 @@ void TestAfterHarryTick( EIHarry* harry )
 bool TestSpawnsPuppet( const Peer* peer )
 {
 	// The two-game tests leave it to the game, as in play.
-	return g_autotest && peer == MainPeer() && g_pitTest < 4 && g_distTest < 2 && g_hsTest < 2;
+	return g_autotest && peer == MainPeer() && g_pitTest < 4 && g_distTest < 2 && g_hsTest < 2 && !g_shotTest;
 }
 
 void TestMovePuppetTarget( Vector3f* position )
@@ -798,6 +803,10 @@ void EnableTests()
 	if ( GetEnvironmentVariableA("PTLE_MP_ROOMTEST", env, sizeof(env)) && (env[0] == '1' || env[0] == '2') ) {
 		g_roomTest = env[0] - '0';
 		mp_log( "[AT] Room test %d.\n", g_roomTest );
+	}
+	if ( GetEnvironmentVariableA("PTLE_MP_SHOTTEST", env, sizeof(env)) && (env[0] == '1' || env[0] == '2') ) {
+		g_shotTest = env[0] - '0';
+		mp_log( "[AT] Shot test %d (%s).\n", g_shotTest, g_shotTest == 1 ? "fires" : "watches" );
 	}
 	if ( GetEnvironmentVariableA("PTLE_MP_HSTEST", env, sizeof(env)) && env[0] >= '1' && env[0] <= '9' ) {
 		g_hsTest = env[0] - '0';
