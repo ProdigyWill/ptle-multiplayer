@@ -1,9 +1,8 @@
 // Prop hunt's disguises (PTLE_MP_DISGUISETEST=1) : a prop's disguise drawn for Harry and
 // for his puppet, the keys that choose it and lock him in place.
 // PTLE_MP_DISGUISETEST=2 : the level's objects (the survey for the disguise lists) :
-// each model that could be a disguise (the level draws it, about Harry's size or a few
-// times it), worn by Harry for a picture. tools/contact-sheet.py puts the pictures on
-// one sheet.
+// Harry wears each drawable model below the size limit for a picture.
+// tools/contact-sheet.py puts the pictures on one sheet.
 
 #include "tests/autotest.h"
 
@@ -41,7 +40,7 @@ void TestDrewDisguise( int slot )
 // The survey (2).
 // --------------------------------------------------------------------------------
 
-static const float SURVEY_MIN_SIZE = 1.5F, SURVEY_MAX_SIZE = 30.0F;   // A model's size (LevelModel).
+static const float SURVEY_MAX_SIZE = 30.0F;   // A model's size (LevelModel).
 
 static LevelModel g_models[256];
 static int g_numModels = 0;
@@ -79,7 +78,7 @@ static void StepSurvey( EIHarry* harry, DWORD now )
 	}
 	const LevelModel& s = g_models[model];
 	if ( step == 1 ) {   // Wear it.
-		if ( !s.drawable || s.size < SURVEY_MIN_SIZE || s.size > SURVEY_MAX_SIZE ) { model++; return; }
+		if ( !s.drawable || s.size >= SURVEY_MAX_SIZE ) { model++; return; }
 		g_testDisguise.level = Gizmod::getCurrentLevelCRC();
 		g_testDisguise.model = s.crc;
 		g_testDisguise.scale = 1.0F;
