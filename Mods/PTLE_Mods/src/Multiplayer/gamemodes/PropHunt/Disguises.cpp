@@ -1,0 +1,323 @@
+#include "Disguises.h"
+
+#include "Multiplayer.h"
+#include "PuppetItems.h"   // INSTANCE_VISIBLE.
+#include "net/snapshot.h"
+#include "net/transport.h"   // NetNowMs.
+
+#include "gizmod/Gizmod.h"
+
+#include "ptle/EIStaticModel.h"
+#include "ptle/ERModel.h"
+#include "ptle/ERLevel.h"
+#include "ptle/ERCharacter.h"
+#include "ptle/EIHarry.h"
+#include "ptle/types/types.h"
+#include "ptle/containers/HashMap/HashMap.h"
+
+#include "utils/func.h"
+
+#include <stdlib.h>
+#include <string.h>
+#include <math.h>
+
+#include "disguises_data.h"
+
+
+// --------------------------------------------------------------------------------
+// The lists.
+// --------------------------------------------------------------------------------
+
+int NumDisguises( uint32_t level )
+{
+	int count = 0;
+	for ( int i = 0; i < NUM_DISGUISES; i++ )
+		if ( DISGUISES[i].level == level ) count++;
+	return count;
+}
+
+const Disguise* GetDisguise( uint32_t level, int index )
+{
+	for ( int i = 0; i < NUM_DISGUISES; i++ ) {
+		if ( DISGUISES[i].level != level ) continue;
+		if ( index == 0 ) return &DISGUISES[i];
+		index--;
+	}
+	return 0;
+}
+
+
+// --------------------------------------------------------------------------------
+// Copies of the level's objects.
+// --------------------------------------------------------------------------------
+
+// A level's objects can't be added to it once it's loaded : a new one in its spatial
+// tree is never drawn (Multiplayer findings.md, prop hunt research). So a disguise is a
+// copy that's in no list of the level, drawn by hand from its player's render with
+// the static model's own Render. That needs the level object's render fields
+// (+0x140 .. +0x1DF) and render items of its own : Render fills one 0x38-byte item per
+// item of each of the model's parts (parts at ERModel +0x14, count +0x18, 16 bytes
+// each, item count at +4).
+GET_METHOD( 0x620070, void, EIStaticModel_Render, EIStaticModel*, void*, void* );
+
+static const uint32_t RENDER_FIELDS = 0x140, RENDER_FIELDS_SIZE = 0xA0, RENDER_ITEMS = 0x158, RENDER_ITEM_SIZE = 0x38;
+
+// Each player's copy (ours last), made once and given another model as needed.
+struct DisguiseCopy
+{
+	EIStaticModel* model;
+	uint32_t       modelCRC;     // What it's a copy of now (0 : nothing).
+	uint32_t       generation;   // g_generation when it was made : older, its level object may be gone.
+	bool           found;        // The level had an object with that model.
+	void*          items;        // Its render items (ours).
+	Matrix4f       shape;        // The level object's rotation and scale.
+};
+static DisguiseCopy g_copies[MAX_PEERS + 1];
+static uint32_t g_generation = 1;
+
+void ForgetDisguiseCopies()
+{
+	g_generation++;   // Each copy looks for its level object again.
+}
+
+// A level object with that model and its render items made (one the game draws).
+static EIStaticModel* FindLevelObject( uint32_t modelCRC )
+{
+	ERLevel* level = Gizmod::getLevel();
+	if ( !level ) return 0;
+
+	for ( HashMapEntry* e = level->m_entitiesByID.m_iterateFirst; e; e = e->m_iterateNext ) {
+		EIStaticModel* m = type_cast<EIStaticModel>( (EInstance*) e->m_ptr );
+		if ( m && m->m_modelCRC == modelCRC && m->m_modelResource && *(void**) ((uint8_t*) m + RENDER_ITEMS) )
+			return m;
+	}
+	return 0;
+}
+
+static int CountRenderItems( const ERModel* model )
+{
+	const uint8_t* parts = *(const uint8_t* const*) ((const uint8_t*) model + 0x14);
+	const int numParts = *(const int*) ((const uint8_t*) model + 0x18);
+	int count = 0;
+	for ( int i = 0; i < numParts; i++ )
+		count += *(const int*) (parts + 16 * i + 4);
+	return count;
+}
+
+// The copy made a copy of a level object with that model (false : this level has none).
+static bool MakeCopy( DisguiseCopy& c, uint32_t modelCRC )
+{
+	c.modelCRC   = modelCRC;
+	c.generation = g_generation;
+	c.found      = false;
+
+	EIStaticModel* from = FindLevelObject( modelCRC );
+	if ( !from ) {
+		mp_log( "[PH] No object with model 0x%.8X in this level : that disguise isn't drawn.\n", modelCRC );
+		return false;
+	}
+	if ( !c.model ) c.model = instantiate_object<EIStaticModel>();
+	if ( !c.model ) return false;
+
+	EIStaticModel* m = c.model;
+	memcpy( (uint8_t*) m + RENDER_FIELDS, (uint8_t*) from + RENDER_FIELDS, RENDER_FIELDS_SIZE );
+	m->m_modelCRC      = from->m_modelCRC;
+	m->m_modelResource = from->m_modelResource;
+	m->bool0 = from->bool0; m->bool1 = from->bool1; m->bool2 = from->bool2; m->bool3 = from->bool3;
+	m->m_world = from->m_world;   // (Render queues its items in its world.)
+	m->m_flags = from->m_flags | INSTANCE_VISIBLE;
+
+	const int numItems = CountRenderItems( from->m_modelResource );
+	free( c.items );
+	c.items = malloc( numItems * RENDER_ITEM_SIZE + 16 );
+	if ( !c.items ) return false;
+	memcpy( c.items, *(void**) ((uint8_t*) from + RENDER_ITEMS), numItems * RENDER_ITEM_SIZE );
+	*(void**) ((uint8_t*) m + RENDER_ITEMS) = c.items;
+
+	// Its rotation and scale (a level object may be turned, tilted or made bigger).
+	c.shape = from->m_worldTransform;
+	c.shape.data[3][0] = c.shape.data[3][1] = c.shape.data[3][2] = 0.0F;
+
+	c.found = true;
+	mp_log( "[PH] Disguise copy of model 0x%.8X made (%d render items).\n", modelCRC, numItems );
+	return true;
+}
+
+// The inverse of a transform made of a rotation, a scale and a translation.
+static void Invert( const Matrix4f& m, Matrix4f& out )
+{
+	const float (*a)[4] = m.data;
+	const float det = a[0][0] * (a[1][1] * a[2][2] - a[1][2] * a[2][1])
+	                - a[0][1] * (a[1][0] * a[2][2] - a[1][2] * a[2][0])
+	                + a[0][2] * (a[1][0] * a[2][1] - a[1][1] * a[2][0]);
+	const float d = fabsf( det ) > 1e-12F ? 1.0F / det : 0.0F;
+	float r[3][3];
+	r[0][0] =  (a[1][1] * a[2][2] - a[1][2] * a[2][1]) * d;
+	r[0][1] = -(a[0][1] * a[2][2] - a[0][2] * a[2][1]) * d;
+	r[0][2] =  (a[0][1] * a[1][2] - a[0][2] * a[1][1]) * d;
+	r[1][0] = -(a[1][0] * a[2][2] - a[1][2] * a[2][0]) * d;
+	r[1][1] =  (a[0][0] * a[2][2] - a[0][2] * a[2][0]) * d;
+	r[1][2] = -(a[0][0] * a[1][2] - a[0][2] * a[1][0]) * d;
+	r[2][0] =  (a[1][0] * a[2][1] - a[1][1] * a[2][0]) * d;
+	r[2][1] = -(a[0][0] * a[2][1] - a[0][1] * a[2][0]) * d;
+	r[2][2] =  (a[0][0] * a[1][1] - a[0][1] * a[1][0]) * d;
+	for ( int i = 0; i < 3; i++ ) {
+		for ( int j = 0; j < 3; j++ ) out.data[i][j] = r[i][j];
+		out.data[i][3] = 0.0F;
+	}
+	for ( int j = 0; j < 3; j++ )
+		out.data[3][j] = -(a[3][0] * r[0][j] + a[3][1] * r[1][j] + a[3][2] * r[2][j]);
+	out.data[3][3] = 1.0F;
+}
+
+// The copy where the player stands : its own shape, scaled, then turned the way they
+// face (base's rotation, its rows made unit length), its lowest point at their feet
+// (base's position) plus the lift.
+static void PlaceCopy( DisguiseCopy& c, const Disguise& disguise, const Matrix4f& base )
+{
+	float turn[3][3];
+	for ( int i = 0; i < 3; i++ ) {
+		const float* row = base.data[i];
+		float l = sqrtf( row[0] * row[0] + row[1] * row[1] + row[2] * row[2] );
+		if ( l < 1e-6F ) l = 1.0F;
+		for ( int j = 0; j < 3; j++ ) turn[i][j] = row[j] / l;
+	}
+
+	Matrix4f& w = c.model->m_worldTransform;
+	for ( int i = 0; i < 3; i++ ) {
+		for ( int j = 0; j < 3; j++ )
+			w.data[i][j] = disguise.scale * (c.shape.data[i][0] * turn[0][j] + c.shape.data[i][1] * turn[1][j] + c.shape.data[i][2] * turn[2][j]);
+		w.data[i][3] = 0.0F;
+	}
+	w.data[3][0] = 0.0F;
+	w.data[3][1] = 0.0F;
+	w.data[3][2] = 0.0F;
+	w.data[3][3] = 1.0F;
+
+	// The model's corners, turned (where it sits around the player's feet).
+	const AABB& b = c.model->m_modelResource->m_bounds;
+	float lo[3] = { 1e30F, 1e30F, 1e30F }, hi[3] = { -1e30F, -1e30F, -1e30F };
+	for ( int k = 0; k < 8; k++ ) {
+		const float x = (k & 1) ? b.m_max.x : b.m_min.x;
+		const float y = (k & 2) ? b.m_max.y : b.m_min.y;
+		const float z = (k & 4) ? b.m_max.z : b.m_min.z;
+		for ( int j = 0; j < 3; j++ ) {
+			const float p = x * w.data[0][j] + y * w.data[1][j] + z * w.data[2][j];
+			lo[j] = fminf( lo[j], p );
+			hi[j] = fmaxf( hi[j], p );
+		}
+	}
+	const float at[3] = { base.data[3][0], base.data[3][1], base.data[3][2] - lo[2] + disguise.lift };
+	for ( int j = 0; j < 3; j++ ) {
+		w.data[3][j] = at[j];
+		lo[j] += at[j];
+		hi[j] += at[j];
+	}
+	Invert( w, c.model->m_inverseWorldTransform );
+
+	// Its bounds : the corners where they are now.
+	AABB& out = c.model->m_bounds;
+	out.m_min.x = lo[0]; out.m_min.y = lo[1]; out.m_min.z = lo[2];
+	out.m_max.x = hi[0]; out.m_max.y = hi[1]; out.m_max.z = hi[2];
+}
+
+
+// --------------------------------------------------------------------------------
+// Following the body.
+// --------------------------------------------------------------------------------
+
+// On vines, ropes and ledges a disguise at Harry's transform didn't follow him (playtest) :
+// there his animation carries his body away from the transform. So off the ground (or far
+// from it) the disguise follows the body : the pelvis's offset from where it rests on the
+// transform. Standing, walking or running, the pelvis's small sway is left
+// out (a disguise that bobs gives itself away), and a new offset is eased into.
+static const float FOLLOW_MIN_ON_GROUND = 2.0F;   // On the ground, a smaller offset is left out (a landing dips about 1.1).
+static const float FOLLOW_EASE_MS = 80.0F;         // Easing into a new offset : about this long.
+static const float FOLLOW_LOG_MIN = 0.5F;          // Our own following is logged from this far.
+
+static struct { float offset[3]; uint32_t at; } g_follow[MAX_PEERS + 1];   // Each copy's, now.
+
+// The skeleton's pelvis (its bones are named like 3ds Max's biped : "Bip01 Pelvis"), or -1.
+static int PelvisBone( const ERCharacter* skeleton )
+{
+	static const ERCharacter* known = 0;
+	static int pelvis = -1;
+	if ( skeleton == known ) return pelvis;
+
+	known = skeleton;
+	pelvis = -1;
+	for ( int i = 0; skeleton && i < skeleton->m_numBones && pelvis < 0; i++ ) {
+		const char* name = skeleton->m_boneList[i].m_name;
+		if ( name && strstr( name, "Pelvis" ) ) pelvis = i;
+	}
+	mp_log( "[PH] Disguises follow bone %d (%s).\n", pelvis, pelvis >= 0 ? skeleton->m_boneList[pelvis].m_name : "none" );
+	return pelvis;
+}
+
+// Where the body is, from the transform (in its own axes, before it turns them) : out.
+// False : no pose to tell.
+static bool BodyOffset( const PlayerSnapshot& body, float out[3] )
+{
+	EIHarry* harry = Gizmod::getHarry();   // (Puppets have his skeleton.)
+	const ERCharacter* skeleton = harry ? harry->m_animController.m_characterResource : 0;
+	const int pelvis = PelvisBone( skeleton );
+	if ( pelvis < 0 || pelvis >= body.bones ) return false;
+
+	// Its joint where it rests (model space), then where the pose carries it.
+	const Vector3f& r = skeleton->m_boneList[pelvis].m_translation;
+	const float rest[3] = { r.x, r.y, r.z };
+	const float (*m)[4] = body.pose[pelvis].data;
+	for ( int j = 0; j < 3; j++ )
+		out[j] = rest[0] * m[0][j] + rest[1] * m[1][j] + rest[2] * m[2][j] + m[3][j] - rest[j];
+	return true;
+}
+
+// base moved by the body's offset (eased into), for the copy in slot.
+static void FollowBody( int slot, const Matrix4f& base, const PlayerSnapshot* body, Matrix4f& out )
+{
+	float want[3] = { 0.0F, 0.0F, 0.0F };
+	if ( body && BodyOffset( *body, want ) ) {
+		const float away = sqrtf( want[0] * want[0] + want[1] * want[1] + want[2] * want[2] );
+		if ( body->onGround && away < FOLLOW_MIN_ON_GROUND ) want[0] = want[1] = want[2] = 0.0F;
+	}
+
+	// Ours : logged as it starts or stops following (for reports from vines and ledges).
+	if ( slot == MAX_PEERS ) {
+		static bool following = false;
+		const bool f = want[0] != 0.0F || want[1] != 0.0F || want[2] != 0.0F;
+		const float d = sqrtf( want[0] * want[0] + want[1] * want[1] + want[2] * want[2] );
+		if ( f != following && (!f || d > FOLLOW_LOG_MIN) ) {
+			following = f;
+			const EIHarry* harry = Gizmod::getHarry();
+			const EState* state = harry ? harry->m_currentState : 0;
+			mp_log( "[PH] Disguise %s the body (%.2f, %.2f, %.2f; state %s, %s).\n", f ? "follows" : "back on", want[0], want[1], want[2],
+				state && state->m_name ? state->m_name : "?", body && body->onGround ? "ground" : "air" );
+		}
+	}
+
+	float* now = g_follow[slot].offset;
+	const uint32_t t = NetNowMs(), since = t - g_follow[slot].at;
+	const float f = since > 1000 ? 1.0F : 1.0F - expf( -(float) since / FOLLOW_EASE_MS );   // (Not drawn for a while : at once.)
+	g_follow[slot].at = t;
+	for ( int j = 0; j < 3; j++ ) now[j] += (want[j] - now[j]) * f;
+
+	out = base;
+	for ( int j = 0; j < 3; j++ )
+		out.data[3][j] += now[0] * base.data[0][j] + now[1] * base.data[1][j] + now[2] * base.data[2][j];
+}
+
+bool DrawDisguise( int slot, const Disguise& disguise, const Matrix4f& base, const PlayerSnapshot* body, void* context, void* arg )
+{
+	if ( slot < 0 || slot > MAX_PEERS ) return false;
+
+	DisguiseCopy& c = g_copies[slot];
+	if ( c.modelCRC != disguise.model || c.generation != g_generation )
+		MakeCopy( c, disguise.model );
+	if ( !c.found ) return false;
+
+	Matrix4f at;
+	FollowBody( slot, base, body, at );
+	PlaceCopy( c, disguise, at );
+	EIStaticModel_Render( c.model, context, arg );
+	return true;
+}

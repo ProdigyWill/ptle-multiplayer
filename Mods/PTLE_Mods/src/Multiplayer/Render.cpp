@@ -13,6 +13,9 @@
 #include "net/transport.h"
 #include "util/MatrixUtils.h"
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
+#include "gamemodes/PropHunt/PropHunt.h"
+#include "gamemodes/PropHunt/Disguises.h"
+#include "gamemodes/PropHunt/DisguiseBrowser.h"
 #include "tests.h"
 
 #include "injector/injector.hpp"
@@ -638,25 +641,39 @@ static void DrawToasts( uint32_t now, float sw, float sh, float h )
 	OverlaySetAlpha( 1.0F );
 }
 
-// Hide and seek : our role and hide time, top left, under the game's health.
+// Hide and seek, prop hunt : our role and hide time, top left, under the game's health.
+// A prop's disguise and lock between them.
 static void DrawHideAndSeekBox( float sw, float sh, float h )
 {
-	if ( !PlayingHs() || g_menu.IsOpen() ) return;
+	if ( !PlayingRoles() || g_menu.IsOpen() ) return;
 
-	char hidden[16];
+	char hidden[16], prop[64] = "";
 	FormatHideTime( g_hsMyHideMs, hidden, sizeof(hidden) );
 	const bool hider = g_hsMyRole == ROLE_HIDER;
-	const char* role = hider ? "HIDER" : "SEEKER";
+	const char* role = PlayingPropHunt() ? (hider ? "PROP" : "HUNTER") : (hider ? "HIDER" : "SEEKER");
+	if ( PlayingPropHunt() && hider ) {
+		const Disguise* d = PhMyDisguise();
+		if ( d && g_phLocked ) sprintf_s( prop, "%s, locked", d->name );
+		else if ( d ) sprintf_s( prop, "%s", d->name );
+		else if ( g_phLocked ) sprintf_s( prop, "locked" );
+	}
 
 	const float x = floorf( sw * (28.0F / 640.0F) ), y = floorf( sh * 0.14F );   // The box's left : the first health box's (the game's HUD is laid out 640 wide).
+	const float ph = floorf( h * 1.9F ), pad = floorf( h * 0.35F ), gap = floorf( h * 0.6F );
+	OverlaySetFont( FONT_BODY );
+	const float propW = prop[0] ? OverlayTextWidth( prop ) + gap : 0.0F;
 	OverlaySetFont( FONT_BOLD );
-	const float ph = floorf( h * 1.9F ), pad = floorf( h * 0.35F );
-	const float w = floorf( pad + UiPillWidth( role ) + h * 0.6F + OverlayTextWidth( hidden ) + h * 0.8F );
+	const float w = floorf( pad + UiPillWidth( role ) + gap + propW + OverlayTextWidth( hidden ) + h * 0.8F );
 	const float mid = floorf( y + ph * 0.5F );
 	UiPanel( x, y, w, ph, ph * 0.5F, true );
-	const float pw = UiPill( x + pad, mid, role, hider ? UI_ACCENT : UI_INFO, UI_ON_ACCENT );
+	float tx = x + pad + UiPill( x + pad, mid, role, hider ? UI_ACCENT : UI_INFO, UI_ON_ACCENT ) + gap;
+	if ( prop[0] ) {
+		OverlaySetFont( FONT_BODY );
+		OverlayTextMid( tx, mid, prop, UI_TEXT_DIM );
+		tx += propW;
+	}
 	OverlaySetFont( FONT_BOLD );
-	OverlayTextMid( x + pad + pw + h * 0.6F, mid, hidden, UI_TEXT );
+	OverlayTextMid( tx, mid, hidden, UI_TEXT );
 	OverlaySetFont( FONT_BODY );
 }
 
@@ -691,6 +708,22 @@ static void DrawAnimViewer( float sh, float h )
 	for ( int r = 0; r < 3; r++ ) OverlayTextMid( bx + pad, floorf( by + pad * 0.7F + (r + 0.5F) * lineH ), line[r], colors[r] );
 }
 
+// The disguise browser (F9, developer builds), bottom left : the model Harry wears.
+static void DrawDisguiseBrowser( float sh, float h )
+{
+	char line[2][256];
+	if ( !DisguiseBrowserText( line[0], line[1], sizeof(line[0]) ) ) return;
+
+	OverlaySetFont( FONT_BODY );
+	const float pad = floorf( h * 0.8F ), lineH = floorf( h * 1.4F );
+	const float w = fmaxf( OverlayTextWidth( line[0] ), OverlayTextWidth( line[1] ) );
+	const float bw = w + 2.0F * pad, bh = 2 * lineH + 2.0F * pad * 0.7F;
+	const float bx = h, by = floorf( sh - bh - h );
+	UiPanel( bx, by, bw, bh, floorf( h * 0.6F ), true );
+	OverlayTextMid( bx + pad, floorf( by + pad * 0.7F + lineH * 0.5F ), line[0], UI_TEXT );
+	OverlayTextMid( bx + pad, floorf( by + pad * 0.7F + lineH * 1.5F ), line[1], UI_TEXT_DIM );
+}
+
 // Each frame : everything the mod draws over the game (nothing when there's nothing to show).
 static void DrawOverlay( IDirect3DDevice9* dev )
 {
@@ -698,7 +731,7 @@ static void DrawOverlay( IDirect3DDevice9* dev )
 
 	uint32_t now = NetNowMs();
 	if ( InterlockedExchange(&g_reqMenu, 0) ) SetMenuOpen( !g_menu.IsOpen() );
-	bool any = g_showList || g_animViewer || g_menu.IsOpen() || PlayingHs() || EmoteWheelShown();
+	bool any = g_showList || g_animViewer || g_menu.IsOpen() || PlayingRoles() || EmoteWheelShown() || BrowsedDisguise();
 	for ( int i = 0; i < MAX_PEERS && !any; i++ ) any = g_peers[i].puppet.beast && g_peers[i].puppet.tagFrame && g_presentCount - g_peers[i].puppet.tagFrame <= TAG_GRACE_FRAMES;
 	for ( int i = 0; i < MAX_TOASTS && !any; i++ ) any = g_toasts[i].text[0] && now - g_toasts[i].time < TOAST_MS;
 	if ( !any ) return;
@@ -716,6 +749,7 @@ static void DrawOverlay( IDirect3DDevice9* dev )
 	if ( EmoteWheelShown() && !g_menu.IsOpen() )
 		DrawWheel( sw, sh, h );
 	DrawAnimViewer( sh, h );
+	DrawDisguiseBrowser( sh, h );
 
 	if ( g_menu.IsOpen() ) {
 		DrawMenu( sw, sh, h );

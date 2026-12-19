@@ -132,6 +132,11 @@ foreach ($name in $names) {
 		if (-not $fine) { $good = $false }
 	}
 	Write-Host ("== Game {0} : heard {1} of {2} other players : {3}" -f $name, $others.Count, ($Players - 1), $(if ($good) { 'ok' } else { 'WRONG' }))
+	# Its own test's result (the autotest's last RESULT line) : a failed check fails the pair too.
+	$result = ($log | Select-String '\[AT\] RESULT : (PASS|FAIL)' | Select-Object -Last 1)
+	$passed = $result -ne $null -and $result.Matches.Groups[1].Value -eq 'PASS'
+	Write-Host ("== Game {0} : its test : {1}" -f $name, $(if ($passed) { 'ok' } else { 'WRONG' }))
+	if (-not $passed) { $good = $false }
 	if (-not $good) { $ok = $false }
 }
 Write-Host $(if ($ok) { '== RESULT : PASS' } else { '== RESULT : FAIL' })

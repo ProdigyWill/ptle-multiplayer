@@ -16,6 +16,9 @@
 #include "util/MemoryWriter.h"
 #include "util/MemoryReader.h"
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
+#include "gamemodes/PropHunt/PropHunt.h"
+#include "gamemodes/PropHunt/Disguises.h"
+#include "gamemodes/PropHunt/Hits.h"
 #include "tests.h"
 
 #include "gizmod/Gizmod.h"
@@ -87,6 +90,7 @@ Peer* MainPeer()
 static const uint32_t INFO_INTERVAL_MS = 1000;
 static const uint32_t INFO_TIMEOUT_MS = 15000;
 static const uint8_t INFO_PAUSED = 0x01;   // PACKET_INFO's flags.
+static const uint8_t PROP_LOCKED = 0x01;   // PACKET_INFO's prop hunt flags.
 static const uint32_t PAUSE_GRACE_MS = 3000;   // Unpaused, but no snapshot yet : still kept this long.
 
 
@@ -348,6 +352,15 @@ static void ReceiveCaught( const Arrival& a )
 	HsReceiveCaught( a.header.player, a.packet[PACKET_HEADER_SIZE], a.header.sequence, a.me );
 }
 
+// Prop hunt : a hunter says they hit a prop.
+static void ReceiveHit( const Arrival& a )
+{
+	if ( FromOurselves(a) ) return;
+	if ( a.length < PACKET_HEADER_SIZE + 1 || a.packet[PACKET_HEADER_SIZE] >= MAX_PEERS ) { g_netStats.badPackets++; return; }
+
+	PhReceiveHit( a.header.player, a.packet[PACKET_HEADER_SIZE], a.header.sequence, a.me );
+}
+
 // Who a player is and where (see SendInfo for the layout).
 static void ReceiveInfo( const Arrival& a )
 {
@@ -397,6 +410,16 @@ static void ReceiveInfo( const Arrival& a )
 	// Flags (paused, ...).
 	uint8_t flags = 0; r.read<uint8_t>( flags );
 	info.paused = (flags & INFO_PAUSED);
+
+	// Game mode. Note : versions before prop hunt don't send it, and only had hide and seek.
+	uint8_t mode = info.role != ROLE_NONE ? MODE_HIDE_AND_SEEK : MODE_OFF;
+	r.read<uint8_t>( mode );
+	info.mode = mode < NUM_MODES ? mode : MODE_OFF;   // A mode from a newer version : not one we play.
+
+	// Prop hunt : the disguise and the lock.
+	info.disguise = NO_DISGUISE; r.read<uint8_t>( info.disguise );
+	uint8_t prop = 0; r.read<uint8_t>( prop );
+	info.locked = (prop & PROP_LOCKED) != 0;
 
 	info.lastInfo = a.now;
 
@@ -462,6 +485,7 @@ static void ReceivePackets( uint32_t now, bool timely, int me )
 		{
 		case PACKET_LEAVE:    ReceiveLeave( a );    break;
 		case PACKET_CAUGHT:   ReceiveCaught( a );   break;
+		case PACKET_HIT:      ReceiveHit( a );      break;
 		case PACKET_INFO:     ReceiveInfo( a );     break;
 		case PACKET_SNAPSHOT: ReceiveSnapshot( a ); break;
 		}
@@ -485,14 +509,38 @@ static void SendCaught( int me, uint32_t now )
 	g_transport->Send( caught, sizeof(caught) );
 }
 
+// We hit a prop (prop hunt) : said a few times, in case one is lost.
+static void SendHits( int me, uint32_t now )
+{
+	if ( me < 0 ) return;
+	for ( int prop = 0; prop < MAX_PEERS; prop++ ) {
+		PhHitOut& out = g_hitOut[prop];
+		if ( out.left <= 0 || now - out.lastSent < HIT_RESEND_MS ) continue;
+		out.left--;
+		out.lastSent = now;
+		uint8_t hit[PACKET_HEADER_SIZE + 1];
+		EncodeHeader( PACKET_HIT, (uint8_t) me, out.number, hit );
+		hit[PACKET_HEADER_SIZE] = (uint8_t) prop;
+		g_transport->Send( hit, sizeof(hit) );
+	}
+}
+
+static bool g_infoSoon = false;
+
+void SendInfoSoon()
+{
+	g_infoSoon = true;
+}
+
 // Who we are and where, once a second. In order : level, name, outfit, retro colors,
-// version, hide and seek role (and hide time with one), flags. Note : new fields go
-// last, so older versions still read the ones they know.
+// version, role (and hide time with one), flags, game mode, disguise, prop flags.
+// Note : new fields go last, so older versions still read the ones they know.
 static void SendInfo( int me, uint32_t now, uint32_t level )
 {
-	if ( me < 0 || now - g_lastInfoSent < INFO_INTERVAL_MS ) return;
+	if ( me < 0 || (now - g_lastInfoSent < INFO_INTERVAL_MS && !g_infoSoon) ) return;
 	g_lastInfoSent = now;
-	uint8_t info[PACKET_HEADER_SIZE + 5 + MAX_NAME + 1 + sizeof(g_myColors) + 1 + MAX_VERSION + 6];
+	g_infoSoon = false;
+	uint8_t info[PACKET_HEADER_SIZE + 5 + MAX_NAME + 1 + sizeof(g_myColors) + 1 + MAX_VERSION + 9];
 	MemoryWriter w(info, sizeof(info));
 
 	const uint32_t where = g_haveLocal ? level : 0;
@@ -510,13 +558,16 @@ static void SendInfo( int me, uint32_t now, uint32_t level )
 
 	LoadHideTime();
 
-	w.write<uint8_t>( PlayingHs() ? g_hsMyRole : ROLE_NONE );   // ROLE_NONE : no hide time follows.
-	if ( PlayingHs() ) {
+	w.write<uint8_t>( PlayingRoles() ? g_hsMyRole : ROLE_NONE );   // ROLE_NONE : no hide time follows.
+	if ( PlayingRoles() ) {
 		w.write<uint32_t>( g_hsMyHideMs );
 	}
 
 	const bool paused = g_haveLocal && where && !g_levelLeaving && GetTickCount() - g_harryTickAt > PAUSED_AFTER_MS;
 	w.write<uint8_t>( paused ? INFO_PAUSED : 0 );
+	w.write<uint8_t>( g_gameMode );
+	w.write<uint8_t>( (uint8_t) g_phDisguise );
+	w.write<uint8_t>( g_phLocked ? PROP_LOCKED : 0 );
 
 	g_transport->Send( info, w.getPtr() );
 }
@@ -589,6 +640,7 @@ void NetUpdate()
 	const uint32_t level = ShownLevel();
 	ForgetLostPlayers( now );
 	SendCaught( me, now );
+	SendHits( me, now );
 	SendInfo( me, now, level );
 	UpdatePlayback( now, level );
 

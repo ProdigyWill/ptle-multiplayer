@@ -5,6 +5,7 @@
 #include "Render.h"
 
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
+#include "gamemodes/PropHunt/PropHunt.h"
 #include "tests.h"
 
 #include "injector/injector.hpp"
@@ -193,7 +194,7 @@ static bool PollTyping( int vk )
 
 // In-game hotkeys.
 volatile LONG g_reqViewer = 0, g_reqStar = 0, g_reqPrev = 0, g_reqNext = 0, g_reqPrev10 = 0, g_reqNext10 = 0,
-g_reqReplay = 0, g_reqStarredOnly = 0;
+g_reqReplay = 0, g_reqStarredOnly = 0, g_reqBrowser = 0;
 volatile LONG g_harryTicks = 0;
 
 // F1 (and, in developer builds, the animation viewer's keys) : a request for the
@@ -201,12 +202,13 @@ volatile LONG g_harryTicks = 0;
 static void ProcessHotkey( int vk )
 {
 #ifdef PTLE_MP_DEVTOOLS
-	// The animation viewer's keys (F10 opens it; F11 [ ] \ ' only matter while it's open).
-	static const int NUM_KEYS = 7;
-	const int keys[NUM_KEYS] = { VK_F1, VK_F10, VK_F11, VK_OEM_4, VK_OEM_6, VK_OEM_5, VK_OEM_7 };
-	const char* names[NUM_KEYS] = { "F1", "F10", "F11", "[", "]", "\\", "'" };
+	// The animation viewer's keys (F10 opens it; F11 [ ] \ ' only matter while it's open),
+	// and the disguise browser's (F9, then [ ]).
+	static const int NUM_KEYS = 8;
+	const int keys[NUM_KEYS] = { VK_F1, VK_F10, VK_F9, VK_F11, VK_OEM_4, VK_OEM_6, VK_OEM_5, VK_OEM_7 };
+	const char* names[NUM_KEYS] = { "F1", "F10", "F9", "F11", "[", "]", "\\", "'" };
 	volatile LONG* reqs[NUM_KEYS] = { &g_reqMenu,
-		&g_reqViewer, &g_reqStar, &g_reqPrev, &g_reqNext, &g_reqReplay, &g_reqStarredOnly };
+		&g_reqViewer, &g_reqBrowser, &g_reqStar, &g_reqPrev, &g_reqNext, &g_reqReplay, &g_reqStarredOnly };
 #else
 	static const int NUM_KEYS = 1;   // (The animation viewer is for Debug builds only.)
 	const int keys[NUM_KEYS] = { VK_F1 };
@@ -401,25 +403,49 @@ void InstallInputHooks()
 
 
 
-// Role swap controls (hide and seek, see g_swapKey) : the swap key held, then left or
-// right. From then until both are let go, the arrows are hidden from the game (no
-// item comes out).
+// Role swap controls (see g_swapKey) : the swap key held, then an arrow. Down swaps
+// the role (hide and seek, prop hunt). Prop hunt : left and right go through the
+// disguises, up locks or frees the prop. From then until both are let go, the arrows
+// are hidden from the game (no item comes out).
+//
+// The controller's d-pad can come as keys too (JoyToKey and the like map it to the item
+// keys, numpad 5 and an arrow) : while the controller's swap button is in use, those keys
+// are hidden from the game as well.
+static const int KEY_BIND_ITEMS = 18;   // KEY_BINDINGS index (registry k0_18) : the item key, numpad 5.
+static bool g_padSwapMasking = false;   // RoleSwap_Gamepad hides the d-pad now.
+
 static void RoleSwap_Keyboard( uint8_t* keys )
 {
+	if ( g_padSwapMasking ) {
+		for ( int i = 0; i < 4; i++ )
+			keys[DIK_ARROWS[i]] = 0;
+		const int items = ((const int*) KEY_BINDINGS)[KEY_BIND_ITEMS];
+		if ( items > 0 && items < 256 ) keys[items] = 0;
+	}
+
 	bool held = g_swapKey > 0 && g_swapKey < 256 && (keys[g_swapKey] & 0x80);
 	bool left = (keys[0xCB] & 0x80) != 0, right = (keys[0xCD] & 0x80) != 0;
+	bool up = (keys[0xC8] & 0x80) != 0, down = (keys[0xD0] & 0x80) != 0;
 	bool any = false;
 	for ( int i = 0; i < 4; i++ ) any |= (keys[DIK_ARROWS[i]] & 0x80) != 0;
-	static bool wasLeft = false, wasRight = false, masking = false;
-	if ( !PlayingHs() ) {
+	static bool wasLeft = false, wasRight = false, wasUp = false, wasDown = false, masking = false;
+	if ( !PlayingRoles() ) {
 		wasLeft = left;
 		wasRight = right;
+		wasUp = up;
+		wasDown = down;
 		masking = false;
 		return;
 	}
-	if ( held && ((left && !wasLeft) || (right && !wasRight)) )
+	if ( held && PlayingHs() && down && !wasDown )
 		HsToggleRole( "keyboard" );
-	wasLeft = left; wasRight = right;
+	if ( held && PlayingPropHunt() ) {
+		if ( down && !wasDown ) PhToggleRole( "keyboard" );
+		if ( left && !wasLeft ) PhCycleDisguise( -1, "keyboard" );
+		if ( right && !wasRight ) PhCycleDisguise( 1, "keyboard" );
+		if ( up && !wasUp ) PhToggleLock( "keyboard" );
+	}
+	wasLeft = left; wasRight = right; wasUp = up; wasDown = down;
 	if ( held ) masking = true;
 	if ( masking ) {
 		if ( !held && !any )
@@ -435,24 +461,32 @@ static void RoleSwap_Gamepad( DIJOYSTATE2* state )
 {
 	DWORD& hat = state->rgdwPOV[0];
 	bool centred = LOWORD( hat ) == 0xFFFF;
-	int dir = 0;   // -1 : left, 1 : right.
+	int dir = 0;   // -1 : left, 1 : right, 2 : down, 3 : up.
 	if ( !centred && hat > 4500 && hat < 13500 ) dir = 1;
+	if ( !centred && hat >= 13500 && hat <= 22500 ) dir = 2;
 	if ( !centred && hat > 22500 && hat < 31500 ) dir = -1;
+	if ( !centred && (hat >= 31500 || hat <= 4500) ) dir = 3;
 	bool held = g_swapButton >= 0 && g_swapButton < 128 && (state->rgbButtons[g_swapButton] & 0x80);
 	static int lastDir = 0;
 	static bool masking = false;
-	if ( !PlayingHs() ) {
+	if ( !PlayingRoles() ) {
 		lastDir = dir;
-		masking = false;
+		masking = g_padSwapMasking = false;
 		return;
 	}
-	if ( held && dir && dir != lastDir ) HsToggleRole( "controller" );
+	if ( held && dir != lastDir ) {
+		if ( PlayingHs() && dir == 2 ) HsToggleRole( "controller" );
+		if ( PlayingPropHunt() && dir == 2 ) PhToggleRole( "controller" );
+		if ( PlayingPropHunt() && (dir == -1 || dir == 1) ) PhCycleDisguise( dir, "controller" );
+		if ( PlayingPropHunt() && dir == 3 ) PhToggleLock( "controller" );
+	}
 	lastDir = dir;
 	if ( held ) masking = true;
 	if ( masking ) {   // Until the d-pad is let go too : no item when the button goes first.
 		if ( !held && centred ) masking = false;
 		else hat = 0xFFFFFFFF;
 	}
+	g_padSwapMasking = masking;
 }
 
 // The player list key or button : a press shows or hides the list (F1's "Show
@@ -483,13 +517,45 @@ static void PlayerList_Gamepad( DIJOYSTATE2* state )
 	state->rgbButtons[g_listButton] = 0;
 }
 
+// Prop hunt's lock : like an emote's hold, every key but the camera's (and the role
+// swap's) is kept from the game, so Harry stays where he is.
+static void PropLock_Keyboard( uint8_t* keys )
+{
+	if ( !PhHoldsHarry() ) return;
+
+	for ( int k = 1; k < 256; k++ )
+		if ( k != g_swapKey && !KeyKeepsEmote( k ) ) keys[k] = 0;
+}
+
+// The same with the controller : the left stick as it was when the lock began (the
+// left thumb was on the d-pad), no buttons but the camera's and the swap's, no d-pad.
+static void PropLock_Gamepad( DIJOYSTATE2* pad )
+{
+	static bool wasHeld = false;
+	static LONG rest[2];
+	const bool hold = PhHoldsHarry();
+	if ( hold && !wasHeld ) {
+		rest[0] = pad->lX;
+		rest[1] = pad->lY;
+	}
+	wasHeld = hold;
+	if ( !hold ) return;
+
+	pad->lX = rest[0];
+	pad->lY = rest[1];
+	for ( int b = 0; b < 32; b++ )
+		if ( b != g_swapButton && !IsCameraButton( b ) ) pad->rgbButtons[b] = 0;
+	pad->rgdwPOV[0] = 0xFFFFFFFF;
+}
+
 // What the mod takes from the game's input when the menu isn't open : the player
-// list, emotes, then the role swap.
+// list, emotes, the role swap, then prop hunt's lock.
 static void CustomGameInput_Keyboard( uint8_t* keys )
 {
 	PlayerList_Keyboard( keys );
 	Emote_Keyboard( keys );
 	RoleSwap_Keyboard( keys );
+	PropLock_Keyboard( keys );
 }
 
 static void CustomGameInput_Gamepad( DIJOYSTATE2* pad )
@@ -497,4 +563,5 @@ static void CustomGameInput_Gamepad( DIJOYSTATE2* pad )
 	PlayerList_Gamepad( pad );
 	Emote_Gamepad( pad );
 	RoleSwap_Gamepad( pad );
+	PropLock_Gamepad( pad );
 }

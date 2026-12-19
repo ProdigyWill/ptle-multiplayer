@@ -76,13 +76,33 @@ void StepMenu( EIHarry* harry, DWORD now )
 			Local::Check( "Right again : a seeker", g_hsMyRole == ROLE_SEEKER );
 			Local::Check( "Left Shift's key code and name", VkToDik( VK_LSHIFT ) == 0x2A && strcmp( KeyName( 0x2A ), "Left Shift" ) == 0 && VkToDik( VK_RCONTROL ) == 0x9D );
 			g_gameMode = MODE_OFF;
+			InterlockedIncrement( &g_menuKeys[MK_NEXT] ); step = 21; phaseStart = now; break;
+		case 21:   // Tab : Prop hunt, still under Gamemodes. Enter : enabled.
+			if ( t < 700 ) break;
+			Local::Check( "Tab goes to Prop hunt (still under Gamemodes)", g_menu.CurrentPage() == 2 && g_menu.GroupOpen( 0 ) );
+			InterlockedIncrement( &g_menuKeys[MK_ACCEPT] ); step = 22; phaseStart = now; break;
+		case 22:   // Down to the role, right : a prop.
+			if ( t < 400 ) break;
+			Local::Check( "Enter on Enabled : Prop hunt on", g_gameMode == MODE_PROP_HUNT && g_menu.IsOpen() );
+			InterlockedIncrement( &g_menuKeys[MK_DOWN] ); InterlockedIncrement( &g_menuKeys[MK_RIGHT] ); step = 23; phaseStart = now; break;
+		case 23:
+			if ( t < 400 ) break;
+			Local::Check( "Right on the role : a prop", g_hsMyRole == ROLE_HIDER );
+			RequestSnapshot( "menu_1a_prop_hunt" );
+			step = 18; phaseStart = now; break;
+		case 18:   // Up to Enabled, Enter : off, and a hunter again.
+			if ( t < 400 ) break;
+			InterlockedIncrement( &g_menuKeys[MK_UP] ); InterlockedIncrement( &g_menuKeys[MK_ACCEPT] ); step = 19; phaseStart = now; break;
+		case 19:
+			if ( t < 400 ) break;
+			Local::Check( "Enabled off : prop hunt off, a hunter again", g_gameMode == MODE_OFF && g_hsMyRole == ROLE_SEEKER );
 			InterlockedIncrement( &g_menuKeys[MK_NEXT] ); step = 3; phaseStart = now; break;
 		case 3:   // Tab : Appearance, with Retro Harry's colours showing. Down three times, right : another shirt.
 			if ( t < 100 ) { g_myOutfit = RETRO_OUTFIT; break; }
 			if ( t < 700 ) break;
 			{
 				float x, y;
-				Local::Check( "Tab goes to Appearance; Gamemodes closes", g_menu.CurrentPage() == 2 && !g_menu.GroupOpen( 0 ) && !g_menu.TabCenter( 1, &x, &y ) );
+				Local::Check( "Tab goes to Appearance; Gamemodes closes", g_menu.CurrentPage() == 3 && !g_menu.GroupOpen( 0 ) && !g_menu.TabCenter( 1, &x, &y ) && !g_menu.TabCenter( 2, &x, &y ) );
 			}
 			for ( int i = 0; i < 3; i++ ) InterlockedIncrement( &g_menuKeys[MK_DOWN] );
 			step = 30; phaseStart = now; break;
@@ -128,7 +148,7 @@ void StepMenu( EIHarry* harry, DWORD now )
 			InterlockedIncrement( &g_menuKeys[MK_NEXT] ); step = 32; phaseStart = now; break;
 		case 32:
 			if ( t < 700 ) break;
-			Local::Check( "Tab again goes to Display", g_menu.CurrentPage() == 3 );
+			Local::Check( "Tab again goes to Display", g_menu.CurrentPage() == 4 );
 			InterlockedIncrement( &g_menuKeys[MK_ACCEPT] ); step = 4; phaseStart = now; break;
 		case 4:   // Down four times, right : the next playback delay.
 			if ( t < 600 ) break;
@@ -154,12 +174,12 @@ void StepMenu( EIHarry* harry, DWORD now )
 		case 7:   // The mouse : click Controls' tab.
 			if ( t < 1800 ) break;
 			Local::Check( "Harry stays put while it's open", Local::Moved( harry, from ) < 0.5F );
-			g_menu.TabCenter( 5, &g_testMouse.x, &g_testMouse.y );
+			g_menu.TabCenter( 6, &g_testMouse.x, &g_testMouse.y );
 			g_testMouse.active = true; g_testMouse.down = true; step++; phaseStart = now; break;
 		case 8:   // Then the first row of the second page (name tags back on).
 			if ( t < 500 ) break;
 			g_testMouse.down = false;
-			Local::Check( "Clicking a tab opens its page", g_menu.CurrentPage() == 5 );
+			Local::Check( "Clicking a tab opens its page", g_menu.CurrentPage() == 6 );
 			RequestSnapshot( "menu_3_keys" );
 			step = 80; phaseStart = now; break;
 		case 80:   // Click Gamemodes : it opens, on Hide and seek.
@@ -208,7 +228,7 @@ void StepMenu( EIHarry* harry, DWORD now )
 			step = 9; phaseStart = now; break;
 		case 9:
 			if ( t < 500 ) break;
-			g_menu.TabCenter( 3, &g_testMouse.x, &g_testMouse.y ); g_testMouse.down = true; step++; phaseStart = now; break;   // Display.
+			g_menu.TabCenter( 4, &g_testMouse.x, &g_testMouse.y ); g_testMouse.down = true; step++; phaseStart = now; break;   // Display.
 		case 10:
 			if ( t < 300 ) break;
 			g_testMouse.down = false;
@@ -221,13 +241,13 @@ void StepMenu( EIHarry* harry, DWORD now )
 			if ( t < 600 ) break;
 			Local::Check( "Clicking a row changes it (name tags back on)", g_showTags );
 			RequestSnapshot( "menu_4_mouse" );
-			g_menu.TabCenter( 6, &g_testMouse.x, &g_testMouse.y ); g_testMouse.down = true;
+			g_menu.TabCenter( 7, &g_testMouse.x, &g_testMouse.y ); g_testMouse.down = true;   // (After Prop hunt's page : the eighth.)
 			step = 90; phaseStart = now; break;
 		case 90:   // Its Room field (the second row) : clicked, emptied, typed.
 			if ( t < 300 ) break;
 			g_testMouse.down = false;
 			if ( t < 600 ) break;
-			Local::Check( "Clicking Connection opens it", g_menu.CurrentPage() == 6 );
+			Local::Check( "Clicking Connection opens it", g_menu.CurrentPage() == 7 );
 			g_menu.RowCenter( 1, &g_testMouse.x, &g_testMouse.y ); g_testMouse.down = true;
 			step = 91; phaseStart = now; break;
 		case 91:
