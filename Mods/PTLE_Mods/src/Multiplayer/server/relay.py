@@ -87,6 +87,7 @@ class Player:
 class Relay(asyncio.DatagramProtocol):
     def __init__(self):
         self.transport = None
+        self.pong_delay = 0.0   # Seconds (--pong-delay, tests : a server far away). 0 : at once.
         self.players = {}   # addr -> Player.
         self.rooms = {}     # (version, room name) -> {player id: Player}.
         self.per_ip = {}    # IP address -> number of players from it.
@@ -118,7 +119,11 @@ class Relay(asyncio.DatagramProtocol):
         if ptype == JOIN:
             self.on_join(data, addr, version, seq)
         elif ptype == PING:
-            self.send(addr, version, PONG, player.id if player else 0, seq, data[HEADER.size:])
+            pong = (addr, version, PONG, player.id if player else 0, seq, data[HEADER.size:])
+            if self.pong_delay > 0:
+                asyncio.get_running_loop().call_later(self.pong_delay, self.send, *pong)
+            else:
+                self.send(*pong)
         elif ptype == LEAVE:
             if player:
                 self.remove(player, 'left')
@@ -215,11 +220,13 @@ async def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--host', default='0.0.0.0')
     parser.add_argument('--port', type=int, default=27777)
+    parser.add_argument('--pong-delay', type=float, default=0.0, help='milliseconds before each PONG (tests)')
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format='%(asctime)s %(message)s')
 
     loop = asyncio.get_running_loop()
     _, relay = await loop.create_datagram_endpoint(Relay, local_addr=(args.host, args.port))
+    relay.pong_delay = args.pong_delay / 1000.0
     log.info('Relay listening on %s:%d (UDP).', args.host, args.port)
     await relay.reap()
 

@@ -7,6 +7,8 @@ title; players with another version are marked on its Players page.
 
 ### Fixed
 
+- The connection bars in the player list no longer drop while the game is paused,
+  loading or in a cutscene : the connection was fine, only the measure was late.
 - The emote wheel no longer points the wrong way when the right stick was held as
   it opened and then let go.
 
