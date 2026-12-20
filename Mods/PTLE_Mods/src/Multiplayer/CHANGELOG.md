@@ -7,6 +7,8 @@ title; players with another version are marked on its Players page.
 
 ### Added
 
+- Skin downloads stay off until you accept the risk notice in F1 > Players
+  for the current room. Each skin still requires separate confirmation.
 - Offer your current skin from F1 > Players on a compatible relay. Friends
   can review and confirm a download, watch progress or cancel. Verified skins
   appear immediately and stay in the local character library.

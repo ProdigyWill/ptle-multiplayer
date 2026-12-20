@@ -40,7 +40,14 @@ to let anyone in the room save the model you are wearing. Sharing starts off
 and resets when you switch models or rooms. Only offer files you can distribute.
 Players with older relays can still match local copies.
 
-If a friend offers a skin you lack, select **Download** beside their name.
+Downloads start off each time you join a room. When a friend offers a
+missing skin, open **F1 > Players > Review skin downloads**. Other players
+create these files. They may contain offensive content or cause crashes
+despite validation. Saved files remain on your PC after you leave.
+**Decline** keeps downloads off. You can review the notice again later.
+**I accept the risks** enables the download buttons for this room only.
+
+To request a skin, select **Download** beside your friend's name.
 Check the name and short SHA-256 fingerprint, then choose **Confirm download**.
 Use **Cancel** to stop. You can follow progress on Players. The relay and
 the sender can see the request. The relay carries the file in plain UDP.

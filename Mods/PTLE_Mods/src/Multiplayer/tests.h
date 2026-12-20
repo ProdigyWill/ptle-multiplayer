@@ -26,6 +26,8 @@ struct PlayerSnapshot;
 #ifdef PTLE_MP_EMBEDTESTS
 
 void TestSkinFault( int fault );
+bool TestDownloadsAllowed();
+bool TestDisclaimerBlocks( int player, bool open );
 bool TestSkinError();
 int TestDownloadBytes();
 bool TestAwaitingConsent();

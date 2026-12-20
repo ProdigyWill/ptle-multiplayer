@@ -81,7 +81,9 @@ triangle count and the other player's recent draws. Look at both logs and
 screenshots for different models, both wearing Orbit, one Off, mismatched
 files named Extra, a missing model and the switch back to matching files.
 Use this branch's loopback relay. The pair also exercises sharing OnlyHere
-(the Orbit variation) from Players, waiting for confirmation, cancellation
+(the Orbit variation) from Players, declining and reopening the risk notice,
+checking that requests are blocked until acceptance, waiting for the separate
+file confirmation, cancellation
 and a successful retry after a truncated reply and a dropped chunk.
 Both clients then download each other's Scout variant at the same time.
 Test downloads go into run-<process id> in each library so a later run

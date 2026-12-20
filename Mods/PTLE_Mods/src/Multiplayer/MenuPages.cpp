@@ -548,6 +548,12 @@ static bool ReadMenuInput( MenuInput& in, float sw, float sh )
 // Who's in the room, and where they are.
 static void PlayersPage()
 {
+	// Give the risk notice the whole page, even in a full room.
+	if ( ReviewingDownloads() ) {
+		SkinMenu();
+		return;
+	}
+
 	uint32_t color;
 	int ping;
 	RoomStatus( &color, &ping );

@@ -38,6 +38,8 @@ static bool Supported()
 // Consent applies to this one model in this room. Cache the checked bytes so
 // a player asking for more chunks can't make us repeatedly read the file.
 static bool g_share;
+static bool g_downloadsAllowed;
+static bool g_reviewing;
 static uint8_t g_sharedId[CHARACTER_ID_SIZE];
 static uint8_t g_source[SkinFile::MAX_BYTES];
 static int g_sourceSize;
@@ -99,6 +101,8 @@ static void Finish( const char* status )
 void ResetSharing()
 {
 	g_share = false;
+	g_downloadsAllowed = false;
+	g_reviewing = false;
 	Finish( 0 );
 }
 
@@ -115,7 +119,7 @@ static bool Offered( int player )
 
 static void Ask( int player )
 {
-	if ( g_download.state != IDLE || !Offered(player) ) return;
+	if ( !g_downloadsAllowed || g_download.state != IDLE || !Offered(player) ) return;
 	g_status = 0;
 	Download& d = g_download;
 	memset( &d, 0, sizeof(d) );
@@ -127,7 +131,7 @@ static void Ask( int player )
 static bool StillOffered()
 {
 	int player = g_download.player;
-	return Offered(player) && Same(g_download.id, g_players[player].characterId);
+	return g_downloadsAllowed && Offered(player) && Same(g_download.id, g_players[player].characterId);
 }
 
 static void Confirm( uint32_t now )
@@ -247,6 +251,35 @@ void UpdateTransfers( int me, uint32_t now )
 	}
 }
 
+// Review once per room. Accepting only reveals the offers. Each file still
+// requires a separate confirmation bound to the sender and full digest.
+static void DownloadNotice()
+{
+	if ( !g_reviewing ) {
+		if ( g_menu.Action("Review skin downloads", "Downloads are off. Read the risks before enabling them for this room.") )
+			g_reviewing = true;
+		return;
+	}
+
+	g_menu.Section( "Download at your own risk" );
+	g_menu.Info( "Other players create these skins.", 0 );
+	g_menu.Info( "They may contain offensive content", 0 );
+	g_menu.Info( "or cause crashes despite file checks.", 0 );
+	g_menu.Info( "Files stay on your PC after you leave.", 0 );
+	g_menu.Info( "Only download from people you trust.", 0, Menu::GOLD );
+	if ( g_menu.Action("Decline", "Keep downloads off. You can review this notice again later.") )
+		g_reviewing = false;
+	else if ( g_menu.Action("I accept the risks", "Enable downloads for this room. You still choose and confirm each file.") ) {
+		g_downloadsAllowed = true;
+		g_reviewing = false;
+	}
+}
+
+bool ReviewingDownloads()
+{
+	return g_reviewing && Supported();
+}
+
 void SkinMenu()
 {
 	if ( !Supported() ) {
@@ -284,6 +317,15 @@ void SkinMenu()
 		}
 		return;
 	}
+	if ( !g_downloadsAllowed ) {
+		for ( int i = 0; i < MAX_PEERS; i++ ) {
+			if ( Offered(i) ) {
+				DownloadNotice();
+				return;
+			}
+		}
+		g_reviewing = false;
+	}
 	for ( int i = 0; i < MAX_PEERS; i++ ) {
 		const PlayerInfo& p = g_players[i];
 		if ( !p.present || !p.hasCharacter || p.characterPath ) continue;
@@ -293,6 +335,18 @@ void SkinMenu()
 }
 
 #ifdef PTLE_MP_EMBEDTESTS
+bool TestDownloadsAllowed()
+{
+	return g_downloadsAllowed;
+}
+
+bool TestDisclaimerBlocks( int player, bool open )
+{
+	if ( !Offered(player) || g_reviewing != open || g_downloadsAllowed ) return false;
+	Ask( player );
+	return g_download.state == IDLE;
+}
+
 bool TestSkinError()
 {
 	return g_status && !strcmp(g_status, "Invalid chunk length");

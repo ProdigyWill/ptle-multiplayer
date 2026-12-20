@@ -6,6 +6,46 @@
 #include "Characters.h"
 
 
+// Start with Review selected. Decline once, reopen, then accept.
+static bool TestNotice( int other, uint32_t elapsed )
+{
+	static int stage = 0;
+	static uint32_t last = 0;
+	if ( stage == 8 ) return TestDownloadsAllowed();
+	if ( elapsed < last + 450 ) return false;
+	if ( stage == 7 ) {
+		// Wait for the shorter offer list to clamp selection after accepting.
+		if ( !TestDownloadsAllowed() ) return false;
+		stage++;
+		return true;
+	}
+	if ( !TestDisclaimerBlocks(other, stage == 1 || stage == 2 || stage >= 4) ) {
+		mp_log( "[AT] Characters : disclaimer WRONG at %d.\n", stage );
+		InterlockedExchange( &g_autotestDone, 2 );
+		return false;
+	}
+	switch ( stage ) {
+	case 0:
+	case 2:
+	case 3:
+	case 6:
+		InterlockedIncrement( &g_menuKeys[MK_ACCEPT] );
+		break;
+	case 1:
+		RequestSnapshot( "disclaimer" );
+		break;
+	case 4:
+		InterlockedIncrement( &g_menuKeys[MK_DOWN] );
+		break;
+	case 5:
+		RequestSnapshot( "accept" );
+		break;
+	}
+	last = elapsed;
+	stage++;
+	return false;
+}
+
 // Exercise the same F1 rows players use. The recipient has a character too,
 // so Share, Cancel and Confirm occupy rows 0, 1 and 2 respectively.
 static bool TestSharing( int side, int other, uint32_t elapsed )
@@ -60,6 +100,7 @@ static bool TestSharing( int side, int other, uint32_t elapsed )
 		InterlockedIncrement( &g_menuKeys[MK_DOWN] );
 		break;
 	case 2:
+		if ( !TestNotice(other, elapsed) ) return false;
 		RequestSnapshot( "offer" );
 		break;
 	case 3:
@@ -137,10 +178,16 @@ static bool TestExchange( int other, uint32_t elapsed )
 		InterlockedIncrement( &g_menuKeys[MK_DOWN] );
 		break;
 	case 4:
+		if ( !TestNotice(other, elapsed) ) return false;
 		InterlockedIncrement( &g_menuKeys[MK_ACCEPT] );
 		break;
 	case 5:
-		if ( !TestAwaitingConsent() ) return false;
+		if ( !TestAwaitingConsent() ) {
+			static bool captured = false;
+			if ( !captured ) RequestSnapshot( "exchange_wait" );
+			captured = true;
+			return false;
+		}
 		InterlockedIncrement( &g_menuKeys[MK_DOWN] );
 		break;
 	case 6:
@@ -181,7 +228,11 @@ void StepCharacters( int side, DWORD now )
 	static bool failed = false;
 	DWORD elapsed = now - g_phaseStart;
 	if ( g_step > _countof(stages) ) {
-		if ( elapsed > 5000 ) InterlockedExchange( &g_autotestDone, failed ? 2 : 1 );
+		if ( elapsed > 5000 ) {
+			ResetSharing();
+			if ( TestDownloadsAllowed() ) failed = true;
+			InterlockedExchange( &g_autotestDone, failed ? 2 : 1 );
+		}
 		return;
 	}
 
