@@ -122,6 +122,7 @@
     <ClCompile Include="tests\test_playback.cpp" />
     <ClCompile Include="tests\test_raft.cpp" />
     <ClCompile Include="tests\test_rooms.cpp" />
+    <ClCompile Include="tests\test_characters.cpp" />
     <ClCompile Include="tests\test_shots.cpp" />
     <ClCompile Include="tests\test_survey.cpp" />
     <ClCompile Include="tests\test_viewer.cpp" />

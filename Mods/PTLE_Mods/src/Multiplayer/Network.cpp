@@ -5,6 +5,7 @@
 #include "PuppetAnims.h"
 #include "PuppetItems.h"
 #include "Outfits.h"
+#include "Characters.h"
 #include "Projectiles.h"
 #include "AnimViewer.h"
 
@@ -406,6 +407,15 @@ static void ReceiveInfo( const Arrival& a )
 	uint8_t flags = 0; r.read<uint8_t>( flags );
 	info.paused = (flags & INFO_PAUSED);
 
+	// Skip prop hunt's three fields. Old senders and unknown formats clear the skin.
+	info.characterPath = 0;
+	if ( r.getPtr() + 3 + 4 + CHARACTER_ID_SIZE <= a.length ) {
+		r.seek( 3 );
+		char tag[4];
+		r.read( tag, sizeof(tag) );
+		if ( !memcmp(tag, "SKN1", 4) ) info.characterPath = FindCharacter( r.getDataPtr() );
+	}
+
 	info.lastInfo = a.now;
 
 	// Update presence.
@@ -495,13 +505,13 @@ static void SendCaught( int me, uint32_t now )
 }
 
 // Who we are and where, once a second. In order : level, name, outfit, retro colors,
-// version, hide and seek role (and hide time with one), flags. Note : new fields go
+// version, hide and seek role (and hide time with one), flags, optional character ID. Note : new fields go
 // last, so older versions still read the ones they know.
 static void SendInfo( int me, uint32_t now, uint32_t level )
 {
 	if ( me < 0 || now - g_lastInfoSent < INFO_INTERVAL_MS ) return;
 	g_lastInfoSent = now;
-	uint8_t info[PACKET_HEADER_SIZE + 5 + MAX_NAME + 1 + sizeof(g_myColors) + 1 + MAX_VERSION + 6];
+	uint8_t info[PACKET_HEADER_SIZE + 5 + MAX_NAME + 1 + sizeof(g_myColors) + 1 + MAX_VERSION + 6 + 3 + 4 + CHARACTER_ID_SIZE];
 	MemoryWriter w(info, sizeof(info));
 
 	const uint32_t where = g_haveLocal ? level : 0;
@@ -526,6 +536,16 @@ static void SendInfo( int me, uint32_t now, uint32_t level )
 
 	const bool paused = g_haveLocal && where && !g_levelLeaving && GetTickCount() - g_harryTickAt > PAUSED_AFTER_MS;
 	w.write<uint8_t>( paused ? INFO_PAUSED : 0 );
+
+	const uint8_t* character = CharacterId();
+	if ( character ) {
+		// Keep the mode, no disguise and no lock where prop hunt clients expect them.
+		w.write<uint8_t>( g_gameMode );
+		w.write<uint8_t>( 0xFF );
+		w.write<uint8_t>( 0 );
+		w.write( "SKN1", 4 );
+		w.write( character, CHARACTER_ID_SIZE );
+	}
 
 	g_transport->Send( info, w.getPtr() );
 }

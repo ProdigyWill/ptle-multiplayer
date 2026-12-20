@@ -201,6 +201,14 @@ The Debug renderer supplies XYZ, diffuse color and one UV pair. It binds a manag
 
 ### Local character picker
 
-The same draw checks, D3D9 state and 76-bone pose above are used for the local SKN1 picker in Debug and Release. No new game addresses. Changing the selection drops the previous texture and corner count before loading the next file. A failed load lets the original draw run. The Debug menu test checked Off, Orbit, Scout, a truncated SKN1 and Off in one session. The menu changes only the local replacement. The normal outfit is still sent to peers. Identical poses can still confuse the draw matching.
+The same draw checks, D3D9 state and 76-bone pose above are used for the local SKN1 picker in Debug and Release. No new game addresses. Changing the selection drops the previous texture and corner count before loading the next file. A failed load lets the original draw run. The Debug menu test checked Off, Orbit, Scout, a truncated SKN1 and Off in one session. The first version changed only the local body. See below for the later puppet support.
 
 Release repro.sh showed Orbit standing and running in the opening arena with hand effects. One solo run with Orbit hit a null read at 0x006D03DF in the game during the opening sequence. The same inputs succeeded with the picker off and then with Orbit again. Cause unknown.
+
+### Custom characters on remote puppets
+
+A live Evil Harry puppet also matches the c44-c46 and stream stride checks above. Use the puppet's current 76 world-space pose matrices from its animation controller, after playback and the puppet offset. Do not apply the network position a second time. CharacterDraw.cpp compares the draw against Harry and each puppet outside limbo. If multiple actors match, keep the original draw. Each actor has its own texture, rest vertices and last drawn frame. No new game addresses or offsets.
+
+Two Debug clients on a local relay with the puppets offset three units apart showed Orbit and Scout in both directions, including when both wore Orbit. A renamed copy matched. A one-pixel texture difference under the same name, a missing file and switching Off each showed the ordinary outfit on the receiving side. Checked both games' screenshots. Identical overlapping poses, reflection passes, eight-player rooms and play over the internet remain unverified.
+
+Release with local relay echo loaded Orbit for both slots. The movement capture showed separate poses during a jump. The echo follows the same path, so the bodies often overlap. This check does not establish draw ownership for exactly identical matrices.

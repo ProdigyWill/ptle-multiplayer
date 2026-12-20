@@ -52,6 +52,36 @@ the SKN1 header declaring three corners). Run the menu test with PTLE_MP_MODELTE
 unset. It cycles from Off through both models and the broken file back to Off.
 Without a fixture folder the tests ignore player skins.
 
+## Two-player checks
+
+Run `TESTS=" " PAIRS="PTLE_MP_CHARACTERTEST=1|PTLE_MP_CHARACTERTEST=2"`
+with the same PTLE_MP_CHARACTERDIR. Give it two subfolders named `1` and `2`.
+To create those fixtures once in a fresh copy of the menu test folder, run
+this Python snippet there.
+
+```python
+from pathlib import Path
+
+for side, names in enumerate([("Orbit", "Explorer"), ("Robot", "Scout")], 1):
+	folder = Path(str(side))
+	folder.mkdir()
+	for source, name in zip(["Orbit.skin", "Scout.skin"], names):
+		(folder / (name + ".skin")).write_bytes(Path(source).read_bytes())
+	data = bytearray(Path("Scout.skin").read_bytes())
+	data[-4] = side
+	(folder / "Extra.skin").write_bytes(data)
+
+data = bytearray(Path("Orbit.skin").read_bytes())
+data[-4] ^= 3
+Path("1/OnlyHere.skin").write_bytes(data)
+```
+
+The check uses the same relay path as other pairs. Each game checks the local
+triangle count and the other player's recent draws. Look at both logs and
+screenshots for different models, both wearing Orbit, one Off, mismatched
+files named Extra, one missing model and a switch back to matching files.
+The pair runner's own PASS only checks connectivity and playback.
+
 ## Fit an unrigged OBJ with Blender 5.3.1
 
 Use a trusted local OBJ already shaped and posed to match Scout.glb. Keep the raw OBJ coordinates in game units with Z up, facing negative Y. The Blender import setting Y preserves these coordinates. Give the mesh UVs in [0,1] and one opaque 512 by 512 PNG. The importer replaces materials, combines objects and accepts up to 10,000 triangles. No bone groups are needed.

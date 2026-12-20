@@ -21,16 +21,21 @@ as a copy of his.
 - A **hide and seek** mode: seekers catch hiders by touching them.
 - An in-game menu on **F1** for all the settings.
 
-## Local characters (experimental branch)
+## Custom characters (experimental branch)
 
 Copy a trusted PTLE `.skin` file into `Game\config\Multiplayer\Characters`
 before launching this build. Create the folder if needed. Each file contains
 one fitted model and its texture. To make one, see the
 [model tools](Mods/PTLE_Mods/src/Multiplayer/scripts/models/README.md).
 
-Select **F1 > Appearance > Local character**. Choose **Off** to return to
-your regular outfit. Friends see the regular outfit throughout. The game
-remembers your choice by filename. Restart after adding or removing files.
+Select **F1 > Appearance > Custom character**. Friends running this build
+with an identical skin installed see your choice within about a second.
+Their copy can have a different filename. They can even leave their own
+selection **Off**. Anyone missing the skin sees your regular outfit.
+
+Only a content ID travels with your player info. Share the file separately.
+Choose **Off** to return to your regular outfit. The game remembers your
+choice by filename. Restart after adding, replacing or removing files.
 
 The row appears when the game finds a matching filename. Use up to 64 files
 with names like `Space Cat.skin`. Use 1 to 31 English letters, digits,

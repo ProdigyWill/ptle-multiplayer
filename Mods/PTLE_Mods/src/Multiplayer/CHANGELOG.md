@@ -7,9 +7,10 @@ title; players with another version are marked on its Players page.
 
 ### Added
 
-- Try a custom character locally from F1 > Appearance. Put a fitted .skin file
-  in config\Multiplayer\Characters before starting the game. Other players
-  still see your regular outfit.
+- Choose a custom character from F1 > Appearance. Put a fitted .skin file in
+  config\Multiplayer\Characters before starting the game.
+- Players with an identical skin installed see your custom character, even
+  if they renamed the file. Everyone else sees your regular outfit.
 
 - Other players' sling rocks and TNT : you see them fly from their character and the TNT
   go off. They're only for show : they don't hurt you or break anything in your game, and

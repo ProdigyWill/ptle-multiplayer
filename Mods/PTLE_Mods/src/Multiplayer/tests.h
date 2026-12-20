@@ -26,6 +26,7 @@ struct PlayerSnapshot;
 #ifdef PTLE_MP_EMBEDTESTS
 
 int TestCharacterTriangles();
+int TestRemoteTriangles( int slot );
 extern bool g_autotest;   // PTLE_MP_AUTOTEST=1 : a test is running.
 
 void EnableTests();

@@ -2,10 +2,12 @@
 
 #include "Multiplayer.h"
 #include "PuppetAnims.h"
+#include "Network.h"
 #include "Render.h"
 
 #include "gizmod/Gizmod.h"
 #include "ptle/EIHarry.h"
+#include "ptle/EIEvilHarryP.h"
 #include "util/MatrixUtils.h"
 
 #ifdef PTLE_MP_EMBEDTESTS
@@ -14,6 +16,7 @@
 #endif
 
 #include <math.h>
+#include <share.h>
 #include <stdio.h>
 #include <stdlib.h>
 
@@ -32,18 +35,26 @@ namespace CharacterDraw
 		float weights[4];
 	};
 	static_assert( sizeof(WeightedCorner) == 40, "Unexpected skin layout" );
-	static WeightedCorner skin[30000];
-	static IDirect3DTexture9* atlas = 0;
+	// The scratch vertices can be reused after DrawPrimitiveUP. Each actor needs
+	// its own rest mesh, texture and record of which frame it was drawn in.
+	struct Model
+	{
+		WeightedCorner* skin;
+		IDirect3DTexture9* atlas;
+		int count;
+		const char* loaded;
+		uint32_t drawn;
+	};
+
+	static Model models[MAX_PEERS + 1];   // The last one is our Harry.
 	static Vertex vertices[30000];
-	static int count = 0;
-	static const char* loaded = 0;
 
 #ifdef PTLE_MP_EMBEDTESTS
 	struct Corner { Point rest; int bone; DWORD color; };
 
 	static Corner corners[30000];
 
-	static bool ReadMesh( FILE* file, ERCharacter* rig )
+	static bool ReadMesh( FILE* file, ERCharacter* rig, int& count )
 	{
 		static Point positions[10000];
 		int size = 0;
@@ -102,15 +113,17 @@ namespace CharacterDraw
 
 #endif
 
-	static bool ReadSkin( FILE* file, IDirect3DDevice9* dev )
+	static bool ReadSkin( FILE* file, IDirect3DDevice9* dev, Model& model )
 	{
 		uint32_t size = 0;
 		if ( fread(&size, sizeof(size), 1, file) != 1 ) return false;
-		if ( !size || size > _countof(skin) || size % 3 ) return false;
-		if ( fread(skin, sizeof(WeightedCorner), size, file) != size ) return false;
+		if ( !size || size > 30000 || size % 3 ) return false;
+		model.skin = (WeightedCorner*) malloc( size * sizeof(WeightedCorner) );
+		if ( !model.skin ) return false;
+		if ( fread(model.skin, sizeof(WeightedCorner), size, file) != size ) return false;
 		int blended = 0;
 		for ( uint32_t i = 0; i < size; i++ ) {
-			const WeightedCorner& c = skin[i];
+			const WeightedCorner& c = model.skin[i];
 			if ( !(fabsf(c.rest.x) <= 12 && fabsf(c.rest.y) <= 12 && fabsf(c.rest.z) <= 12) ) return false;
 			if ( !(c.u >= 0 && c.u <= 1 && c.v >= 0 && c.v <= 1) ) return false;
 			float sum = 0;
@@ -141,45 +154,70 @@ namespace CharacterDraw
 			texture->Release();
 			return false;
 		}
-		atlas = texture;
-		count = size;
+		model.atlas = texture;
+		model.count = size;
 		mp_log( "[MP] Character : 512x512 atlas, %d blended corners.\n", blended );
 		return true;
 	}
 
-	// Paths refer to stable entries in the startup list. Try each selection once.
-	static bool Ready( EIHarry* harry, IDirect3DDevice9* dev )
+	static void Select( int slot, const char* path, IDirect3DDevice9* dev )
 	{
-		const char* path = CharacterPath();
+		Model& model = models[slot];
 #ifdef PTLE_MP_EMBEDTESTS
 		static char test[MAX_PATH];
 		static const DWORD length = GetEnvironmentVariableA( "PTLE_MP_MODELTEST", test, MAX_PATH );
-		if ( g_autotest && length && length < MAX_PATH ) path = test;
+		if ( slot == MAX_PEERS && g_autotest && length && length < MAX_PATH ) path = test;
 		if ( g_autotestDone ) path = 0;
 #endif
-		if ( path == loaded ) return count > 0;
-		loaded = path;
-		if ( atlas ) atlas->Release();
-		atlas = 0;
-		count = 0;
-		if ( !path ) return false;
+		if ( model.loaded == path ) return;
+		if ( model.atlas ) model.atlas->Release();
+		free( model.skin );
+		model = {};
+		model.loaded = path;
+		if ( !path ) return;
 
-		FILE* file = 0;
-		if ( !fopen_s(&file, path, "rb") ) {
+		FILE* file = _fsopen( path, "rb", _SH_DENYWR );
+		if ( file ) {
+			bool valid = CheckCharacterFile( file, path );
+#ifdef PTLE_MP_EMBEDTESTS
+			if ( path == test ) valid = true;
+#endif
 			char magic[4];
-			if ( fread(magic, 1, 4, file) == 4 && !memcmp(magic, "SKN1", 4) ) {
-				ReadSkin( file, dev );
+			if ( valid && fread(magic, 1, 4, file) == 4 && !memcmp(magic, "SKN1", 4) ) {
+				if ( !ReadSkin(file, dev, model) ) {
+					free( model.skin );
+					model.skin = 0;
+				}
 			}
 #ifdef PTLE_MP_EMBEDTESTS
 			else if ( path == test ) {
 				rewind( file );
-				if ( !ReadMesh(file, harry->m_animController.m_characterResource) ) count = 0;
+				EIHarry* harry = Gizmod::getHarry();
+				if ( harry && !ReadMesh(file, harry->m_animController.m_characterResource, model.count) ) model.count = 0;
 			}
 #endif
 			fclose( file );
 		}
-		mp_log( "[MP] Character %s : %d triangles loaded.\n", CharacterName(), count / 3 );
-		return count > 0;
+		mp_log( "[MP] Character slot %d : %d triangles loaded.\n", slot, model.count / 3 );
+	}
+
+	// Resolve the choices once per frame, outside the per-piece matching loop.
+	static bool Prepare( IDirect3DDevice9* dev )
+	{
+		static uint32_t frame = 0;
+		static bool any = false;
+		if ( frame == g_presentCount ) return any;
+		frame = g_presentCount;
+		Select( MAX_PEERS, CharacterPath(), dev );
+		any = models[MAX_PEERS].count > 0;
+		for ( int i = 0; i < MAX_PEERS; i++ ) {
+			const PlayerInfo& player = g_players[i];
+			const Peer& peer = g_peers[i];
+			bool here = player.present && peer.puppet.beast && !PeerInLimbo(&peer);
+			Select( i, here ? player.characterPath : 0, dev );
+			if ( models[i].count ) any = true;
+		}
+		return any;
 	}
 
 	static Point Skin( Point p, const Matrix4f& pose )
@@ -193,13 +231,15 @@ namespace CharacterDraw
 	}
 
 	// The game already includes the inverse bind transform in each world-space matrix.
-	static void BuildMesh( const Matrix4f* pose )
+	static void BuildMesh( const Model& model, const Matrix4f* pose )
 	{
+		const WeightedCorner* skin = model.skin;
+		int count = model.count;
 		for ( int i = 0; i < count; i += 3 ) {
 			Point p[3];
 			for ( int j = 0; j < 3; j++ ) {
 #ifdef PTLE_MP_EMBEDTESTS
-				if ( !atlas ) {
+				if ( !model.atlas ) {
 					const Corner& c = corners[i + j];
 					p[j] = Skin( c.rest, pose[c.bone] );
 					continue;
@@ -224,10 +264,10 @@ namespace CharacterDraw
 			float light = 0.77F + 0.20F * (0.4F * x + 0.2F * y + z) / sqrtf( x * x + y * y + z * z + 1e-12F );
 			DWORD rgb = 0xFFFFFF;
 #ifdef PTLE_MP_EMBEDTESTS
-			if ( !atlas ) rgb = corners[i].color;
+			if ( !model.atlas ) rgb = corners[i].color;
 #endif
 			DWORD shaded = D3DCOLOR_XRGB( int((rgb >> 16) * light), int(((rgb >> 8) & 255) * light), int((rgb & 255) * light) );
-			for ( int j = 0; j < 3; j++ ) vertices[i + j] = { p[j], shaded, skin[i + j].u, skin[i + j].v };
+			for ( int j = 0; j < 3; j++ ) vertices[i + j] = { p[j], shaded, skin ? skin[i + j].u : 0, skin ? skin[i + j].v : 0 };
 		}
 	}
 
@@ -254,9 +294,11 @@ namespace CharacterDraw
 
 	// Keep the scene depth buffer. Restore the stream and shaders before the
 	// game draws the next item, even when the replacement draw fails.
-	static bool Draw( IDirect3DDevice9* dev, const Matrix4f* pose, const Matrix4f& view, const Matrix4f& projection )
+	static bool Draw( const Model& model, IDirect3DDevice9* dev, const Matrix4f* pose, const Matrix4f& view, const Matrix4f& projection )
 	{
-		BuildMesh( pose );
+		BuildMesh( model, pose );
+		IDirect3DTexture9* atlas = model.atlas;
+		int count = model.count;
 		IDirect3DStateBlock9* saved = 0;
 		if ( FAILED(dev->CreateStateBlock(D3DSBT_ALL, &saved)) ) return false;
 		D3DMATRIX world = {};
@@ -306,33 +348,29 @@ namespace CharacterDraw
 #ifdef PTLE_MP_EMBEDTESTS
 int TestCharacterTriangles()
 {
-	return CharacterDraw::count / 3;
+	return CharacterDraw::models[MAX_PEERS].count / 3;
+}
+
+int TestRemoteTriangles( int slot )
+{
+	const CharacterDraw::Model& model = CharacterDraw::models[slot];
+	return g_presentCount - model.drawn <= 3 ? model.count / 3 : 0;
 }
 #endif
 
 bool CharacterLoadFailed()
 {
-	return CharacterDraw::loaded && CharacterDraw::loaded == CharacterPath() && !CharacterDraw::count;
+	const CharacterDraw::Model& model = CharacterDraw::models[MAX_PEERS];
+	return model.loaded && model.loaded == CharacterPath() && !model.count;
 }
 
-bool DrawCharacter( IDirect3DDevice9* dev )
+// No pose pointer survives this call. Compare the full first palette matrix,
+// including rotation, to distinguish two players standing in the same place.
+static const Matrix4f* MatchingPose( EICharacter* actor, const float rows[3][4] )
 {
-	static uint32_t drawn = 0;
-#ifndef PTLE_MP_EMBEDTESTS
-	if ( !CharacterPath() && !CharacterDraw::loaded ) return false;
-#endif
-	if ( !g_haveCamera || !CameraProjection() ) return false;
-	EIHarry* harry = Gizmod::getHarry();
-	if ( !harry || !CharacterDraw::Ready(harry, dev) ) return false;
 	int bones = 0;
-	Matrix4f* pose = GetPose( &harry->m_animController, &bones );
-	if ( !pose || bones != 76 ) return false;
-	D3DVIEWPORT9 vp;
-	if ( FAILED(dev->GetViewport(&vp)) || vp.Width < 640 ) return false;
-	// The first palette entry is transposed into shader registers 44 to 46.
-	// Check rotation as well as location to avoid swapping a nearby puppet.
-	float rows[3][4];
-	if ( FAILED(dev->GetVertexShaderConstantF(44, &rows[0][0], 3)) ) return false;
+	Matrix4f* pose = GetPose( &actor->m_animController, &bones );
+	if ( !pose || bones != 76 ) return 0;
 	for ( int i = 0; i < bones; i++ ) {
 		const float* t = pose[i].data[3];
 		if ( !(fabsf(t[0] - rows[0][3]) < 0.01F) ) continue;
@@ -344,23 +382,53 @@ bool DrawCharacter( IDirect3DDevice9* dev )
 				if ( !(fabsf(pose[i].data[c][r] - rows[r][c]) < 0.001F) ) match = false;
 			}
 		}
-		if ( !match ) continue;
-
-		IDirect3DVertexBuffer9* buffer = 0;
-		UINT offset = 0, stride = 0;
-		if ( FAILED(dev->GetStreamSource(0, &buffer, &offset, &stride)) || !buffer ) return false;
-		buffer->Release();
-		if ( stride != 48 && stride != 64 ) return false;
-		// Suppress later matching chunks only after the mesh was submitted.
-		if ( drawn == g_presentCount ) return true;
-		Matrix4f view;
-		if ( !MatInverseAffine(g_cameraWorld, &view) ) return false;
-		if ( !CharacterDraw::Draw(dev, pose, view, *CameraProjection()) ) return false;
-#ifdef PTLE_MP_EMBEDTESTS
-		CharacterDraw::FilmMovement();
-#endif
-		drawn = g_presentCount;
-		return true;
+		if ( match ) return pose;
 	}
-	return false;
+	return 0;
+}
+
+bool DrawCharacter( IDirect3DDevice9* dev )
+{
+	if ( !CharacterDraw::Prepare(dev) || !g_haveCamera || !CameraProjection() ) return false;
+	D3DVIEWPORT9 vp;
+	if ( FAILED(dev->GetViewport(&vp)) || vp.Width < 640 ) return false;
+	float rows[3][4];
+	if ( FAILED(dev->GetVertexShaderConstantF(44, &rows[0][0], 3)) ) return false;
+
+	int owner = -1;
+	const Matrix4f* pose = 0;
+	for ( int i = 0; i <= MAX_PEERS; i++ ) {
+		EICharacter* actor;
+		if ( i == MAX_PEERS ) actor = Gizmod::getHarry();
+		else {
+			const Peer& peer = g_peers[i];
+			if ( PeerInLimbo(&peer) ) continue;
+			actor = peer.puppet.beast;
+		}
+		if ( !actor ) continue;
+		const Matrix4f* match = MatchingPose( actor, rows );
+		if ( !match ) continue;
+		// Two identical poses : leave this draw alone instead of stealing a body.
+		if ( owner >= 0 || !CharacterDraw::models[i].count ) return false;
+		owner = i;
+		pose = match;
+	}
+	if ( owner < 0 ) return false;
+
+	IDirect3DVertexBuffer9* buffer = 0;
+	UINT offset = 0, stride = 0;
+	if ( FAILED(dev->GetStreamSource(0, &buffer, &offset, &stride)) || !buffer ) return false;
+	buffer->Release();
+	if ( stride != 48 && stride != 64 ) return false;
+
+	CharacterDraw::Model& model = CharacterDraw::models[owner];
+	if ( model.drawn == g_presentCount ) return true;
+	Matrix4f view;
+	if ( !MatInverseAffine(g_cameraWorld, &view) ) return false;
+	if ( !CharacterDraw::Draw(model, dev, pose, view, *CameraProjection()) ) return false;
+#ifdef PTLE_MP_EMBEDTESTS
+	if ( owner == MAX_PEERS ) CharacterDraw::FilmMovement();
+#endif
+	model.drawn = g_presentCount;
+	return true;
 }
