@@ -1,18 +1,24 @@
-#include "tests/autotest.h"
+#include "Characters.h"
 
-#ifdef PTLE_MP_EMBEDTESTS
+#include "Multiplayer.h"
+#include "PuppetAnims.h"
+#include "Render.h"
 
+#include "gizmod/Gizmod.h"
+#include "ptle/EIHarry.h"
 #include "util/MatrixUtils.h"
 
+#ifdef PTLE_MP_EMBEDTESTS
+#include "tests/autotest.h"
 #include "ptle/ERCharacter.h"
+#endif
 
 #include <math.h>
+#include <stdio.h>
 #include <stdlib.h>
 
 
-// Debug experiment. Only read a local, explicitly selected mesh.
-// The OBJ subset here is the one Scout uses, with positive position indices.
-namespace ModelTest
+namespace CharacterDraw
 {
 	struct Point { float x, y, z; };
 	struct Vertex { Point position; DWORD color; float u, v; };
@@ -28,11 +34,14 @@ namespace ModelTest
 	static_assert( sizeof(WeightedCorner) == 40, "Unexpected skin layout" );
 	static WeightedCorner skin[30000];
 	static IDirect3DTexture9* atlas = 0;
+	static Vertex vertices[30000];
+	static int count = 0;
+	static const char* loaded = 0;
+
+#ifdef PTLE_MP_EMBEDTESTS
 	struct Corner { Point rest; int bone; DWORD color; };
 
 	static Corner corners[30000];
-	static Vertex vertices[30000];
-	static int count = 0;
 
 	static bool ReadMesh( FILE* file, ERCharacter* rig )
 	{
@@ -91,6 +100,8 @@ namespace ModelTest
 		return count && !ferror(file);
 	}
 
+#endif
+
 	static bool ReadSkin( FILE* file, IDirect3DDevice9* dev )
 	{
 		uint32_t size = 0;
@@ -132,38 +143,42 @@ namespace ModelTest
 		}
 		atlas = texture;
 		count = size;
-		mp_log( "[AT] Scout : 512x512 atlas, %d blended corners.\n", blended );
+		mp_log( "[MP] Character : 512x512 atlas, %d blended corners.\n", blended );
 		return true;
 	}
 
-	static bool Ready( ERCharacter* rig, IDirect3DDevice9* dev )
+	// Paths refer to stable entries in the startup list. Try each selection once.
+	static bool Ready( EIHarry* harry, IDirect3DDevice9* dev )
 	{
-		static bool tried = false;
-		if ( g_autotestDone ) {
-			if ( atlas ) atlas->Release();
-			atlas = 0;
-			count = 0;
-			return false;
-		}
-		if ( !tried ) {
-			tried = true;
-			char path[MAX_PATH];
-			DWORD length = GetEnvironmentVariableA( "PTLE_MP_MODELTEST", path, MAX_PATH );
-			if ( !length || length >= MAX_PATH ) return false;
-			FILE* file = 0;
-			if ( !fopen_s(&file, path, "rb") ) {
-				char magic[4];
-				if ( fread(magic, 1, 4, file) == 4 && !memcmp(magic, "SKN1", 4) ) {
-					if ( !ReadSkin(file, dev) ) count = 0;
-				}
-				else {
-					rewind( file );
-					if ( !ReadMesh(file, rig) ) count = 0;
-				}
-				fclose( file );
+		const char* path = CharacterPath();
+#ifdef PTLE_MP_EMBEDTESTS
+		static char test[MAX_PATH];
+		static const DWORD length = GetEnvironmentVariableA( "PTLE_MP_MODELTEST", test, MAX_PATH );
+		if ( g_autotest && length && length < MAX_PATH ) path = test;
+		if ( g_autotestDone ) path = 0;
+#endif
+		if ( path == loaded ) return count > 0;
+		loaded = path;
+		if ( atlas ) atlas->Release();
+		atlas = 0;
+		count = 0;
+		if ( !path ) return false;
+
+		FILE* file = 0;
+		if ( !fopen_s(&file, path, "rb") ) {
+			char magic[4];
+			if ( fread(magic, 1, 4, file) == 4 && !memcmp(magic, "SKN1", 4) ) {
+				ReadSkin( file, dev );
 			}
-			mp_log( "[AT] Scout : %d triangles loaded.\n", count / 3 );
+#ifdef PTLE_MP_EMBEDTESTS
+			else if ( path == test ) {
+				rewind( file );
+				if ( !ReadMesh(file, harry->m_animController.m_characterResource) ) count = 0;
+			}
+#endif
+			fclose( file );
 		}
+		mp_log( "[MP] Character %s : %d triangles loaded.\n", CharacterName(), count / 3 );
 		return count > 0;
 	}
 
@@ -183,11 +198,13 @@ namespace ModelTest
 		for ( int i = 0; i < count; i += 3 ) {
 			Point p[3];
 			for ( int j = 0; j < 3; j++ ) {
+#ifdef PTLE_MP_EMBEDTESTS
 				if ( !atlas ) {
 					const Corner& c = corners[i + j];
 					p[j] = Skin( c.rest, pose[c.bone] );
 					continue;
 				}
+#endif
 				const WeightedCorner& c = skin[i + j];
 				p[j] = {};
 				for ( int k = 0; k < 4; k++ ) {
@@ -205,12 +222,16 @@ namespace ModelTest
 			float y = a.z * b.x - a.x * b.z;
 			float z = a.x * b.y - a.y * b.x;
 			float light = 0.77F + 0.20F * (0.4F * x + 0.2F * y + z) / sqrtf( x * x + y * y + z * z + 1e-12F );
-			DWORD rgb = atlas ? 0xFFFFFF : corners[i].color;
+			DWORD rgb = 0xFFFFFF;
+#ifdef PTLE_MP_EMBEDTESTS
+			if ( !atlas ) rgb = corners[i].color;
+#endif
 			DWORD shaded = D3DCOLOR_XRGB( int((rgb >> 16) * light), int(((rgb >> 8) & 255) * light), int((rgb & 255) * light) );
 			for ( int j = 0; j < 3; j++ ) vertices[i + j] = { p[j], shaded, skin[i + j].u, skin[i + j].v };
 		}
 	}
 
+#ifdef PTLE_MP_EMBEDTESTS
 	// Short, opt-in sequences from the movement test. Capture the game's
 	// back buffer only, using the same path as the animation survey.
 	static void FilmMovement()
@@ -228,6 +249,8 @@ namespace ModelTest
 		sprintf_s( g_cropName, "scout_%d_%03d", clip, frames[clip]++ );
 		InterlockedExchange( &g_cropPending, 1 );
 	}
+
+#endif
 
 	// Keep the scene depth buffer. Restore the stream and shaders before the
 	// game draws the next item, even when the replacement draw fails.
@@ -272,22 +295,38 @@ namespace ModelTest
 		HRESULT hr = dev->DrawPrimitiveUP( D3DPT_TRIANGLELIST, count / 3, vertices, sizeof(Vertex) );
 		saved->Apply();
 		saved->Release();
+#ifdef PTLE_MP_EMBEDTESTS
 		static int logged = 0;
-		if ( logged++ < 3 ) mp_log( "[AT] Scout : %d triangles drawn, hr %08X.\n", count / 3, hr );
+		if ( logged++ < 3 ) mp_log( "[MP] Character : %d triangles drawn, hr %08X.\n", count / 3, hr );
+#endif
 		return SUCCEEDED(hr);
 	}
 }
 
-bool TestModelDraw( IDirect3DDevice9* dev )
+#ifdef PTLE_MP_EMBEDTESTS
+int TestCharacterTriangles()
+{
+	return CharacterDraw::count / 3;
+}
+#endif
+
+bool CharacterLoadFailed()
+{
+	return CharacterDraw::loaded && CharacterDraw::loaded == CharacterPath() && !CharacterDraw::count;
+}
+
+bool DrawCharacter( IDirect3DDevice9* dev )
 {
 	static uint32_t drawn = 0;
-	static const bool enabled = GetEnvironmentVariableA( "PTLE_MP_MODELTEST", 0, 0 ) > 1;
-	if ( !enabled || !g_haveCamera || !TestProjection() ) return false;
+#ifndef PTLE_MP_EMBEDTESTS
+	if ( !CharacterPath() && !CharacterDraw::loaded ) return false;
+#endif
+	if ( !g_haveCamera || !CameraProjection() ) return false;
 	EIHarry* harry = Gizmod::getHarry();
-	if ( !harry ) return false;
+	if ( !harry || !CharacterDraw::Ready(harry, dev) ) return false;
 	int bones = 0;
 	Matrix4f* pose = GetPose( &harry->m_animController, &bones );
-	if ( !pose || bones != 76 || !ModelTest::Ready(harry->m_animController.m_characterResource, dev) ) return false;
+	if ( !pose || bones != 76 ) return false;
 	D3DVIEWPORT9 vp;
 	if ( FAILED(dev->GetViewport(&vp)) || vp.Width < 640 ) return false;
 	// The first palette entry is transposed into shader registers 44 to 46.
@@ -316,12 +355,12 @@ bool TestModelDraw( IDirect3DDevice9* dev )
 		if ( drawn == g_presentCount ) return true;
 		Matrix4f view;
 		if ( !MatInverseAffine(g_cameraWorld, &view) ) return false;
-		if ( !ModelTest::Draw(dev, pose, view, *TestProjection()) ) return false;
-		ModelTest::FilmMovement();
+		if ( !CharacterDraw::Draw(dev, pose, view, *CameraProjection()) ) return false;
+#ifdef PTLE_MP_EMBEDTESTS
+		CharacterDraw::FilmMovement();
+#endif
 		drawn = g_presentCount;
 		return true;
 	}
 	return false;
 }
-
-#endif // PTLE_MP_EMBEDTESTS

@@ -1,6 +1,7 @@
 // The F1 menu (PTLE_MP_MENUTEST=1) : keys, the mouse, and Harry standing still meanwhile.
 
 #include "tests/autotest.h"
+#include "Characters.h"
 
 #include "ptle/levels/level_info.h"
 #include "version.h"
@@ -84,8 +85,41 @@ void StepMenu( EIHarry* harry, DWORD now )
 				float x, y;
 				Local::Check( "Tab goes to Appearance; Gamemodes closes", g_menu.CurrentPage() == 2 && !g_menu.GroupOpen( 0 ) && !g_menu.TabCenter( 1, &x, &y ) );
 			}
-			for ( int i = 0; i < 3; i++ ) InterlockedIncrement( &g_menuKeys[MK_DOWN] );
-			step = 30; phaseStart = now; break;
+			if ( GetEnvironmentVariableA("PTLE_MP_CHARACTERDIR", 0, 0) ) {
+				InterlockedIncrement( &g_menuKeys[MK_DOWN] );
+				step = 100;
+			}
+			else {
+				for ( int i = 0; i < 3; i++ ) InterlockedIncrement( &g_menuKeys[MK_DOWN] );
+				step = 30;
+			}
+			phaseStart = now;
+			break;
+		case 100:
+		case 101:
+		case 102:
+		case 103:
+		case 104: {
+			// The local fixture folder has Orbit, Scout and a truncated skin.
+			if ( t < 600 ) break;
+			static const char* names[] = { "Off", "Orbit", "Scout", "Truncated", "Off" };
+			static const int triangles[] = { 0, 6640, 3880, 0, 0 };
+			int i = step - 100;
+			Local::Check( names[i], !strcmp(CharacterName(), names[i]) && TestCharacterTriangles() == triangles[i]
+				&& CharacterLoadFailed() == (i == 3) );
+			if ( i == 1 ) RequestSnapshot( "menu_orbit" );
+			if ( i == 2 ) RequestSnapshot( "menu_scout" );
+			if ( i < 4 ) {
+				InterlockedIncrement( &g_menuKeys[MK_RIGHT] );
+				step++;
+			}
+			else {
+				for ( int j = 0; j < 3; j++ ) InterlockedIncrement( &g_menuKeys[MK_DOWN] );
+				step = 30;
+			}
+			phaseStart = now;
+			break;
+		}
 		case 30:
 			if ( t < 300 ) break;
 			memcpy( shirtBefore, g_myColors[RETRO_SHIRT], 3 );

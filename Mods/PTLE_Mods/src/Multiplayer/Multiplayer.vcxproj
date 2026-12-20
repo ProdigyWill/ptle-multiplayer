@@ -111,7 +111,8 @@
     <ClCompile Include="tests\test_distance.cpp" />
     <ClCompile Include="tests\test_emotes.cpp" />
     <ClCompile Include="tests\test_full.cpp" />
-    <ClCompile Include="tests\test_model.cpp" />
+    <ClCompile Include="Characters.cpp" />
+    <ClCompile Include="CharacterDraw.cpp" />
     <ClCompile Include="tests\test_hideandseek.cpp" />
     <ClCompile Include="tests\test_ice.cpp" />
     <ClCompile Include="tests\test_menu.cpp" />
@@ -139,6 +140,7 @@
     <ClInclude Include="Input.h" />
     <ClInclude Include="MenuPages.h" />
     <ClInclude Include="Network.h" />
+    <ClInclude Include="Characters.h" />
     <ClInclude Include="Outfits.h" />
     <ClInclude Include="PuppetAnims.h" />
     <ClInclude Include="PuppetFixes.h" />

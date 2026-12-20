@@ -12,13 +12,19 @@ Use Z up, facing negative Y. Export in Harry's rest space. Split the mesh into r
 
 This checks fit and pivot placement. The stride is illustrative. It does not load animations, write game files or make an outfit available in Multiplayer.
 
-## In-game experiment (Debug autotests only)
+## Character files
+
+The experimental Release build reads SKN1 files from `config\Multiplayer\Characters`
+on the Appearance page. A file contains the mesh and texture. OBJ, GLB and Blender
+are only needed when creating a new skin. For local tests use the instructions below.
+
+## In-game OBJ experiment (Debug autotests only)
 
 The separate in-game loader reads a narrower OBJ subset than the fitting bench. Use the sample's exact group names and spacing. Only comments, blank lines, v, g, usemtl and f are supported. Use positive position indices without slashes, convex faces, one bone per group, positions within ±12 per axis and six-digit hex material names. Limits are 10,000 positions, 10,000 triangles after triangulation and 1,023 bytes per line including the newline. Use a trusted local file.
 
 Set PTLE_MP_MODELTEST to the absolute Windows path of Scout.obj in the background test runner's environment. Run the full1 and full2 Debug autotests. No model is selected by default. Check the logs for 1,920 triangles and inspect the screenshots. The test results cover gameplay and items, so a pass alone cannot confirm the mesh appeared.
 
-The first matching body draw submits the whole replacement using the current pose. Matching is a heuristic. A different camera, identical poses, other outfits or stale shader constants may produce missing or extra geometry. The original shadow stays. This OBJ path has no textures or blended weights. Use the baked format below for those. Both paths are local Debug experiments.
+The first matching body draw submits the whole replacement using the current pose. Matching is a heuristic. A different camera, identical poses, other outfits or stale shader constants may produce missing or extra geometry. The original shadow stays. This OBJ path has no textures or blended weights. Use the baked format below for those. The direct OBJ path stays Debug-only.
 
 ## Textured Scout and blended joints
 
@@ -38,7 +44,13 @@ The GLB is an editing reference. Its 76 joints have translation-only frames at t
 
 Use trusted local GLBs with one skinned node, one indexed triangle primitive, float positions and UV0 in [0,1], up to four normalized influences, one opaque base-color PNG embedded at 512 by 512, and no morphs or compression. Bake colors into the image. No external resources are loaded. Scout uses two influences at each elbow and knee. Other parts are rigid. Lighting uses face normals.
 
-SKN1 is an experiment-specific binary. The four-byte magic and a little-endian uint32 corner count precede up to 30,000 unindexed triangle corners. Each record contains five float32 values (XYZ, UV), four unsigned byte bone indices and four float32 weights. The final 512 by 512 BGRA8 texture is stored top row first. It is loaded once for a Debug test process.
+SKN1 is an experiment-specific binary. The four-byte magic and a little-endian uint32 corner count precede up to 30,000 unindexed triangle corners. Each record contains five float32 values (XYZ, UV), four unsigned byte bone indices and four float32 weights. The final 512 by 512 BGRA8 texture is stored top row first. The renderer loads the selected file on demand and releases its texture on a change.
+
+To test the F1 picker, set PTLE_MP_CHARACTERDIR to an absolute folder containing
+Orbit.skin (6,640 triangles), Scout.skin (3,880 triangles) and Truncated.skin (only
+the SKN1 header declaring three corners). Run the menu test with PTLE_MP_MODELTEST
+unset. It cycles from Off through both models and the broken file back to Off.
+Without a fixture folder the tests ignore player skins.
 
 ## Fit an unrigged OBJ with Blender 5.3.1
 

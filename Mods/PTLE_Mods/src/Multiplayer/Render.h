@@ -18,6 +18,8 @@ static const uint32_t CAMERA_LOOKAT_CALLS[] = {
 };
 
 static const int NUM_CAMERA_LOOKAT_CALLS = sizeof(CAMERA_LOOKAT_CALLS) / sizeof(CAMERA_LOOKAT_CALLS[0]);
+extern uint32_t g_presentCount;
+const Matrix4f* CameraProjection();
 extern Matrix4f g_cameraWorld;
 extern bool g_haveCamera;
 
@@ -57,7 +59,6 @@ bool HookPresent();
 extern volatile LONG g_cropPending;   // A cropped grab, taken in Present.
 extern char g_cropName[64];
 extern RECT g_crop;
-extern uint32_t g_presentCount;
 extern uint32_t g_cameraSite;   // The call that built it.
 extern int g_cameraSiteCount[NUM_CAMERA_LOOKAT_CALLS];
 extern TagDiag g_tagDiag;

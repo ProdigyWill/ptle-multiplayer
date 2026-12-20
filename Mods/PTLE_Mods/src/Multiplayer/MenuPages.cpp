@@ -7,6 +7,7 @@
 #include "PuppetAnims.h"
 #include "Render.h"
 #include "Outfits.h"
+#include "Characters.h"
 #include "Input.h"
 #include "AnimViewer.h"
 
@@ -651,6 +652,7 @@ static void AppearancePage()
 		ChangeMyOutfit( ORDER[choice] );
 		SaveSettings();
 	}
+	CharacterMenu();
 	if ( g_myOutfit == OUTFIT_DEFAULT && g_myWornOutfit == SNOWY_OUTFIT ) g_menu.Info( "", "Snowy clothes, in this area", Menu::DIM );
 	if ( g_myOutfit == RETRO_OUTFIT ) {
 		// A row of ready colours per part (the first is the game's own), and sliders for any other.

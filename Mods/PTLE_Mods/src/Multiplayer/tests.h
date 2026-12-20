@@ -25,13 +25,7 @@ struct PlayerSnapshot;
 
 #ifdef PTLE_MP_EMBEDTESTS
 
-struct IDirect3DDevice9;
-class Matrix4f;
-const Matrix4f* TestProjection();
-struct IDirect3DTexture9;
-bool SetModelTexture( IDirect3DDevice9* dev, IDirect3DTexture9* texture );
-bool TestModelDraw( IDirect3DDevice9* dev );
-
+int TestCharacterTriangles();
 extern bool g_autotest;   // PTLE_MP_AUTOTEST=1 : a test is running.
 
 void EnableTests();
