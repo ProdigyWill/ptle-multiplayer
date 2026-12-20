@@ -22,6 +22,11 @@ many tags were placed.
   (Jungle Canyon's missing tags), and gaps in frames where the Great Tree skipped
   its screen draw (the flicker). Now every draw places it, with the main camera on
   the screen's own size: a tag every frame the puppet is drawn, in all of them.
+- Note (2026-12-20) : the custom character survey (`suite.sh` test `water`) found a
+  puppet's matched draws only on the screen in those six levels, and Harry's
+  elsewhere only in 64x64 targets (the shadow pass) or, in Ladder of Miles, Spinja
+  Lair and Jungle Canyon, 512x512. The "only to the reflection" above was probably
+  the shadow pass. Viracocha Monoliths still draws neither where the survey spawns.
 - Viracocha Monoliths: the puppet wasn't drawn at all where the survey spawned it.
 
 | Level | Code | CRC | Notes |
