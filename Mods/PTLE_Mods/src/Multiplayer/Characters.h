@@ -8,6 +8,15 @@ struct IDirect3DTexture9;
 
 static const int CHARACTER_ID_SIZE = 32;
 
+bool ReadSkin( const char* path, const uint8_t* id, uint8_t* data, int* size );
+const char* InstallSkin( const uint8_t* data, int size, const uint8_t* id );
+void SkinMenu();
+bool SharingCharacter();
+void ResetSharing();
+void ForgetTransfer( int player );
+void ReceiveSkin( int me, int player, uint32_t serial, const uint8_t* data, int size, uint32_t now );
+void UpdateTransfers( int me, uint32_t now );
+
 const uint8_t* CharacterId();
 const char* FindCharacter( const uint8_t* id );
 bool CheckCharacterFile( FILE* file, const char* path );

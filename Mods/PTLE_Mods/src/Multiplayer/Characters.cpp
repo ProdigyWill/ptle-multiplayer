@@ -1,4 +1,5 @@
 #include "Characters.h"
+#include "SkinFile.h"
 
 #include "Multiplayer.h"
 #include "MenuPages.h"
@@ -28,29 +29,101 @@ static const char* paths[MAX_CHARACTERS + 1] = {};
 static const char* labels[MAX_CHARACTERS + 1] = { "Off" };
 static int count = 0;
 static int choice = 0;
+static char folder[MAX_PATH];
 
 // Match the complete SKN1 file, including its texture. No filenames on the wire.
+static bool SkinHash( const uint8_t* data, int size, uint8_t* id )
+{
+	BCRYPT_ALG_HANDLE sha = 0;
+	if ( !BCRYPT_SUCCESS(BCryptOpenAlgorithmProvider(&sha, BCRYPT_SHA256_ALGORITHM, 0, 0)) ) return false;
+	bool ok = BCRYPT_SUCCESS( BCryptHash(sha, 0, 0, (PUCHAR) data, size, id, CHARACTER_ID_SIZE) );
+	BCryptCloseAlgorithmProvider( sha, 0 );
+	return ok;
+}
+
 static bool HashSkin( FILE* file, uint8_t* id )
 {
 	if ( fseek(file, 0, SEEK_END) ) return false;
 	long size = ftell( file );
 	rewind( file );
-	if ( size < 8 + 512 * 512 * 4 || size > 8 + 30000 * 40 + 512 * 512 * 4 ) return false;
-
+	if ( size < SkinFile::MIN_BYTES || size > SkinFile::MAX_BYTES ) return false;
 	uint8_t* data = (uint8_t*) malloc( size );
 	if ( !data ) return false;
-	bool ok = fread( data, 1, size, file ) == (size_t) size && !memcmp( data, "SKN1", 4 );
-	if ( ok ) {
-		BCRYPT_ALG_HANDLE sha = 0;
-		ok = BCRYPT_SUCCESS( BCryptOpenAlgorithmProvider(&sha, BCRYPT_SHA256_ALGORITHM, 0, 0) );
-		if ( ok ) {
-			ok = BCRYPT_SUCCESS( BCryptHash(sha, 0, 0, data, size, id, CHARACTER_ID_SIZE) );
-			BCryptCloseAlgorithmProvider( sha, 0 );
-		}
-	}
+	bool ok = fread( data, 1, size, file ) == (size_t) size && !memcmp(data, "SKN1", 4) && SkinHash(data, size, id);
 	free( data );
 	rewind( file );
 	return ok;
+}
+
+static bool ValidSkin( const uint8_t* data, int size, const uint8_t* expected )
+{
+	if ( size < 8 || size > SkinFile::MAX_BYTES || memcmp(data, "SKN1", 4) ) return false;
+	uint32_t corners;
+	memcpy( &corners, data + 4, 4 );
+	if ( !SkinFile::ValidCount(corners) ) return false;
+	if ( size != 8 + sizeof(SkinFile::WeightedCorner) * corners + SkinFile::TEXTURE_BYTES ) return false;
+	for ( uint32_t i = 0; i < corners; i++ ) {
+		SkinFile::WeightedCorner c;
+		memcpy( &c, data + 8 + sizeof(c) * i, sizeof(c) );
+		if ( !SkinFile::Influences(c) ) return false;
+	}
+	uint8_t digest[CHARACTER_ID_SIZE];
+	return SkinHash( data, size, digest ) && !memcmp(digest, expected, sizeof(digest));
+}
+
+bool ReadSkin( const char* path, const uint8_t* id, uint8_t* data, int* size )
+{
+	FILE* file = 0;
+	if ( !path || fopen_s(&file, path, "rb") ) return false;
+	*size = (int) fread( data, 1, SkinFile::MAX_BYTES, file );
+	bool complete = fgetc(file) == EOF && !ferror(file);
+	fclose( file );
+	return complete && ValidSkin( data, *size, id );
+}
+
+const char* InstallSkin( const uint8_t* data, int size, const uint8_t* id )
+{
+	if ( !ValidSkin(data, size, id) ) return "Invalid skin or checksum";
+	if ( count == MAX_CHARACTERS ) return "Character list full";
+	if ( !folder[0] || strlen(folder) + 40 >= MAX_PATH ) return "Invalid folder";
+#ifdef PTLE_MP_EMBEDTESTS
+	// Keep pair downloads out of both fixture libraries on the next run.
+	char scratch[MAX_PATH];
+	bool testing = GetEnvironmentVariableA( "PTLE_MP_CHARACTERTEST", 0, 0 ) != 0;
+	if ( testing ) {
+		if ( strlen(folder) + 60 >= MAX_PATH ) return "Invalid test folder";
+		sprintf_s( scratch, "%s\\run-%lu", folder, GetCurrentProcessId() );
+	}
+	const char* destination = testing ? scratch : folder;
+#else
+	const char* destination = folder;
+#endif
+	CreateDirectoryA( destination, 0 );
+	DWORD flags = GetFileAttributesA( destination );
+	if ( flags == INVALID_FILE_ATTRIBUTES || (flags & FILE_ATTRIBUTE_REPARSE_POINT) ) return "Check character folder";
+
+	// Local name only. Never replace another file, even if the short prefix collides.
+	CharacterFile& item = files[count];
+	strcpy_s( item.name, "Shared-" );
+	for ( int i = 0; i < 10; i++ ) sprintf_s( item.name + 7 + i * 2, 3, "%02x", id[i] );
+	sprintf_s( item.path, "%s\\%s.skin", destination, item.name );
+	char temp[MAX_PATH];
+	sprintf_s( temp, "%s.part", item.path );
+	HANDLE file = CreateFileA( temp, GENERIC_WRITE, 0, 0, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, 0 );
+	if ( file == INVALID_HANDLE_VALUE ) return "Cannot create file";
+	DWORD written = 0;
+	bool ok = WriteFile( file, data, size, &written, 0 ) && written == (DWORD) size && FlushFileBuffers( file );
+	CloseHandle( file );
+	if ( !ok || !MoveFileA(temp, item.path) ) {
+		DeleteFileA( temp );
+		return "Cannot save skin";
+	}
+	memcpy( item.id, id, CHARACTER_ID_SIZE );
+	item.hashed = true;
+	count++;
+	labels[count] = item.name;
+	paths[count] = item.path;
+	return 0;
 }
 
 static const uint8_t* FileId( const char* path )
@@ -82,7 +155,6 @@ bool CheckCharacterFile( FILE* file, const char* path )
 
 void FindCharacters( const char* config, bool autotest )
 {
-	char folder[MAX_PATH];
 #ifdef PTLE_MP_EMBEDTESTS
 	if ( autotest ) {
 		DWORD n = GetEnvironmentVariableA( "PTLE_MP_CHARACTERDIR", folder, MAX_PATH );
@@ -159,3 +231,32 @@ void CharacterMenu()
 	}
 	if ( CharacterLoadFailed() ) g_menu.Info( "Couldn't load character", "Using regular outfit", Menu::GOLD );
 }
+
+#ifdef PTLE_MP_EMBEDTESTS
+// A bad mesh must fail even if its sender advertises the correct hash for it.
+bool TestInvalidSkins()
+{
+	uint8_t* data = (uint8_t*) malloc( SkinFile::MAX_BYTES );
+	if ( !data ) return false;
+	int size = 0;
+	bool ok = CharacterId() && ReadSkin( CharacterPath(), CharacterId(), data, &size );
+	if ( ok ) {
+		uint8_t hash[CHARACTER_ID_SIZE];
+		data[size - 1] ^= 1;
+		ok = !ValidSkin( data, size, CharacterId() );
+		data[size - 1] ^= 1;
+		ok = ok && SkinHash(data, size - 1, hash) && !ValidSkin(data, size - 1, hash);
+		// Magic, corner count, coordinates, UV, joint index and weights.
+		const int offsets[] = { 0, 4, 8, 20, 28, 32 };
+		for ( int offset : offsets ) {
+			uint32_t saved;
+			memcpy( &saved, data + offset, 4 );
+			memset( data + offset, 0xFF, 4 );
+			if ( !SkinHash(data, size, hash) || ValidSkin(data, size, hash) ) ok = false;
+			memcpy( data + offset, &saved, 4 );
+		}
+	}
+	free( data );
+	return ok;
+}
+#endif

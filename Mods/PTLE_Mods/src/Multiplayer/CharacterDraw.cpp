@@ -1,4 +1,5 @@
 #include "Characters.h"
+#include "SkinFile.h"
 
 #include "Multiplayer.h"
 #include "PuppetAnims.h"
@@ -23,18 +24,10 @@
 
 namespace CharacterDraw
 {
-	struct Point { float x, y, z; };
+	using SkinFile::Point;
+	using SkinFile::WeightedCorner;
 	struct Vertex { Point position; DWORD color; float u, v; };
 
-	// SKN1 records match the little-endian layout written by scout.py.
-	struct WeightedCorner
-	{
-		Point rest;
-		float u, v;
-		uint8_t bones[4];
-		float weights[4];
-	};
-	static_assert( sizeof(WeightedCorner) == 40, "Unexpected skin layout" );
 	// The scratch vertices can be reused after DrawPrimitiveUP. Each actor needs
 	// its own rest mesh, texture and record of which frame it was drawn in.
 	struct Model
@@ -117,23 +110,14 @@ namespace CharacterDraw
 	{
 		uint32_t size = 0;
 		if ( fread(&size, sizeof(size), 1, file) != 1 ) return false;
-		if ( !size || size > 30000 || size % 3 ) return false;
+		if ( !SkinFile::ValidCount(size) ) return false;
 		model.skin = (WeightedCorner*) malloc( size * sizeof(WeightedCorner) );
 		if ( !model.skin ) return false;
 		if ( fread(model.skin, sizeof(WeightedCorner), size, file) != size ) return false;
 		int blended = 0;
 		for ( uint32_t i = 0; i < size; i++ ) {
-			const WeightedCorner& c = model.skin[i];
-			if ( !(fabsf(c.rest.x) <= 12 && fabsf(c.rest.y) <= 12 && fabsf(c.rest.z) <= 12) ) return false;
-			if ( !(c.u >= 0 && c.u <= 1 && c.v >= 0 && c.v <= 1) ) return false;
-			float sum = 0;
-			int influences = 0;
-			for ( int j = 0; j < 4; j++ ) {
-				if ( c.bones[j] >= 76 || !(c.weights[j] >= 0 && c.weights[j] <= 1) ) return false;
-				sum += c.weights[j];
-				if ( c.weights[j] > 0 ) influences++;
-			}
-			if ( fabsf(sum - 1) > 0.0001F ) return false;
+			int influences = SkinFile::Influences( model.skin[i] );
+			if ( !influences ) return false;
 			if ( influences > 1 ) blended++;
 		}
 

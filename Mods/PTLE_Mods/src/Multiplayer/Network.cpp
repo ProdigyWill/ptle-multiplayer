@@ -223,6 +223,7 @@ void JoinRoom( const char* server, const char* room, const char* name, bool echo
 {
 	// The room we were in : the others there see us leave; we forget them (their
 	// puppets stay, hidden, for whoever has their place in the next room).
+	ResetSharing();
 	if ( g_transport ) Retire( g_transport );
 	g_transport = 0;
 	for ( int i = 0; i < MAX_PEERS; i++ ) {
@@ -337,6 +338,7 @@ static void ReceiveLeave( const Arrival& a )
 		if ( g_players[player].present ) Toast( "%s left", PlayerName(player) );
 		ResetPeer( &g_peers[player], player );   // Their puppet stays hidden (no target).
 	}
+	ForgetTransfer( player );
 	g_players[player].present = false;
 	g_players[player].name[0] = 0;
 }
@@ -408,12 +410,19 @@ static void ReceiveInfo( const Arrival& a )
 	info.paused = (flags & INFO_PAUSED);
 
 	// Skip prop hunt's three fields. Old senders and unknown formats clear the skin.
+	info.hasCharacter = false;
+	info.sharing = false;
 	info.characterPath = 0;
 	if ( r.getPtr() + 3 + 4 + CHARACTER_ID_SIZE <= a.length ) {
 		r.seek( 3 );
 		char tag[4];
 		r.read( tag, sizeof(tag) );
-		if ( !memcmp(tag, "SKN1", 4) ) info.characterPath = FindCharacter( r.getDataPtr() );
+		if ( !memcmp(tag, "SKN1", 4) ) {
+			info.hasCharacter = true;
+			r.read( info.characterId, CHARACTER_ID_SIZE );
+			info.characterPath = FindCharacter( info.characterId );
+			info.sharing = r.getPtr() < a.length && *r.getDataPtr() == 1;
+		}
 	}
 
 	info.lastInfo = a.now;
@@ -478,6 +487,9 @@ static void ReceivePackets( uint32_t now, bool timely, int me )
 		if ( a.header.player >= MAX_PEERS ) { g_netStats.badPackets++; continue; }
 		switch ( a.header.type )
 		{
+		case PACKET_SKIN:
+			ReceiveSkin( a.me, a.header.player, a.header.sequence, packet + PACKET_HEADER_SIZE, length - PACKET_HEADER_SIZE, now );
+			break;
 		case PACKET_LEAVE:    ReceiveLeave( a );    break;
 		case PACKET_CAUGHT:   ReceiveCaught( a );   break;
 		case PACKET_INFO:     ReceiveInfo( a );     break;
@@ -511,7 +523,7 @@ static void SendInfo( int me, uint32_t now, uint32_t level )
 {
 	if ( me < 0 || now - g_lastInfoSent < INFO_INTERVAL_MS ) return;
 	g_lastInfoSent = now;
-	uint8_t info[PACKET_HEADER_SIZE + 5 + MAX_NAME + 1 + sizeof(g_myColors) + 1 + MAX_VERSION + 6 + 3 + 4 + CHARACTER_ID_SIZE];
+	uint8_t info[PACKET_HEADER_SIZE + 5 + MAX_NAME + 1 + sizeof(g_myColors) + 1 + MAX_VERSION + 6 + 3 + 4 + CHARACTER_ID_SIZE + 1];
 	MemoryWriter w(info, sizeof(info));
 
 	const uint32_t where = g_haveLocal ? level : 0;
@@ -545,6 +557,8 @@ static void SendInfo( int me, uint32_t now, uint32_t level )
 		w.write<uint8_t>( 0 );
 		w.write( "SKN1", 4 );
 		w.write( character, CHARACTER_ID_SIZE );
+		uint8_t share = SharingCharacter() ? 1 : 0;
+		w.write( &share, 1 );
 	}
 
 	g_transport->Send( info, w.getPtr() );
@@ -617,6 +631,7 @@ void NetUpdate()
 
 	const uint32_t level = ShownLevel();
 	ForgetLostPlayers( now );
+	UpdateTransfers( me, now );
 	SendCaught( me, now );
 	SendShots( me, now );
 	SendInfo( me, now, level );

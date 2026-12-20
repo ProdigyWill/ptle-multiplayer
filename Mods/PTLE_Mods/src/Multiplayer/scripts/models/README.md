@@ -79,7 +79,14 @@ Path("1/OnlyHere.skin").write_bytes(data)
 The check uses the same relay path as other pairs. Each game checks the local
 triangle count and the other player's recent draws. Look at both logs and
 screenshots for different models, both wearing Orbit, one Off, mismatched
-files named Extra, one missing model and a switch back to matching files.
+files named Extra, a missing model and the switch back to matching files.
+Use this branch's loopback relay. The pair also exercises sharing OnlyHere
+(the Orbit variation) from Players, waiting for confirmation, cancellation
+and a successful retry after a truncated reply and a dropped chunk.
+Both clients then download each other's Scout variant at the same time.
+Test downloads go into run-<process id> in each library so a later run
+still starts without those skins. The owner checks rejection of
+a wrong digest, truncation and malformed records with matching digests.
 The pair runner's own PASS only checks connectivity and playback.
 
 ## Fit an unrigged OBJ with Blender 5.3.1

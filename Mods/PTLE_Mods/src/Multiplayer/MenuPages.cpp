@@ -572,6 +572,7 @@ static void PlayersPage()
 		if ( r.version[0] ) sprintf_s( tag, "Version %s", r.version );
 		g_menu.Person( r.id, r.name, r.me ? "You" : tag, r.me ? UI_GOOD : UI_WARN, detail, 0 );
 	}
+	SkinMenu();
 }
 
 // Gamemodes : hide and seek. Its settings, then who's playing.

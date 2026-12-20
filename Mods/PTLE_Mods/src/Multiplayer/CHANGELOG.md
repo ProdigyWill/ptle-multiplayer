@@ -7,6 +7,9 @@ title; players with another version are marked on its Players page.
 
 ### Added
 
+- Offer your current skin from F1 > Players on a compatible relay. Friends
+  can review and confirm a download, watch progress or cancel. Verified skins
+  appear immediately and stay in the local character library.
 - Choose a custom character from F1 > Appearance. Put a fitted .skin file in
   config\Multiplayer\Characters before starting the game.
 - Players with an identical skin installed see your custom character, even

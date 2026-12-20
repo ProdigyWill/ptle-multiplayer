@@ -33,9 +33,28 @@ with an identical skin installed see your choice within about a second.
 Their copy can have a different filename. They can even leave their own
 selection **Off**. Anyone missing the skin sees your regular outfit.
 
-Only a content ID travels with your player info. Share the file separately.
+### Sharing a skin
+
+On this branch's relay, open **F1 > Players** and enable **Share my character**
+to let anyone in the room save the model you are wearing. Sharing starts off
+and resets when you switch models or rooms. Only offer files you can distribute.
+Players with older relays can still match local copies.
+
+If a friend offers a skin you lack, select **Download** beside their name.
+Check the name and short SHA-256 fingerprint, then choose **Confirm download**.
+Use **Cancel** to stop. You can follow progress on Players. The relay and
+the sender can see the request. The relay carries the file in plain UDP.
+The checksum verifies the file contents. It cannot identify the sender. Only accept
+files from people you trust.
+
+The game saves one checked SKN1 file (up to 2,248,584 bytes) as
+`Shared-<hash prefix>.skin` in Characters. Your friend's new look appears
+automatically. Your own selection stays the same. If a download fails,
+their regular outfit stays visible. Check the error on Players and retry.
+Cancelling or turning off sharing leaves previously saved files in place.
+
 Choose **Off** to return to your regular outfit. The game remembers your
-choice by filename. Restart after adding, replacing or removing files.
+choice by filename. Restart after changing files outside the game.
 
 The row appears when the game finds a matching filename. Use up to 64 files
 with names like `Space Cat.skin`. Use 1 to 31 English letters, digits,
@@ -64,6 +83,7 @@ version is in [CHANGELOG.md](Mods/PTLE_Mods/src/Multiplayer/CHANGELOG.md).
 
 - The players don't connect to each other. Everything goes through a relay
   server, which forwards each player's moves to the others in the same room.
+  Optional skin packets go only to the addressed player on a compatible relay.
 - The `Server=` in the release's `Multiplayer.ini` is a relay I host. Like any
   server it sees the IP address you connect from, and it logs it with your
   player name and room when you join or leave.

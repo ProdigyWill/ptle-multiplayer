@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """PTLE multiplayer relay server.
 
-Players join a room over UDP; every gameplay packet a player sends is forwarded to
+Players join a room over UDP; each normal gameplay packet a player sends is forwarded to
 the other players of the room (and back to the sender too in "echo" mode, for
 testing alone). No port forwarding is needed on the players' side : they only
 ever talk to this server.
@@ -12,12 +12,15 @@ Packets (see net/protocol.h) start with :
 Control packets :
     JOIN    (2) client -> server : u8 flags (1 : echo), u8 name length, name,
                                    u8 room length, room. Sequence : a nonce.
-    WELCOME (3) server -> client : player id in the header, u8 max players.
+    WELCOME (3) server -> client : player id in the header, u8 max players, 'SKN1' if addressed transfers are supported.
                                    Sequence : the JOIN's nonce.
     REJECT  (4) server -> client : u8 reason (1 : room full, 2 : too many players
                                    from that IP address).
     LEAVE   (5) client -> server : leaving. Server -> client : that player left.
     PING    (6) client -> server : any payload, sent back as is in a PONG (7).
+Addressed packets :
+    SKIN   (12) first payload byte is the target id. Route only to that
+                other player in the sender's room. No file storage.
 Everything else (snapshots, game modes) is forwarded, with the sender's player id
 written into the header. Players silent for TIMEOUT seconds are dropped.
 
@@ -52,6 +55,7 @@ REJECT_TOO_MANY_FROM_IP = 2
 FLAG_ECHO = 1
 
 MAX_PLAYERS = 8
+SKIN = 12  # Addressed to one room member, never echoed or broadcast.
 MAX_PACKET = 1400
 TIMEOUT = 10.0
 MAX_PACKETS_PER_SECOND = 150   # Snapshots come at the game's tick rate (60).
@@ -131,6 +135,12 @@ class Relay(asyncio.DatagramProtocol):
             # Forward, with the sender's id stamped in.
             out = bytearray(data)
             out[4] = player.id
+            if ptype == SKIN:
+                if len(data) > HEADER.size:
+                    target = self.rooms[player.room].get(data[HEADER.size])
+                    if target and target is not player:
+                        self.transport.sendto(out, target.addr)
+                return
             for other in self.rooms[player.room].values():
                 if other is not player or player.echo:
                     self.transport.sendto(out, other.addr)
@@ -170,7 +180,7 @@ class Relay(asyncio.DatagramProtocol):
                      addr[0], addr[1], name, room_name, version, player.id,
                      ', echo' if player.echo else '', len(room))
         # (Again if the WELCOME was lost : the client keeps sending JOIN until it gets one.)
-        self.send(addr, version, WELCOME, player.id, nonce, bytes([MAX_PLAYERS]))
+        self.send(addr, version, WELCOME, player.id, nonce, bytes([MAX_PLAYERS]) + b'SKN1')
 
     def may_add(self, addr, version, nonce):
         """Whether a new player may join from addr. During a flood of joins there's

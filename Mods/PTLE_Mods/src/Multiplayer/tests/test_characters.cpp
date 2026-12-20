@@ -6,6 +6,158 @@
 #include "Characters.h"
 
 
+// Exercise the same F1 rows players use. The recipient has a character too,
+// so Share, Cancel and Confirm occupy rows 0, 1 and 2 respectively.
+static bool TestSharing( int side, int other, uint32_t elapsed )
+{
+	static int stage = 0;
+	static uint32_t last = 0;
+	if ( elapsed < last + 450 ) return false;
+	if ( stage == 0 ) {
+		InterlockedIncrement( &g_reqMenu );
+		stage++;
+		last = elapsed;
+		return false;
+	}
+	if ( side == 1 ) {
+		if ( stage == 1 ) {
+			if ( SharingCharacter() ) return false;
+			bool valid = TestInvalidSkins();
+			mp_log( "[AT] Characters : corrupt skins rejected : %s\n", valid ? "ok" : "WRONG" );
+			if ( !valid ) {
+				InterlockedExchange( &g_autotestDone, 2 );
+				return false;
+			}
+			InterlockedIncrement( &g_menuKeys[MK_ACCEPT] );
+			last = elapsed;
+			stage++;
+			return false;
+		}
+		if ( !SharingCharacter() ) return false;
+		if ( stage == 2 ) {
+			RequestSnapshot( "sharing" );
+			last = elapsed;
+			stage++;
+			return false;
+		}
+		if ( stage == 3 ) {
+			InterlockedIncrement( &g_menuKeys[MK_BACK] );
+			stage++;
+		}
+		return true;
+	}
+
+	// First cancel a real transfer. Next reject a truncated reply. Finally
+	// lose a chunk and let the receiver fill the gap and install the model.
+	switch ( stage ) {
+	case 1:
+		// Navigation uses the previous frame's row count. Let the new offer draw.
+		if ( !g_players[other].sharing ) return false;
+		{
+			static uint32_t offeredAt = elapsed;
+			if ( elapsed - offeredAt < 450 ) return false;
+		}
+		InterlockedIncrement( &g_menuKeys[MK_DOWN] );
+		break;
+	case 2:
+		RequestSnapshot( "offer" );
+		break;
+	case 3:
+	case 6:
+	case 8:
+	case 10:
+	case 13:
+	case 15:
+	case 18:
+		InterlockedIncrement( &g_menuKeys[MK_ACCEPT] );
+		break;
+	case 4:
+	case 11:
+	case 16:
+		if ( !TestAwaitingConsent() ) return false;
+		mp_log( "[AT] Characters : no requests before consent.\n" );
+		InterlockedIncrement( &g_menuKeys[MK_DOWN] );
+		break;
+	case 5:
+		RequestSnapshot( "confirm" );
+		break;
+	case 7:
+		if ( TestDownloadBytes() < 32 * 1280 ) return false;
+		RequestSnapshot( "progress" );
+		break;
+	case 9:
+		if ( TestDownloadBytes() != -1 || TestRemoteTriangles(other) ) return false;
+		RequestSnapshot( "cancelled" );
+		break;
+	case 12:
+		TestSkinFault( 1 );
+		break;
+	case 14:
+		if ( !TestSkinError() || TestRemoteTriangles(other) ) return false;
+		mp_log( "[AT] Characters : rejected truncated packet, kept regular outfit.\n" );
+		RequestSnapshot( "error" );
+		break;
+	case 17:
+		TestSkinFault( 2 );
+		break;
+	case 19:
+		if ( !g_players[other].characterPath ) return false;
+		RequestSnapshot( "installed" );
+		break;
+	case 20:
+		InterlockedIncrement( &g_menuKeys[MK_BACK] );
+		break;
+	default:
+		return true;
+	}
+	last = elapsed;
+	stage++;
+	return false;
+}
+
+// Both players offer their own Scout variation, then request the other one.
+// A new model must never inherit the previous offer or confirmation.
+static bool TestExchange( int other, uint32_t elapsed )
+{
+	static int step = 0;
+	static uint32_t last = 0;
+	if ( elapsed < last + 500 ) return false;
+	switch ( step ) {
+	case 0:
+		if ( SharingCharacter() || TestDownloadBytes() >= 0 ) return false;
+		InterlockedIncrement( &g_reqMenu );
+		break;
+	case 1:
+		InterlockedIncrement( &g_menuKeys[MK_ACCEPT] );
+		break;
+	case 2:
+		if ( !SharingCharacter() || !g_players[other].sharing ) return false;
+		break;
+	case 3:
+		InterlockedIncrement( &g_menuKeys[MK_DOWN] );
+		break;
+	case 4:
+		InterlockedIncrement( &g_menuKeys[MK_ACCEPT] );
+		break;
+	case 5:
+		if ( !TestAwaitingConsent() ) return false;
+		InterlockedIncrement( &g_menuKeys[MK_DOWN] );
+		break;
+	case 6:
+		InterlockedIncrement( &g_menuKeys[MK_ACCEPT] );
+		break;
+	case 7:
+		if ( !g_players[other].characterPath ) return false;
+		InterlockedIncrement( &g_menuKeys[MK_BACK] );
+		break;
+	default:
+		return true;
+	}
+	step++;
+	last = elapsed;
+	return false;
+}
+
 void StepCharacters( int side, DWORD now )
 {
 	struct Stage
@@ -22,6 +174,8 @@ void StepCharacters( int side, DWORD now )
 		{ "off", { "Off", "Scout" }, { 0, 3880 }, { 3880, 0 } },
 		{ "mismatch", { "Extra", "Extra" }, { 3880, 3880 }, { 0, 0 } },
 		{ "missing", { "OnlyHere", "Robot" }, { 6640, 6640 }, { 6640, 0 } },
+		{ "download", { "OnlyHere", "Robot" }, { 6640, 6640 }, { 6640, 6640 } },
+		{ "exchange", { "Extra", "Extra" }, { 3880, 3880 }, { 3880, 3880 } },
 		{ "back", { "Explorer", "Robot" }, { 3880, 6640 }, { 6640, 3880 } },
 	};
 	static bool failed = false;
@@ -36,7 +190,7 @@ void StepCharacters( int side, DWORD now )
 	for ( int i = 0; i < MAX_PEERS; i++ ) {
 		if ( i != me && g_players[i].present && g_peers[i].target && g_peers[i].puppet.beast ) other = i;
 	}
-	if ( elapsed > 45000 ) {
+	if ( elapsed > 110000 ) {
 		mp_log( "[AT] Characters : timed out at step %d.\n", g_step );
 		InterlockedExchange( &g_autotestDone, 2 );
 		return;
@@ -53,11 +207,15 @@ void StepCharacters( int side, DWORD now )
 		if ( received < marker || received > marker + 2 ) return;
 		if ( checked != g_step ) {
 			const Stage& stage = stages[g_step - 1];
+			bool download = !strcmp(stage.shot, "download");
+			if ( download && !TestSharing(side, other, elapsed) ) return;
+			bool exchange = !strcmp(stage.shot, "exchange");
+			if ( exchange && !TestExchange(other, elapsed) ) return;
 			int local = TestCharacterTriangles();
 			int remote = TestRemoteTriangles( other );
 			bool match = g_players[other].characterPath != 0;
 			bool ok = local == stage.local[index] && remote == stage.remote[index] && match == (remote > 0);
-			if ( elapsed < 3000 || (!ok && elapsed < 10000) ) return;
+			if ( elapsed < 3000 || (!ok && elapsed < (download || exchange ? 95000U : 10000U)) ) return;
 			mp_log( "[AT] Characters : %s local %d remote %d : %s\n", stage.shot, local, remote, ok ? "ok" : "WRONG" );
 			if ( !ok ) failed = true;
 			RequestSnapshot( stage.shot );

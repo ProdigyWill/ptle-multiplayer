@@ -115,6 +115,23 @@ async def run():
     w = await a.recv()
     check(HEADER.unpack_from(w)[3] == a_id and HEADER.unpack_from(w)[4] == 222, 'rejoin keeps the id')
 
+    # Only the addressed client receives a skin request. A room peer cannot spoof its source.
+    observer = Client(port)
+    observer.send(join_packet('observer', 'room1'))
+    greeting = await observer.recv()
+    check(greeting.endswith(b'SKN1'), 'relay advertises addressed skins')
+    request = HEADER.pack(relay.MAGIC, VERSION, relay.SKIN, 99, 1) + bytes([b_id])
+    a.send(request)
+    got = await b.recv()
+    check(got and got[4] == a_id and got[HEADER.size:] == bytes([b_id]), 'request routed to bob')
+    a.send(request[:-1])
+    a.send(request[:-1] + bytes([255]))
+    check(await observer.recv(0.1) is None, 'no broadcast to a third client')
+    observer.send(HEADER.pack(relay.MAGIC, VERSION, relay.LEAVE, 0, 0))
+    await a.recv()
+    await b.recv()
+    observer.sock.close()
+
     # Echo mode.
     e = Client(port)
     e.send(join_packet('echo', 'solo', echo=True))

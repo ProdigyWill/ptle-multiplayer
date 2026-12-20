@@ -25,6 +25,11 @@ struct PlayerSnapshot;
 
 #ifdef PTLE_MP_EMBEDTESTS
 
+void TestSkinFault( int fault );
+bool TestSkinError();
+int TestDownloadBytes();
+bool TestAwaitingConsent();
+bool TestInvalidSkins();
 int TestCharacterTriangles();
 int TestRemoteTriangles( int slot );
 extern bool g_autotest;   // PTLE_MP_AUTOTEST=1 : a test is running.

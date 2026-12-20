@@ -69,6 +69,8 @@ struct PlayerInfo
 	uint32_t level;
 	uint32_t lastInfo;
 	uint8_t outfit;
+	bool hasCharacter, sharing;
+	uint8_t characterId[32];
 	const char* characterPath;   // A match in our own startup list, or 0 for the regular outfit.
 	uint8_t colors[RETRO_PARTS][3];
 	char version[16];    // Their mod's (MP_VERSION); empty : a build from before versions.

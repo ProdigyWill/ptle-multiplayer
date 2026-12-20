@@ -27,6 +27,7 @@ public:
 	virtual void Update() {}
 
 	// Our player id, or -1 while not in a room yet.
+	virtual bool RoutesSkins() const { return false; }
 	virtual int PlayerId() const = 0;
 
 	// Round trip to the server (ms), or -1 if unknown.
