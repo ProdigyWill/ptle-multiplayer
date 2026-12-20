@@ -77,6 +77,10 @@ struct DisguiseCopy
 static DisguiseCopy g_copies[MAX_PEERS + 1];
 static uint32_t g_generation = 1;
 
+#ifdef PTLE_MP_EMBEDTESTS
+float g_testDisguiseScale = 0.0F;   // Debug tests : other players' disguises this many times bigger (0 : as listed).
+#endif
+
 void ForgetDisguiseCopies()
 {
 	g_generation++;   // Each copy looks for its level object again.
@@ -327,6 +331,14 @@ EIStaticModel* PlaceDisguise( int slot, const Disguise& disguise, const Matrix4f
 
 	Matrix4f at;
 	FollowBody( slot, base, body, at );
+#ifdef PTLE_MP_EMBEDTESTS
+	if ( g_testDisguiseScale > 0.0F && slot < MAX_PEERS ) {
+		Disguise bigger = disguise;
+		bigger.scale *= g_testDisguiseScale;
+		PlaceCopy( c, bigger, at );
+	}
+	else
+#endif
 	PlaceCopy( c, disguise, at );
 	c.passable = disguise.passable;
 	return c.model;

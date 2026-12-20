@@ -16,6 +16,8 @@ title; players with another version are marked on its Players page.
   shows when a prop is locked in place.
 - Hunters can walk through leafy plants, grass tufts, red-leaf bushes and leaf
   mounds and still hit them. Hits follow the size and position of the disguise.
+- Hunters can grab the edge of a solid prop and climb up onto it, as they would
+  a real one, so a ledge grab no longer gives a prop away.
 - The coconut disguise is now called **Coconut** in all seven levels where it
   was labelled **Rock**.
 

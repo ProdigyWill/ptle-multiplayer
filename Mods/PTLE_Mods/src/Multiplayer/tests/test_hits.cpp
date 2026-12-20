@@ -1,6 +1,7 @@
 // Prop hunt's hits, two games (PTLE_MP_HITTEST=1 : the prop, 2 : the hunter), both in
 // Abandoned Cavern on the same spot. The prop disguises and locks itself in place; the
-// hunter attacks it : the prop dies, comes back a hunter, and the room hears it.
+// hunter climbs it by its edge, then attacks it : the prop dies, comes back a hunter,
+// and the room hears it.
 
 #include "tests/autotest.h"
 
@@ -9,6 +10,8 @@
 #include "gamemodes/PropHunt/Hits.h"
 #include "gamemodes/PropHunt/Collision.h"
 #include "ptle/EIStaticModel.h"
+#include "gizmod/Gizmod.h"
+#include "ptle/ERLevel.h"
 
 #ifdef PTLE_MP_EMBEDTESTS
 
@@ -93,6 +96,111 @@ static int CheckHitboxes( EIHarry* harry, int id )
 	return failures;
 }
 
+// --------------------------------------------------------------------------------
+// Ledges : the hunter jumps where he stands, in front of the prop's crate at 1.5 times
+// its size (too tall to land on, its edge in reach). He should grab its edge, then climb
+// up (the game does that by itself).
+// --------------------------------------------------------------------------------
+
+extern float g_testDisguiseScale;
+GET_METHOD( 0x4B55F0, void, HarryTeleport, EIHarry*, Matrix4f*, bool, float );
+
+static const short STATE_HANGING = 21, STATE_CLIMBING = 13;
+
+// How far from its centre towards Harry the level finds the crate's top (the model
+// is smaller than its box), or -1.
+static float TopEdge( EIHarry* harry, const AABB& box )
+{
+	GET_METHOD( 0x6291A0, bool, WorldSegment, ERLevel*, uint32_t*, Vector3f*, Vector3f*, void* );
+	const float cx = (box.m_min.x + box.m_max.x) * 0.5F, cy = (box.m_min.y + box.m_max.y) * 0.5F;
+	float dx = harry->m_position.x - cx, dy = harry->m_position.y - cy;
+	const float len = sqrtf( dx * dx + dy * dy );
+	if ( len < 0.01F ) return -1.0F;
+	dx /= len; dy /= len;
+
+	float edge = -1.0F;
+	for ( float r = 0.0F; r < len; r += 0.25F ) {
+		Vector3f above = { cx + dx * r, cy + dy * r, box.m_max.z + 3.0F };
+		Vector3f below = { above.x, above.y, box.m_max.z - 3.0F };
+		uint8_t result[128] = {};
+		if ( !WorldSegment( harry->m_world, &harry->m_collisionFilter, &above, &below, result ) ) break;
+		edge = r;
+	}
+	mp_log( "[AT] Hits : the crate is %.1f high (top %.2f), Harry %.2f from its edge.\n", box.m_max.z - box.m_min.z, box.m_max.z, len - edge );
+	return edge;
+}
+
+// Steps 20 .. 28, then back where Harry was. true when done.
+static bool StepLedges( EIHarry* harry, int other, DWORD now, int& step, DWORD& phaseStart, int& failures )
+{
+	// Where Harry was, as his moves see it (+0x840 : the teleport sets this one; his
+	// drawn transform faces the other way).
+	static Matrix4f saved;
+	static DWORD hungAt = 0;
+	const DWORD t = now - phaseStart;
+	const short state = *(short*) ((uint8_t*) harry + 0x3DC);
+	auto Check = [&]( const char* what, bool ok ) {
+		mp_log( "[AT] Hits : %s : %s\n", what, ok ? "ok" : "WRONG" );
+		if ( !ok ) failures++;
+	};
+
+	if ( step == 20 ) {   // The prop's crate bigger from its next placement.
+		saved = *(Matrix4f*) ((uint8_t*) harry + 0x840);
+		g_testDisguiseScale = 1.5F;
+		step = 21; phaseStart = now;
+	}
+	else if ( step == 21 && t >= 300 ) {
+		const Disguise* crate = GetDisguise( g_players[other].level, g_players[other].disguise );
+		bool passable = false;
+		EIStaticModel* box = crate ? PlacedDisguise( other, *crate, passable ) : 0;
+		if ( !box ) { Check( "the prop's crate is placed", false ); step = 26; phaseStart = now; return false; }
+		if ( TopEdge( harry, box->m_bounds ) < 0.0F ) { Check( "the level finds the prop's crate", false ); step = 26; phaseStart = now; return false; }
+		step = 22; phaseStart = now;
+	}
+	else if ( step == 22 ) {   // In front of it, facing it (the prop walked ahead of us).
+		SendKey( VK_NUMPAD2, true );   // Jump (the game's default key).
+		hungAt = 0;
+		step = 23; phaseStart = now;
+	}
+	else if ( step == 23 ) {
+		if ( t >= 150 ) SendKey( VK_NUMPAD2, false );
+		static short last = -1;
+		if ( state != last ) { last = state; mp_log( "[AT] Hits : state %d at %u ms, at (%.1f %.1f %.1f).\n", state, t, harry->m_position.x, harry->m_position.y, harry->m_position.z ); }
+		if ( (state == STATE_HANGING || state == STATE_CLIMBING) && !hungAt ) {
+			hungAt = now;
+			mp_log( "[AT] Hits : grabbed the edge %u ms after the jump (state %d), z %.2f.\n", t, state, harry->m_position.z );
+			RequestSnapshot( "hit_0_ledge" );
+		}
+		if ( !hungAt && t >= 2500 ) {
+			Check( "a hunter grabs the edge of a prop", false );
+			step = 26; phaseStart = now;
+		}
+		else if ( hungAt && now - hungAt >= 2500 ) {   // He climbs up by himself.
+			Check( "a hunter grabs the edge of a prop", true );
+			const Disguise* crate = GetDisguise( g_players[other].level, g_players[other].disguise );
+			bool passable = false;
+			EIStaticModel* box = crate ? PlacedDisguise( other, *crate, passable ) : 0;
+			mp_log( "[AT] Hits : after climbing : state %d, z %.2f, top %.2f.\n", state, harry->m_position.z, box ? box->m_bounds.m_max.z : 0.0F );
+			Check( "and climbs up onto it", box && harry->m_position.z >= box->m_bounds.m_max.z - 1.0F );
+			step = 26; phaseStart = now;
+		}
+	}
+	else if ( step == 26 ) {   // The crate its own size, then Harry back to the start.
+		g_testDisguiseScale = 0.0F;
+		step = 27; phaseStart = now;
+	}
+	else if ( step == 27 && t >= 300 ) {
+		HarryTeleport( harry, &saved, false, 1.0F );
+		step = 28; phaseStart = now;
+	}
+	else if ( step == 28 && t >= 1500 ) {
+		const float* m = (const float*) ((uint8_t*) harry + 0x840);
+		mp_log( "[AT] Hits : back at (%.1f %.1f %.1f), facing (%.2f %.2f).\n", harry->m_position.x, harry->m_position.y, harry->m_position.z, m[4], m[5] );
+		return true;
+	}
+	return false;
+}
+
 void StepHits( EIHarry* harry, DWORD now )
 {
 	DWORD& phaseStart = g_phaseStart;
@@ -156,12 +264,19 @@ void StepHits( EIHarry* harry, DWORD now )
 			mp_log( "[AT] Hits : the prop's puppet is %.2f away.\n", sqrtf( dx * dx + dy * dy ) );
 			Local::Check( "the prop's puppet is solid here", p->puppet.beast->m_enableCollision && PhPuppetSolid( other ) );
 			failures += CheckHitboxes( harry, other );
-			RequestSnapshot( "hit_1_hunter_view" );
-			SendKey( VK_NUMPAD4, true );   // Attack (the game's default key).
-			attackAt = now;
-			step = 2; phaseStart = now;
+			PhPlaceHitbox( other, p->puppet.beast, GetPuppetTarget( p ) );
+			step = 20; phaseStart = now;
 		}
 		else if ( t >= 45000 ) { Local::Check( "the prop got ready", false ); step = 4; }
+	}
+	else if ( step >= 20 && step < 40 ) {
+		if ( StepLedges( harry, other, now, step, phaseStart, failures ) ) step = 40;
+	}
+	else if ( step == 40 ) {
+		RequestSnapshot( "hit_1_hunter_view" );
+		SendKey( VK_NUMPAD4, true );   // Attack (the game's default key).
+		attackAt = now;
+		step = 2; phaseStart = now;
 	}
 	else if ( step == 2 && t >= 300 ) {
 		mp_log( "[AT] Hits : Harry's state while attacking : %d.\n", *(short*) ((uint8_t*) harry + 0x3DC) );

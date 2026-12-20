@@ -111,9 +111,10 @@ static bool HitBounds( const AABB& bounds, const Vector3f& start, const Vector3f
 static void* g_segment;
 static void* g_sweep;
 
-// As in CallOnHit, another mod may have hooked the slot with an older wrapper
-// that uses EDI. Keep the caller's registers when handing back to that slot.
-static __declspec(naked) bool __stdcall CallOriginal( EIEvilHarryP* self, uint32_t* filter, Vector3f* start, Vector3f* end, float radius, Intersection* hit, bool sweep )
+// A segment (filter, start, end, hit) or sweep (filter, start, end, radius, hit)
+// query, thiscall on self. As in CallOnHit, another mod may have hooked it with an
+// older wrapper that uses EDI. Keep the caller's registers when handing it over.
+static __declspec(naked) bool __stdcall CallQuery( void* function, void* self, uint32_t* filter, Vector3f* start, Vector3f* end, float radius, Intersection* hit, bool sweep )
 {
 	__asm {
 		push ebp
@@ -121,24 +122,27 @@ static __declspec(naked) bool __stdcall CallOriginal( EIEvilHarryP* self, uint32
 		push ebx
 		push esi
 		push edi
-		mov  ecx, [ebp + 8]
-		mov  eax, g_segment
-		push dword ptr [ebp + 28]
-		cmp  byte ptr [ebp + 32], 0
+		mov  ecx, [ebp + 12]
+		push dword ptr [ebp + 32]
+		cmp  byte ptr [ebp + 36], 0
 		je   segmentQuery
-		mov  eax, g_sweep
-		push dword ptr [ebp + 24]
+		push dword ptr [ebp + 28]
 	segmentQuery:
+		push dword ptr [ebp + 24]
 		push dword ptr [ebp + 20]
 		push dword ptr [ebp + 16]
-		push dword ptr [ebp + 12]
-		call eax
+		call dword ptr [ebp + 8]
 		pop  edi
 		pop  esi
 		pop  ebx
 		pop  ebp
-		ret  28
+		ret  32
 	}
+}
+
+static bool CallOriginal( EIEvilHarryP* self, uint32_t* filter, Vector3f* start, Vector3f* end, float radius, Intersection* hit, bool sweep )
+{
+	return CallQuery( sweep ? g_sweep : g_segment, self, filter, start, end, radius, hit, sweep );
 }
 
 GET_METHOD( 0x620240, bool, ModelSegment, EIStaticModel*, uint32_t*, Vector3f*, Vector3f*, Intersection* );
@@ -193,6 +197,75 @@ static bool __stdcall PropSweep( EIEvilHarryP* self, uint32_t* filter, Vector3f*
 }
 MAKE_THISCALL_WRAPPER( PropSweepHook, PropSweep );
 
+// --------------------------------------------------------------------------------
+// Ledges.
+// --------------------------------------------------------------------------------
+
+// Harry's ledge check (0x4B7D10, from jumping, falling and the double jump) finds a
+// top and a wall with his movement filter, which reaches the props. Its later queries
+// use a filter of its own (Harry +0x1940) whose mask leaves characters out, so the
+// level never asks a prop's puppet and he can't grab a prop's edge. Those queries also
+// ask the disguised props here, as Harry's movement does : he walks through plants
+// and holds on to the copy, which can be held (a character can't : vtable +0xE0).
+static void* const WORLD_SEGMENT = (void*) 0x6291A0;
+static void* const WORLD_SWEEP   = (void*) 0x6298C0;
+static const uint32_t LEDGE_SEGMENTS[] = { 0x4B85DF, 0x4B8C06, 0x4B8C98 };   // A wall to hold, then nothing in the way.
+static const uint32_t LEDGE_SWEEPS[]   = { 0x4B8A7C, 0x4B8BA8 };             // Room for Harry.
+
+// The nearer of the level's answer and the props'.
+static bool LedgeQuery( ERLevel* world, uint32_t* filter, Vector3f* start, Vector3f* end, float radius, Intersection* hit, bool sweep )
+{
+	bool found = CallQuery( sweep ? WORLD_SWEEP : WORLD_SEGMENT, world, filter, start, end, radius, hit, sweep );
+	EIHarry* harry = Gizmod::getHarry();
+	if ( !harry ) return found;
+
+	for ( int id = 0; id < MAX_PEERS; id++ ) {
+		EIEvilHarryP* puppet = g_peers[id].puppet.beast;
+		bool passable = false;
+		if ( !puppet || !HitModel( puppet, passable ) ) continue;
+
+		Intersection prop = {};
+		prop.fraction = 1.0F;
+		prop.index    = -1;
+		if ( !Intersect( puppet, &harry->m_collisionFilter, start, end, radius, &prop, sweep ) ) continue;
+		if ( !found || prop.fraction < hit->fraction ) {
+			*hit  = prop;
+			found = true;
+		}
+	}
+	return found;
+}
+
+static bool __stdcall LedgeSegment( ERLevel* world, uint32_t* filter, Vector3f* start, Vector3f* end, Intersection* hit )
+{
+	return LedgeQuery( world, filter, start, end, 0.0F, hit, false );
+}
+MAKE_THISCALL_WRAPPER( LedgeSegmentHook, LedgeSegment );
+
+static bool __stdcall LedgeSweep( ERLevel* world, uint32_t* filter, Vector3f* start, Vector3f* end, float radius, Intersection* hit )
+{
+	return LedgeQuery( world, filter, start, end, radius, hit, true );
+}
+MAKE_THISCALL_WRAPPER( LedgeSweepHook, LedgeSweep );
+
+// Only a call to the expected function is replaced.
+static bool HookCall( uint32_t at, void* expected, void* hook )
+{
+	const uint8_t* code = (const uint8_t*) at;
+	if ( code[0] != 0xE8 || at + 5 + *(const int32_t*) (code + 1) != (uint32_t) expected ) return false;
+	injector::MakeCALL( at, hook );
+	return true;
+}
+
+static void InstallLedgeHooks()
+{
+	int missing = 0;
+	for ( uint32_t at : LEDGE_SEGMENTS ) if ( !HookCall( at, WORLD_SEGMENT, &LedgeSegmentHook ) ) missing++;
+	for ( uint32_t at : LEDGE_SWEEPS )   if ( !HookCall( at, WORLD_SWEEP, &LedgeSweepHook ) ) missing++;
+	if ( missing ) mp_log( "[PH] %d of Harry's ledge queries aren't where we expect : hunters may not grab props' edges.\n", missing );
+}
+
+
 void InstallPropCollisionHooks()
 {
 	const uint32_t segment = EIEvilHarryP::VTABLE + 0x44;
@@ -201,4 +274,5 @@ void InstallPropCollisionHooks()
 	g_sweep   = injector::ReadMemory<void*>( sweep );
 	injector::WriteMemory<void*>( segment, &PropSegmentHook );
 	injector::WriteMemory<void*>( sweep, &PropSweepHook );
+	InstallLedgeHooks();
 }
