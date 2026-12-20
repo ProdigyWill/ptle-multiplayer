@@ -39,3 +39,17 @@ The GLB is an editing reference. Its 76 joints have translation-only frames at t
 Use trusted local GLBs with one skinned node, one indexed triangle primitive, float positions and UV0 in [0,1], up to four normalized influences, one opaque base-color PNG embedded at 512 by 512, and no morphs or compression. Bake colors into the image. No external resources are loaded. Scout uses two influences at each elbow and knee. Other parts are rigid. Lighting uses face normals.
 
 SKN1 is an experiment-specific binary. The four-byte magic and a little-endian uint32 corner count precede up to 30,000 unindexed triangle corners. Each record contains five float32 values (XYZ, UV), four unsigned byte bone indices and four float32 weights. The final 512 by 512 BGRA8 texture is stored top row first. It is loaded once for a Debug test process.
+
+## Fit an unrigged OBJ with Blender 5.3.1
+
+Use a trusted local OBJ already shaped and posed to match Scout.glb. Keep the raw OBJ coordinates in game units with Z up, facing negative Y. The Blender import setting Y preserves these coordinates. Give the mesh UVs in [0,1] and one opaque 512 by 512 PNG. The importer replaces materials, combines objects and accepts up to 10,000 triangles. No bone groups are needed.
+
+Run from this folder in PowerShell with the archive variable above. Supply a fresh output name. Run the script in a separate background Blender process because it resets the scene.
+
+```powershell
+$blender = 'C:\Program Files\Blender Foundation\Blender 5.3\blender.exe'
+& $blender -b --factory-startup --disable-autoexec --python-exit-code 1 -P fit_obj.py -- Scout.glb Orbit.obj Orbit.png OrbitFit.glb
+if ($LASTEXITCODE -eq 0) { python -B bake_glb.py $archive OrbitFit.glb OrbitFit.skin }
+```
+
+The example names refer to local files. Substitute your own mesh and texture. Blender interpolates weights from the nearest Scout face, keeps up to four influences per vertex and normalizes them. The GLB remains editable. Inspect it in Blender before baking, especially around shoulders, hands and close surfaces where the closest face can belong to another body part. Paint corrections on the imported armature and re-export as GLB with the same joint names. Keep the reference pose and apply object transforms. Check the baked skin in motion with the Debug tests above.
