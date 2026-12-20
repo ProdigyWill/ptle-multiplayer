@@ -199,7 +199,10 @@ void HookCamera()
 	if ( !hooked ) mp_log( "[MP] No camera call hooked : no name tags.\n" );
 }
 
-int g_tagPasses[2] = { 0, 0 };          // Puppet draws elsewhere than to the screen, and to the screen (diagnostics).
+int g_tagPasses[2] = { 0, 0 };
+#ifdef PTLE_MP_EMBEDTESTS
+uint32_t g_puppetScreenFrame = 0;      // The last frame a puppet was drawn to the screen.
+#endif          // Puppet draws elsewhere than to the screen, and to the screen (diagnostics).
 
 void NoteNameTag( Peer* peer, EIEvilHarryP* p )
 {
@@ -233,6 +236,9 @@ void NoteNameTag( Peer* peer, EIEvilHarryP* p )
 		vp.Height = screenDesc.Height;
 	}
 	g_tagPasses[onScreen ? 1 : 0]++;
+#ifdef PTLE_MP_EMBEDTESTS
+	if ( onScreen ) g_puppetScreenFrame = g_presentCount;
+#endif
 	if ( g_tagDiagOn ) {
 		D3DSURFACE_DESC d = { };
 		IDirect3DSurface9* rt = 0;

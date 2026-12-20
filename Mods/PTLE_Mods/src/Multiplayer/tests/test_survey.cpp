@@ -1,6 +1,8 @@
 // Level survey (PTLE_MP_SURVEY=1, 2, 3) : visits levels and spawns Evil Harry in each, to see where his model loads and draws.
 
 #include "tests/autotest.h"
+#include "Characters.h"
+#include "Render.h"
 
 #ifdef PTLE_MP_EMBEDTESTS
 
@@ -48,9 +50,21 @@ void StepLevelSurvey( EIHarry* harry, DWORD now )
 		lastHarryTicks = g_puppetPoseCopies;
 		memset( &g_tagDiag, 0, sizeof(g_tagDiag) );
 		g_tagDiagOn = true;
+		ResetCharacterPasses();
 		break;
 
 	case 102:   // Survey : look.
+		{
+			// PTLE_MP_MODELFILM=1 : the first second as consecutive frames, to see flicker.
+			static const bool film = GetEnvironmentVariableA( "PTLE_MP_MODELFILM", 0, 0 ) > 1;
+			static int filmed = 0, filmStep = -1;
+			if ( filmStep != step ) filmStep = step, filmed = 0;
+			if ( film && filmed < 24 && !g_cropPending ) {
+				g_crop = { 240, 420, 1040, 1020 };
+				sprintf_s( g_cropName, "water_%02d_%02d", step, filmed++ );
+				InterlockedExchange( &g_cropPending, 1 );
+			}
+		}
 		if ( now - phaseStart < 3000 ) break;
 		{
 			bool loaded = MainPeer()->puppet.beast && MainPeer()->puppet.beast->m_beastType;
@@ -60,6 +74,7 @@ void StepLevelSurvey( EIHarry* harry, DWORD now )
 			mp_log( "[AT] SURVEY %s : spawned %s, model %s, drawn %d times in 3 s.\n", SURVEY_LEVELS[step].name,
 				MainPeer()->puppet.beast ? "yes" : "NO", loaded ? "loaded" : "MISSING", draws );
 			g_tagDiagOn = false;
+			LogCharacterPasses( SURVEY_LEVELS[step].name );
 			mp_log( "[AT] TAGS %s : renderer view set up to %u times a frame; its eye (%.1f, %.1f, %.1f), the look-at camera's (%.1f, %.1f, %.1f).\n", SURVEY_LEVELS[step].name, g_rendSetsMax,
 				g_rendCam.data[3][0], g_rendCam.data[3][1], g_rendCam.data[3][2], g_cameraWorld.data[3][0], g_cameraWorld.data[3][1], g_cameraWorld.data[3][2] );
 			g_rendSetsMax = 0;

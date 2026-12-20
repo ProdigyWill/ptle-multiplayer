@@ -93,8 +93,9 @@ static void FindSettingsFile( char (&ini)[MAX_PATH] )
 	char instance[32] = { 0, }, autotestEnv[8] = { 0, };
 	DWORD instanceLength = GetEnvironmentVariableA( "PTLE_MP_INSTANCE", instance, sizeof(instance) );
 	bool autotestRun = GetEnvironmentVariableA( "PTLE_MP_AUTOTEST", autotestEnv, sizeof(autotestEnv) ) && autotestEnv[0] == '1';
-	FindCharacters( dir, autotestRun );
-	if ( instanceLength > 0 && instanceLength < sizeof(instance) && !autotestRun ) {
+	bool ownCopy = instanceLength > 0 && instanceLength < sizeof(instance) && !autotestRun;
+	FindCharacters( dir, autotestRun, ownCopy ? instance : 0 );
+	if ( ownCopy ) {
 		char own[MAX_PATH];
 		sprintf_s( own, "%s\\Multiplayer-%s.ini", dir, instance );
 		if ( GetFileAttributesA( own ) == INVALID_FILE_ATTRIBUTES && CopyFileA( ini, own, TRUE ) ) {

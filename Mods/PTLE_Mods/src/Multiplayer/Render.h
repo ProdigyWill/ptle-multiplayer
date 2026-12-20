@@ -68,6 +68,9 @@ extern uint32_t g_rendFrame, g_rendSets, g_rendSetsMax;
 extern void* g_rendSelf;
 extern int g_rendTwiceLogged;
 extern int g_tagPasses[2];   // Puppet draws elsewhere than to the screen, and to the screen (diagnostics).
+#ifdef PTLE_MP_EMBEDTESTS
+extern uint32_t g_puppetScreenFrame;
+#endif
 
 void GrabScreen( const char* name );
 

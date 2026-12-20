@@ -153,7 +153,7 @@ bool CheckCharacterFile( FILE* file, const char* path )
 	return expected && HashSkin(file, actual) && !memcmp(expected, actual, CHARACTER_ID_SIZE);
 }
 
-void FindCharacters( const char* config, bool autotest )
+void FindCharacters( const char* config, bool autotest, const char* instance )
 {
 #ifdef PTLE_MP_EMBEDTESTS
 	if ( autotest ) {
@@ -169,8 +169,11 @@ void FindCharacters( const char* config, bool autotest )
 	else
 #endif
 	{
-		if ( strlen(config) + sizeof("\\Characters") > MAX_PATH ) return;
-		sprintf_s( folder, "%s\\Characters", config );
+		// Another copy of the game on this computer has its own library, like its own
+		// settings, so two copies can try sharing a skin with each other.
+		if ( strlen(config) + sizeof("\\Characters-") + (instance ? strlen(instance) : 0) > MAX_PATH ) return;
+		if ( instance ) sprintf_s( folder, "%s\\Characters-%s", config, instance );
+		else sprintf_s( folder, "%s\\Characters", config );
 	}
 
 	if ( strlen(folder) + sizeof(files[0].name) + strlen("\\.skin") > MAX_PATH ) return;

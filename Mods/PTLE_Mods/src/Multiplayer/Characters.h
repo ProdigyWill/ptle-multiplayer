@@ -22,7 +22,7 @@ const uint8_t* CharacterId();
 const char* FindCharacter( const uint8_t* id );
 bool CheckCharacterFile( FILE* file, const char* path );
 
-void FindCharacters( const char* config, bool autotest );
+void FindCharacters( const char* config, bool autotest, const char* instance );
 void CharacterMenu();
 bool CharacterLoadFailed();
 bool DrawCharacter( IDirect3DDevice9* dev );
@@ -31,3 +31,8 @@ bool SetModelTexture( IDirect3DDevice9* dev, IDirect3DTexture9* texture );
 const char* CharacterPath();
 const char* CharacterName();
 void ChooseCharacter( const char* name );
+
+#ifdef PTLE_MP_EMBEDTESTS
+void ResetCharacterPasses();
+void LogCharacterPasses( const char* level );
+#endif

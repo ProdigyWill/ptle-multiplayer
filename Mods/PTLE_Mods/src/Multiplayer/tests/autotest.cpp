@@ -143,7 +143,7 @@ static DWORD AUTOTEST_TOTAL_TIMEOUT_MS = 360000;   // Longer for the level surve
 
 // Level survey (PTLE_MP_SURVEY=1) : instead of the scripted test, visit these levels
 // and spawn Evil Harry beside Harry in each, to see where his model loads and draws.
-static bool g_survey = false;
+bool g_survey = false;
 static const SurveyLevel SURVEY_ALL[] = {
 	{ 0x7A9B3870, "a55_jungle_trail" },
 	{ 0xEE8F6900, "a03_crash_site" },

@@ -150,7 +150,9 @@ namespace CharacterDraw
 #ifdef PTLE_MP_EMBEDTESTS
 		static char test[MAX_PATH];
 		static const DWORD length = GetEnvironmentVariableA( "PTLE_MP_MODELTEST", test, MAX_PATH );
-		if ( slot == MAX_PEERS && g_autotest && length && length < MAX_PATH ) path = test;
+		// The water survey shows it on the puppet too.
+		bool shown = slot == MAX_PEERS || (g_survey && g_peers[slot].puppet.beast);
+		if ( shown && g_autotest && length && length < MAX_PATH ) path = test;
 		if ( g_autotestDone ) path = 0;
 #endif
 		if ( model.loaded == path ) return;
@@ -184,6 +186,16 @@ namespace CharacterDraw
 		}
 		mp_log( "[MP] Character slot %d : %d triangles loaded.\n", slot, model.count / 3 );
 	}
+
+	// The actor a slot draws : a player's puppet, or our Harry in the last slot.
+	static EICharacter* Actor( int slot )
+	{
+		if ( slot == MAX_PEERS ) return Gizmod::getHarry();
+		const Peer& peer = g_peers[slot];
+		return PeerInLimbo(&peer) ? 0 : peer.puppet.beast;
+	}
+
+	static const int POSE_BONES = 76;
 
 	// Resolve the choices once per frame, outside the per-piece matching loop.
 	static bool Prepare( IDirect3DDevice9* dev )
@@ -354,7 +366,7 @@ static const Matrix4f* MatchingPose( EICharacter* actor, const float rows[3][4] 
 {
 	int bones = 0;
 	Matrix4f* pose = GetPose( &actor->m_animController, &bones );
-	if ( !pose || bones != 76 ) return 0;
+	if ( !pose || bones != CharacterDraw::POSE_BONES ) return 0;
 	for ( int i = 0; i < bones; i++ ) {
 		const float* t = pose[i].data[3];
 		if ( !(fabsf(t[0] - rows[0][3]) < 0.01F) ) continue;
@@ -371,7 +383,133 @@ static const Matrix4f* MatchingPose( EICharacter* actor, const float rows[3][4] 
 	return 0;
 }
 
-bool DrawCharacter( IDirect3DDevice9* dev )
+// Some body pieces are drawn with a pose a tick or two old (0.002 to 0.02 units
+// off, more for a puppet now and then), so the exact test above misses them : the
+// stock hair and backpack flickered through, in levels with water most of all.
+// Each outfit is some 70 vertex buffers, one per piece. Those of pieces that did
+// match exactly are remembered, per level : a piece from one of them belongs to
+// the actor with the bone nearest its first palette matrix, if close enough.
+static const int   BODY_TABLE_SIZE = 2048;   // A power of two. Room for every outfit of 8 players.
+static const int   BODY_TABLE_FULL = 1536;
+static const float NEAR_BONE       = 0.6F;   // Units.
+
+static void* g_bodyBuffers[BODY_TABLE_SIZE];   // Compared only, never used.
+static int   g_bodyBufferCount = 0;
+static uint32_t g_bodyLevel = 0;
+
+#ifdef PTLE_MP_EMBEDTESTS
+static int g_nearMatches = 0;   // Pieces only the near bone claimed (the water survey).
+#endif
+
+static int BodySlot( void* buffer )
+{
+	uint32_t i = ((uint32_t) (uintptr_t) buffer >> 5) & (BODY_TABLE_SIZE - 1);
+	while ( g_bodyBuffers[i] && g_bodyBuffers[i] != buffer ) i = (i + 1) & (BODY_TABLE_SIZE - 1);
+	return (int) i;
+}
+
+static bool KnownBodyBuffer( void* buffer )
+{
+	return g_bodyBuffers[BodySlot(buffer)] == buffer;
+}
+
+static void RememberBodyBuffer( void* buffer )
+{
+	int slot = BodySlot( buffer );
+	if ( g_bodyBuffers[slot] || g_bodyBufferCount >= BODY_TABLE_FULL ) return;
+	g_bodyBuffers[slot] = buffer;
+	g_bodyBufferCount++;
+}
+
+static void ForgetBodyBuffers()
+{
+	memset( g_bodyBuffers, 0, sizeof(g_bodyBuffers) );
+	g_bodyBufferCount = 0;
+}
+
+static int NearestBody( void* buffer, const float rows[3][4] )
+{
+	if ( !KnownBodyBuffer(buffer) ) return -1;
+	int nearest = -1;
+	float best = NEAR_BONE * NEAR_BONE;
+	for ( int slot = 0; slot <= MAX_PEERS; slot++ ) {
+		EICharacter* actor = CharacterDraw::Actor( slot );
+		if ( !actor ) continue;
+		int bones = 0;
+		const Matrix4f* pose = GetPose( &actor->m_animController, &bones );
+		if ( !pose || bones != CharacterDraw::POSE_BONES ) continue;
+		for ( int i = 0; i < bones; i++ ) {
+			const float* t = pose[i].data[3];
+			float x = t[0] - rows[0][3], y = t[1] - rows[1][3], z = t[2] - rows[2][3];
+			float d = x * x + y * y + z * z;
+			if ( d < best ) best = d, nearest = slot;
+		}
+	}
+	return nearest;
+}
+
+#ifdef PTLE_MP_EMBEDTESTS
+// Where the replaced characters' draws go, for the water survey : the target,
+// its size, and what the replacement did with each.
+struct CharacterPasses
+{
+	int screen, other, drawn, repeated, frames, framesShown, unmatched;
+	UINT otherW, otherH;
+	uint32_t lastFrame;
+	bool shown;
+};
+static CharacterPasses g_passes[2];   // Our Harry, then the puppets.
+
+void ResetCharacterPasses()
+{
+	g_passes[0] = {};
+	g_passes[1] = {};
+	g_nearMatches = 0;
+}
+
+void LogLeftDraws( const char* level );
+
+void LogCharacterPasses( const char* level )
+{
+	for ( int i = 0; i < 2; i++ ) {
+		const CharacterPasses& p = g_passes[i];
+		mp_log( "[AT] CHARACTER %s, %s : matched to the screen %d times, elsewhere %d (%ux%u); drawn %d, repeats %d; shown on the screen in %d of %d frames (%d with the stock body drawn there).\n",
+			level, i ? "puppets" : "Harry", p.screen, p.other, p.otherW, p.otherH, p.drawn, p.repeated, p.framesShown, p.frames, p.unmatched );
+	}
+	mp_log( "[AT] CHARACTER %s : %d pieces claimed by the nearest bone only.\n", level, g_nearMatches );
+	LogLeftDraws( level );
+}
+
+static void NotePass( IDirect3DDevice9* dev, int owner, const char* outcome )
+{
+	if ( owner < 0 ) return;
+	CharacterPasses& p = g_passes[owner == MAX_PEERS ? 0 : 1];
+	if ( p.lastFrame != g_presentCount ) {
+		if ( p.lastFrame && p.shown ) p.framesShown++;
+		if ( p.lastFrame && !p.shown && owner != MAX_PEERS && g_puppetScreenFrame == p.lastFrame ) p.unmatched++;
+		if ( p.lastFrame ) p.frames++;
+		p.lastFrame = g_presentCount;
+		p.shown = false;
+	}
+	IDirect3DSurface9* target = 0;
+	IDirect3DSurface9* screen = 0;
+	bool onScreen = SUCCEEDED( dev->GetRenderTarget(0, &target) ) && SUCCEEDED( dev->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &screen) ) && target == screen;
+	if ( !onScreen && target ) {
+		D3DSURFACE_DESC d = {};
+		target->GetDesc( &d );
+		p.otherW = d.Width;
+		p.otherH = d.Height;
+	}
+	if ( target ) target->Release();
+	if ( screen ) screen->Release();
+	if ( onScreen ) p.screen++; else p.other++;
+	if ( outcome[0] == 'd' ) p.drawn++;
+	if ( outcome[0] == 'r' ) p.repeated++;
+	if ( onScreen && outcome[0] == 'd' ) p.shown = true;
+}
+#endif
+
+static bool ReplaceDraw( IDirect3DDevice9* dev )
 {
 	if ( !CharacterDraw::Prepare(dev) || !g_haveCamera || !CameraProjection() ) return false;
 	D3DVIEWPORT9 vp;
@@ -379,33 +517,42 @@ bool DrawCharacter( IDirect3DDevice9* dev )
 	float rows[3][4];
 	if ( FAILED(dev->GetVertexShaderConstantF(44, &rows[0][0], 3)) ) return false;
 
-	int owner = -1;
-	const Matrix4f* pose = 0;
-	for ( int i = 0; i <= MAX_PEERS; i++ ) {
-		EICharacter* actor;
-		if ( i == MAX_PEERS ) actor = Gizmod::getHarry();
-		else {
-			const Peer& peer = g_peers[i];
-			if ( PeerInLimbo(&peer) ) continue;
-			actor = peer.puppet.beast;
-		}
-		if ( !actor ) continue;
-		const Matrix4f* match = MatchingPose( actor, rows );
-		if ( !match ) continue;
-		// Two identical poses : leave this draw alone instead of stealing a body.
-		if ( owner >= 0 || !CharacterDraw::models[i].count ) return false;
-		owner = i;
-		pose = match;
-	}
-	if ( owner < 0 ) return false;
-
 	IDirect3DVertexBuffer9* buffer = 0;
 	UINT offset = 0, stride = 0;
 	if ( FAILED(dev->GetStreamSource(0, &buffer, &offset, &stride)) || !buffer ) return false;
 	buffer->Release();
 	if ( stride != 48 && stride != 64 ) return false;
 
+	uint32_t level = Gizmod::getCurrentLevelCRC();
+	if ( level != g_bodyLevel ) {
+		g_bodyLevel = level;
+		ForgetBodyBuffers();
+	}
+
+	int owner = -1;
+	for ( int i = 0; i <= MAX_PEERS; i++ ) {
+		EICharacter* actor = CharacterDraw::Actor( i );
+		if ( !actor || !MatchingPose(actor, rows) ) continue;
+		// Two identical poses : leave this draw alone instead of stealing a body.
+		if ( owner >= 0 ) return false;
+		owner = i;
+	}
+	if ( owner >= 0 ) RememberBodyBuffer( buffer );
+	else {
+		owner = NearestBody( buffer, rows );
+#ifdef PTLE_MP_EMBEDTESTS
+		if ( owner >= 0 && CharacterDraw::models[owner].count ) g_nearMatches++;
+#endif
+	}
+	if ( owner < 0 || !CharacterDraw::models[owner].count ) return false;
+	int bones = 0;
+	const Matrix4f* pose = GetPose( &CharacterDraw::Actor(owner)->m_animController, &bones );
+	if ( !pose ) return false;
+
 	CharacterDraw::Model& model = CharacterDraw::models[owner];
+#ifdef PTLE_MP_EMBEDTESTS
+	NotePass( dev, owner, model.drawn == g_presentCount ? "repeat" : "drawn" );
+#endif
 	if ( model.drawn == g_presentCount ) return true;
 	Matrix4f view;
 	if ( !MatInverseAffine(g_cameraWorld, &view) ) return false;
@@ -415,4 +562,56 @@ bool DrawCharacter( IDirect3DDevice9* dev )
 #endif
 	model.drawn = g_presentCount;
 	return true;
+}
+
+#ifdef PTLE_MP_EMBEDTESTS
+// Draws left to the game near our Harry (within 1.5 units of a bone), by stride,
+// whether their buffer is a known body one, and how near : what still shows through.
+static int g_leftNear[3][2][3];   // Stride 48, 64, other ; unknown, known buffer ; < 0.3, < 0.6, < 1.5.
+
+static void NoteLeftDraw( IDirect3DDevice9* dev )
+{
+	EIHarry* harry = Gizmod::getHarry();
+	if ( !harry || !CharacterDraw::models[MAX_PEERS].count || !g_tagDiagOn ) return;
+	D3DVIEWPORT9 vp;
+	float rows[3][4];
+	if ( FAILED(dev->GetViewport(&vp)) || vp.Width < 640 || FAILED(dev->GetVertexShaderConstantF(44, &rows[0][0], 3)) ) return;
+	IDirect3DVertexBuffer9* buffer = 0;
+	UINT offset = 0, stride = 0;
+	if ( FAILED(dev->GetStreamSource(0, &buffer, &offset, &stride)) || !buffer ) return;
+	buffer->Release();
+	int bones = 0;
+	const Matrix4f* pose = GetPose( &harry->m_animController, &bones );
+	if ( !pose ) return;
+	float best = 1e9F;
+	for ( int i = 0; i < bones; i++ ) {
+		const float* t = pose[i].data[3];
+		float x = t[0] - rows[0][3], y = t[1] - rows[1][3], z = t[2] - rows[2][3];
+		if ( x * x + y * y + z * z < best ) best = x * x + y * y + z * z;
+	}
+	if ( best >= 1.5F * 1.5F ) return;
+	bool known = KnownBodyBuffer( buffer );
+	int kind = stride == 48 ? 0 : stride == 64 ? 1 : 2;
+	int band = best < 0.09F ? 0 : best < 0.36F ? 1 : 2;
+	g_leftNear[kind][known][band]++;
+}
+
+void LogLeftDraws( const char* level )
+{
+	int (&n)[3][2][3] = g_leftNear;
+	mp_log( "[AT] LEFT %s : stride 48 unknown %d/%d/%d known %d/%d/%d ; 64 unknown %d/%d/%d known %d/%d/%d ; other %d/%d/%d known %d/%d/%d.\n", level,
+		n[0][0][0], n[0][0][1], n[0][0][2], n[0][1][0], n[0][1][1], n[0][1][2],
+		n[1][0][0], n[1][0][1], n[1][0][2], n[1][1][0], n[1][1][1], n[1][1][2],
+		n[2][0][0], n[2][0][1], n[2][0][2], n[2][1][0], n[2][1][1], n[2][1][2] );
+	memset( g_leftNear, 0, sizeof(g_leftNear) );
+}
+#endif
+
+bool DrawCharacter( IDirect3DDevice9* dev )
+{
+	if ( ReplaceDraw(dev) ) return true;
+#ifdef PTLE_MP_EMBEDTESTS
+	NoteLeftDraw( dev );
+#endif
+	return false;
 }
