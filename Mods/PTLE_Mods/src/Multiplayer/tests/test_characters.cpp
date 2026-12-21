@@ -70,6 +70,7 @@ static bool TestSharing( int side, int other, uint32_t elapsed )
 				InterlockedExchange( &g_autotestDone, 2 );
 				return false;
 			}
+			TestRivalDownload( 720 );   // 12 seconds of requests : longer than the download's timeout.
 			InterlockedIncrement( &g_menuKeys[MK_ACCEPT] );
 			last = elapsed;
 			stage++;
@@ -211,6 +212,22 @@ static bool TestSharing( int side, int other, uint32_t elapsed )
 		RequestSnapshot( "renamed" );
 		break;
 	case 37:
+		InterlockedIncrement( &g_menuKeys[MK_ACCEPT] );
+		break;
+	case 38:
+		strcpy_s( g_testPaste, "MOON robot" );   // The same name in other capitals.
+		break;
+	case 39:
+		InterlockedIncrement( &g_menuKeys[MK_ACCEPT] );
+		break;
+	case 40:
+		if ( strcmp(CharacterName(), "MOON robot") ) {
+			mp_log( "[AT] Characters : rename to other capitals WRONG.\n" );
+			InterlockedExchange( &g_autotestDone, 2 );
+			return false;
+		}
+		break;
+	case 41:
 		ChooseCharacter( "Robot" );
 		InterlockedIncrement( &g_menuKeys[MK_BACK] );
 		break;

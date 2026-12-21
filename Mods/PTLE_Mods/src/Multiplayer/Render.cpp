@@ -199,10 +199,10 @@ void HookCamera()
 	if ( !hooked ) mp_log( "[MP] No camera call hooked : no name tags.\n" );
 }
 
-int g_tagPasses[2] = { 0, 0 };
+int g_tagPasses[2] = { 0, 0 };          // Puppet draws elsewhere than to the screen, and to the screen (diagnostics).
 #ifdef PTLE_MP_EMBEDTESTS
 uint32_t g_puppetScreenFrame = 0;      // The last frame a puppet was drawn to the screen.
-#endif          // Puppet draws elsewhere than to the screen, and to the screen (diagnostics).
+#endif
 
 void NoteNameTag( Peer* peer, EIEvilHarryP* p )
 {

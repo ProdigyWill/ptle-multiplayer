@@ -48,11 +48,29 @@ static uint8_t g_source[SkinFile::MAX_BYTES];
 static int g_sourceSize;
 static uint32_t g_lastReply;
 
+// The chunk each player asked for last. They're answered in turn : several players
+// can download at once, and none waits behind another whose requests come first.
+struct Waiting
+{
+	bool asked;
+	uint16_t chunk;
+	uint32_t serial;
+};
+static Waiting g_waiting[MAX_PEERS];
+static int g_lastAnswered;
+
 #ifdef PTLE_MP_EMBEDTESTS
 static int g_fault;
 void TestSkinFault( int fault )
 {
 	g_fault = fault;
+}
+
+// For this many requests, another player's comes just before each real one.
+static int g_rivalRequests;
+void TestRivalDownload( int requests )
+{
+	g_rivalRequests = requests;
 }
 #endif
 
@@ -64,6 +82,7 @@ bool SharingCharacter()
 static void SetSharing( bool on )
 {
 	g_share = false;
+	memset( g_waiting, 0, sizeof(g_waiting) );
 	if ( on && Supported() && CharacterId() ) {
 		memcpy( g_sharedId, CharacterId(), CHARACTER_ID_SIZE );
 		g_share = ReadSkin( CharacterPath(), g_sharedId, g_source, &g_sourceSize );
@@ -80,7 +99,7 @@ struct Download
 	const char* nameError;
 	uint8_t id[CHARACTER_ID_SIZE];
 	uint32_t serial;
-	uint32_t started, progress, lastRequest;
+	uint32_t progress, lastRequest;
 	int size, bytes, first;
 	bool received[MAX_CHUNKS];
 	uint32_t asked[MAX_CHUNKS];
@@ -106,6 +125,7 @@ static void Finish( const char* status )
 void ResetSharing()
 {
 	g_share = false;
+	memset( g_waiting, 0, sizeof(g_waiting) );
 	g_downloadsAllowed = false;
 	g_reviewing = false;
 	g_returnToOffers = false;
@@ -114,6 +134,7 @@ void ResetSharing()
 
 void ForgetTransfer( int player )
 {
+	g_waiting[player].asked = false;
 	if ( g_download.state != IDLE && g_download.player == player ) Finish( "Player left" );
 }
 
@@ -126,7 +147,8 @@ static bool Offered( int player )
 static void Ask( int player )
 {
 	if ( !g_downloadsAllowed || g_download.state != IDLE || !Offered(player) ) return;
-	g_status = 0;
+	g_status = LibraryError();   // Before the download rather than after it.
+	if ( g_status ) return;
 	Download& d = g_download;
 	memset( &d, 0, sizeof(d) );
 	d.state = CONFIRM;
@@ -144,10 +166,11 @@ static bool StillOffered()
 static void Confirm( uint32_t now )
 {
 	if ( g_download.state != CONFIRM || !StillOffered() ) return;
+	g_download.nameError = SkinNameError( g_download.name );
+	if ( g_download.nameError ) return;
 	static uint32_t serial = now;
 	g_download.serial = ++serial;
 	g_download.state = RECEIVING;
-	g_download.started = now;
 	g_download.progress = now;
 }
 
@@ -161,6 +184,31 @@ static void Send( int me, uint32_t serial, const SkinMessage& message, const uin
 	g_transport->Send( packet, length + bytes );
 }
 
+// One chunk at a time, to the next player waiting.
+static void AnswerRequests( int me, uint32_t now )
+{
+	if ( me < 0 || !SharingCharacter() || now - g_lastReply < Interval() ) return;
+	for ( int i = 1; i <= MAX_PEERS; i++ ) {
+		int player = (g_lastAnswered + i) % MAX_PEERS;
+		Waiting& w = g_waiting[player];
+		if ( !w.asked ) continue;
+		w.asked = false;
+		g_lastAnswered = player;
+		g_lastReply = now;
+
+		SkinMessage m;
+		m.target = (uint8_t) player;
+		m.op = DATA;
+		memcpy( m.id, g_sharedId, CHARACTER_ID_SIZE );
+		m.chunk = w.chunk;
+		m.size = g_sourceSize;
+		int offset = w.chunk * CHUNK;
+		int bytes = g_sourceSize - offset;
+		Send( me, w.serial, m, g_source + offset, bytes < CHUNK ? bytes : CHUNK );
+		return;
+	}
+}
+
 void ReceiveSkin( int me, int player, uint32_t serial, const uint8_t* data, int length, uint32_t now )
 {
 	if ( me < 0 || me == player || !Supported() || length < (int) sizeof(SkinMessage) ) return;
@@ -171,13 +219,15 @@ void ReceiveSkin( int me, int player, uint32_t serial, const uint8_t* data, int 
 	int offset = m.chunk * CHUNK;
 	if ( m.op == REQUEST ) {
 		if ( length || m.size || !SharingCharacter() || !Same(m.id, g_sharedId) ) return;
-		if ( offset >= g_sourceSize || now - g_lastReply < Interval() ) return;
-		g_lastReply = now;
-		m.target = (uint8_t) player;
-		m.op = DATA;
-		m.size = g_sourceSize;
-		int bytes = g_sourceSize - offset;
-		Send( me, serial, m, g_source + offset, bytes < CHUNK ? bytes : CHUNK );
+		if ( offset >= g_sourceSize ) return;
+#ifdef PTLE_MP_EMBEDTESTS
+		const int rival = MAX_PEERS - 1;   // Nobody : the relay drops its replies.
+		if ( g_rivalRequests > 0 && player != rival ) {
+			g_rivalRequests--;
+			ReceiveSkin( me, rival, serial, data, sizeof(m), now );
+		}
+#endif
+		g_waiting[player] = { true, m.chunk, serial };
 		return;
 	}
 
@@ -227,6 +277,7 @@ void ReceiveSkin( int me, int player, uint32_t serial, const uint8_t* data, int 
 void UpdateTransfers( int me, uint32_t now )
 {
 	if ( g_share && !SharingCharacter() ) SetSharing( false );
+	AnswerRequests( me, now );
 	Download& d = g_download;
 	if ( d.state == IDLE ) return;
 	if ( me < 0 || !StillOffered() ) {
@@ -234,7 +285,8 @@ void UpdateTransfers( int me, uint32_t now )
 		return;
 	}
 	if ( d.state != RECEIVING ) return;
-	if ( now - d.progress > 10000 || now - d.started > 180000 ) {
+	// No limit on the whole download : it's slow when many share one player's bandwidth.
+	if ( now - d.progress > 10000 ) {
 		Finish( "Download timed out" );
 		return;
 	}

@@ -24,12 +24,12 @@ struct CharacterFile
 	bool hashed;
 };
 
-static CharacterFile files[MAX_CHARACTERS];
-static const char* paths[MAX_CHARACTERS + 1] = {};
-static const char* labels[MAX_CHARACTERS + 1] = { "Off" };
-static int count = 0;
-static int choice = 0;
-static char folder[MAX_PATH];
+static CharacterFile g_files[MAX_CHARACTERS];
+static const char* g_paths[MAX_CHARACTERS + 1] = {};
+static const char* g_labels[MAX_CHARACTERS + 1] = { "Off" };
+static int g_count = 0;
+static int g_choice = 0;
+static char g_folder[MAX_PATH];
 
 // Match the complete SKN1 file, including its texture. No filenames on the wire.
 static bool SkinHash( const uint8_t* data, int size, uint8_t* id )
@@ -85,16 +85,21 @@ static const char NAME_CHARS[] = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRST
 
 static bool NameTaken( const char* name )
 {
-	for ( int i = 0; i < count; i++ )
-		if ( !_stricmp(files[i].name, name) ) return true;
-	return false;
+	for ( int i = 0; i < g_count; i++ )
+		if ( !_stricmp(g_files[i].name, name) ) return true;
+
+	// Or a file added since the game started, which isn't in the list.
+	char path[MAX_PATH];
+	if ( !g_folder[0] || strlen(g_folder) + strlen(name) + sizeof("\\.skin") > MAX_PATH ) return false;
+	sprintf_s( path, "%s\\%s.skin", g_folder, name );
+	return GetFileAttributesA( path ) != INVALID_FILE_ATTRIBUTES;
 }
 
 // A local filename, never a path from another player.
 const char* SkinNameError( const char* name )
 {
 	size_t n = strlen( name );
-	if ( !n || n >= sizeof(files[0].name) ) return "Use 1 to 31 characters";
+	if ( !n || n >= sizeof(g_files[0].name) ) return "Use 1 to 31 characters";
 	if ( strspn(name, NAME_CHARS) != n ) return "Use letters, numbers, spaces, - or _";
 	if ( name[0] == ' ' || name[n - 1] == ' ' ) return "Remove spaces at either end";
 	if ( !_stricmp(name, "Off") || !_stricmp(name, "CON") || !_stricmp(name, "PRN") ||
@@ -119,30 +124,37 @@ void SuggestSkinName( char (&name)[32], const char* player )
 	for ( int i = 2; NameTaken(name); i++ ) sprintf_s( name, "%s %d", base, i );
 }
 
+// Why no skin can be saved, whatever its name, or 0.
+const char* LibraryError()
+{
+	if ( g_count == MAX_CHARACTERS ) return "Your library is full";
+	if ( !g_folder[0] || strlen(g_folder) + sizeof(g_files[0].name) + sizeof("\\.skin.part") > MAX_PATH ) return "Invalid folder";
+	return 0;
+}
+
 const char* InstallSkin( const uint8_t* data, int size, const uint8_t* id, const char* name )
 {
 	if ( !ValidSkin(data, size, id) ) return "Invalid skin or checksum";
 	if ( const char* error = SkinNameError(name) ) return error;
-	if ( count == MAX_CHARACTERS ) return "Character list full";
-	if ( !folder[0] || strlen(folder) + strlen(name) + sizeof("\\.skin.part") > MAX_PATH ) return "Invalid folder";
+	if ( const char* error = LibraryError() ) return error;
 #ifdef PTLE_MP_EMBEDTESTS
 	// Keep pair downloads out of both fixture libraries on the next run.
 	char scratch[MAX_PATH];
 	bool testing = GetEnvironmentVariableA( "PTLE_MP_CHARACTERTEST", 0, 0 ) != 0;
 	if ( testing ) {
-		if ( strlen(folder) + 60 >= MAX_PATH ) return "Invalid test folder";
-		sprintf_s( scratch, "%s\\run-%lu", folder, GetCurrentProcessId() );
+		if ( strlen(g_folder) + 60 >= MAX_PATH ) return "Invalid test folder";
+		sprintf_s( scratch, "%s\\run-%lu", g_folder, GetCurrentProcessId() );
 	}
-	const char* destination = testing ? scratch : folder;
+	const char* destination = testing ? scratch : g_folder;
 #else
-	const char* destination = folder;
+	const char* destination = g_folder;
 #endif
 	CreateDirectoryA( destination, 0 );
 	DWORD flags = GetFileAttributesA( destination );
 	if ( flags == INVALID_FILE_ATTRIBUTES || (flags & FILE_ATTRIBUTE_REPARSE_POINT) ) return "Check character folder";
 
 	// MoveFile also rejects files added outside the game since startup.
-	CharacterFile& item = files[count];
+	CharacterFile& item = g_files[g_count];
 	strcpy_s( item.name, name );
 	sprintf_s( item.path, "%s\\%s.skin", destination, item.name );
 	char temp[MAX_PATH];
@@ -158,16 +170,16 @@ const char* InstallSkin( const uint8_t* data, int size, const uint8_t* id, const
 	}
 	memcpy( item.id, id, CHARACTER_ID_SIZE );
 	item.hashed = true;
-	count++;
-	labels[count] = item.name;
-	paths[count] = item.path;
+	g_count++;
+	g_labels[g_count] = item.name;
+	g_paths[g_count] = item.path;
 	return 0;
 }
 
 static const uint8_t* FileId( const char* path )
 {
-	for ( int i = 0; i < count; i++ )
-		if ( files[i].path == path && files[i].hashed ) return files[i].id;
+	for ( int i = 0; i < g_count; i++ )
+		if ( g_files[i].path == path && g_files[i].hashed ) return g_files[i].id;
 	return 0;
 }
 
@@ -178,8 +190,8 @@ const uint8_t* CharacterId()
 
 const char* FindCharacter( const uint8_t* id )
 {
-	for ( int i = 0; i < count; i++ )
-		if ( files[i].hashed && !memcmp(files[i].id, id, CHARACTER_ID_SIZE) ) return files[i].path;
+	for ( int i = 0; i < g_count; i++ )
+		if ( g_files[i].hashed && !memcmp(g_files[i].id, id, CHARACTER_ID_SIZE) ) return g_files[i].path;
 	return 0;
 }
 
@@ -195,13 +207,13 @@ void FindCharacters( const char* config, bool autotest, const char* instance )
 {
 #ifdef PTLE_MP_EMBEDTESTS
 	if ( autotest ) {
-		DWORD n = GetEnvironmentVariableA( "PTLE_MP_CHARACTERDIR", folder, MAX_PATH );
+		DWORD n = GetEnvironmentVariableA( "PTLE_MP_CHARACTERDIR", g_folder, MAX_PATH );
 		if ( !n || n >= MAX_PATH ) return;
 		char side[4];
 		if ( GetEnvironmentVariableA("PTLE_MP_CHARACTERTEST", side, sizeof(side)) == 1 && (side[0] == '1' || side[0] == '2') ) {
 			if ( n + 3 > MAX_PATH ) return;
-			strcat_s( folder, "\\" );
-			strcat_s( folder, side );
+			strcat_s( g_folder, "\\" );
+			strcat_s( g_folder, side );
 		}
 	}
 	else
@@ -210,13 +222,13 @@ void FindCharacters( const char* config, bool autotest, const char* instance )
 		// Another copy of the game on this computer has its own library, like its own
 		// settings, so two copies can try sharing a skin with each other.
 		if ( strlen(config) + sizeof("\\Characters-") + (instance ? strlen(instance) : 0) > MAX_PATH ) return;
-		if ( instance ) sprintf_s( folder, "%s\\Characters-%s", config, instance );
-		else sprintf_s( folder, "%s\\Characters", config );
+		if ( instance ) sprintf_s( g_folder, "%s\\Characters-%s", config, instance );
+		else sprintf_s( g_folder, "%s\\Characters", config );
 	}
 
-	if ( strlen(folder) + sizeof(files[0].name) + strlen("\\.skin") > MAX_PATH ) return;
+	if ( strlen(g_folder) + sizeof(g_files[0].name) + strlen("\\.skin") > MAX_PATH ) return;
 	char pattern[MAX_PATH];
-	sprintf_s( pattern, "%s\\*.skin", folder );
+	sprintf_s( pattern, "%s\\*.skin", g_folder );
 	WIN32_FIND_DATAA entry;
 	HANDLE search = FindFirstFileA( pattern, &entry );
 	if ( search == INVALID_HANDLE_VALUE ) return;
@@ -224,53 +236,56 @@ void FindCharacters( const char* config, bool autotest, const char* instance )
 		if ( entry.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT) ) continue;
 		const char* file = entry.cFileName;
 		size_t n = strspn( file, NAME_CHARS );
-		if ( !n || n >= sizeof(files[0].name) || _stricmp(file + n, ".skin") ) continue;
+		if ( !n || n >= sizeof(g_files[0].name) || _stricmp(file + n, ".skin") ) continue;
 		if ( file[0] == ' ' || file[n - 1] == ' ' || !_stricmp(file, "Off.skin") ) continue;
-		CharacterFile& item = files[count++];
+		CharacterFile& item = g_files[g_count++];
 		strncpy_s( item.name, file, n );
-		sprintf_s( item.path, "%s\\%s", folder, file );
+		sprintf_s( item.path, "%s\\%s", g_folder, file );
 		FILE* skin = 0;
 		if ( !fopen_s(&skin, item.path, "rb") ) {
 			item.hashed = HashSkin( skin, item.id );
 			fclose( skin );
 		}
-		int i = count;
-		while ( i > 1 && _stricmp(labels[i - 1], item.name) > 0 ) {
-			labels[i] = labels[i - 1];
-			paths[i]  = paths[i - 1];
+		int i = g_count;
+		while ( i > 1 && _stricmp(g_labels[i - 1], item.name) > 0 ) {
+			g_labels[i] = g_labels[i - 1];
+			g_paths[i]  = g_paths[i - 1];
 			i--;
 		}
-		labels[i] = item.name;
-		paths[i]  = item.path;
-	} while ( count < MAX_CHARACTERS && FindNextFileA(search, &entry) );
+		g_labels[i] = item.name;
+		g_paths[i]  = item.path;
+	} while ( g_count < MAX_CHARACTERS && FindNextFileA(search, &entry) );
 	FindClose( search );
 }
 
 const char* CharacterName()
 {
-	return labels[choice];
+	return g_labels[g_choice];
 }
 
 const char* CharacterPath()
 {
-	return paths[choice];
+	return g_paths[g_choice];
 }
 
 void ChooseCharacter( const char* name )
 {
-	choice = 0;
-	for ( int i = 1; i <= count; i++ )
-		if ( !_stricmp(name, labels[i]) ) choice = i;
+	g_choice = 0;
+	for ( int i = 1; i <= g_count; i++ )
+		if ( !_stricmp(name, g_labels[i]) ) g_choice = i;
 }
 
 static const char* RenameCharacter( const char* name )
 {
 	if ( !strcmp(name, CharacterName()) ) return 0;
-	if ( const char* error = SkinNameError(name) ) return error;
+	// Only the capitals change : the name is this file's own, so not taken.
+	if ( _stricmp(name, CharacterName()) ) {
+		if ( const char* error = SkinNameError(name) ) return error;
+	}
 
 	// Keep the path buffer in place. The renderer and room list refer to it.
-	for ( int i = 0; i < count; i++ ) {
-		CharacterFile& item = files[i];
+	for ( int i = 0; i < g_count; i++ ) {
+		CharacterFile& item = g_files[i];
 		if ( item.path != CharacterPath() ) continue;
 		const char* slash = strrchr( item.path, '\\' );
 		if ( !slash ) return "Invalid folder";
@@ -289,19 +304,19 @@ static const char* RenameCharacter( const char* name )
 
 void CharacterMenu()
 {
-	if ( !count ) {
-		const char* library = strrchr( folder, '\\' );
+	if ( !g_count ) {
+		const char* library = strrchr( g_folder, '\\' );
 		g_menu.Info( "Wearing", "Regular outfit" );
 		g_menu.Info( "Add .skin files before launch", library ? library + 1 : "Characters", Menu::GOLD );
 		return;
 	}
 	static const char* error = 0;
-	if ( g_menu.Choice("Wearing", &choice, labels, count + 1,
+	if ( g_menu.Choice("Wearing", &g_choice, g_labels, g_count + 1,
 		"Choose Off to wear your outfit. Changing skins turns sharing off.") ) {
 		error = 0;
 		SaveSettings();
 	}
-	if ( choice ) {
+	if ( g_choice ) {
 		const char* name = g_menu.NameField( "Rename", 0, "Rename this .skin file on your PC. Enter saves the name. Esc cancels." );
 		if ( name ) error = RenameCharacter( name );
 		if ( error ) g_menu.Info( "Name", error, Menu::GOLD );
@@ -334,6 +349,15 @@ bool TestInvalidSkins()
 		}
 	}
 	free( data );
+
+	// A file saved in the folder since the start takes its name too.
+	char path[MAX_PATH];
+	sprintf_s( path, "%s\\Added later.skin", g_folder );
+	FILE* file = 0;
+	if ( SkinNameError("Added later") || fopen_s(&file, path, "wb") ) return false;
+	fclose( file );
+	if ( !SkinNameError("Added later") ) ok = false;
+	DeleteFileA( path );
 	return ok;
 }
 #endif
