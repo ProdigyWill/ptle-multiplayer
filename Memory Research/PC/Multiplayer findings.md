@@ -205,6 +205,14 @@ The same draw checks, D3D9 state and 76-bone pose above are used for the local S
 
 Release repro.sh showed Orbit standing and running in the opening arena with hand effects. One solo run with Orbit hit a null read at 0x006D03DF in the game during the opening sequence. The same inputs succeeded with the picker off and then with Orbit again. Cause unknown.
 
+Follow-up (2026-12-21, retail PC). The return address 0x00679A5F follows a call to 0x006D0350. That routine checks a pointer at 0x0093BD70 + 0x18 * index, calls vtable offset 0x48, then reloads the pointer. At 0x006D03DF it reads the vtable through that reloaded pointer before calling offset 0x08. The null read was here. The earlier check does not protect this second read.
+
+This looks like DirectSound buffer cleanup. At 0x006CFFDB the game passes the slot as the output of a call through the object at 0x009216B0 (vtable offset 0x0C). The call signatures and slots match IDirectSound::CreateSoundBuffer, IDirectSoundBuffer::Stop and IUnknown::Release in the Win32 SDK. Multiplayer's skin renderer does not use this table. We don't know what cleared the pointer or whether timing contributed. No game patch.
+
+The same opening sequence failed here once each with Orbit (three solo attempts), with skins off (two attempts) and with Multiplayer.asi completely unloaded (three attempts). The last case matched the original stack entries 0x00679A5F, 0x006FD640, 0x00678D1C and 0x00473F88. The controls still used the Release loader, WindowedMode and a background input helper, with CheatLab disabled. This establishes that the fault can occur without Multiplayer. It does not establish a cause or a crash rate for unmodified retail.
+
+Six further Release runs reached gameplay with seven simulated peers. In the opening arena at 1280 x 1024, three 20-second Present samples with regular outfits averaged 60.6, 60.4 and 60.3 FPS. The corresponding Orbit samples averaged 60.8, 58.6 and 60.3 FPS. Frames at the 95th percentile took 20.4 to 20.6 ms across all six runs. A test helper counted eight successful 6,640-triangle DrawPrimitiveUP calls on 909 of 1,206 sampled frames in the last Orbit run. The peers replayed the client's pose at staggered positions over loopback. These timings cover one machine and one arena. They don't measure CPU headroom, eight independent clients or live transfers.
+
 ### Custom characters on remote puppets
 
 A live Evil Harry puppet also matches the c44-c46 and stream stride checks above. Use the puppet's current 76 world-space pose matrices from its animation controller, after playback and the puppet offset. Do not apply the network position a second time. CharacterDraw.cpp compares the draw against Harry and each puppet outside limbo. If multiple actors match, keep the original draw. Each actor has its own texture, rest vertices and last drawn frame. No new game addresses or offsets.
