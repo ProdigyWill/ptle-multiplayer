@@ -391,6 +391,21 @@ void Menu::TableRow( const char* const* cells, int count, uint32_t color )
 	}
 }
 
+void Menu::Progress( const char* label, int percent )
+{
+	Rect r = NextRow( floorf( m_rowH * 1.6F ) );
+	const float mid = floorf( r.y + m_rowH * 0.5F );
+	char text[16];
+	sprintf_s( text, "%d%%", percent );
+	OverlayTextMid( r.x, mid, label, UI_TEXT );
+	OverlayTextMid( r.x + r.w - OverlayTextWidth( text ), mid, text, UI_ACCENT );
+
+	const float y = floorf( r.y + m_rowH ), height = floorf( m_h * 0.3F );
+	OverlayRoundRect( r.x, y, r.w, height, height * 0.5F, UI_FIELD_STRONG );
+	const float fill = floorf( r.w * percent / 100.0F );
+	if ( fill > 0.0F ) OverlayRoundRect( r.x, y, fill, height, height * 0.5F, UI_ACCENT );
+}
+
 void Menu::Info( const char* left, const char* right, uint32_t color )
 {
 	Rect r = NextRow();
@@ -450,6 +465,25 @@ void Menu::Person( int id, const char* name, const char* tag, uint32_t tagColor,
 		OverlayTextMid( x, floorf( mid + m_h * 0.55F ), text, UI_TEXT_DIM );
 	}
 	OverlaySetFont( FONT_BODY );
+}
+
+bool Menu::PlayerStatus( int id, const char* name, const char* status, uint32_t color, const char* hint )
+{
+	Rect r;
+	bool clicked = false, selected = false;
+	if ( hint ) selected = Selectable( hint, &r, &clicked );
+	else r = NextRow();
+
+	const float mid = floorf( r.y + r.h * 0.5F );
+	const float radius = floorf( m_h * 0.63F );
+	UiAvatar( r.x + radius, mid, radius, id, name );
+	const float x = r.x + 2.0F * radius + m_h * 0.5F;
+	const float right = r.x + r.w - UiPillWidth( status );
+	char text[96];
+	OverlayFitText( name, right - x - m_h, text, sizeof(text) );
+	OverlayTextMid( x, mid, text, UI_TEXT );
+	UiPill( right, mid, status, UiAlpha( color, 0.16F ), color );
+	return clicked || (selected && m_in.accept);
 }
 
 bool Menu::Selectable( const char* hint, Rect* row, bool* clicked, float height, bool highlight )

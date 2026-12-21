@@ -10,7 +10,6 @@ static const int CHARACTER_ID_SIZE = 32;
 
 bool ReadSkin( const char* path, const uint8_t* id, uint8_t* data, int* size );
 const char* InstallSkin( const uint8_t* data, int size, const uint8_t* id );
-bool ReviewingDownloads();
 void SkinMenu();
 bool SharingCharacter();
 void ResetSharing();

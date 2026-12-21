@@ -14,7 +14,7 @@ static bool TestNotice( int other, uint32_t elapsed )
 	if ( stage == 8 ) return TestDownloadsAllowed();
 	if ( elapsed < last + 450 ) return false;
 	if ( stage == 7 ) {
-		// Wait for the shorter offer list to clamp selection after accepting.
+		// Wait for the room list to regain focus after accepting.
 		if ( !TestDownloadsAllowed() ) return false;
 		stage++;
 		return true;
@@ -46,15 +46,17 @@ static bool TestNotice( int other, uint32_t elapsed )
 	return false;
 }
 
-// Exercise the same F1 rows players use. The recipient has a character too,
-// so Share, Cancel and Confirm occupy rows 0, 1 and 2 respectively.
+// Open Appearance > Custom skins and move past the selector to Share.
+// Each step waits for the previous frame to declare the new rows.
 static bool TestSharing( int side, int other, uint32_t elapsed )
 {
-	static int stage = 0;
+	static int stage = -2;
 	static uint32_t last = 0;
 	if ( elapsed < last + 450 ) return false;
-	if ( stage == 0 ) {
-		InterlockedIncrement( &g_reqMenu );
+	if ( stage <= 0 ) {
+		if ( stage == -2 ) InterlockedIncrement( &g_reqMenu );
+		if ( stage == -1 ) InterlockedExchange( &g_menuKeys[MK_NEXT], 3 );
+		if ( stage == 0 ) InterlockedIncrement( &g_menuKeys[MK_DOWN] );
 		stage++;
 		last = elapsed;
 		return false;
@@ -160,13 +162,16 @@ static bool TestSharing( int side, int other, uint32_t elapsed )
 // A new model must never inherit the previous offer or confirmation.
 static bool TestExchange( int other, uint32_t elapsed )
 {
-	static int step = 0;
+	static int step = -1;
 	static uint32_t last = 0;
 	if ( elapsed < last + 500 ) return false;
 	switch ( step ) {
-	case 0:
+	case -1:
 		if ( SharingCharacter() || TestDownloadBytes() >= 0 ) return false;
 		InterlockedIncrement( &g_reqMenu );
+		break;
+	case 0:   // F1 remembers the page but starts on Wearing.
+		InterlockedIncrement( &g_menuKeys[MK_DOWN] );
 		break;
 	case 1:
 		InterlockedIncrement( &g_menuKeys[MK_ACCEPT] );

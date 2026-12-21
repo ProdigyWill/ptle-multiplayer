@@ -228,11 +228,13 @@ void ChooseCharacter( const char* name )
 void CharacterMenu()
 {
 	if ( !count ) {
-		g_menu.Info( "Custom skin", "No skins installed" );
+		const char* library = strrchr( folder, '\\' );
+		g_menu.Info( "Wearing", "Regular outfit" );
+		g_menu.Info( "Add .skin files before launch", library ? library + 1 : "Characters", Menu::GOLD );
 		return;
 	}
-	if ( g_menu.Choice("Custom skin", &choice, labels, count + 1,
-		"Share in Players. Friends without this skin see your outfit.") ) {
+	if ( g_menu.Choice("Wearing", &choice, labels, count + 1,
+		"Choose Off to wear your outfit. Changing skins turns sharing off.") ) {
 		SaveSettings();
 	}
 	if ( CharacterLoadFailed() ) g_menu.Info( "Couldn't load skin", "Using regular outfit", Menu::GOLD );

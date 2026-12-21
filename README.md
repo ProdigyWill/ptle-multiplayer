@@ -21,30 +21,29 @@ as a copy of his.
 - A **hide and seek** mode: seekers catch hiders by touching them.
 - An in-game menu on **F1** for all the settings.
 
-## Custom characters (experimental branch)
+## Custom skins (experimental branch)
 
 Copy a trusted PTLE `.skin` file into `Game\config\Multiplayer\Characters`
 before launching this build. Create the folder if needed. Each file contains
 one fitted model and its texture. To make one, see the
 [model tools](Mods/PTLE_Mods/src/Multiplayer/scripts/models/README.md).
 
-Select **F1 > Appearance > Custom skin**. Friends running this build
+Open **F1 > Appearance > Custom skins** and change **Wearing**. Friends running this build
 with an identical skin installed see your choice within about a second.
 Their copy can have a different filename. They can even leave their own
-selection **Off**. Anyone missing the skin sees your regular outfit.
+selection **Off**. Anyone missing the skin sees your regular outfit. Choose
+it under **Appearance > Outfits**, where you can also edit Retro Harry's colors.
 
 ### Sharing a skin
 
-Open **F1 > Players**. With three or more players, choose **Custom skins**
-above the roster. In smaller rooms the controls appear below the roster.
-
-On this branch's relay, turn on **Share** followed by your skin's name
-to let anyone in the room save the model you are wearing. Sharing starts
+Stay on **Appearance > Custom skins**. On this branch's relay, select
+a skin and turn on **Share with room** to let anyone in the room save the
+model you are wearing. Sharing starts
 off and resets when you switch models or rooms. Only offer files you can distribute.
 Players with older relays can still match local copies.
 
 Downloads start off each time you join a room. When a friend offers a
-missing skin, choose **Review skin downloads** in the same controls. Other players
+missing skin, choose **Review downloads** under **Room skins**. Other players
 create these files. They may contain offensive content or cause crashes
 despite validation. Saved files remain on your PC after you leave.
 Choose **Keep downloads off** to decline. You can review the notice again later.
@@ -52,7 +51,7 @@ Choose **Keep downloads off** to decline. You can review the notice again later.
 
 To request a skin, select **Download** beside your friend's name.
 Check the name and short SHA-256 fingerprint, then choose **Confirm download**.
-Use **Cancel** to stop. You can follow progress on Players. The relay and
+Use **Cancel** to stop. You can follow progress on Custom skins. The relay and
 the sender can see the request. The relay carries the file in plain UDP.
 The checksum verifies the file contents. It cannot identify the sender. Only accept
 files from people you trust.
@@ -60,7 +59,7 @@ files from people you trust.
 The game saves one checked SKN1 file (up to 2,248,584 bytes) as
 `Shared-<hash prefix>.skin` in Characters. Your friend's new look appears
 automatically. Your own selection stays the same. If a download fails,
-their regular outfit stays visible. Check the error on Players and retry.
+their regular outfit stays visible. Check the error on Custom skins and retry.
 Cancelling or turning off sharing leaves previously saved files in place.
 
 Choose **Off** to return to your regular outfit. The game remembers your

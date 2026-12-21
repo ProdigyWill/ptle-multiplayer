@@ -2,8 +2,10 @@
 #include "SkinFile.h"
 
 #include "Network.h"
+#include "Outfits.h"
 #include "MenuPages.h"
 #include "menu.h"
+#include "ui.h"
 #include "net/transport.h"
 
 
@@ -40,6 +42,7 @@ static bool Supported()
 static bool g_share;
 static bool g_downloadsAllowed;
 static bool g_reviewing;
+static bool g_returnToOffers;
 static uint8_t g_sharedId[CHARACTER_ID_SIZE];
 static uint8_t g_source[SkinFile::MAX_BYTES];
 static int g_sourceSize;
@@ -103,6 +106,7 @@ void ResetSharing()
 	g_share = false;
 	g_downloadsAllowed = false;
 	g_reviewing = false;
+	g_returnToOffers = false;
 	Finish( 0 );
 }
 
@@ -214,7 +218,7 @@ void ReceiveSkin( int me, int player, uint32_t serial, const uint8_t* data, int 
 			if ( p.present && p.hasCharacter && Same(p.characterId, d.id) ) p.characterPath = FindCharacter( d.id );
 		}
 	}
-	Finish( error ? error : "Installed" );
+	Finish( error );   // The player row shows Installed on success.
 }
 
 void UpdateTransfers( int me, uint32_t now )
@@ -255,98 +259,126 @@ void UpdateTransfers( int me, uint32_t now )
 // requires a separate confirmation bound to the sender and full digest.
 static void DownloadNotice()
 {
-	if ( !g_reviewing ) {
-		if ( g_menu.Action("Review skin downloads", "Downloads are off. Read the risks before enabling them for this room.") ) {
+	g_menu.Section( "Skin downloads" );
+	g_menu.Notice( "Only download from people you trust",
+		"Player-made skins may contain offensive content or crash the game even after file checks. "
+		"Each download needs your approval. Saved skins stay on your PC after you leave." );
+	if ( g_menu.Action("Keep downloads off", "You can review this notice again later.") )
+		g_reviewing = false;
+	else if ( g_menu.Action("I accept the risks", "Enable downloads for this room. You still choose and confirm each file.") ) {
+		g_downloadsAllowed = true;
+		g_reviewing = false;
+	}
+}
+
+static void TransferMenu()
+{
+	const Download& d = g_download;
+	g_menu.Section( d.state == CONFIRM ? "Review download" : "Downloading skin" );
+	g_menu.Info( "From", PlayerName(d.player) );
+	char id[16];
+	sprintf_s( id, "%02x%02x%02x%02x%02x%02x", d.id[0], d.id[1], d.id[2], d.id[3], d.id[4], d.id[5] );
+	g_menu.Info( "Skin ID", id );
+	if ( d.state == CONFIRM ) {
+		g_menu.Info( "File size", "Up to 2.25 MB" );
+		g_menu.Notice( "Save this skin?", "You will see it on this player right away. Your own appearance stays the same." );
+	}
+	else if ( d.size ) {
+		char progress[48];
+		sprintf_s( progress, "%.2f of %.2f MB", d.bytes / 1000000.0, d.size / 1000000.0 );
+		g_menu.Progress( progress, 100 * d.bytes / d.size );
+	}
+	else g_menu.Info( "Waiting for the first packet", 0, Menu::DIM );
+	if ( g_menu.Action("Cancel", "Return to your skins without saving the file.") )
+		Finish( "Cancelled" );
+	else if ( d.state == CONFIRM && g_menu.Action("Confirm download", "Save this skin on your PC. Only accept skins from people you trust.") ) {
+		Confirm( NetNowMs() );
+		g_menu.FocusRow( 0 );
+	}
+}
+
+static void MySkin( bool online )
+{
+	CharacterMenu();
+	if ( !CharacterId() ) {
+		if ( online ) g_menu.Info( "Share with room", "Choose a skin first", Menu::DIM );
+		return;
+	}
+
+	if ( g_myWornOutfit >= 0 && g_myWornOutfit < NUM_OUTFITS )
+		g_menu.Info( "Friends without this skin see", OUTFITS[g_myWornOutfit].name );
+	if ( !online ) return;
+	bool on = SharingCharacter();
+	if ( g_menu.Toggle("Share with room", &on, "Anyone in this room can save the skin you wear. Only share files you can distribute.") ) {
+		g_status = 0;
+		SetSharing( on );
+		if ( on && !g_share ) g_status = "Cannot share this file";
+	}
+}
+
+void SkinMenu()
+{
+	if ( g_download.state != IDLE ) {
+		TransferMenu();
+		return;
+	}
+
+	const int me = g_transport ? g_transport->PlayerId() : -1;
+	const bool online = g_networked && me >= 0 && Supported();
+	int offers = 0, skins = 0;
+	if ( online ) {
+		for ( int i = 0; i < MAX_PEERS; i++ ) {
+			if ( i == me || !g_players[i].present || !g_players[i].hasCharacter ) continue;
+			skins++;
+			if ( Offered(i) ) offers++;
+		}
+	}
+	if ( !offers ) g_reviewing = false;
+	if ( g_reviewing ) {
+		DownloadNotice();
+		return;
+	}
+
+	// Leave room for every player and the last transfer result.
+	if ( skins < 6 ) g_menu.Section( "My skin" );
+	MySkin( online );
+	g_menu.Section( "Room skins" );
+	if ( !online ) {
+		g_menu.Info( "Sharing", g_networked && me >= 0 ? "Needs a compatible relay" : "Join a room to share skins" );
+		return;
+	}
+
+	// Return to the offers even if installing the first skin added a selector.
+	if ( g_returnToOffers ) {
+		if ( offers ) g_menu.FocusNextRow();
+		else g_menu.FocusRow( 0 );
+		g_returnToOffers = false;
+	}
+	if ( g_status ) g_menu.Info( "Transfer", g_status, Menu::GOLD );
+	if ( offers && !g_downloadsAllowed ) {
+		char count[48];
+		sprintf_s( count, "%d available", offers );
+		if ( g_menu.Button("Review downloads", count, "Downloads are off. Read the risks before enabling them for this room.") ) {
 			g_reviewing = true;
+			g_returnToOffers = true;
 			g_menu.FocusRow( 0 );
 		}
 		return;
 	}
 
-	g_menu.Section( "Skin downloads" );
-	g_menu.Notice( "Only download from people you trust",
-		"Player-made skins may contain offensive content or crash the game even after file checks. "
-		"Each download needs your approval. Saved skins stay on your PC after you leave." );
-	// Declare both rows before restoring focus. Otherwise the menu clamps it
-	// to the first row when the player declines.
-	bool decline = g_menu.Action( "Keep downloads off", "You can review this notice again later." );
-	bool accept = g_menu.Action( "I accept the risks", "Enable downloads for this room. You still choose and confirm each file." );
-	if ( decline || accept ) {
-		g_downloadsAllowed = accept;
-		g_reviewing = false;
-		g_menu.FocusRow( CharacterId() ? 1 : 0 );
-	}
-}
-
-bool ReviewingDownloads()
-{
-	return g_reviewing && Supported();
-}
-
-void SkinMenu()
-{
-	if ( !Supported() ) {
-		if ( g_status ) g_menu.Info( "Skin", g_status, Menu::GOLD );
-		if ( CharacterId() ) g_menu.Info( "Skin sharing", "Needs a compatible relay" );
-		else g_menu.Info( "Custom skin", "Choose in Appearance" );
-		return;
-	}
-	bool review = false;
-	if ( !g_downloadsAllowed ) {
-		for ( int i = 0; i < MAX_PEERS; i++ ) {
-			if ( !Offered(i) ) continue;
-			review = true;
-			break;
-		}
-	}
-	if ( !review ) g_reviewing = false;
-	if ( g_reviewing ) {
-		DownloadNotice();
-		return;
-	}
-	g_menu.Section( "Custom skins" );
-	if ( CharacterId() ) {
-		bool on = SharingCharacter();
-		char label[64];
-		sprintf_s( label, "Share %s", CharacterName() );
-		if ( g_menu.Toggle(label, &on, "Anyone in this room can save this skin. Only share files you can distribute.") ) {
-			g_status = 0;
-			SetSharing( on );
-			if ( on && !g_share ) g_status = "Cannot share this file";
-		}
-	}
-	else g_menu.Info( "My skin", "Choose in Appearance" );
-	if ( g_status ) g_menu.Info( "Skin", g_status, Menu::GOLD );
-	Download& d = g_download;
-	if ( d.state != IDLE ) {
-		char label[64];
-		sprintf_s( label, "%.24s / %02x%02x%02x%02x%02x%02x", PlayerName(d.player), d.id[0], d.id[1], d.id[2], d.id[3], d.id[4], d.id[5] );
-		g_menu.Info( "Skin", label );
-		if ( g_menu.Action("Cancel", "Stop this transfer and discard partial data.") ) {
-			Finish( "Cancelled" );
-			return;
-		}
-		if ( d.state == CONFIRM ) {
-			if ( g_menu.Button("Confirm download", "Up to 2.25 MB", "Save this skin to Characters and show it in game. Only accept skins from people you trust.") )
-				Confirm( NetNowMs() );
-		}
-		else {
-			char progress[32];
-			sprintf_s( progress, "%d%%", d.size ? 100 * d.bytes / d.size : 0 );
-			g_menu.Info( "Downloading", progress );
-		}
-		return;
-	}
-	if ( review ) {
-		DownloadNotice();
-		return;
-	}
 	for ( int i = 0; i < MAX_PEERS; i++ ) {
 		const PlayerInfo& p = g_players[i];
-		if ( !p.present || !p.hasCharacter || p.characterPath ) continue;
-		if ( !p.sharing ) g_menu.Info( p.name, "Not shared" );
-		else if ( g_menu.Button("Download", p.name, "Review this player's missing skin before downloading.") ) Ask( i );
+		if ( i == me || !p.present || !p.hasCharacter ) continue;
+		if ( p.characterPath ) g_menu.PlayerStatus( i, p.name, "Installed", UI_GOOD );
+		else if ( !p.sharing ) g_menu.PlayerStatus( i, p.name, "Not shared", UI_TEXT_DIM );
+		else if ( g_menu.PlayerStatus(i, p.name, "Download", UI_ACCENT, "Review this player's skin before saving it.") ) {
+			Ask( i );
+			g_returnToOffers = true;
+			g_menu.FocusRow( 0 );
+			return;
+		}
 	}
+	if ( !skins ) g_menu.Info( "No other custom skins in this room", 0, Menu::DIM );
 }
 
 #ifdef PTLE_MP_EMBEDTESTS

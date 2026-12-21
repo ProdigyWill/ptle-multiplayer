@@ -7,18 +7,22 @@ title; players with another version are marked on its Players page.
 
 ### Changed
 
-- Appearance shows Custom skin even with an empty library. Players shows
-  which skin you can share and opens the download warning on its own page.
-  In rooms of three or more, open Custom skins above the player list.
+- Appearance now has two tabs. Outfits holds the built-in looks and Retro
+  colors. Custom skins brings together the skin selector, sharing and downloads.
+  Players shows the roster and connection details in rooms of every size.
+- The download warning and each file confirmation have their own screens.
+  Custom skins shows which outfit friends see if they don't have your skin.
+- Room skins shows each player's download status beside their avatar.
+  A progress bar tracks the file size and percentage received.
 
 ### Added
 
-- Skin downloads stay off until you accept the risk notice in F1 > Players
+- Skin downloads stay off until you accept the risk notice
   for the current room. Each skin still requires separate confirmation.
-- Offer your current skin from F1 > Players on a compatible relay. Friends
+- Offer your current skin from Appearance > Custom skins. On a compatible relay, friends
   can review and confirm a download, watch progress or cancel. Verified skins
   appear immediately and stay in the local character library.
-- Choose a custom character from F1 > Appearance. Put a fitted .skin file in
+- Choose a skin in F1 > Appearance > Custom skins. Put a fitted .skin file in
   config\Multiplayer\Characters before starting the game.
 - Players with an identical skin installed see your custom character, even
   if they renamed the file. Everyone else sees your regular outfit.

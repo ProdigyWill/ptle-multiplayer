@@ -548,52 +548,29 @@ static bool ReadMenuInput( MenuInput& in, float sw, float sh )
 // Who's in the room, and where they are.
 static void PlayersPage()
 {
-	// Give the risk notice the whole page, even in a full room.
-	if ( ReviewingDownloads() ) {
-		SkinMenu();
-		return;
-	}
-
-	static PlayerRow rows[MAX_LIST_ROWS];
-	const int count = BuildPlayerRows( rows );
-
-	// A full roster and up to seven offers cannot fit on the same page.
-	static bool skins = false;
-	if ( count <= 2 ) skins = false;
-	if ( skins ) {
-		SkinMenu();
-		if ( g_menu.Action("Back to players", "Return to the room list.") ) {
-			skins = false;
-			g_menu.FocusRow( 0 );
-		}
-		return;
-	}
-
 	uint32_t color;
 	int ping;
 	RoomStatus( &color, &ping );
 	char latency[48];
 	if ( ping >= 0 ) sprintf_s( latency, "%d ms", ping );
 	else strcpy_s( latency, "Connecting" OVERLAY_ELLIPSIS );
-	if ( count <= 2 ) {
+
+	static PlayerRow rows[MAX_LIST_ROWS];
+	const int count = BuildPlayerRows( rows );
+	if ( count <= 6 ) {
 		g_menu.Section( "Connection" );
 		if ( !g_networked ) g_menu.Info( "Not online", "No Server in Multiplayer.ini", Menu::DIM );
 		else g_menu.Info( g_roomName, latency );
-		g_menu.Section( "Players" );
 	}
-	else if ( g_menu.Action("Custom skins", "Share your skin or review downloads from this room.") ) {
-		skins = true;
-		g_menu.FocusRow( 0 );
-	}
+	g_menu.Section( "Players" );
 	for ( int i = 0; i < count; i++ ) {
 		const PlayerRow& r = rows[i];
 		char detail[96], tag[24] = "";
 		if ( r.delayMs > 0 ) sprintf_s( detail, "%s  " OVERLAY_DOT "  shown %d ms behind", r.where, r.delayMs );
 		else strcpy_s( detail, r.where );
 		if ( r.version[0] ) sprintf_s( tag, "Version %s", r.version );
-		g_menu.Person( r.id, r.name, r.me ? "You" : tag, r.me ? UI_GOOD : UI_WARN, detail, count > 2 && r.me && g_networked ? latency : 0 );
+		g_menu.Person( r.id, r.name, r.me ? "You" : tag, r.me ? UI_GOOD : UI_WARN, detail, count > 6 && r.me && g_networked ? latency : 0 );
 	}
-	if ( count <= 2 ) SkinMenu();
 }
 
 // Gamemodes : hide and seek. Its settings, then who's playing.
@@ -661,7 +638,7 @@ static void HideAndSeekPage()
 }
 
 // The outfit, and Retro Harry's colors when he's the one.
-static void AppearancePage()
+static void OutfitsPage()
 {
 	static const int ORDER[NUM_OUTFITS + 1] = { OUTFIT_DEFAULT, 0, SNOWY_OUTFIT, 1, 2, RETRO_OUTFIT };   // Default, Harry, Snowy Harry, Nicole, Native, Retro Harry.
 	static const char* names[NUM_OUTFITS + 1];
@@ -674,7 +651,6 @@ static void AppearancePage()
 		ChangeMyOutfit( ORDER[choice] );
 		SaveSettings();
 	}
-	CharacterMenu();
 	if ( g_myOutfit == OUTFIT_DEFAULT && g_myWornOutfit == SNOWY_OUTFIT ) g_menu.Info( "", "Snowy clothes, in this area", Menu::DIM );
 	if ( g_myOutfit == RETRO_OUTFIT ) {
 		// A row of ready colours per part (the first is the game's own), and sliders for any other.
@@ -862,7 +838,7 @@ void DrawMenu( float sw, float sh, float h )
 	g_menu.SetNarrow( g_chooser );
 	g_menu.Begin( in, sw, sh, h, "Multiplayer", MP_VERSION, status, statusColor );
 	if ( g_binding != BIND_NONE ) g_menu.SetKeys( "Esc : cancel" );
-	if ( g_menu.Page( "Players", "See who's here and share custom skins.", ICON_PLAYERS ) )
+	if ( g_menu.Page( "Players", "See who's in the room and where they are.", ICON_PLAYERS ) )
 		PlayersPage();
 	// Game modes : one page each, under a heading. One on at a time (g_gameMode); each
 	// page's Enabled turns its own on, or all off.
@@ -870,8 +846,12 @@ void DrawMenu( float sw, float sh, float h )
 	if ( g_menu.Page("Hide and seek", "Hiders hide, seekers find them. Your hide time adds up while you're a hider.") )
 		HideAndSeekPage();
 	g_menu.EndGroup();
-	if ( g_menu.Page("Appearance", "Choose an outfit or a custom skin.", ICON_APPEARANCE) )
-		AppearancePage();
+	g_menu.Group( "Appearance", ICON_APPEARANCE );
+	if ( g_menu.Page("Outfits", CharacterId() ? "Friends without your custom skin see this outfit." : "Choose your outfit and customize Retro Harry's colors.") )
+		OutfitsPage();
+	if ( g_menu.Page("Custom skins", "Choose a skin and share it with your room.") )
+		SkinMenu();
+	g_menu.EndGroup();
 	if ( g_menu.Page("Display", "Name tags, the player list, and how the others move.", ICON_DISPLAY) )
 		DisplayPage();
 	bool emotes = g_menu.Page( "Emotes", g_chooser ? "Choose an emote for the slot." : "Your emote wheels : hold the wheel's key or button in the game, point, let go.", ICON_EMOTES );

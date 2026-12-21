@@ -93,10 +93,12 @@ public:
 	void EndGroup();
 
 	// Select a row when switching between a page and its confirmation.
-	void FocusRow( int row ) { m_row = row; }
+	void FocusRow( int row ) { m_row = row; m_snap = true; }
+	void FocusNextRow() { FocusRow( m_declSelectable ); }
 
 	// Rows that only show something. A long right side is cut short ("...") rather
 	// than run into the left.
+	void Progress( const char* label, int percent );
 	void Notice( const char* title, const char* message );
 	void Info( const char* left, const char* right, uint32_t color = WHITE );
 	// A key and what it does : the key drawn as a key, at the right.
@@ -121,6 +123,8 @@ public:
 	bool Swatches( const char* label, int* index, const uint32_t* colors, int count, const char* hint = 0 );
 	// danger : it loses something (reset, delete) : in red.
 	bool Action( const char* label, const char* hint = 0, bool danger = false );
+	// A compact player row. A hint makes the status an action.
+	bool PlayerStatus( int id, const char* name, const char* status, uint32_t color, const char* hint = 0 );
 	// A row with a value at the right; Enter or a click : true (e.g. "press a key to use").
 	// waiting : the value is being chosen (it pulses).
 	bool Button( const char* label, const char* value, const char* hint = 0, bool waiting = false );

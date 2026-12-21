@@ -78,15 +78,15 @@ void StepMenu( EIHarry* harry, DWORD now )
 			Local::Check( "Left Shift's key code and name", VkToDik( VK_LSHIFT ) == 0x2A && strcmp( KeyName( 0x2A ), "Left Shift" ) == 0 && VkToDik( VK_RCONTROL ) == 0x9D );
 			g_gameMode = MODE_OFF;
 			InterlockedIncrement( &g_menuKeys[MK_NEXT] ); step = 3; phaseStart = now; break;
-		case 3:   // Tab : Appearance, with Retro Harry's colours showing. Down three times, right : another shirt.
+		case 3:   // Appearance opens on Outfits. Visit Custom skins before editing Retro Harry.
 			if ( t < 100 ) { g_myOutfit = RETRO_OUTFIT; break; }
 			if ( t < 700 ) break;
 			{
 				float x, y;
-				Local::Check( "Tab goes to Appearance; Gamemodes closes", g_menu.CurrentPage() == 2 && !g_menu.GroupOpen( 0 ) && !g_menu.TabCenter( 1, &x, &y ) );
+				Local::Check( "Tab opens Outfits under Appearance", g_menu.CurrentPage() == 2 && g_menu.GroupOpen( 1 ) && !g_menu.GroupOpen( 0 ) && !g_menu.TabCenter( 1, &x, &y ) );
 			}
 			if ( GetEnvironmentVariableA("PTLE_MP_CHARACTERDIR", 0, 0) ) {
-				InterlockedIncrement( &g_menuKeys[MK_DOWN] );
+				InterlockedIncrement( &g_menuKeys[MK_NEXT] );
 				step = 100;
 			}
 			else {
@@ -105,26 +105,38 @@ void StepMenu( EIHarry* harry, DWORD now )
 			static const char* names[] = { "Off", "Orbit", "Scout", "Truncated", "Off" };
 			static const int triangles[] = { 0, 6640, 3880, 0, 0 };
 			int i = step - 100;
+			if ( !i ) Local::Check( "Custom skins is under Appearance", g_menu.CurrentPage() == 3 && g_menu.GroupOpen( 1 ) );
 			Local::Check( names[i], !strcmp(CharacterName(), names[i]) && TestCharacterTriangles() == triangles[i]
 				&& CharacterLoadFailed() == (i == 3) );
-			if ( i == 1 ) RequestSnapshot( "menu_orbit" );
-			if ( i == 2 ) RequestSnapshot( "menu_scout" );
+			// Capture the selection before sending the next key.
+			static int captured = -1;
+			if ( i != captured && (i == 1 || i == 2) ) {
+				RequestSnapshot( i == 1 ? "menu_orbit" : "menu_scout" );
+				captured = i;
+				phaseStart = now;
+				break;
+			}
 			if ( i < 4 ) {
 				InterlockedIncrement( &g_menuKeys[MK_RIGHT] );
 				step++;
 			}
 			else {
-				for ( int j = 0; j < 3; j++ ) InterlockedIncrement( &g_menuKeys[MK_DOWN] );
-				step = 30;
+				InterlockedIncrement( &g_menuKeys[MK_PREV] );
+				step = 105;
 			}
 			phaseStart = now;
 			break;
 		}
+		case 105:
+			if ( t < 350 ) break;
+			Local::Check( "Back to Outfits", g_menu.CurrentPage() == 2 );
+			for ( int j = 0; j < 3; j++ ) InterlockedIncrement( &g_menuKeys[MK_DOWN] );
+			step = 30; phaseStart = now; break;
 		case 30:
 			if ( t < 300 ) break;
 			memcpy( shirtBefore, g_myColors[RETRO_SHIRT], 3 );
 			InterlockedIncrement( &g_menuKeys[MK_RIGHT] ); step = 31; phaseStart = now; break;
-		case 31:   // Tab again : Display. Enter : name tags off.
+		case 31:   // Skip Custom skins to reach Display.
 			if ( t < 500 ) break;
 			Local::Check( "Right picks the next shirt colour", memcmp( g_myColors[RETRO_SHIRT], shirtBefore, 3 ) != 0 );
 			RequestSnapshot( "menu_1b_appearance" );
@@ -159,10 +171,10 @@ void StepMenu( EIHarry* harry, DWORD now )
 			step = 33; phaseStart = now; break;
 		case 33:
 			if ( t < 300 ) break;
-			InterlockedIncrement( &g_menuKeys[MK_NEXT] ); step = 32; phaseStart = now; break;
+			InterlockedExchange( &g_menuKeys[MK_NEXT], 2 ); step = 32; phaseStart = now; break;
 		case 32:
 			if ( t < 700 ) break;
-			Local::Check( "Tab again goes to Display", g_menu.CurrentPage() == 3 );
+			Local::Check( "Two tabs go to Display", g_menu.CurrentPage() == 4 );
 			InterlockedIncrement( &g_menuKeys[MK_ACCEPT] ); step = 4; phaseStart = now; break;
 		case 4:   // Down four times, right : the next playback delay.
 			if ( t < 600 ) break;
@@ -188,12 +200,12 @@ void StepMenu( EIHarry* harry, DWORD now )
 		case 7:   // The mouse : click Controls' tab.
 			if ( t < 1800 ) break;
 			Local::Check( "Harry stays put while it's open", Local::Moved( harry, from ) < 0.5F );
-			g_menu.TabCenter( 5, &g_testMouse.x, &g_testMouse.y );
+			g_menu.TabCenter( 6, &g_testMouse.x, &g_testMouse.y );
 			g_testMouse.active = true; g_testMouse.down = true; step++; phaseStart = now; break;
 		case 8:   // Then the first row of the second page (name tags back on).
 			if ( t < 500 ) break;
 			g_testMouse.down = false;
-			Local::Check( "Clicking a tab opens its page", g_menu.CurrentPage() == 5 );
+			Local::Check( "Clicking a tab opens its page", g_menu.CurrentPage() == 6 );
 			RequestSnapshot( "menu_3_keys" );
 			step = 80; phaseStart = now; break;
 		case 80:   // Click Gamemodes : it opens, on Hide and seek.
@@ -221,6 +233,9 @@ void StepMenu( EIHarry* harry, DWORD now )
 			g_testMouse.down = false;
 			if ( t < 700 ) break;
 			RequestSnapshot( "menu_1k_players" );
+			step = 88; phaseStart = now; break;
+		case 88:
+			if ( t < 300 ) break;
 			g_menu.TabCenter( 1, &g_testMouse.x, &g_testMouse.y ); g_testMouse.down = true;   // Back to Hide and seek.
 			step = 86; phaseStart = now; break;
 		case 86:
@@ -242,7 +257,7 @@ void StepMenu( EIHarry* harry, DWORD now )
 			step = 9; phaseStart = now; break;
 		case 9:
 			if ( t < 500 ) break;
-			g_menu.TabCenter( 3, &g_testMouse.x, &g_testMouse.y ); g_testMouse.down = true; step++; phaseStart = now; break;   // Display.
+			g_menu.TabCenter( 4, &g_testMouse.x, &g_testMouse.y ); g_testMouse.down = true; step++; phaseStart = now; break;   // Display.
 		case 10:
 			if ( t < 300 ) break;
 			g_testMouse.down = false;
@@ -255,13 +270,13 @@ void StepMenu( EIHarry* harry, DWORD now )
 			if ( t < 600 ) break;
 			Local::Check( "Clicking a row changes it (name tags back on)", g_showTags );
 			RequestSnapshot( "menu_4_mouse" );
-			g_menu.TabCenter( 6, &g_testMouse.x, &g_testMouse.y ); g_testMouse.down = true;
+			g_menu.TabCenter( 7, &g_testMouse.x, &g_testMouse.y ); g_testMouse.down = true;
 			step = 90; phaseStart = now; break;
 		case 90:   // Its Room field (the second row) : clicked, emptied, typed.
 			if ( t < 300 ) break;
 			g_testMouse.down = false;
 			if ( t < 600 ) break;
-			Local::Check( "Clicking Connection opens it", g_menu.CurrentPage() == 6 );
+			Local::Check( "Clicking Connection opens it", g_menu.CurrentPage() == 7 );
 			g_menu.RowCenter( 1, &g_testMouse.x, &g_testMouse.y ); g_testMouse.down = true;
 			step = 91; phaseStart = now; break;
 		case 91:
