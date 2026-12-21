@@ -76,6 +76,8 @@ struct Download
 {
 	DownloadState state;
 	int player;
+	char name[32];
+	const char* nameError;
 	uint8_t id[CHARACTER_ID_SIZE];
 	uint32_t serial;
 	uint32_t started, progress, lastRequest;
@@ -129,6 +131,7 @@ static void Ask( int player )
 	memset( &d, 0, sizeof(d) );
 	d.state = CONFIRM;
 	d.player = player;
+	SuggestSkinName( d.name, PlayerName(player) );
 	memcpy( d.id, g_players[player].characterId, CHARACTER_ID_SIZE );
 }
 
@@ -211,7 +214,7 @@ void ReceiveSkin( int me, int player, uint32_t serial, const uint8_t* data, int 
 	while ( d.first < MAX_CHUNKS && d.received[d.first] ) d.first++;
 	if ( d.bytes != d.size ) return;
 
-	const char* error = InstallSkin( g_result, d.size, d.id );
+	const char* error = InstallSkin( g_result, d.size, d.id, d.name );
 	if ( !error ) {
 		for ( int i = 0; i < MAX_PEERS; i++ ) {
 			PlayerInfo& p = g_players[i];
@@ -273,7 +276,7 @@ static void DownloadNotice()
 
 static void TransferMenu()
 {
-	const Download& d = g_download;
+	Download& d = g_download;
 	g_menu.Section( d.state == CONFIRM ? "Review download" : "Downloading skin" );
 	g_menu.Info( "From", PlayerName(d.player) );
 	char id[16];
@@ -281,6 +284,12 @@ static void TransferMenu()
 	g_menu.Info( "Skin ID", id );
 	if ( d.state == CONFIRM ) {
 		g_menu.Info( "File size", "Up to 2.25 MB" );
+		const char* name = g_menu.NameField( "Save as", d.name, "Choose a local name without .skin, or keep the suggested name. Enter saves your edit." );
+		if ( name ) {
+			d.nameError = SkinNameError( name );
+			if ( !d.nameError ) strcpy_s( d.name, name );
+		}
+		if ( d.nameError ) g_menu.Info( "Name", d.nameError, Menu::GOLD );
 		g_menu.Notice( "Save this skin?", "You will see it on this player right away. Your own appearance stays the same." );
 	}
 	else if ( d.size ) {
@@ -292,7 +301,7 @@ static void TransferMenu()
 	if ( g_menu.Action("Cancel", "Return to your skins without saving the file.") )
 		Finish( "Cancelled" );
 	else if ( d.state == CONFIRM && g_menu.Action("Confirm download", "Save this skin on your PC. Only accept skins from people you trust.") ) {
-		Confirm( NetNowMs() );
+		if ( !d.nameError ) Confirm( NetNowMs() );
 		g_menu.FocusRow( 0 );
 	}
 }
@@ -340,7 +349,7 @@ void SkinMenu()
 	}
 
 	// Leave room for every player and the last transfer result.
-	if ( skins < 6 ) g_menu.Section( "My skin" );
+	if ( skins < 5 ) g_menu.Section( "My skin" );
 	MySkin( online );
 	g_menu.Section( "Room skins" );
 	if ( !online ) {

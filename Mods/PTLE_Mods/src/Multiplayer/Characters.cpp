@@ -81,11 +81,50 @@ bool ReadSkin( const char* path, const uint8_t* id, uint8_t* data, int* size )
 	return complete && ValidSkin( data, *size, id );
 }
 
-const char* InstallSkin( const uint8_t* data, int size, const uint8_t* id )
+static const char NAME_CHARS[] = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 _-";
+
+static bool NameTaken( const char* name )
+{
+	for ( int i = 0; i < count; i++ )
+		if ( !_stricmp(files[i].name, name) ) return true;
+	return false;
+}
+
+// A local filename, never a path from another player.
+const char* SkinNameError( const char* name )
+{
+	size_t n = strlen( name );
+	if ( !n || n >= sizeof(files[0].name) ) return "Use 1 to 31 characters";
+	if ( strspn(name, NAME_CHARS) != n ) return "Use letters, numbers, spaces, - or _";
+	if ( name[0] == ' ' || name[n - 1] == ' ' ) return "Remove spaces at either end";
+	if ( !_stricmp(name, "Off") || !_stricmp(name, "CON") || !_stricmp(name, "PRN") ||
+		!_stricmp(name, "AUX") || !_stricmp(name, "NUL") ||
+		(n == 4 && (!_strnicmp(name, "COM", 3) || !_strnicmp(name, "LPT", 3)) && name[3] >= '0' && name[3] <= '9') )
+		return "That name is reserved";
+	if ( NameTaken(name) ) return "Already in your library";
+	return 0;
+}
+
+void SuggestSkinName( char (&name)[32], const char* player )
+{
+	char who[22] = {};
+	int n = 0;
+	for ( const char* c = player; *c && n < 21; c++ )
+		if ( strchr(NAME_CHARS, *c) ) who[n++] = *c;
+	while ( n && who[n - 1] == ' ' ) who[--n] = 0;
+	char base[28];
+	if ( n ) sprintf_s( base, "From %s", who );
+	else strcpy_s( base, "Shared skin" );
+	strcpy_s( name, base );
+	for ( int i = 2; NameTaken(name); i++ ) sprintf_s( name, "%s %d", base, i );
+}
+
+const char* InstallSkin( const uint8_t* data, int size, const uint8_t* id, const char* name )
 {
 	if ( !ValidSkin(data, size, id) ) return "Invalid skin or checksum";
+	if ( const char* error = SkinNameError(name) ) return error;
 	if ( count == MAX_CHARACTERS ) return "Character list full";
-	if ( !folder[0] || strlen(folder) + 40 >= MAX_PATH ) return "Invalid folder";
+	if ( !folder[0] || strlen(folder) + strlen(name) + sizeof("\\.skin.part") > MAX_PATH ) return "Invalid folder";
 #ifdef PTLE_MP_EMBEDTESTS
 	// Keep pair downloads out of both fixture libraries on the next run.
 	char scratch[MAX_PATH];
@@ -102,10 +141,9 @@ const char* InstallSkin( const uint8_t* data, int size, const uint8_t* id )
 	DWORD flags = GetFileAttributesA( destination );
 	if ( flags == INVALID_FILE_ATTRIBUTES || (flags & FILE_ATTRIBUTE_REPARSE_POINT) ) return "Check character folder";
 
-	// Local name only. Never replace another file, even if the short prefix collides.
+	// MoveFile also rejects files added outside the game since startup.
 	CharacterFile& item = files[count];
-	strcpy_s( item.name, "Shared-" );
-	for ( int i = 0; i < 10; i++ ) sprintf_s( item.name + 7 + i * 2, 3, "%02x", id[i] );
+	strcpy_s( item.name, name );
 	sprintf_s( item.path, "%s\\%s.skin", destination, item.name );
 	char temp[MAX_PATH];
 	sprintf_s( temp, "%s.part", item.path );
@@ -185,7 +223,7 @@ void FindCharacters( const char* config, bool autotest, const char* instance )
 	do {
 		if ( entry.dwFileAttributes & (FILE_ATTRIBUTE_DIRECTORY | FILE_ATTRIBUTE_REPARSE_POINT) ) continue;
 		const char* file = entry.cFileName;
-		size_t n = strspn( file, "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789 _-" );
+		size_t n = strspn( file, NAME_CHARS );
 		if ( !n || n >= sizeof(files[0].name) || _stricmp(file + n, ".skin") ) continue;
 		if ( file[0] == ' ' || file[n - 1] == ' ' || !_stricmp(file, "Off.skin") ) continue;
 		CharacterFile& item = files[count++];
@@ -225,6 +263,30 @@ void ChooseCharacter( const char* name )
 		if ( !_stricmp(name, labels[i]) ) choice = i;
 }
 
+static const char* RenameCharacter( const char* name )
+{
+	if ( !strcmp(name, CharacterName()) ) return 0;
+	if ( const char* error = SkinNameError(name) ) return error;
+
+	// Keep the path buffer in place. The renderer and room list refer to it.
+	for ( int i = 0; i < count; i++ ) {
+		CharacterFile& item = files[i];
+		if ( item.path != CharacterPath() ) continue;
+		const char* slash = strrchr( item.path, '\\' );
+		if ( !slash ) return "Invalid folder";
+		char path[MAX_PATH];
+		int prefix = (int) (slash + 1 - item.path);
+		if ( prefix + strlen(name) + sizeof(".skin") > MAX_PATH ) return "Path too long";
+		sprintf_s( path, "%.*s%s.skin", prefix, item.path, name );
+		if ( !MoveFileA(item.path, path) ) return "Check the name and folder permissions";
+		strcpy_s( item.path, path );
+		strcpy_s( item.name, name );
+		SaveSettings();
+		return 0;
+	}
+	return "Skin not found";
+}
+
 void CharacterMenu()
 {
 	if ( !count ) {
@@ -233,9 +295,16 @@ void CharacterMenu()
 		g_menu.Info( "Add .skin files before launch", library ? library + 1 : "Characters", Menu::GOLD );
 		return;
 	}
+	static const char* error = 0;
 	if ( g_menu.Choice("Wearing", &choice, labels, count + 1,
 		"Choose Off to wear your outfit. Changing skins turns sharing off.") ) {
+		error = 0;
 		SaveSettings();
+	}
+	if ( choice ) {
+		const char* name = g_menu.NameField( "Rename", 0, "Rename this .skin file on your PC. Enter saves the name. Esc cancels." );
+		if ( name ) error = RenameCharacter( name );
+		if ( error ) g_menu.Info( "Name", error, Menu::GOLD );
 	}
 	if ( CharacterLoadFailed() ) g_menu.Info( "Couldn't load skin", "Using regular outfit", Menu::GOLD );
 }

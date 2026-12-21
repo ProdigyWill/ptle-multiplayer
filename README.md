@@ -50,17 +50,27 @@ Choose **Keep downloads off** to decline. You can review the notice again later.
 **I accept the risks** enables the download buttons for this room only.
 
 To request a skin, select **Download** beside your friend's name.
-Check the name and short SHA-256 fingerprint, then choose **Confirm download**.
+Check the sender and short SHA-256 fingerprint. **Save as** suggests a local
+name such as `From Kit`, adding a number if needed. To change it, select
+the field, type a name without the extension and press Enter. Choose
+**Confirm download** to start.
 Use **Cancel** to stop. You can follow progress on Custom skins. The relay and
 the sender can see the request. The relay carries the file in plain UDP.
 The checksum verifies the file contents. It cannot identify the sender. Only accept
 files from people you trust.
 
-The game saves one checked SKN1 file (up to 2,248,584 bytes) as
-`Shared-<hash prefix>.skin` in Characters. Your friend's new look appears
+The game saves one checked SKN1 file (up to 2,248,584 bytes) in your
+Characters folder under the name you chose. Your friend's new look appears
 automatically. Your own selection stays the same. If a download fails,
 their regular outfit stays visible. Check the error on Custom skins and retry.
 Cancelling or turning off sharing leaves previously saved files in place.
+
+### Renaming a skin
+
+Select the skin under **Wearing**, then select **Rename** and type a new name.
+Enter renames the local file. Esc cancels the edit. This works for older
+downloads named Shared-... too. Names stay on your PC. Changing a name
+does not change the model, its sharing status or your friends' copies.
 
 Choose **Off** to return to your regular outfit. The game remembers your
 choice by filename. Restart after changing files outside the game.
@@ -68,7 +78,7 @@ choice by filename. Restart after changing files outside the game.
 The row appears when the game finds a matching filename. Use up to 64 files
 with names like `Space Cat.skin`. Use 1 to 31 English letters, digits,
 spaces, underscores or hyphens before the extension. Avoid leading or trailing
-spaces and the reserved name `Off`. If a file fails to load, the regular
+spaces, Windows device names and the reserved name `Off`. If a file fails to load, the regular
 outfit stays visible.
 
 ## Install

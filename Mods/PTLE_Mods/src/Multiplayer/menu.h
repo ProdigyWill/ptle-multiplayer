@@ -132,6 +132,8 @@ public:
 	// (Enter again sets it, Esc gives up); Ctrl + V pastes one; Ctrl + C copies it.
 	bool Colour( const char* label, uint8_t rgb[3], const char* hint = 0 );
 
+	// Type a replacement from scratch. Returns it only when Enter confirms it.
+	const char* NameField( const char* label, const char* current, const char* hint );
 	// Text typed in place : Enter (or a click) starts typing, Enter or Esc stops. True
 	// as it changes. placeholder : shown while it's empty (may be 0).
 	bool TextField( const char* label, char* text, int size, const char* placeholder = 0, const char* hint = 0 );
@@ -218,8 +220,10 @@ private:
 	int m_columnCount = 0;
 	const char* m_hint;
 	char m_hintText[400];                 // A copy : a page may build its hint in a buffer of its own, gone by End.
-	bool m_editing = false;               // Typing into the selected row (a Colour).
+	bool m_editing = false;               // Typing into a text or color field.
+	bool m_editDrawn = false;
 	int m_editRow = -1;
+	char m_name[128] = {};
 	char m_edit[32] = { 0, };
 	bool m_keepOpen = false;              // Esc ended the typing, not the menu.
 	char m_copy[32] = { 0, };

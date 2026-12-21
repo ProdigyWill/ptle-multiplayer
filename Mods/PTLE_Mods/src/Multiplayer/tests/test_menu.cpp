@@ -108,6 +108,16 @@ void StepMenu( EIHarry* harry, DWORD now )
 			if ( !i ) Local::Check( "Custom skins is under Appearance", g_menu.CurrentPage() == 3 && g_menu.GroupOpen( 1 ) );
 			Local::Check( names[i], !strcmp(CharacterName(), names[i]) && TestCharacterTriangles() == triangles[i]
 				&& CharacterLoadFailed() == (i == 3) );
+			if ( i == 1 ) {
+				float x, y;
+				Local::Check( "Rename is available for the selected skin", g_menu.RowCenter(1, &x, &y) );
+				Local::Check( "Skin names reject paths, duplicates and reserved names", !SkinNameError("Sun Robot") &&
+					SkinNameError("../Orbit") && SkinNameError("orbit") && SkinNameError("NUL") && SkinNameError("Off") &&
+					SkinNameError(" Star") && SkinNameError("Star.") && SkinNameError("12345678901234567890123456789012") );
+				char suggested[32];
+				SuggestSkinName( suggested, "Kit" );
+				Local::Check( "Default download name", !strcmp(suggested, "From Kit") );
+			}
 			// Capture the selection before sending the next key.
 			static int captured = -1;
 			if ( i != captured && (i == 1 || i == 2) ) {

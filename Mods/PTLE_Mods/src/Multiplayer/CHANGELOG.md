@@ -17,6 +17,10 @@ title; players with another version are marked on its Players page.
 
 ### Added
 
+- Name a download with Save as or keep the suggested name based on the
+  player sharing it. Rename a skin under Appearance > Custom skins,
+  including older downloads with long IDs. Existing files are never replaced.
+
 - Skin downloads stay off until you accept the risk notice
   for the current room. Each skin still requires separate confirmation.
 - Offer your current skin from Appearance > Custom skins. On a compatible relay, friends

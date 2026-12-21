@@ -57,6 +57,7 @@ void Menu::Begin( const MenuInput& input, float screenW, float screenH, float te
 	m_in = input;
 	m_h = textHeight;
 	m_keepOpen = false;
+	m_editDrawn = false;
 	m_copy[0] = 0;
 	m_keys = 0;
 	m_capture = m_captureNext;   // A list selected last frame keeps Up / Down.
@@ -736,6 +737,7 @@ bool Menu::Colour( const char* label, uint8_t rgb[3], const char* hint )
 		m_editRow = index;
 		m_edit[0] = 0;
 	}
+	if ( editing ) m_editDrawn = true;
 	if ( selected && m_in.copy ) sprintf_s( m_copy, "#%02X%02X%02X", rgb[0], rgb[1], rgb[2] );
 
 	Label( r, label );
@@ -789,6 +791,19 @@ bool Menu::Action( const char* label, const char* hint, bool danger )
 	return clicked || (selected && m_in.accept);
 }
 
+const char* Menu::NameField( const char* label, const char* current, const char* hint )
+{
+	const int row = m_declSelectable;
+	const bool typing = m_editing && m_editRow == row;
+	if ( !typing ) strcpy_s( m_name, current ? current : "" );
+	TextField( label, m_name, sizeof(m_name), "Enter a new name", hint );
+	if ( m_editing && m_editRow == row ) {
+		if ( !typing ) m_name[0] = 0;
+		m_keys = "Type a name    Enter : save    Esc : cancel";
+	}
+	return typing && m_in.accept && !m_in.back && m_row == row && m_name[0] ? m_name : 0;
+}
+
 bool Menu::TextField( const char* label, char* text, int size, const char* placeholder, const char* hint )
 {
 	Rect r; bool clicked;
@@ -814,7 +829,10 @@ bool Menu::TextField( const char* label, char* text, int size, const char* place
 		m_editRow = index;
 	}
 	if ( selected && m_in.copy && text[0] ) strncpy_s( m_copy, text, _TRUNCATE );
-	if ( editing ) m_keys = TEXT_KEYS;
+	if ( editing ) {
+		m_editDrawn = true;
+		m_keys = TEXT_KEYS;
+	}
 
 	Label( r, label );
 	const float mid = floorf( r.y + r.h * 0.5F ), fh = floorf( m_h * 1.3F );
@@ -1052,6 +1070,8 @@ void Menu::End()
 	CloseCard();
 	if ( m_group >= 0 ) EndGroup();
 	m_pageCount = m_declPage;
+	// A download offer can disappear while its name is being edited.
+	if ( !m_editDrawn ) m_editing = false;
 	m_rowCount = m_declSelectable;
 	if ( m_row >= m_rowCount ) m_row = m_rowCount > 0 ? m_rowCount - 1 : 0;
 	for ( int i = 0; i < MAX_PAGES; i++ ) m_tabY[i] = m_nextTabY[i];

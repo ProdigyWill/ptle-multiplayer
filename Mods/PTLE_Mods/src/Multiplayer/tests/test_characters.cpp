@@ -46,7 +46,7 @@ static bool TestNotice( int other, uint32_t elapsed )
 	return false;
 }
 
-// Open Appearance > Custom skins and move past the selector to Share.
+// Open Appearance > Custom skins and move past Wearing and Rename to Share.
 // Each step waits for the previous frame to declare the new rows.
 static bool TestSharing( int side, int other, uint32_t elapsed )
 {
@@ -56,7 +56,7 @@ static bool TestSharing( int side, int other, uint32_t elapsed )
 	if ( stage <= 0 ) {
 		if ( stage == -2 ) InterlockedIncrement( &g_reqMenu );
 		if ( stage == -1 ) InterlockedExchange( &g_menuKeys[MK_NEXT], 3 );
-		if ( stage == 0 ) InterlockedIncrement( &g_menuKeys[MK_DOWN] );
+		if ( stage == 0 ) InterlockedExchange( &g_menuKeys[MK_DOWN], 2 );
 		stage++;
 		last = elapsed;
 		return false;
@@ -111,15 +111,14 @@ static bool TestSharing( int side, int other, uint32_t elapsed )
 	case 10:
 	case 13:
 	case 15:
-	case 18:
+	case 22:
 		InterlockedIncrement( &g_menuKeys[MK_ACCEPT] );
 		break;
 	case 4:
 	case 11:
-	case 16:
 		if ( !TestAwaitingConsent() ) return false;
 		mp_log( "[AT] Characters : no requests before consent.\n" );
-		InterlockedIncrement( &g_menuKeys[MK_DOWN] );
+		InterlockedExchange( &g_menuKeys[MK_DOWN], 2 );
 		break;
 	case 5:
 		RequestSnapshot( "confirm" );
@@ -140,14 +139,79 @@ static bool TestSharing( int side, int other, uint32_t elapsed )
 		mp_log( "[AT] Characters : rejected truncated packet, kept regular outfit.\n" );
 		RequestSnapshot( "error" );
 		break;
+	case 16:
+		if ( !TestAwaitingConsent() ) return false;
+		InterlockedIncrement( &g_menuKeys[MK_ACCEPT] );   // Save as.
+		break;
 	case 17:
-		TestSkinFault( 2 );
+		strcpy_s( g_testPaste, "Sun Robot" );
+		break;
+	case 18:
+		InterlockedIncrement( &g_menuKeys[MK_ACCEPT] );
 		break;
 	case 19:
+		RequestSnapshot( "save_as" );
+		break;
+	case 20:
+		InterlockedExchange( &g_menuKeys[MK_DOWN], 2 );
+		break;
+	case 21:
+		TestSkinFault( 2 );
+		break;
+	case 23:
 		if ( !g_players[other].characterPath ) return false;
 		RequestSnapshot( "installed" );
 		break;
-	case 20:
+	case 24:
+		if ( !g_players[other].characterPath || !strstr(g_players[other].characterPath, "\\Sun Robot.skin") ) {
+			mp_log( "[AT] Characters : Save as WRONG.\n" );
+			InterlockedExchange( &g_autotestDone, 2 );
+			return false;
+		}
+		ChooseCharacter( "Sun Robot" );
+		InterlockedIncrement( &g_menuKeys[MK_DOWN] );
+		break;
+	case 25:
+	case 29:
+	case 33:
+		InterlockedIncrement( &g_menuKeys[MK_ACCEPT] );   // Rename.
+		break;
+	case 26:
+		strcpy_s( g_testPaste, "Robot" );   // Already in this library.
+		break;
+	case 27:
+	case 35:
+		InterlockedIncrement( &g_menuKeys[MK_ACCEPT] );
+		break;
+	case 28:
+	case 32:
+		if ( strcmp(CharacterName(), "Sun Robot") || !g_menu.IsOpen() || !CharacterPath() ||
+			GetFileAttributesA(CharacterPath()) == INVALID_FILE_ATTRIBUTES ) {
+			mp_log( "[AT] Characters : duplicate name or cancelled rename WRONG.\n" );
+			InterlockedExchange( &g_autotestDone, 2 );
+			return false;
+		}
+		if ( stage == 28 ) RequestSnapshot( "duplicate" );
+		break;
+	case 30:
+	case 34:
+		strcpy_s( g_testPaste, "Moon Robot" );
+		break;
+	case 31:
+		InterlockedIncrement( &g_menuKeys[MK_BACK] );
+		break;
+	case 36:
+		if ( strcmp(CharacterName(), "Moon Robot") || !g_players[other].characterPath || !strstr(g_players[other].characterPath, "\\Moon Robot.skin") ||
+			GetFileAttributesA(CharacterPath()) == INVALID_FILE_ATTRIBUTES || !TestRemoteTriangles(other) ) {
+			mp_log( "[AT] Characters : local rename WRONG.\n" );
+			InterlockedExchange( &g_autotestDone, 2 );
+			return false;
+		}
+		mp_log( "[AT] Characters : saved and renamed the downloaded skin, still visible.\n" );
+		RequestSnapshot( "renamed" );
+		break;
+	case 37:
+		ChooseCharacter( "Robot" );
 		InterlockedIncrement( &g_menuKeys[MK_BACK] );
 		break;
 	default:
@@ -171,7 +235,7 @@ static bool TestExchange( int other, uint32_t elapsed )
 		InterlockedIncrement( &g_reqMenu );
 		break;
 	case 0:   // F1 remembers the page but starts on Wearing.
-		InterlockedIncrement( &g_menuKeys[MK_DOWN] );
+		InterlockedExchange( &g_menuKeys[MK_DOWN], 2 );
 		break;
 	case 1:
 		InterlockedIncrement( &g_menuKeys[MK_ACCEPT] );
@@ -193,7 +257,7 @@ static bool TestExchange( int other, uint32_t elapsed )
 			captured = true;
 			return false;
 		}
-		InterlockedIncrement( &g_menuKeys[MK_DOWN] );
+		InterlockedExchange( &g_menuKeys[MK_DOWN], 2 );
 		break;
 	case 6:
 		InterlockedIncrement( &g_menuKeys[MK_ACCEPT] );
