@@ -14,8 +14,8 @@ This checks fit and pivot placement. The stride is illustrative. It does not loa
 
 ## Character files
 
-The experimental Release build reads SKN1 files from `config\Multiplayer\Characters`
-on the Appearance page. A file contains the mesh and texture. OBJ, GLB and Blender
+The mod reads SKN1 files from `config\Multiplayer\Characters`
+for the Appearance > Custom skins page. A file contains the mesh and texture. OBJ, GLB and Blender
 are only needed when creating a new skin. For local tests use the instructions below.
 
 ## In-game OBJ experiment (Debug autotests only)

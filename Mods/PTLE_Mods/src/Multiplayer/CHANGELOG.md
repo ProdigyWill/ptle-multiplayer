@@ -7,30 +7,20 @@ title; players with another version are marked on its Players page.
 
 ### Changed
 
-- Appearance now has two tabs. Outfits holds the built-in looks and Retro
-  colors. Custom skins brings together the skin selector, sharing and downloads.
-  Players shows the roster and connection details in rooms of every size.
-- The download warning and each file confirmation have their own screens.
-  Custom skins shows which outfit friends see if they don't have your skin.
-- Room skins shows each player's download status beside their avatar.
-  A progress bar tracks the file size and percentage received.
+- Appearance now has two tabs : Outfits, with the outfits and Retro Harry's colors, and
+  Custom skins.
 
 ### Added
 
-- Name a download with Save as or keep the suggested name based on the
-  player sharing it. Rename a skin under Appearance > Custom skins,
-  including older downloads with long IDs. Existing files are never replaced.
-
-- Skin downloads stay off until you accept the risk notice
-  for the current room. Each skin still requires separate confirmation.
-- Offer your current skin from Appearance > Custom skins. On a compatible relay, friends
-  can review and confirm a download, watch progress or cancel. Verified skins
-  appear immediately and stay in the local character library.
-- Choose a skin in F1 > Appearance > Custom skins. Put a fitted .skin file in
-  config\Multiplayer\Characters before starting the game.
-- Players with an identical skin installed see your custom character, even
-  if they renamed the file. Everyone else sees your regular outfit.
-
+- Custom skins : put a .skin file in config\Multiplayer\Characters before starting the game
+  and choose it in F1, Appearance, Custom skins. Players with the same file see it on you,
+  whatever its name; everyone else sees your outfit.
+- Share the skin you wear with your room (off until you turn it on). The others can download
+  it, one player or several at once, watch its progress or cancel. It needs a relay that
+  supports it.
+- Downloads are off until you accept the risk notice, in each room you join, and each skin
+  asks you first. You choose the name it's saved under; no file is ever replaced.
+- Rename your skins from the same page.
 - Other players' sling rocks and TNT : you see them fly from their character and the TNT
   go off. They're only for show : they don't hurt you or break anything in your game, and
   they go through characters, as they do on the thrower's screen.

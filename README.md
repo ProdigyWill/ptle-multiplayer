@@ -21,26 +21,27 @@ as a copy of his.
 - A **hide and seek** mode: seekers catch hiders by touching them.
 - An in-game menu on **F1** for all the settings.
 
-## Custom skins (experimental branch)
+## Custom skins
 
 Copy a trusted PTLE `.skin` file into `Game\config\Multiplayer\Characters`
-before launching this build. Create the folder if needed. Each file contains
+before starting the game. Create the folder if needed. Each file contains
 one fitted model and its texture. To make one, see the
 [model tools](Mods/PTLE_Mods/src/Multiplayer/scripts/models/README.md).
 
-Open **F1 > Appearance > Custom skins** and change **Wearing**. Friends running this build
-with an identical skin installed see your choice within about a second.
+Open **F1 > Appearance > Custom skins** and change **Wearing**. Friends with
+this version and an identical skin installed see your choice within about a second.
 Their copy can have a different filename. They can even leave their own
 selection **Off**. Anyone missing the skin sees your regular outfit. Choose
 it under **Appearance > Outfits**, where you can also edit Retro Harry's colors.
 
 ### Sharing a skin
 
-Stay on **Appearance > Custom skins**. On this branch's relay, select
+Stay on **Appearance > Custom skins**. Select
 a skin and turn on **Share with room** to let anyone in the room save the
 model you are wearing. Sharing starts
 off and resets when you switch models or rooms. Only offer files you can distribute.
-Players with older relays can still match local copies.
+Sharing needs a relay that supports it. On an older one, players who already have
+the same file still see it.
 
 Downloads start off each time you join a room. When a friend offers a
 missing skin, choose **Review downloads** under **Room skins**. Other players
@@ -68,8 +69,7 @@ Cancelling or turning off sharing leaves previously saved files in place.
 ### Renaming a skin
 
 Select the skin under **Wearing**, then select **Rename** and type a new name.
-Enter renames the local file. Esc cancels the edit. This works for older
-downloads named Shared-... too. Names stay on your PC. Changing a name
+Enter renames the local file. Esc cancels the edit. Names stay on your PC. Changing a name
 does not change the model, its sharing status or your friends' copies.
 
 Choose **Off** to return to your regular outfit. The game remembers your
