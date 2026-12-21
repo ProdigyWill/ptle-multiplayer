@@ -227,12 +227,15 @@ void ChooseCharacter( const char* name )
 
 void CharacterMenu()
 {
-	if ( !count ) return;
-	if ( g_menu.Choice("Custom character", &choice, labels, count + 1,
-		"Players with the same skin see it too. Everyone else sees your regular outfit. Choose Off to go back.") ) {
+	if ( !count ) {
+		g_menu.Info( "Custom skin", "No skins installed" );
+		return;
+	}
+	if ( g_menu.Choice("Custom skin", &choice, labels, count + 1,
+		"Share in Players. Friends without this skin see your outfit.") ) {
 		SaveSettings();
 	}
-	if ( CharacterLoadFailed() ) g_menu.Info( "Couldn't load character", "Using regular outfit", Menu::GOLD );
+	if ( CharacterLoadFailed() ) g_menu.Info( "Couldn't load skin", "Using regular outfit", Menu::GOLD );
 }
 
 #ifdef PTLE_MP_EMBEDTESTS

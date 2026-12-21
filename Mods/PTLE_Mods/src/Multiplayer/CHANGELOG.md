@@ -5,6 +5,12 @@ title; players with another version are marked on its Players page.
 
 ## Unreleased (0.3.10)
 
+### Changed
+
+- Appearance shows Custom skin even with an empty library. Players shows
+  which skin you can share and opens the download warning on its own page.
+  In rooms of three or more, open Custom skins above the player list.
+
 ### Added
 
 - Skin downloads stay off until you accept the risk notice in F1 > Players

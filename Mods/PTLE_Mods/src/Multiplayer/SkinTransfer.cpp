@@ -256,22 +256,25 @@ void UpdateTransfers( int me, uint32_t now )
 static void DownloadNotice()
 {
 	if ( !g_reviewing ) {
-		if ( g_menu.Action("Review skin downloads", "Downloads are off. Read the risks before enabling them for this room.") )
+		if ( g_menu.Action("Review skin downloads", "Downloads are off. Read the risks before enabling them for this room.") ) {
 			g_reviewing = true;
+			g_menu.FocusRow( 0 );
+		}
 		return;
 	}
 
-	g_menu.Section( "Download at your own risk" );
-	g_menu.Info( "Other players create these skins.", 0 );
-	g_menu.Info( "They may contain offensive content", 0 );
-	g_menu.Info( "or cause crashes despite file checks.", 0 );
-	g_menu.Info( "Files stay on your PC after you leave.", 0 );
-	g_menu.Info( "Only download from people you trust.", 0, Menu::GOLD );
-	if ( g_menu.Action("Decline", "Keep downloads off. You can review this notice again later.") )
+	g_menu.Section( "Skin downloads" );
+	g_menu.Notice( "Only download from people you trust",
+		"Player-made skins may contain offensive content or crash the game even after file checks. "
+		"Each download needs your approval. Saved skins stay on your PC after you leave." );
+	// Declare both rows before restoring focus. Otherwise the menu clamps it
+	// to the first row when the player declines.
+	bool decline = g_menu.Action( "Keep downloads off", "You can review this notice again later." );
+	bool accept = g_menu.Action( "I accept the risks", "Enable downloads for this room. You still choose and confirm each file." );
+	if ( decline || accept ) {
+		g_downloadsAllowed = accept;
 		g_reviewing = false;
-	else if ( g_menu.Action("I accept the risks", "Enable downloads for this room. You still choose and confirm each file.") ) {
-		g_downloadsAllowed = true;
-		g_reviewing = false;
+		g_menu.FocusRow( CharacterId() ? 1 : 0 );
 	}
 }
 
@@ -283,20 +286,37 @@ bool ReviewingDownloads()
 void SkinMenu()
 {
 	if ( !Supported() ) {
-		if ( g_status ) g_menu.Info( "Character", g_status, Menu::GOLD );
-		if ( CharacterId() ) g_menu.Info( "Character sharing", "Needs a compatible relay" );
+		if ( g_status ) g_menu.Info( "Skin", g_status, Menu::GOLD );
+		if ( CharacterId() ) g_menu.Info( "Skin sharing", "Needs a compatible relay" );
+		else g_menu.Info( "Custom skin", "Choose in Appearance" );
 		return;
 	}
-	g_menu.Section( "Custom characters" );
+	bool review = false;
+	if ( !g_downloadsAllowed ) {
+		for ( int i = 0; i < MAX_PEERS; i++ ) {
+			if ( !Offered(i) ) continue;
+			review = true;
+			break;
+		}
+	}
+	if ( !review ) g_reviewing = false;
+	if ( g_reviewing ) {
+		DownloadNotice();
+		return;
+	}
+	g_menu.Section( "Custom skins" );
 	if ( CharacterId() ) {
 		bool on = SharingCharacter();
-		if ( g_menu.Toggle("Share my character", &on, "Anyone in this room can save this skin. Only share files you can distribute.") ) {
+		char label[64];
+		sprintf_s( label, "Share %s", CharacterName() );
+		if ( g_menu.Toggle(label, &on, "Anyone in this room can save this skin. Only share files you can distribute.") ) {
 			g_status = 0;
 			SetSharing( on );
 			if ( on && !g_share ) g_status = "Cannot share this file";
 		}
 	}
-	if ( g_status ) g_menu.Info( "Character", g_status, Menu::GOLD );
+	else g_menu.Info( "My skin", "Choose in Appearance" );
+	if ( g_status ) g_menu.Info( "Skin", g_status, Menu::GOLD );
 	Download& d = g_download;
 	if ( d.state != IDLE ) {
 		char label[64];
@@ -317,14 +337,9 @@ void SkinMenu()
 		}
 		return;
 	}
-	if ( !g_downloadsAllowed ) {
-		for ( int i = 0; i < MAX_PEERS; i++ ) {
-			if ( Offered(i) ) {
-				DownloadNotice();
-				return;
-			}
-		}
-		g_reviewing = false;
+	if ( review ) {
+		DownloadNotice();
+		return;
 	}
 	for ( int i = 0; i < MAX_PEERS; i++ ) {
 		const PlayerInfo& p = g_players[i];

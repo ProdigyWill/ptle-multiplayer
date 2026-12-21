@@ -28,23 +28,26 @@ before launching this build. Create the folder if needed. Each file contains
 one fitted model and its texture. To make one, see the
 [model tools](Mods/PTLE_Mods/src/Multiplayer/scripts/models/README.md).
 
-Select **F1 > Appearance > Custom character**. Friends running this build
+Select **F1 > Appearance > Custom skin**. Friends running this build
 with an identical skin installed see your choice within about a second.
 Their copy can have a different filename. They can even leave their own
 selection **Off**. Anyone missing the skin sees your regular outfit.
 
 ### Sharing a skin
 
-On this branch's relay, open **F1 > Players** and enable **Share my character**
-to let anyone in the room save the model you are wearing. Sharing starts off
-and resets when you switch models or rooms. Only offer files you can distribute.
+Open **F1 > Players**. With three or more players, choose **Custom skins**
+above the roster. In smaller rooms the controls appear below the roster.
+
+On this branch's relay, turn on **Share** followed by your skin's name
+to let anyone in the room save the model you are wearing. Sharing starts
+off and resets when you switch models or rooms. Only offer files you can distribute.
 Players with older relays can still match local copies.
 
 Downloads start off each time you join a room. When a friend offers a
-missing skin, open **F1 > Players > Review skin downloads**. Other players
+missing skin, choose **Review skin downloads** in the same controls. Other players
 create these files. They may contain offensive content or cause crashes
 despite validation. Saved files remain on your PC after you leave.
-**Decline** keeps downloads off. You can review the notice again later.
+Choose **Keep downloads off** to decline. You can review the notice again later.
 **I accept the risks** enables the download buttons for this room only.
 
 To request a skin, select **Download** beside your friend's name.

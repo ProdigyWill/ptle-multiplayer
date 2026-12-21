@@ -950,18 +950,12 @@ bool Menu::Back()
 
 
 // --------------------------------------------------------------------------------
-// The bottom : the selected row's hint, then the keys.
+// Text wrapping for notices and hints.
 // --------------------------------------------------------------------------------
-void Menu::DrawHint()
+static int WrapText( const char* word, float width, char line[][240], int limit )
 {
-	if ( !m_hint || !m_hint[0] ) return;
-	OverlaySetFont( FONT_SMALL );
-	const float iconX = m_hintArea.x + floorf( m_h * 0.5F ), textX = m_hintArea.x + floorf( m_h * 1.45F );
-	const float width = m_hintArea.x + m_hintArea.w - textX, lineH = floorf( OverlayLineHeight() * 1.08F );
-	char line[HINT_LINES][240] = { "", };
 	int n = 0;
-	const char* word = m_hint;
-	while ( *word && n < HINT_LINES ) {
+	while ( *word && n < limit ) {
 		const char* end = word;
 		while ( *end && *end != ' ' ) end++;
 		char trial[240];
@@ -971,7 +965,38 @@ void Menu::DrawHint()
 		word = *end ? end + 1 : end;
 	}
 	int used = 0;
-	for ( int i = 0; i < HINT_LINES; i++ ) if ( line[i][0] ) used = i + 1;
+	for ( int i = 0; i < limit; i++ ) if ( line[i][0] ) used = i + 1;
+	return used;
+}
+
+void Menu::Notice( const char* title, const char* message )
+{
+	char line[12][240] = {};
+	const float pad = floorf( m_h * 0.75F );
+	const float lineH = floorf( m_h * 1.22F );
+	const int used = WrapText( message, m_body.w - 2.0F * (m_inset + pad), line, _countof(line) );
+	Rect r = NextRow( pad * 2 + m_rowH + used * lineH );
+	const float x = r.x + pad;
+	const float mid = r.y + pad + m_h * 0.5F;
+	UiIcon( ICON_INFO, x + m_h * 0.5F, mid, m_h, UI_WARN );
+	OverlaySetFont( FONT_BOLD );
+	OverlayTextMid( x + m_h * 1.4F, mid, title, UI_WARN );
+	OverlaySetFont( FONT_BODY );
+	for ( int i = 0; i < used; i++ )
+		OverlayTextMid( x, mid + m_rowH + i * lineH, line[i], UI_TEXT );
+}
+
+// --------------------------------------------------------------------------------
+// The bottom : the selected row's hint, then the keys.
+// --------------------------------------------------------------------------------
+void Menu::DrawHint()
+{
+	if ( !m_hint || !m_hint[0] ) return;
+	OverlaySetFont( FONT_SMALL );
+	const float iconX = m_hintArea.x + floorf( m_h * 0.5F ), textX = m_hintArea.x + floorf( m_h * 1.45F );
+	const float width = m_hintArea.x + m_hintArea.w - textX, lineH = floorf( OverlayLineHeight() * 1.08F );
+	char line[HINT_LINES][240] = { "", };
+	const int used = WrapText( m_hint, width, line, HINT_LINES );
 	const float top = floorf( m_hintArea.y + (m_hintArea.h - used * lineH) * 0.5F );
 	UiIcon( ICON_INFO, iconX, floorf( top + lineH * 0.5F ), floorf( m_h * 0.85F ), UI_TEXT_FAINT );
 	for ( int i = 0; i < used; i++ ) OverlayTextMid( textX, floorf( top + lineH * (i + 0.5F) ), line[i], UI_TEXT_DIM );

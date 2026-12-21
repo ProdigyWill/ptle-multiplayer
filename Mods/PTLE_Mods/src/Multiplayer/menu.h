@@ -92,8 +92,12 @@ public:
 	void Group( const char* name, int icon = ICON_NONE );
 	void EndGroup();
 
+	// Select a row when switching between a page and its confirmation.
+	void FocusRow( int row ) { m_row = row; }
+
 	// Rows that only show something. A long right side is cut short ("...") rather
 	// than run into the left.
+	void Notice( const char* title, const char* message );
 	void Info( const char* left, const char* right, uint32_t color = WHITE );
 	// A key and what it does : the key drawn as a key, at the right.
 	void Shortcut( const char* label, const char* key );
