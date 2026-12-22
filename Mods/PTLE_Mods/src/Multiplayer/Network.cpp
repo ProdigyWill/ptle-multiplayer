@@ -96,7 +96,7 @@ static const uint8_t INFO_PAUSED = 0x01;   // PACKET_INFO's flags.
 static const uint8_t PROP_LOCKED = 0x01;   // PACKET_INFO's prop hunt flags.
 static const uint8_t PROP_TURNED = 0x02;   // The disguise faces its own way (its placement, last in the packet).
 static const float PLACEMENT_YAW_UNITS  = 65536.0F / 6.2831853F;   // The yaw in 16 bits, a full turn.
-static const float PLACEMENT_MOVE_UNITS = 4096.0F;                  // The move in 16 bits.
+static const float PLACEMENT_MOVE_UNITS = 2048.0F;                  // The move in 16 bits (signed : under 16 units).
 static const uint32_t PAUSE_GRACE_MS = 3000;   // Unpaused, but no snapshot yet : still kept this long.
 
 

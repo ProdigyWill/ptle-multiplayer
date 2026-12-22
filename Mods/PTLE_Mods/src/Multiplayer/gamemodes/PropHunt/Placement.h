@@ -25,8 +25,8 @@ struct PropPlacement
 	float x, y, z;  // Moved this far from the player, in the level's axes.
 };
 
-static const float NUDGE_MAX = 2.0F;   // As far as a prop moves from Harry along the ground (he's about 6 tall)...
-static const float RISE_MAX  = 6.0F;   // ...and up or down.
+static const float NUDGE_MAX = 8.0F;   // As far as a prop moves from Harry along the ground (he's about 6 tall)...
+static const float RISE_MAX  = 8.0F;   // ...and up or down.
 
 
 // Definitions.

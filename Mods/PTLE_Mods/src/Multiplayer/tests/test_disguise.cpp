@@ -309,8 +309,8 @@ static bool StepPlacement( EIHarry* harry, DWORD now, int puppetId, int& failure
 
 	case 44:   // L1 + the left stick to the left, held : it stops near Harry.
 		if ( sub == 0 ) { g_testPad[PAD_BUTTONS + g_swapButton] = 0x80; *(LONG*) g_testPad = -1000; sub = 1; }
-		if ( sub == 1 && t >= 4500 ) { g_testPad[PAD_BUTTONS + g_swapButton] = 0; *(LONG*) g_testPad = 0; sub = 2; }
-		if ( t < 5200 ) break;
+		if ( sub == 1 && t >= 9000 ) { g_testPad[PAD_BUTTONS + g_swapButton] = 0; *(LONG*) g_testPad = 0; sub = 2; }
+		if ( t < 9700 ) break;
 		{
 			const PropPlacement& p = PhMyPlacement();
 			const float away = sqrtf( p.x * p.x + p.y * p.y );
@@ -335,8 +335,8 @@ static bool StepPlacement( EIHarry* harry, DWORD now, int puppetId, int& failure
 
 	case 46:   // The down arrow held : through the ground, as far as it goes.
 		if ( sub == 0 ) { SendKey( VK_DOWN, true ); sub = 1; }
-		if ( sub == 1 && t >= 7500 ) { SendKey( VK_DOWN, false ); sub = 2; }
-		if ( t < 8600 ) break;
+		if ( sub == 1 && t >= 9500 ) { SendKey( VK_DOWN, false ); sub = 2; }
+		if ( t < 10600 ) break;
 		mp_log( "[AT] Placement : Down held : %.2f from Harry, moved %.2f, on the puppet %.2f; Harry moved %.3f.\n", PhMyPlacement().z, me.z - mine.z, him.z - theirs.z, Moved() );
 		Check( "the down arrow sinks it into the ground, to the limit", fabsf( PhMyPlacement().z + RISE_MAX ) < 0.001F && me.z - mine.z < -RISE_MAX );
 		Check( "and on the puppet", fabsf( (him.z - theirs.z) - (me.z - mine.z) ) < 0.05F );

@@ -132,7 +132,7 @@ Fine-tune where your prop sits:
 | Move it a little (locked) | L1 / LB + left stick | Left Shift + movement keys |
 
 Tap to turn by about a degree, or hold to turn faster. A locked prop can move
-up to about a third of Harry's height sideways and his full height up or down.
+a bit more than Harry's height from where he stands, sideways, up or down.
 Nothing stops it, so it can go into the ground or through a wall: agree with the
 other players on what's fair. Unlocking puts it back on Harry, facing his way.
 
