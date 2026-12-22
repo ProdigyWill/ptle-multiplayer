@@ -178,3 +178,70 @@ Found while installing the game on a second PC: the saved serial copied from the
 - So the saved `Key` is the CD key encoded for one drive's volume serial number. To move an install to another PC, decode it with the old drive's serial and encode the same nibbles again with the new one (any character whose table value gives the right nibble and isn't 0x20). Put it in HKLM like the installer does: an HKCU `Key` wins only while it exists. The game never writes or deletes registry values (no `RegSetValue` or `RegDelete` imports). Done that way for a second PC's install; whether the game then started is still to be confirmed.
 - **CD check** (`0x6E8410`, called right after the serial check): a drive of type 5 (CD-ROM) whose volume label is exactly `PTLE CD2` (`0x8A4EA8`); its letter goes in `byte 0x93ED65`. The game runs only when both pass. CD missing: "CD #2 not found" and exit. CD found but serial bad: it decodes the key once more (`0x60E080` to `0x60E419`, the same code), and the "Invalid serial number" box shows when its main loop ends (`0x60E916`). (read)
 - `byte 0x93ED64` is also the game's "quit" flag: the window procedures (`0x60CF30`, `0x698xxx`) set it when the main window is destroyed or closed. (read)
+
+## Harry's rest joints on disk (PC 1.0.12.18-1)
+
+- In the installed `data/characte.arc`, the ASCII name `Harry` followed by a zero byte and the little-endian uint32 count 76 identifies one skeleton. Other names also have 76 bones. The first bone name in this copy starts at byte 367871 (decimal). Search by header instead of relying on that offset.
+- Each record starts with an int32 parent (-1 at the root), uint32 child count and that many 32-bit indices. Next come three float32 model-space coordinates, then 16 bytes, one byte, 128 bytes and a zero-terminated ASCII name. The skipped bytes fit a quaternion, flag and two matrices as in CharacterBoneInfo. Their meanings on disk were not independently tested.
+- Multiplayer's offline `scripts/models/preview.py` reads those pivots and parents. All 76 names matched the CheatLab listing in order. The head (38) is near (0.001, 0.404, 4.855), left hand (24) near (2.018, 0.474, 3.959). The toes point toward negative Y and Z is up. R_HandHold (71) has zero rest translation, so do not infer the in-game grip from this position alone.
+- The offline viewer uses synthetic rotations. The viewer and offline skin tools read this archive. The later Debug experiment below reads a local OBJ or baked skin and uses the live pose.
+
+
+## Drawing a rigid custom character (PC, Debug experiment)
+
+- Multiplayer's existing DrawPrimitive interception can submit a mesh during the scene. The first palette matrix at D3D9 vertex shader constants c44–c46 matches the first three columns of a world-space skinning matrix in Harry's current m_pose, transposed into three float4 registers. The test compares the rotation (tolerance 0.001) and translation (0.01) against each of the 76 bones. It checks stream zero stride 48 or 64 and skips viewports narrower than 640 to avoid small passes such as shadows. These are heuristics, not an actor ID. A stale constant, a different render target or two matching poses could fool the test.
+- A rest-space vertex attached to bone i goes straight through m_pose[i] as a row vector with w = 1. No second root transform or inverse bind is needed. CharacterDraw.cpp (formerly tests/test_model.cpp) uses the inverse camera matrix and name-tag projection captured in Render.cpp. It submits colored triangles with DrawPrimitiveUP, identity world transform, depth testing and writes enabled, then restores the D3D state block. No game pose pointer survives the draw. After a successful submission it skips matching chunks for the rest of that Present frame.
+- Verified on the retail PC install. First a head-only draw (480 triangles) followed a roll but hair showed through. The full Scout OBJ (1,920 triangles, 17 distinct bones) replaced Harry visually in the opening arena, the test map and Native Village after loading. The nearby loopback puppet still appeared as Harry. Original hand effects and the game's shadow remain. Sampled screenshots only. Wall occlusion, reflection passes, identical poses, arbitrary outfits, other graphics backends, real online players and custom shadows remain unverified.
+
+### Textures and blended joints (Debug Scout)
+
+The same world-space matrices work for linear blend skinning. For each corner, transform the same rest point by each influencing m_pose matrix, then sum the resulting XYZ positions weighted by normalized weights. No extra root or bind multiplication. Scout uses continuous strips with two adjacent bones across the elbows and knees. The loader accepts four influences but three and four were not tried.
+
+The Debug renderer supplies XYZ, diffuse color and one UV pair. It binds a managed 512 by 512 A8R8G8B8 texture through the original stage-zero setter so the Retro palette hook does not record a temporary binding. D3D9 modulates the sampled color with the triangle lighting. The state block restores the game state. No additional game addresses. Verified in the opening arena and movement and item test level on retail PC. Captured the original pose changes in four directions and a jump. Single-level texture filtering can shimmer on narrow trim. The later offline Blender round trip matched the original geometry, UVs and weights at five decimal places. Orbit, a second mesh fitted in Blender, also worked in Debug. No custom shadow, online test or other backend verified.
+
+### Local character picker
+
+The same draw checks, D3D9 state and 76-bone pose above are used for the local SKN1 picker in Debug and Release. No new game addresses. Changing the selection drops the previous texture and corner count before loading the next file. A failed load lets the original draw run. The Debug menu test checked Off, Orbit, Scout, a truncated SKN1 and Off in one session. The first version changed only the local body. See below for the later puppet support.
+
+Release repro.sh showed Orbit standing and running in the opening arena with hand effects. One solo run with Orbit hit a null read at 0x006D03DF in the game during the opening sequence. The same inputs succeeded with the picker off and then with Orbit again. Cause unknown.
+
+Follow-up (2026-12-21, retail PC). The return address 0x00679A5F follows a call to 0x006D0350. That routine checks a pointer at 0x0093BD70 + 0x18 * index, calls vtable offset 0x48, then reloads the pointer. At 0x006D03DF it reads the vtable through that reloaded pointer before calling offset 0x08. The null read was here. The earlier check does not protect this second read.
+
+This looks like DirectSound buffer cleanup. At 0x006CFFDB the game passes the slot as the output of a call through the object at 0x009216B0 (vtable offset 0x0C). The call signatures and slots match IDirectSound::CreateSoundBuffer, IDirectSoundBuffer::Stop and IUnknown::Release in the Win32 SDK. Multiplayer's skin renderer does not use this table. We don't know what cleared the pointer or whether timing contributed. No game patch.
+
+The same opening sequence failed here once each with Orbit (three solo attempts), with skins off (two attempts) and with Multiplayer.asi completely unloaded (three attempts). The last case matched the original stack entries 0x00679A5F, 0x006FD640, 0x00678D1C and 0x00473F88. The controls still used the Release loader, WindowedMode and a background input helper, with CheatLab disabled. This establishes that the fault can occur without Multiplayer. It does not establish a cause or a crash rate for unmodified retail.
+
+Six further Release runs reached gameplay with seven simulated peers. In the opening arena at 1280 x 1024, three 20-second Present samples with regular outfits averaged 60.6, 60.4 and 60.3 FPS. The corresponding Orbit samples averaged 60.8, 58.6 and 60.3 FPS. Frames at the 95th percentile took 20.4 to 20.6 ms across all six runs. A test helper counted eight successful 6,640-triangle DrawPrimitiveUP calls on 909 of 1,206 sampled frames in the last Orbit run. The peers replayed the client's pose at staggered positions over loopback. These timings cover one machine and one arena. They don't measure CPU headroom, eight independent clients or live transfers.
+
+### Custom skins at a load zone
+
+The load event announces the destination while the departing Harry still runs and
+draws. ForgetPuppets clears the local snapshot too, before Harry's next tick.
+During this interval the draw hook uses the current frame's renderer view
+(g_rendFrame) to keep matching the live local pose. It excludes remote actors.
+The body buffer table follows g_tickLevel (the world still visible), so the
+outgoing buffers are forgotten on arrival instead of at the start of the fade.
+
+Debug PTLE_MP_ZONETEST uses ScheduleWorldLoad (0x5EBA90 on 0x917028) only to set
+up the start. Gizmod's find_previous_area_memory() can return null in the opening
+arena. In Plane Cockpit the test sets the previous area to Plane Cockpit before
+loading Crash Site to start by the cave. Both measured crossings use movement.
+With a 1,206-triangle skin, the local draw succeeded on 28/28 world frames
+leaving Crash Site and 26/26 leaving Plane Cockpit (previously 0/28 and 0/29).
+Screenshots sampled both fades. No remote player in this test.
+
+### Custom characters on remote puppets
+
+A live Evil Harry puppet also matches the c44-c46 and stream stride checks above. Use the puppet's current 76 world-space pose matrices from its animation controller, after playback and the puppet offset. Do not apply the network position a second time. CharacterDraw.cpp compares the draw against Harry and each puppet outside limbo. If multiple actors match, keep the original draw. Each actor has its own texture, rest vertices and last drawn frame. No new game addresses or offsets.
+
+### Stale body pieces and per-piece vertex buffers (2026-12-20)
+
+- Note on the c44-c46 test above : it isn't enough on its own. Some body pieces are drawn with a palette a tick or two older than the actor's current m_pose (first matrix 0.002 to 0.02 units and about 0.01 in rotation terms off, measured in all 19 water levels), so they fail the exact test and the stock body (hair, backpack) was drawn over the custom character in some frames. Seen on our Harry and on puppets, mostly in levels with water; a puppet's stale pieces can be further off (its own clip runs underneath the copied pose). Measured with the water survey : hundreds of pieces per 3 seconds per level.
+- Each outfit is drawn as about 70 vertex buffers, one per piece (stride 48 with one shader, 64 with another), each drawn with DrawPrimitive and offset 0. The game's skin vertex shaders are shared by all actors.
+- How the mod uses it : CharacterDraw.cpp remembers, per level (keyed by the level CRC : Harry's m_world pointer changes within a level), the vertex buffers of pieces that matched exactly. A draw from one of those buffers that doesn't match exactly goes to the actor with a bone within 0.6 units of its first palette matrix (the nearest one). With that, 24 consecutive frames in each water level showed no stock pieces on either character.
+- The water reflection (512x512) and shadow (64x64) passes have viewports narrower than 640 and are left alone : the stock Harry is still what the reflection shows. In the six levels tests/water-levels.md lists as "one draw a frame, to the reflection", a puppet with a custom character was matched only on the screen (0 draws to another target), so that earlier reading was probably the 64x64 shadow pass.
+- Tested : Debug water survey (PTLE_MP_SURVEY=3 with PTLE_MP_MODELTEST on Harry and the puppet, standing still), the full suite and full1/full2 with Scout. Not tested : moving or swimming characters in water, 8 players, two players overlapping (the nearest bone wins), Release in a water level.
+
+Two Debug clients on a local relay with the puppets offset three units apart showed Orbit and Scout in both directions, including when both wore Orbit. A renamed copy matched. A one-pixel texture difference under the same name, a missing file and switching Off each showed the ordinary outfit on the receiving side. Checked both games' screenshots. Identical overlapping poses, reflection passes, eight-player rooms and play over the internet remain unverified.
+
+Release with local relay echo loaded Orbit for both slots. The movement capture showed separate poses during a jump. The echo follows the same path, so the bodies often overlap. This check does not establish draw ownership for exactly identical matrices.

@@ -140,6 +140,7 @@ public:
 				if ( m_state != JOINED || m_id != h.player ) {
 					g_netLog( "[NET] Joined room \"%s\" on %s as player %d%s.\n", m_room, m_serverText, h.player, m_echo ? " (echo)" : "" );
 				}
+				m_routesSkins = length == PACKET_HEADER_SIZE + 5 && !memcmp(buffer + PACKET_HEADER_SIZE + 1, "SKN1", 4);
 				m_state = JOINED;
 				m_id = h.player;
 				continue;
@@ -160,11 +161,13 @@ public:
 		}
 	}
 
+	bool RoutesSkins() const override { return m_state == JOINED && m_routesSkins; }
 	int PlayerId() const override { return m_state == JOINED ? m_id : -1; }
 	int RoundTripMs() const override { return m_rtt; }
 	bool Echoes() const override { return m_echo; }
 
 private:
+	bool m_routesSkins = false;
 	enum State { WAITING_FOR_ADDRESS, JOINING, JOINED, REJECTED };
 
 	void SendControl( uint8_t type, uint32_t sequence, const uint8_t* payload, int length )

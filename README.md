@@ -21,6 +21,66 @@ as a copy of his.
 - A **hide and seek** mode: seekers catch hiders by touching them.
 - An in-game menu on **F1** for all the settings.
 
+## Custom skins
+
+Copy a trusted PTLE `.skin` file into `Game\config\Multiplayer\Characters`
+before starting the game. Create the folder if needed. Each file contains
+one fitted model and its texture. To make one, see the
+[model tools](Mods/PTLE_Mods/src/Multiplayer/scripts/models/README.md).
+
+Open **F1 > Appearance > Custom skins** and change **Wearing**. Friends with
+this version and an identical skin installed see your choice within about a second.
+Their copy can have a different filename. They can even leave their own
+selection **Off**. Anyone missing the skin sees your regular outfit. Choose
+it under **Appearance > Outfits**, where you can also edit Retro Harry's colors.
+
+### Sharing a skin
+
+Stay on **Appearance > Custom skins**. Select
+a skin and turn on **Share with room** to let anyone in the room save the
+model you are wearing. Sharing starts
+off and resets when you switch models or rooms. Only offer files you can distribute.
+Sharing needs a relay that supports it. On an older one, players who already have
+the same file still see it.
+
+Downloads start off each time you join a room. When a friend offers a
+missing skin, choose **Review downloads** under **Room skins**. Other players
+create these files. They may contain offensive content or cause crashes
+despite validation. Saved files remain on your PC after you leave.
+Choose **Keep downloads off** to decline. You can review the notice again later.
+**I accept the risks** enables the download buttons for this room only.
+
+To request a skin, select **Download** beside your friend's name.
+Check the sender and short SHA-256 fingerprint. **Save as** suggests a local
+name such as `From Kit`, adding a number if needed. To change it, select
+the field, type a name without the extension and press Enter. Choose
+**Confirm download** to start.
+Use **Cancel** to stop. You can follow progress on Custom skins. The relay and
+the sender can see the request. The relay carries the file in plain UDP.
+The checksum verifies the file contents. It cannot identify the sender. Only accept
+files from people you trust.
+
+The game saves one checked SKN1 file (up to 2,248,584 bytes) in your
+Characters folder under the name you chose. Your friend's new look appears
+automatically. Your own selection stays the same. If a download fails,
+their regular outfit stays visible. Check the error on Custom skins and retry.
+Cancelling or turning off sharing leaves previously saved files in place.
+
+### Renaming a skin
+
+Select the skin under **Wearing**, then select **Rename** and type a new name.
+Enter renames the local file. Esc cancels the edit. Names stay on your PC. Changing a name
+does not change the model, its sharing status or your friends' copies.
+
+Choose **Off** to return to your regular outfit. The game remembers your
+choice by filename. Restart after changing files outside the game.
+
+The row appears when the game finds a matching filename. Use up to 64 files
+with names like `Space Cat.skin`. Use 1 to 31 English letters, digits,
+spaces, underscores or hyphens before the extension. Avoid leading or trailing
+spaces, Windows device names and the reserved name `Off`. If a file fails to load, the regular
+outfit stays visible.
+
 ## Install
 
 1. Install **Gizmod 0.3.0 or 0.3.1** first, from
@@ -42,6 +102,7 @@ version is in [CHANGELOG.md](Mods/PTLE_Mods/src/Multiplayer/CHANGELOG.md).
 
 - The players don't connect to each other. Everything goes through a relay
   server, which forwards each player's moves to the others in the same room.
+  Optional skin packets go only to the addressed player on a compatible relay.
 - The `Server=` in the release's `Multiplayer.ini` is a relay I host. Like any
   server it sees the IP address you connect from, and it logs it with your
   player name and room when you join or leave.

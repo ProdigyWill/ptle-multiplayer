@@ -126,6 +126,11 @@ static const PerspectiveFunc MakePerspective = (PerspectiveFunc) 0x6EE990;
 static Matrix4f g_cameraProj;
 static bool g_haveProj = false;
 
+const Matrix4f* CameraProjection()
+{
+	return g_haveProj ? &g_cameraProj : 0;
+}
+
 // The projection the game renders with, kept for placing name tags.
 static Matrix4f* __fastcall Perspective_Hook( Matrix4f* self, void*, float a, float b, float c, float d )
 {
@@ -195,6 +200,9 @@ void HookCamera()
 }
 
 int g_tagPasses[2] = { 0, 0 };          // Puppet draws elsewhere than to the screen, and to the screen (diagnostics).
+#ifdef PTLE_MP_EMBEDTESTS
+uint32_t g_puppetScreenFrame = 0;      // The last frame a puppet was drawn to the screen.
+#endif
 
 void NoteNameTag( Peer* peer, EIEvilHarryP* p )
 {
@@ -228,6 +236,9 @@ void NoteNameTag( Peer* peer, EIEvilHarryP* p )
 		vp.Height = screenDesc.Height;
 	}
 	g_tagPasses[onScreen ? 1 : 0]++;
+#ifdef PTLE_MP_EMBEDTESTS
+	if ( onScreen ) g_puppetScreenFrame = g_presentCount;
+#endif
 	if ( g_tagDiagOn ) {
 		D3DSURFACE_DESC d = { };
 		IDirect3DSurface9* rt = 0;
@@ -411,6 +422,9 @@ static HRESULT __stdcall Present_Hook( IDirect3DDevice9* dev, const RECT* src, c
 	// Loading, menus, pause : Harry doesn't tick, but the room still hears from us
 	// (and we from it).
 	if ( NetNowMs() - g_lastNetUpdate > 250 ) NetUpdate();
+#ifdef PTLE_MP_EMBEDTESTS
+	if ( g_zoneTest ) TestZoneFrame();
+#endif
 	DrawOverlay( dev );
 	g_presentCount++;
 	if ( g_tagDiagOn ) {

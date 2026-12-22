@@ -52,6 +52,7 @@ extern int   g_phase;
 extern DWORD g_phaseStart;
 extern int   g_step;
 extern bool  g_snapped;
+extern bool  g_survey;                     // The level survey (PTLE_MP_SURVEY).
 
 extern volatile LONG g_autotestDone;      // 1 = pass, 2 = fail.
 extern volatile LONG g_windowFailures;    // Game window checks (always on top).
@@ -120,6 +121,7 @@ void StepRaft( EIHarry* harry, DWORD now );
 void StepHideAndSeek( EIHarry* harry, DWORD now );
 void StepPause( EIHarry* harry, DWORD now );
 void StepRooms( EIHarry* harry, DWORD now );
+void StepCharacters( int side, DWORD now );
 void StepShots( EIHarry* harry, DWORD now );
 void StepEmotes( EIHarry* harry, DWORD now );
 void StepPlayback( EIHarry* harry, DWORD now );

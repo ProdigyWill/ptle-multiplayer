@@ -57,6 +57,7 @@ void Menu::Begin( const MenuInput& input, float screenW, float screenH, float te
 	m_in = input;
 	m_h = textHeight;
 	m_keepOpen = false;
+	m_editDrawn = false;
 	m_copy[0] = 0;
 	m_keys = 0;
 	m_capture = m_captureNext;   // A list selected last frame keeps Up / Down.
@@ -391,6 +392,21 @@ void Menu::TableRow( const char* const* cells, int count, uint32_t color )
 	}
 }
 
+void Menu::Progress( const char* label, int percent )
+{
+	Rect r = NextRow( floorf( m_rowH * 1.6F ) );
+	const float mid = floorf( r.y + m_rowH * 0.5F );
+	char text[16];
+	sprintf_s( text, "%d%%", percent );
+	OverlayTextMid( r.x, mid, label, UI_TEXT );
+	OverlayTextMid( r.x + r.w - OverlayTextWidth( text ), mid, text, UI_ACCENT );
+
+	const float y = floorf( r.y + m_rowH ), height = floorf( m_h * 0.3F );
+	OverlayRoundRect( r.x, y, r.w, height, height * 0.5F, UI_FIELD_STRONG );
+	const float fill = floorf( r.w * percent / 100.0F );
+	if ( fill > 0.0F ) OverlayRoundRect( r.x, y, fill, height, height * 0.5F, UI_ACCENT );
+}
+
 void Menu::Info( const char* left, const char* right, uint32_t color )
 {
 	Rect r = NextRow();
@@ -450,6 +466,25 @@ void Menu::Person( int id, const char* name, const char* tag, uint32_t tagColor,
 		OverlayTextMid( x, floorf( mid + m_h * 0.55F ), text, UI_TEXT_DIM );
 	}
 	OverlaySetFont( FONT_BODY );
+}
+
+bool Menu::PlayerStatus( int id, const char* name, const char* status, uint32_t color, const char* hint )
+{
+	Rect r;
+	bool clicked = false, selected = false;
+	if ( hint ) selected = Selectable( hint, &r, &clicked );
+	else r = NextRow();
+
+	const float mid = floorf( r.y + r.h * 0.5F );
+	const float radius = floorf( m_h * 0.63F );
+	UiAvatar( r.x + radius, mid, radius, id, name );
+	const float x = r.x + 2.0F * radius + m_h * 0.5F;
+	const float right = r.x + r.w - UiPillWidth( status );
+	char text[96];
+	OverlayFitText( name, right - x - m_h, text, sizeof(text) );
+	OverlayTextMid( x, mid, text, UI_TEXT );
+	UiPill( right, mid, status, UiAlpha( color, 0.16F ), color );
+	return clicked || (selected && m_in.accept);
 }
 
 bool Menu::Selectable( const char* hint, Rect* row, bool* clicked, float height, bool highlight )
@@ -702,6 +737,7 @@ bool Menu::Colour( const char* label, uint8_t rgb[3], const char* hint )
 		m_editRow = index;
 		m_edit[0] = 0;
 	}
+	if ( editing ) m_editDrawn = true;
 	if ( selected && m_in.copy ) sprintf_s( m_copy, "#%02X%02X%02X", rgb[0], rgb[1], rgb[2] );
 
 	Label( r, label );
@@ -755,6 +791,19 @@ bool Menu::Action( const char* label, const char* hint, bool danger )
 	return clicked || (selected && m_in.accept);
 }
 
+const char* Menu::NameField( const char* label, const char* current, const char* hint )
+{
+	const int row = m_declSelectable;
+	const bool typing = m_editing && m_editRow == row;
+	if ( !typing ) strcpy_s( m_name, current ? current : "" );
+	TextField( label, m_name, sizeof(m_name), "Enter a new name", hint );
+	if ( m_editing && m_editRow == row ) {
+		if ( !typing ) m_name[0] = 0;
+		m_keys = "Type a name    Enter : save    Esc : cancel";
+	}
+	return typing && m_in.accept && !m_in.back && m_row == row && m_name[0] ? m_name : 0;
+}
+
 bool Menu::TextField( const char* label, char* text, int size, const char* placeholder, const char* hint )
 {
 	Rect r; bool clicked;
@@ -780,7 +829,10 @@ bool Menu::TextField( const char* label, char* text, int size, const char* place
 		m_editRow = index;
 	}
 	if ( selected && m_in.copy && text[0] ) strncpy_s( m_copy, text, _TRUNCATE );
-	if ( editing ) m_keys = TEXT_KEYS;
+	if ( editing ) {
+		m_editDrawn = true;
+		m_keys = TEXT_KEYS;
+	}
 
 	Label( r, label );
 	const float mid = floorf( r.y + r.h * 0.5F ), fh = floorf( m_h * 1.3F );
@@ -950,18 +1002,12 @@ bool Menu::Back()
 
 
 // --------------------------------------------------------------------------------
-// The bottom : the selected row's hint, then the keys.
+// Text wrapping for notices and hints.
 // --------------------------------------------------------------------------------
-void Menu::DrawHint()
+static int WrapText( const char* word, float width, char line[][240], int limit )
 {
-	if ( !m_hint || !m_hint[0] ) return;
-	OverlaySetFont( FONT_SMALL );
-	const float iconX = m_hintArea.x + floorf( m_h * 0.5F ), textX = m_hintArea.x + floorf( m_h * 1.45F );
-	const float width = m_hintArea.x + m_hintArea.w - textX, lineH = floorf( OverlayLineHeight() * 1.08F );
-	char line[HINT_LINES][240] = { "", };
 	int n = 0;
-	const char* word = m_hint;
-	while ( *word && n < HINT_LINES ) {
+	while ( *word && n < limit ) {
 		const char* end = word;
 		while ( *end && *end != ' ' ) end++;
 		char trial[240];
@@ -971,7 +1017,38 @@ void Menu::DrawHint()
 		word = *end ? end + 1 : end;
 	}
 	int used = 0;
-	for ( int i = 0; i < HINT_LINES; i++ ) if ( line[i][0] ) used = i + 1;
+	for ( int i = 0; i < limit; i++ ) if ( line[i][0] ) used = i + 1;
+	return used;
+}
+
+void Menu::Notice( const char* title, const char* message )
+{
+	char line[12][240] = {};
+	const float pad = floorf( m_h * 0.75F );
+	const float lineH = floorf( m_h * 1.22F );
+	const int used = WrapText( message, m_body.w - 2.0F * (m_inset + pad), line, _countof(line) );
+	Rect r = NextRow( pad * 2 + m_rowH + used * lineH );
+	const float x = r.x + pad;
+	const float mid = r.y + pad + m_h * 0.5F;
+	UiIcon( ICON_INFO, x + m_h * 0.5F, mid, m_h, UI_WARN );
+	OverlaySetFont( FONT_BOLD );
+	OverlayTextMid( x + m_h * 1.4F, mid, title, UI_WARN );
+	OverlaySetFont( FONT_BODY );
+	for ( int i = 0; i < used; i++ )
+		OverlayTextMid( x, mid + m_rowH + i * lineH, line[i], UI_TEXT );
+}
+
+// --------------------------------------------------------------------------------
+// The bottom : the selected row's hint, then the keys.
+// --------------------------------------------------------------------------------
+void Menu::DrawHint()
+{
+	if ( !m_hint || !m_hint[0] ) return;
+	OverlaySetFont( FONT_SMALL );
+	const float iconX = m_hintArea.x + floorf( m_h * 0.5F ), textX = m_hintArea.x + floorf( m_h * 1.45F );
+	const float width = m_hintArea.x + m_hintArea.w - textX, lineH = floorf( OverlayLineHeight() * 1.08F );
+	char line[HINT_LINES][240] = { "", };
+	const int used = WrapText( m_hint, width, line, HINT_LINES );
 	const float top = floorf( m_hintArea.y + (m_hintArea.h - used * lineH) * 0.5F );
 	UiIcon( ICON_INFO, iconX, floorf( top + lineH * 0.5F ), floorf( m_h * 0.85F ), UI_TEXT_FAINT );
 	for ( int i = 0; i < used; i++ ) OverlayTextMid( textX, floorf( top + lineH * (i + 0.5F) ), line[i], UI_TEXT_DIM );
@@ -993,6 +1070,8 @@ void Menu::End()
 	CloseCard();
 	if ( m_group >= 0 ) EndGroup();
 	m_pageCount = m_declPage;
+	// A download offer can disappear while its name is being edited.
+	if ( !m_editDrawn ) m_editing = false;
 	m_rowCount = m_declSelectable;
 	if ( m_row >= m_rowCount ) m_row = m_rowCount > 0 ? m_rowCount - 1 : 0;
 	for ( int i = 0; i < MAX_PAGES; i++ ) m_tabY[i] = m_nextTabY[i];

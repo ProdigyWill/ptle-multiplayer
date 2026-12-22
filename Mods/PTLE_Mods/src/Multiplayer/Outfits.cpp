@@ -1,9 +1,11 @@
 #include "Outfits.h"
+#include "Characters.h"
 
 #include "Multiplayer.h"
 #include "Network.h"
 #include "Puppets.h"
 #include "PuppetAnims.h"
+#include "Render.h"
 
 #include "net/snapshot.h"
 #include "net/transport.h"
@@ -222,8 +224,17 @@ static HRESULT __stdcall SetTexture_Hook( IDirect3DDevice9* dev, DWORD stage, ID
 	return g_origSetTexture( dev, stage, tex );
 }
 
+// The character texture is temporary. Keep the Retro hook's record of the game's texture.
+bool SetModelTexture( IDirect3DDevice9* dev, IDirect3DTexture9* texture )
+{
+	return SUCCEEDED( g_origSetTexture(dev, 0, texture) );
+}
+
 static HRESULT __stdcall DrawPrim_Hook( IDirect3DDevice9* dev, D3DPRIMITIVETYPE type, UINT start, UINT prims )
 {
+	// The load event clears the local snapshot before the last few frames of the old world.
+	bool inWorld = g_levelLeaving ? g_rendFrame == g_presentCount : g_haveLocal;
+	if ( inWorld && DrawCharacter(dev) ) return D3D_OK;
 	IDirect3DTexture9* own = g_stage0Retro ? RetroTextureHere( dev ) : 0;
 	if ( !own ) return g_origDrawPrim( dev, type, start, prims );
 	g_origSetTexture( dev, 0, own );

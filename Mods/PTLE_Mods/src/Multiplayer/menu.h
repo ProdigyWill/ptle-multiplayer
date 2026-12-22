@@ -92,8 +92,14 @@ public:
 	void Group( const char* name, int icon = ICON_NONE );
 	void EndGroup();
 
+	// Select a row when switching between a page and its confirmation.
+	void FocusRow( int row ) { m_row = row; m_snap = true; }
+	void FocusNextRow() { FocusRow( m_declSelectable ); }
+
 	// Rows that only show something. A long right side is cut short ("...") rather
 	// than run into the left.
+	void Progress( const char* label, int percent );
+	void Notice( const char* title, const char* message );
 	void Info( const char* left, const char* right, uint32_t color = WHITE );
 	// A key and what it does : the key drawn as a key, at the right.
 	void Shortcut( const char* label, const char* key );
@@ -117,6 +123,8 @@ public:
 	bool Swatches( const char* label, int* index, const uint32_t* colors, int count, const char* hint = 0 );
 	// danger : it loses something (reset, delete) : in red.
 	bool Action( const char* label, const char* hint = 0, bool danger = false );
+	// A compact player row. A hint makes the status an action.
+	bool PlayerStatus( int id, const char* name, const char* status, uint32_t color, const char* hint = 0 );
 	// A row with a value at the right; Enter or a click : true (e.g. "press a key to use").
 	// waiting : the value is being chosen (it pulses).
 	bool Button( const char* label, const char* value, const char* hint = 0, bool waiting = false );
@@ -124,6 +132,8 @@ public:
 	// (Enter again sets it, Esc gives up); Ctrl + V pastes one; Ctrl + C copies it.
 	bool Colour( const char* label, uint8_t rgb[3], const char* hint = 0 );
 
+	// Type a replacement from scratch. Returns it only when Enter confirms it.
+	const char* NameField( const char* label, const char* current, const char* hint );
 	// Text typed in place : Enter (or a click) starts typing, Enter or Esc stops. True
 	// as it changes. placeholder : shown while it's empty (may be 0).
 	bool TextField( const char* label, char* text, int size, const char* placeholder = 0, const char* hint = 0 );
@@ -210,8 +220,10 @@ private:
 	int m_columnCount = 0;
 	const char* m_hint;
 	char m_hintText[400];                 // A copy : a page may build its hint in a buffer of its own, gone by End.
-	bool m_editing = false;               // Typing into the selected row (a Colour).
+	bool m_editing = false;               // Typing into a text or color field.
+	bool m_editDrawn = false;
 	int m_editRow = -1;
+	char m_name[128] = {};
 	char m_edit[32] = { 0, };
 	bool m_keepOpen = false;              // Esc ended the typing, not the menu.
 	char m_copy[32] = { 0, };

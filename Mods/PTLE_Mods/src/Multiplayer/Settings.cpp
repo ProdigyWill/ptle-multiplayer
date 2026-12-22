@@ -3,6 +3,7 @@
 #include "Multiplayer.h"
 #include "Network.h"
 #include "Outfits.h"
+#include "Characters.h"
 #include "Input.h"
 #include "Emotes.h"
 #include "Render.h"
@@ -92,7 +93,9 @@ static void FindSettingsFile( char (&ini)[MAX_PATH] )
 	char instance[32] = { 0, }, autotestEnv[8] = { 0, };
 	DWORD instanceLength = GetEnvironmentVariableA( "PTLE_MP_INSTANCE", instance, sizeof(instance) );
 	bool autotestRun = GetEnvironmentVariableA( "PTLE_MP_AUTOTEST", autotestEnv, sizeof(autotestEnv) ) && autotestEnv[0] == '1';
-	if ( instanceLength > 0 && instanceLength < sizeof(instance) && !autotestRun ) {
+	bool ownCopy = instanceLength > 0 && instanceLength < sizeof(instance) && !autotestRun;
+	FindCharacters( dir, autotestRun, ownCopy ? instance : 0 );
+	if ( ownCopy ) {
 		char own[MAX_PATH];
 		sprintf_s( own, "%s\\Multiplayer-%s.ini", dir, instance );
 		if ( GetFileAttributesA( own ) == INVALID_FILE_ATTRIBUTES && CopyFileA( ini, own, TRUE ) ) {
@@ -205,6 +208,9 @@ void ReadSettingsFile( NetConfig* c )
 	FindSettingsFile( ini );
 	strcpy_s( g_iniPath, ini );
 	ReadSettings( ini );
+	char character[64];
+	GetPrivateProfileStringA( "Appearance", "Character", "Off", character, sizeof(character), ini );
+	ChooseCharacter( character );
 	ReadNetSettings( c, ini );
 }
 
@@ -227,6 +233,7 @@ void SaveSettings()
 {
 	if ( g_autotest || !g_iniPath[0] ) return;   // (The tests leave the player's settings alone.)
 
+	WritePrivateProfileStringA( "Appearance", "Character", CharacterName(), g_iniPath );
 	WritePrivateProfileStringA( "Appearance", "Outfit", g_myOutfit < 0 ? "Default" : OUTFITS[g_myOutfit].name, g_iniPath );
 	WritePrivateProfileStringA( "Gamemodes", "Mode", MODE_NAMES[g_gameMode], g_iniPath );
 	{

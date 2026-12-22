@@ -5,11 +5,31 @@ title; players with another version are marked on its Players page.
 
 ## Unreleased (0.3.10)
 
+### Changed
+
+- Appearance now has two tabs : Outfits, with the outfits and Retro Harry's colors, and
+  Custom skins.
+
 ### Added
 
+- Custom skins : put a .skin file in config\Multiplayer\Characters before starting the game
+  and choose it in F1, Appearance, Custom skins. Players with the same file see it on you,
+  whatever its name; everyone else sees your outfit.
+- Share the skin you wear with your room (off until you turn it on). The others can download
+  it, one player or several at once, watch its progress or cancel. It needs a relay that
+  supports it.
+- Downloads are off until you accept the risk notice, in each room you join, and each skin
+  asks you first. You choose the name it's saved under; no file is ever replaced.
+- Rename your skins from the same page.
 - Other players' sling rocks and TNT : you see them fly from their character and the TNT
   go off. They're only for show : they don't hurt you or break anything in your game, and
   they go through characters, as they do on the thrower's screen.
+
+### Fixed
+
+- Keep your custom skin visible as you walk into a load zone.
+- Skin downloads suggest a different name when an unfinished download already uses it.
+- In long folder paths, you can load and save skins with short filenames that fit.
 
 ## 0.3.9 (2026-12-18)
 

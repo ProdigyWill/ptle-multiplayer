@@ -26,6 +26,9 @@ public:
 	// Called every tick (joining, keep-alive...).
 	virtual void Update() {}
 
+	// Whether the server can send a packet to one player only (skin transfers).
+	virtual bool RoutesSkins() const { return false; }
+
 	// Our player id, or -1 while not in a room yet.
 	virtual int PlayerId() const = 0;
 

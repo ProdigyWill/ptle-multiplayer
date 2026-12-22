@@ -111,6 +111,9 @@
     <ClCompile Include="tests\test_distance.cpp" />
     <ClCompile Include="tests\test_emotes.cpp" />
     <ClCompile Include="tests\test_full.cpp" />
+    <ClCompile Include="Characters.cpp" />
+    <ClCompile Include="SkinTransfer.cpp" />
+    <ClCompile Include="CharacterDraw.cpp" />
     <ClCompile Include="tests\test_hideandseek.cpp" />
     <ClCompile Include="tests\test_ice.cpp" />
     <ClCompile Include="tests\test_menu.cpp" />
@@ -120,6 +123,7 @@
     <ClCompile Include="tests\test_playback.cpp" />
     <ClCompile Include="tests\test_raft.cpp" />
     <ClCompile Include="tests\test_rooms.cpp" />
+    <ClCompile Include="tests\test_characters.cpp" />
     <ClCompile Include="tests\test_shots.cpp" />
     <ClCompile Include="tests\test_survey.cpp" />
     <ClCompile Include="tests\test_viewer.cpp" />
@@ -138,6 +142,8 @@
     <ClInclude Include="Input.h" />
     <ClInclude Include="MenuPages.h" />
     <ClInclude Include="Network.h" />
+    <ClInclude Include="Characters.h" />
+    <ClInclude Include="SkinFile.h" />
     <ClInclude Include="Outfits.h" />
     <ClInclude Include="PuppetAnims.h" />
     <ClInclude Include="PuppetFixes.h" />

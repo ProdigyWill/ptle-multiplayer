@@ -7,6 +7,7 @@
 #include "PuppetAnims.h"
 #include "Render.h"
 #include "Outfits.h"
+#include "Characters.h"
 #include "Input.h"
 #include "AnimViewer.h"
 
@@ -550,18 +551,17 @@ static void PlayersPage()
 	uint32_t color;
 	int ping;
 	RoomStatus( &color, &ping );
-	g_menu.Section( "Connection" );
-	if ( !g_networked ) g_menu.Info( "Not online", "No Server in Multiplayer.ini", Menu::DIM );
-	else {
-		g_menu.Info( "Room", g_roomName );
-		char text[48];
-		if ( ping >= 0 ) sprintf_s( text, "%d ms", ping );
-		else strcpy_s( text, "Connecting" OVERLAY_ELLIPSIS );
-		g_menu.Info( "Ping", text );
-	}
+	char latency[48];
+	if ( ping >= 0 ) sprintf_s( latency, "%d ms", ping );
+	else strcpy_s( latency, "Connecting" OVERLAY_ELLIPSIS );
 
 	static PlayerRow rows[MAX_LIST_ROWS];
 	const int count = BuildPlayerRows( rows );
+	if ( count <= 6 ) {
+		g_menu.Section( "Connection" );
+		if ( !g_networked ) g_menu.Info( "Not online", "No Server in Multiplayer.ini", Menu::DIM );
+		else g_menu.Info( g_roomName, latency );
+	}
 	g_menu.Section( "Players" );
 	for ( int i = 0; i < count; i++ ) {
 		const PlayerRow& r = rows[i];
@@ -569,7 +569,7 @@ static void PlayersPage()
 		if ( r.delayMs > 0 ) sprintf_s( detail, "%s  " OVERLAY_DOT "  shown %d ms behind", r.where, r.delayMs );
 		else strcpy_s( detail, r.where );
 		if ( r.version[0] ) sprintf_s( tag, "Version %s", r.version );
-		g_menu.Person( r.id, r.name, r.me ? "You" : tag, r.me ? UI_GOOD : UI_WARN, detail, 0 );
+		g_menu.Person( r.id, r.name, r.me ? "You" : tag, r.me ? UI_GOOD : UI_WARN, detail, count > 6 && r.me && g_networked ? latency : 0 );
 	}
 }
 
@@ -638,7 +638,7 @@ static void HideAndSeekPage()
 }
 
 // The outfit, and Retro Harry's colors when he's the one.
-static void AppearancePage()
+static void OutfitsPage()
 {
 	static const int ORDER[NUM_OUTFITS + 1] = { OUTFIT_DEFAULT, 0, SNOWY_OUTFIT, 1, 2, RETRO_OUTFIT };   // Default, Harry, Snowy Harry, Nicole, Native, Retro Harry.
 	static const char* names[NUM_OUTFITS + 1];
@@ -838,7 +838,7 @@ void DrawMenu( float sw, float sh, float h )
 	g_menu.SetNarrow( g_chooser );
 	g_menu.Begin( in, sw, sh, h, "Multiplayer", MP_VERSION, status, statusColor );
 	if ( g_binding != BIND_NONE ) g_menu.SetKeys( "Esc : cancel" );
-	if ( g_menu.Page( "Players", "Who's in your room, and where they are.", ICON_PLAYERS ) )
+	if ( g_menu.Page( "Players", "See who's in the room and where they are.", ICON_PLAYERS ) )
 		PlayersPage();
 	// Game modes : one page each, under a heading. One on at a time (g_gameMode); each
 	// page's Enabled turns its own on, or all off.
@@ -846,8 +846,12 @@ void DrawMenu( float sw, float sh, float h )
 	if ( g_menu.Page("Hide and seek", "Hiders hide, seekers find them. Your hide time adds up while you're a hider.") )
 		HideAndSeekPage();
 	g_menu.EndGroup();
-	if ( g_menu.Page("Appearance", "How you look, to you and to everyone else.", ICON_APPEARANCE) )
-		AppearancePage();
+	g_menu.Group( "Appearance", ICON_APPEARANCE );
+	if ( g_menu.Page("Outfits", CharacterId() ? "Friends without your custom skin see this outfit." : "Choose your outfit and customize Retro Harry's colors.") )
+		OutfitsPage();
+	if ( g_menu.Page("Custom skins", "Choose a skin and share it with your room.") )
+		SkinMenu();
+	g_menu.EndGroup();
 	if ( g_menu.Page("Display", "Name tags, the player list, and how the others move.", ICON_DISPLAY) )
 		DisplayPage();
 	bool emotes = g_menu.Page( "Emotes", g_chooser ? "Choose an emote for the slot." : "Your emote wheels : hold the wheel's key or button in the game, point, let go.", ICON_EMOTES );
