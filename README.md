@@ -24,7 +24,7 @@ their own enemies, pickups and story progress.
 ## Install
 
 1. Install **Gizmod 0.3.0 or 0.3.1** first, from
-   [DaveUltra/ptle â€º Mods/PTLE_Mods](https://github.com/DaveUltra/ptle/tree/master/Mods/PTLE_Mods).
+   [DaveUltra/ptle/Mods/PTLE_Mods](https://github.com/DaveUltra/ptle/tree/master/Mods/PTLE_Mods).
    This mod doesn't work with Gizmod 0.2.
 2. Download the zip from the [releases](https://github.com/ProdigyWill/ptle-multiplayer/releases)
    and unzip it into the game's `Game` folder (the one with
