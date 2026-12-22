@@ -96,7 +96,7 @@ static bool NameTaken( const char* name )
 }
 
 // A local filename, never a path from another player.
-const char* SkinNameError( const char* name )
+static const char* LocalNameError( const char* name )
 {
 	size_t n = strlen( name );
 	if ( !n || n >= sizeof(g_files[0].name) ) return "Use 1 to 31 characters";
@@ -107,6 +107,28 @@ const char* SkinNameError( const char* name )
 		(n == 4 && (!_strnicmp(name, "COM", 3) || !_strnicmp(name, "LPT", 3)) && name[3] >= '0' && name[3] <= '9') )
 		return "That name is reserved";
 	if ( NameTaken(name) ) return "Already in your library";
+	return 0;
+}
+
+// A download needs room for both the final file and its temporary suffix.
+static bool DownloadPathFits( const char* name )
+{
+	return strlen(g_folder) + strlen(name) + sizeof("\\.skin.part") <= MAX_PATH;
+}
+
+static bool PartialFileExists( const char* name )
+{
+	if ( !DownloadPathFits(name) ) return false;
+	char path[MAX_PATH];
+	sprintf_s( path, "%s\\%s.skin.part", g_folder, name );
+	return GetFileAttributesA( path ) != INVALID_FILE_ATTRIBUTES;
+}
+
+const char* SkinNameError( const char* name )
+{
+	if ( const char* error = LocalNameError(name) ) return error;
+	if ( !DownloadPathFits(name) ) return "Choose a shorter name";
+	if ( PartialFileExists(name) ) return "Unfinished download. Choose another name";
 	return 0;
 }
 
@@ -121,14 +143,17 @@ void SuggestSkinName( char (&name)[32], const char* player )
 	if ( n ) sprintf_s( base, "From %s", who );
 	else strcpy_s( base, "Shared skin" );
 	strcpy_s( name, base );
-	for ( int i = 2; NameTaken(name); i++ ) sprintf_s( name, "%s %d", base, i );
+	for ( int i = 2; NameTaken(name) || PartialFileExists(name); i++ ) {
+		if ( i > 999 ) break;
+		sprintf_s( name, "%s %d", base, i );
+	}
 }
 
 // Why no skin can be saved, whatever its name, or 0.
 const char* LibraryError()
 {
 	if ( g_count == MAX_CHARACTERS ) return "Your library is full";
-	if ( !g_folder[0] || strlen(g_folder) + sizeof(g_files[0].name) + sizeof("\\.skin.part") > MAX_PATH ) return "Invalid folder";
+	if ( !g_folder[0] || !DownloadPathFits("x") ) return "Invalid folder";
 	return 0;
 }
 
@@ -226,7 +251,7 @@ void FindCharacters( const char* config, bool autotest, const char* instance )
 		else sprintf_s( g_folder, "%s\\Characters", config );
 	}
 
-	if ( strlen(g_folder) + sizeof(g_files[0].name) + strlen("\\.skin") > MAX_PATH ) return;
+	if ( strlen(g_folder) + sizeof("\\*.skin") > MAX_PATH ) return;
 	char pattern[MAX_PATH];
 	sprintf_s( pattern, "%s\\*.skin", g_folder );
 	WIN32_FIND_DATAA entry;
@@ -238,6 +263,7 @@ void FindCharacters( const char* config, bool autotest, const char* instance )
 		size_t n = strspn( file, NAME_CHARS );
 		if ( !n || n >= sizeof(g_files[0].name) || _stricmp(file + n, ".skin") ) continue;
 		if ( file[0] == ' ' || file[n - 1] == ' ' || !_stricmp(file, "Off.skin") ) continue;
+		if ( strlen(g_folder) + sizeof("\\") + strlen(file) > MAX_PATH ) continue;
 		CharacterFile& item = g_files[g_count++];
 		strncpy_s( item.name, file, n );
 		sprintf_s( item.path, "%s\\%s", g_folder, file );
@@ -280,7 +306,7 @@ static const char* RenameCharacter( const char* name )
 	if ( !strcmp(name, CharacterName()) ) return 0;
 	// Only the capitals change : the name is this file's own, so not taken.
 	if ( _stricmp(name, CharacterName()) ) {
-		if ( const char* error = SkinNameError(name) ) return error;
+		if ( const char* error = LocalNameError(name) ) return error;
 	}
 
 	// Keep the path buffer in place. The renderer and room list refer to it.
@@ -325,6 +351,31 @@ void CharacterMenu()
 }
 
 #ifdef PTLE_MP_EMBEDTESTS
+static bool TestDownloadNames()
+{
+	// Only remove the temporary file this test created.
+	char path[MAX_PATH];
+	sprintf_s( path, "%s\\From Kit.skin.part", g_folder );
+	HANDLE file = CreateFileA( path, GENERIC_WRITE, 0, 0, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, 0 );
+	if ( file == INVALID_HANDLE_VALUE ) return false;
+	CloseHandle( file );
+	char suggestion[32];
+	SuggestSkinName( suggestion, "Kit" );
+	bool taken = SkinNameError( "From Kit" ) && !strcmp(suggestion, "From Kit 2");
+	if ( !DeleteFileA(path) ) return false;
+	mp_log( "[AT] Characters : unfinished download name : %s\n", taken ? "ok" : "WRONG" );
+
+	// Exactly three letters fit, including the temporary suffix and terminator.
+	char saved[MAX_PATH];
+	strcpy_s( saved, g_folder );
+	memset( g_folder, 'x', sizeof(g_folder) );
+	g_folder[MAX_PATH - sizeof("\\Kit.skin.part")] = 0;
+	bool fits = !LibraryError() && !SkinNameError("Kit") && SkinNameError("Kits");
+	strcpy_s( g_folder, saved );
+	mp_log( "[AT] Characters : download path boundary : %s\n", fits ? "ok" : "WRONG" );
+	return taken && fits;
+}
+
 // A bad mesh must fail even if its sender advertises the correct hash for it.
 bool TestInvalidSkins()
 {
@@ -358,6 +409,6 @@ bool TestInvalidSkins()
 	fclose( file );
 	if ( !SkinNameError("Added later") ) ok = false;
 	DeleteFileA( path );
-	return ok;
+	return TestDownloadNames() && ok;
 }
 #endif

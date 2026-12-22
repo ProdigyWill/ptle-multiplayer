@@ -25,6 +25,11 @@ title; players with another version are marked on its Players page.
   go off. They're only for show : they don't hurt you or break anything in your game, and
   they go through characters, as they do on the thrower's screen.
 
+### Fixed
+
+- Skin downloads suggest a different name when an unfinished download already uses it.
+- In long folder paths, you can load and save skins with short filenames that fit.
+
 ## 0.3.9 (2026-12-18)
 
 ### Added

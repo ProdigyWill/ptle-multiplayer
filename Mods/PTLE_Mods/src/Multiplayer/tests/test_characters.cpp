@@ -65,7 +65,7 @@ static bool TestSharing( int side, int other, uint32_t elapsed )
 		if ( stage == 1 ) {
 			if ( SharingCharacter() ) return false;
 			bool valid = TestInvalidSkins();
-			mp_log( "[AT] Characters : corrupt skins rejected : %s\n", valid ? "ok" : "WRONG" );
+			mp_log( "[AT] Characters : skin validation and download names : %s\n", valid ? "ok" : "WRONG" );
 			if ( !valid ) {
 				InterlockedExchange( &g_autotestDone, 2 );
 				return false;

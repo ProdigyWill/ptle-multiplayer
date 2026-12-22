@@ -154,6 +154,7 @@ static void Ask( int player )
 	d.state = CONFIRM;
 	d.player = player;
 	SuggestSkinName( d.name, PlayerName(player) );
+	d.nameError = SkinNameError( d.name );
 	memcpy( d.id, g_players[player].characterId, CHARACTER_ID_SIZE );
 }
 
