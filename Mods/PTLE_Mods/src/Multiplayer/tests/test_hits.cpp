@@ -1,9 +1,12 @@
 // Prop hunt's hits, two games (PTLE_MP_HITTEST=1 : the prop, 2 : the hunter), both in
 // Abandoned Cavern on the same spot. The prop disguises and locks itself in place; the
 // hunter climbs it by its edge, then attacks it : the prop dies, comes back a hunter,
-// and the room hears it.
+// and the room hears it. Both wear a custom skin : a disguise hides it, and it's back once
+// the prop is found.
 
 #include "tests/autotest.h"
+
+#include "Characters.h"
 
 #include "gamemodes/PropHunt/PropHunt.h"
 #include "gamemodes/PropHunt/Disguises.h"
@@ -208,6 +211,7 @@ void StepHits( EIHarry* harry, DWORD now )
 	const DWORD t = now - phaseStart;
 	static int failures = 0, startHealth = 0;
 	static DWORD foundAt = 0, attackAt = 0;
+	static bool disguisedChecked = false;
 	struct Local { static void Check( const char* what, bool ok ) { mp_log( "[AT] Hits : %s : %s\n", what, ok ? "ok" : "WRONG" ); if ( !ok ) failures++; } };
 	// The last step : finished a little after it's reached (the other game may still be checking).
 	struct Finish { static void After( DWORD now ) {
@@ -221,6 +225,18 @@ void StepHits( EIHarry* harry, DWORD now )
 	int other = -1;
 	for ( int i = 0; i < MAX_PEERS; i++ ) if ( i != me && g_players[i].present ) other = i;
 
+	// Both have both files (PTLE_MP_CHARACTERDIR; without it, no skins and none of their checks).
+	static const char* SKINS[] = { "Orbit", "Scout" };
+	static const int TRIANGLES[] = { 6640, 3880 };
+	static bool dressed = false, skins = false;
+	if ( !dressed ) {
+		dressed = true;
+		ChooseCharacter( SKINS[g_hitTest - 1] );
+		skins = CharacterId() != 0;
+		mp_log( "[AT] Hits : %s.\n", skins ? "wearing a custom skin" : "no custom skins to wear" );
+	}
+	auto SkinShown = [&]( int slot, int player ) { return TestRemoteTriangles( slot ) == TRIANGLES[player - 1]; };
+
 	if ( g_hitTest == 1 ) {   // The prop.
 		if ( step == 0 && t >= 6000 ) {   // A few steps ahead : in front of the hunter, who starts on the same spot.
 			InterlockedExchange( &g_holdMs, 350 ); InterlockedExchange( &g_holdKey, 'W' );
@@ -228,11 +244,18 @@ void StepHits( EIHarry* harry, DWORD now )
 		}
 		else if ( step == 10 && t >= 2000 ) {
 			startHealth = harry->m_healthValue;
+			if ( skins ) Local::Check( "our skin is drawn before we disguise", SkinShown(MAX_PEERS, 1) );
 			HsSetRole( ROLE_HIDER );
 			PhCycleDisguise( 1, "test" );
 			PhToggleLock( "test" );
 			Local::Check( "a prop, disguised and locked", g_phDisguise == 0 && g_phLocked );
 			step = 1; phaseStart = now;
+		}
+		else if ( step == 1 && t >= 1000 && !disguisedChecked ) {
+			disguisedChecked = true;
+			if ( skins ) Local::Check( "our disguise hides our skin", TestRemoteTriangles(MAX_PEERS) == 0 );
+			if ( skins ) Local::Check( "we know the hunter's skin", other >= 0 && g_players[other].characterPath );
+			RequestSnapshot( "hit_0_prop_view" );
 		}
 		else if ( step == 1 && g_hsMyRole == ROLE_SEEKER ) {
 			foundAt = now;
@@ -243,6 +266,7 @@ void StepHits( EIHarry* harry, DWORD now )
 		else if ( step == 1 && t >= 60000 ) { Local::Check( "the hunter's attack finds us", false ); step = 3; }
 		else if ( step == 2 && now - foundAt >= 10000 ) {   // (Back in about 4 s.)
 			Local::Check( "back as a hunter, no disguise or lock", harry->m_healthValue >= startHealth && g_hsMyRole == ROLE_SEEKER && g_phDisguise == NO_DISGUISE && !g_phLocked );
+			if ( skins ) Local::Check( "our skin is back", SkinShown(MAX_PEERS, 1) );
 			RequestSnapshot( "hit_3_prop_back" );
 			step = 3;
 		}
@@ -263,6 +287,10 @@ void StepHits( EIHarry* harry, DWORD now )
 			const float dx = at.x - harry->m_position.x, dy = at.y - harry->m_position.y;
 			mp_log( "[AT] Hits : the prop's puppet is %.2f away.\n", sqrtf( dx * dx + dy * dy ) );
 			Local::Check( "the prop's puppet is solid here", p->puppet.beast->m_enableCollision && PhPuppetSolid( other ) );
+			if ( skins ) {
+				Local::Check( "we have the prop's skin, and its disguise hides it", g_players[other].characterPath && TestRemoteTriangles(other) == 0 );
+				Local::Check( "our own skin is drawn beside it", SkinShown(MAX_PEERS, 2) );
+			}
 			failures += CheckHitboxes( harry, other );
 			PhPlaceHitbox( other, p->puppet.beast, GetPuppetTarget( p ) );
 			step = 20; phaseStart = now;
@@ -289,6 +317,12 @@ void StepHits( EIHarry* harry, DWORD now )
 		Local::Check( "we hear that we found them", g_testCaughtBy == me && g_testCaughtHider == other );
 		Local::Check( "the found one is a hunter now", other >= 0 && g_players[other].role == ROLE_SEEKER );
 		RequestSnapshot( "hit_2_found" );
+		step = skins ? 50 : 4;
+		phaseStart = now;
+	}
+	else if ( step == 50 && (SkinShown(other, 1) || t >= 9000) ) {   // (They're back in about 4 s.)
+		Local::Check( "found : the prop's skin shows again", SkinShown(other, 1) );
+		RequestSnapshot( "hit_4_skin_back" );
 		step = 4;
 	}
 	else if ( step == 4 ) Finish::After( now );
