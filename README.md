@@ -1,16 +1,16 @@
 # PTLE Multiplayer
 
-Online multiplayer for **Pitfall: The Lost Expedition** (PC). You see the other
-players running around as Harry in real time, in any level, up to 8 people per
-room. It's a beta, so expect some rough edges.
+Explore **Pitfall: The Lost Expedition** on PC with up to **8 players** per room.
+Race your friends to the next level, play hide and seek, or stop for a victory dance.
 
-**[Download the latest release](https://github.com/ProdigyWill/ptle-multiplayer/releases)**
+**[Download the beta](https://github.com/ProdigyWill/ptle-multiplayer/releases)** · [Install and join a room](#install) · [Custom skins](#custom-skins) · [Changelog](Mods/PTLE_Mods/src/Multiplayer/CHANGELOG.md)
 
-It's a mod for [Gizmod](https://github.com/DaveUltra/ptle/tree/master/Mods/PTLE_Mods),
-DaveUltra's mod loader for the PC version. Big thanks to him: this repo started
-as a copy of his.
+<img src="docs/screenshots/gates.webp" width="49%" alt="Two players running toward the Gates of El Dorado, with Milo's name above his character"> <img src="docs/screenshots/emote-wheel.webp" width="49%" alt="The emote wheel in Native Village with Running Man selected">
 
 ## What it does
+
+You see friends in real time when you're in the same level. Each player has
+their own enemies, pickups and story progress.
 
 - Other players show up in your game with name tags, their animations, items
   (pickaxes, torch, sling, TNT, raft, shield...), rolls, jumps and climbs.
@@ -21,7 +21,29 @@ as a copy of his.
 - A **hide and seek** mode: seekers catch hiders by touching them.
 - An in-game menu on **F1** for all the settings.
 
+## Install
+
+1. Install **Gizmod 0.3.0 or 0.3.1** first, from
+   [DaveUltra/ptle â€º Mods/PTLE_Mods](https://github.com/DaveUltra/ptle/tree/master/Mods/PTLE_Mods).
+   This mod doesn't work with Gizmod 0.2.
+2. Download the zip from the [releases](https://github.com/ProdigyWill/ptle-multiplayer/releases)
+   and unzip it into the game's `Game` folder (the one with
+   `PITFALL The Lost Expedition.exe`). `Multiplayer.asi` goes in `Game\mods` and
+   `Multiplayer.ini` in `Game\config\Multiplayer`.
+3. Start the game. **F1** opens the multiplayer menu. On its **Connection** page,
+   type your name and the same room name as your friends, then **Join**. (They're
+   also `Name` and `Room` in `Game\config\Multiplayer\Multiplayer.ini`.)
+
+Updating? Replace only `mods\Multiplayer.asi` and keep your own
+`Multiplayer.ini` (it has your name, room and emotes). What changed in each
+version is in [CHANGELOG.md](Mods/PTLE_Mods/src/Multiplayer/CHANGELOG.md).
+
 ## Custom skins
+
+**Coming in 0.3.10.** Here's how the same player looks before and after
+you install their skin. Without the file, you see their regular outfit.
+
+<img src="docs/screenshots/regular-outfit.webp" width="49%" alt="Before installing the skin, the other player appears as Retro Harry"> <img src="docs/screenshots/custom-skin.webp" width="49%" alt="After installing the skin, both players appear in matching spacesuits">
 
 Copy a trusted PTLE `.skin` file into `Game\config\Multiplayer\Characters`
 before starting the game. Create the folder if needed. Each file contains
@@ -81,23 +103,6 @@ spaces, underscores or hyphens before the extension. Avoid leading or trailing
 spaces, Windows device names and the reserved name `Off`. If a file fails to load, the regular
 outfit stays visible.
 
-## Install
-
-1. Install **Gizmod 0.3.0 or 0.3.1** first, from
-   [DaveUltra/ptle › Mods/PTLE_Mods](https://github.com/DaveUltra/ptle/tree/master/Mods/PTLE_Mods).
-   This mod doesn't work with Gizmod 0.2.
-2. Download the zip from the [releases](https://github.com/ProdigyWill/ptle-multiplayer/releases)
-   and unzip it into the game's `Game` folder (the one with
-   `PITFALL The Lost Expedition.exe`). `Multiplayer.asi` goes in `Game\mods` and
-   `Multiplayer.ini` in `Game\config\Multiplayer`.
-3. Start the game. **F1** opens the multiplayer menu. On its **Connection** page,
-   type your name and the same room name as your friends, then **Join**. (They're
-   also `Name` and `Room` in `Game\config\Multiplayer\Multiplayer.ini`.)
-
-Updating? Replace only `mods\Multiplayer.asi` and keep your own
-`Multiplayer.ini` (it has your name, room and emotes). What changed in each
-version is in [CHANGELOG.md](Mods/PTLE_Mods/src/Multiplayer/CHANGELOG.md).
-
 ## Privacy and the relay server
 
 - The players don't connect to each other. Everything goes through a relay
@@ -141,7 +146,10 @@ work with a Gizmod that is built in Debug too.
 
 ## The rest of this repo
 
-Everything outside `Mods/PTLE_Mods/src/Multiplayer` comes from
+Thanks to DaveUltra for [Gizmod](https://github.com/DaveUltra/ptle/tree/master/Mods/PTLE_Mods),
+the mod loader that makes PTLE Multiplayer possible.
+
+The original project comes from
 [DaveUltra/ptle](https://github.com/DaveUltra/ptle): his research on the game
 (`/Memory Research`: Ghidra project, Cheat Engine table, virtual tables), Gizmod
 and his other mods (`/Mods/PTLE_Mods`). Go there for the latest of those.
