@@ -53,8 +53,7 @@ static void SetDisguise( int index, const char* why )
 	g_phDisguise = index;
 	const Disguise* d = GetDisguise( Gizmod::getCurrentLevelCRC(), index );
 	mp_log( "[PH] Disguise : %s (%s).\n", d ? d->name : "none", why );
-	if ( d ) PhReleasePlacement();
-	else PhResetPlacement();
+	PhReleasePlacement();
 	SendInfoSoon();
 }
 

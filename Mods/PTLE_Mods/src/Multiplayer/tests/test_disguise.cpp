@@ -160,7 +160,7 @@ static bool LitAtDisguise( int slot )
 
 // The placed copy of our disguise in slot : which way it faces, and where it is from
 // its player (base).
-struct Placed { bool found; float yaw, x, y; };
+struct Placed { bool found; float yaw, x, y, z; };
 
 static Placed PlacedNow( int slot, const Matrix4f& base )
 {
@@ -174,6 +174,7 @@ static Placed PlacedNow( int slot, const Matrix4f& base )
 	p.yaw   = FacingOf( model->m_worldTransform );
 	p.x     = model->m_worldTransform.data[3][0] - base.data[3][0];
 	p.y     = model->m_worldTransform.data[3][1] - base.data[3][1];
+	p.z     = model->m_worldTransform.data[3][2] - base.data[3][2];
 	return p;
 }
 
@@ -182,7 +183,7 @@ static float DegreesApart( float a, float b )
 	return WrapAngle( a - b ) * 57.29578F;
 }
 
-// The level's nearest wall from Harry, at the height the mod looks (Placement.cpp).
+// The level's nearest wall from Harry, 2 units up.
 struct Wall { float x, y, away; };   // Its direction, and how far (1000 : none).
 GET_METHOD( 0x6291A0, bool, WorldSegment, ERLevel*, uint32_t*, Vector3f*, Vector3f*, void* );
 
@@ -206,7 +207,7 @@ static Wall NearestWall( EIHarry* harry )
 	return best;
 }
 
-// Steps 40 .. 52 : a locked prop turned and moved, its facing kept, then let go. True when done.
+// Steps 40 .. 52 : a locked prop turned, moved, raised and sunk, then let go. True when done.
 static bool StepPlacement( EIHarry* harry, DWORD now, int puppetId, int& failures )
 {
 	DWORD& phaseStart = g_phaseStart;
@@ -215,7 +216,7 @@ static bool StepPlacement( EIHarry* harry, DWORD now, int puppetId, int& failure
 	static int sub = 0;
 	static Placed mine, theirs;      // At the start of the step.
 	static Vector3f from;
-	static float walked[2], harryYaw, kept;
+	static float walked[2], kept;
 	static Wall wall;
 	static Matrix4f saved;
 	EIEvilHarryP* beast = g_peers[puppetId].puppet.beast;
@@ -321,45 +322,38 @@ static bool StepPlacement( EIHarry* harry, DWORD now, int puppetId, int& failure
 		Next();
 		break;
 
-	case 45:   // L1 + R1 : the facing kept. Free : back on Harry, still turned.
-		PadStep( sub, t, 200 * sub, 0xFFFFFFFF, &sub );
-		if ( t >= 300 && t < 500 ) g_testPad[PAD_BUTTONS + PAD_R1] = 0x80;
-		if ( t >= 500 ) g_testPad[PAD_BUTTONS + PAD_R1] = 0;
-		if ( t < 1200 ) break;
-		if ( g_phLocked ) {
-			Check( "L1 + R1 : the facing is kept", g_phKeepFacing );
-			kept = PhMyPlacement().yaw;
-			PhToggleLock( "test" );
-		}
-		if ( t < 2200 ) break;
-		mp_log( "[AT] Placement : free, facing kept : turned %.2f degrees since.\n", DegreesApart( me.yaw, mine.yaw ) );
-		Check( "free : back on Harry", PhMyPlacement().x == 0.0F && PhMyPlacement().y == 0.0F );
-		Check( "but still turned", fabsf( DegreesApart( me.yaw, mine.yaw ) ) < 0.5F && fabsf( WrapAngle( PhMyPlacement().yaw - kept ) ) < 0.001F );
-		harryYaw = FacingOf( harry->m_transformMatrix );
-		RequestSnapshot( "disguise_9_facing_kept" );
+	case 45:   // The d-pad up : raised, straight up.
+		if ( sub == 0 ) { *(DWORD*) (g_testPad + PAD_HAT) = 0; sub = 1; }
+		if ( sub == 1 && t >= 700 ) { *(DWORD*) (g_testPad + PAD_HAT) = 0xFFFFFFFF; sub = 2; }
+		if ( t < 1800 ) break;
+		mp_log( "[AT] Placement : the d-pad up raised it %.2f, on the puppet %.2f.\n", me.z - mine.z, him.z - theirs.z );
+		Check( "the d-pad up raises it", me.z - mine.z > 0.4F && me.z - mine.z < 1.0F );
+		Check( "and on the puppet", fabsf( (him.z - theirs.z) - (me.z - mine.z) ) < 0.05F );
+		Check( "straight up, not turned", fabsf( me.x - mine.x ) + fabsf( me.y - mine.y ) < 0.01F && fabsf( DegreesApart( me.yaw, mine.yaw ) ) < 0.1F );
 		Next();
 		break;
 
-	case 46:   // Harry walks the other way (S) : the prop doesn't turn with him.
-		if ( sub == 0 ) { SendKey( 'S', true ); sub = 1; }
-		if ( sub == 1 && t >= 700 ) { SendKey( 'S', false ); sub = 2; }
+	case 46:   // The down arrow held : through the ground, as far as it goes.
+		if ( sub == 0 ) { SendKey( VK_DOWN, true ); sub = 1; }
+		if ( sub == 1 && t >= 7500 ) { SendKey( VK_DOWN, false ); sub = 2; }
+		if ( t < 8600 ) break;
+		mp_log( "[AT] Placement : Down held : %.2f from Harry, moved %.2f, on the puppet %.2f; Harry moved %.3f.\n", PhMyPlacement().z, me.z - mine.z, him.z - theirs.z, Moved() );
+		Check( "the down arrow sinks it into the ground, to the limit", fabsf( PhMyPlacement().z + RISE_MAX ) < 0.001F && me.z - mine.z < -RISE_MAX );
+		Check( "and on the puppet", fabsf( (him.z - theirs.z) - (me.z - mine.z) ) < 0.05F );
+		Check( "still a prop, locked", g_phLocked && Moved() < 0.01F );
+		RequestSnapshot( "disguise_9_sunk" );
+		Next();
+		break;
+
+	case 47:   // Free : back on Harry, not turned.
+		if ( t < 500 ) break;
+		if ( g_phLocked ) PhToggleLock( "test" );
 		if ( t < 1800 ) break;
 		{
-			const float turned = DegreesApart( FacingOf( harry->m_transformMatrix ), harryYaw );
-			mp_log( "[AT] Placement : Harry turned %.1f degrees and walked %.2f, his prop turned %.2f, on the puppet %.2f.\n", turned, Moved(), DegreesApart( me.yaw, mine.yaw ), DegreesApart( him.yaw, theirs.yaw ) );
-			Check( "facing kept : Harry turns, his prop doesn't", fabsf( turned ) > 60.0F && Moved() > 1.0F && fabsf( DegreesApart( me.yaw, mine.yaw ) ) < 0.5F );
-			Check( "nor on the puppet", fabsf( DegreesApart( him.yaw, theirs.yaw ) ) < 0.5F );
+			const PropPlacement& p = PhMyPlacement();
+			Check( "free : back on Harry, not turned", !p.turned && p.x == 0.0F && p.y == 0.0F && p.z == 0.0F && fabsf( DegreesApart( me.yaw, mine.yaw ) ) > 5.0F && me.z - mine.z > 5.0F );
+			Check( "and on the puppet", fabsf( DegreesApart( me.yaw, him.yaw ) ) < 0.5F && fabsf( (him.z - theirs.z) - (me.z - mine.z) ) < 0.05F );
 		}
-		SendKey( VK_LSHIFT, true );
-		Next();
-		break;
-
-	case 47:   // Left Shift + R : it turns with him again.
-		if ( sub == 0 && t >= 200 ) { SendKey( 'R', true ); sub = 1; }
-		if ( sub == 1 && t >= 400 ) { SendKey( 'R', false ); SendKey( VK_LSHIFT, false ); sub = 2; }
-		if ( t < 1600 ) break;
-		Check( "Left Shift + R : it turns with Harry again", !g_phKeepFacing && !PhMyPlacement().turned && fabsf( DegreesApart( me.yaw, mine.yaw ) ) > 5.0F );
-		Check( "and on the puppet", fabsf( DegreesApart( me.yaw, him.yaw ) ) < 0.5F );
 		// Turned again, then another disguise : as it comes.
 		PhToggleLock( "test" );
 		SendKey( VK_RIGHT, true );
@@ -373,18 +367,20 @@ static bool StepPlacement( EIHarry* harry, DWORD now, int puppetId, int& failure
 			Check( "turned again", PhMyPlacement().turned );
 			PhCycleDisguise( 1, "test" );
 			Check( "another disguise : not turned", !PhMyPlacement().turned && g_phLocked );
-			PhToggleFacing( "test" );
+			SendKey( VK_RIGHT, true );
 			sub = 2;
 		}
-		if ( t < 1000 ) break;
-		// A hunter, then a prop again : nothing left of it.
+		if ( t < 1100 ) break;
+		SendKey( VK_RIGHT, false );
+		Check( "turned once more", PhMyPlacement().turned );
+		// Turned once more, then a hunter : nothing left of it.
 		HsSetRole( ROLE_SEEKER );
 		Next();
 		break;
 
 	case 49:
 		if ( t < 500 ) break;
-		Check( "a hunter : nothing kept", !g_phKeepFacing && !PhMyPlacement().turned && !g_phLocked );
+		Check( "a hunter : nothing kept", !PhMyPlacement().turned && !g_phLocked );
 		HsSetRole( ROLE_HIDER );
 		PhCycleDisguise( 1, "test" );
 		PhToggleLock( "test" );
@@ -403,7 +399,7 @@ static bool StepPlacement( EIHarry* harry, DWORD now, int puppetId, int& failure
 			sub = 2;
 		}
 		if ( sub == 2 && t >= 1500 ) {
-			InterlockedExchangeAdd( &g_menuKeys[MK_DOWN], 2 );   // Onto "Keep facing the same way".
+			InterlockedExchangeAdd( &g_menuKeys[MK_DOWN], 1 );   // Onto "Your role", whose hint has the keys.
 			sub = 3;
 		}
 		if ( t < 2300 ) break;
@@ -434,7 +430,7 @@ static bool StepPlacement( EIHarry* harry, DWORD now, int puppetId, int& failure
 		Next();
 		break;
 
-	case 52:   // L1 + the stick towards the wall : the prop's middle stays on this side.
+	case 52:   // L1 + the stick towards the wall : the prop goes through it.
 		if ( sub == 0 && t >= 200 ) {
 			const float cx = g_cameraWorld.data[0][0], cy = g_cameraWorld.data[0][1], l = sqrtf( cx * cx + cy * cy );
 			const float right = (wall.x * cx + wall.y * cy) / l, up = (wall.y * cx - wall.x * cy) / l;
@@ -449,8 +445,7 @@ static bool StepPlacement( EIHarry* harry, DWORD now, int puppetId, int& failure
 			((LONG*) g_testPad)[0] = ((LONG*) g_testPad)[1] = 0;
 			const float towards = PhMyPlacement().x * wall.x + PhMyPlacement().y * wall.y;
 			mp_log( "[AT] Placement : pushed towards the wall : %.2f of %.2f.\n", towards, wall.away );
-			Check( "a prop can be put against a wall", towards > 0.1F );
-			Check( "but not through it", wall.away < NUDGE_MAX - 0.5F && towards <= wall.away + 0.01F );
+			Check( "a prop goes through a wall", towards > wall.away + 0.5F );
 			harry->m_transformMatrix = saved;
 			PhToggleLock( "test" );
 			return true;
@@ -481,7 +476,7 @@ void StepDisguise( EIHarry* harry, DWORD now )
 	const int me = g_transport ? g_transport->PlayerId() : -1;
 	const int puppet = MainPeer()->id;
 
-	if ( step >= 40 && step < 53 ) {
+	if ( step >= 40 && step <= 52 ) {
 		if ( StepPlacement( harry, now, puppet, failures ) ) {
 			HsSetRole( ROLE_SEEKER );
 			sub = 0; step = 7; phaseStart = now;

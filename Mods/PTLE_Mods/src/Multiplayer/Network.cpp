@@ -451,16 +451,18 @@ static void ReceiveInfo( const Arrival& a )
 
 	// Prop hunt : where the disguise is, from its player (none sent : on them).
 	info.placement = PropPlacement();
-	if ( r.getPtr() + 10 <= a.length && !memcmp(r.getDataPtr(), "PLC1", 4) ) {
+	if ( r.getPtr() + 12 <= a.length && !memcmp(r.getDataPtr(), "PLC1", 4) ) {
 		r.seek( 4 );
-		int yaw = 0, x = 0, y = 0;
+		int yaw = 0, x = 0, y = 0, z = 0;
 		r.read<uint16_t>( yaw );
 		r.read<int16_t>( x );
 		r.read<int16_t>( y );
+		r.read<int16_t>( z );
 		info.placement.turned = (prop & PROP_TURNED) != 0;
 		info.placement.yaw    = yaw / PLACEMENT_YAW_UNITS;
 		info.placement.x      = fmaxf( -NUDGE_MAX, fminf( NUDGE_MAX, x / PLACEMENT_MOVE_UNITS ) );
 		info.placement.y      = fmaxf( -NUDGE_MAX, fminf( NUDGE_MAX, y / PLACEMENT_MOVE_UNITS ) );
+		info.placement.z      = fmaxf( -RISE_MAX, fminf( RISE_MAX, z / PLACEMENT_MOVE_UNITS ) );
 	}
 
 	info.lastInfo = a.now;
@@ -588,7 +590,7 @@ static void SendInfo( int me, uint32_t now, uint32_t level )
 	if ( me < 0 || (now - g_lastInfoSent < INFO_INTERVAL_MS && !g_infoSoon) ) return;
 	g_lastInfoSent = now;
 	g_infoSoon = false;
-	uint8_t info[PACKET_HEADER_SIZE + 5 + MAX_NAME + 1 + sizeof(g_myColors) + 1 + MAX_VERSION + 9 + 4 + CHARACTER_ID_SIZE + 1 + 4 + 6];
+	uint8_t info[PACKET_HEADER_SIZE + 5 + MAX_NAME + 1 + sizeof(g_myColors) + 1 + MAX_VERSION + 9 + 4 + CHARACTER_ID_SIZE + 1 + 4 + 8];
 	MemoryWriter w(info, sizeof(info));
 
 	const uint32_t where = g_haveLocal ? level : 0;
@@ -625,11 +627,12 @@ static void SendInfo( int me, uint32_t now, uint32_t level )
 		uint8_t share = SharingCharacter() ? 1 : 0;
 		w.write( &share, 1 );
 	}
-	if ( placement.turned || placement.x != 0.0F || placement.y != 0.0F ) {
+	if ( placement.turned || placement.x != 0.0F || placement.y != 0.0F || placement.z != 0.0F ) {
 		w.write( "PLC1", 4 );
 		w.write<uint16_t>( (uint16_t) (int) (placement.yaw * PLACEMENT_YAW_UNITS) );
 		w.write<int16_t>( (int16_t) (placement.x * PLACEMENT_MOVE_UNITS) );
 		w.write<int16_t>( (int16_t) (placement.y * PLACEMENT_MOVE_UNITS) );
+		w.write<int16_t>( (int16_t) (placement.z * PLACEMENT_MOVE_UNITS) );
 	}
 
 	g_transport->Send( info, w.getPtr() );

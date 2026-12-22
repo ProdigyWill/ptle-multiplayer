@@ -319,7 +319,7 @@ static void FollowBody( int slot, const Matrix4f& base, const PlayerSnapshot* bo
 static const float PLACE_EASE_MS = 80.0F;   // The others hear about a turn every 100 ms : eased, it looks smooth.
 
 // Each copy's, now. turn : from the way the player faces.
-static struct { float yaw, turn, x, y; uint32_t at; } g_placed[MAX_PEERS + 1];
+static struct { float yaw, turn, x, y, z; uint32_t at; } g_placed[MAX_PEERS + 1];
 
 // at (the player's transform) turned and moved as placement says, for the copy in slot.
 static void ApplyPlacement( int slot, const PropPlacement& placement, Matrix4f& at )
@@ -329,8 +329,8 @@ static void ApplyPlacement( int slot, const PropPlacement& placement, Matrix4f& 
 	const float f = since > 1000 ? 1.0F : 1.0F - expf( -(float) since / PLACE_EASE_MS );   // (Not drawn for a while : at once.)
 	now.at = t;
 
-	// A kept facing is eased into as an angle in the level : it must not sway when the
-	// player turns. Let go, the angle left from the player's own is eased out.
+	// Turned, it's eased into as an angle in the level, whichever way the player faces.
+	// Let go, the angle left from the player's own is eased out.
 	const float facing = FacingOf( at );
 	if ( placement.turned ) {
 		now.yaw  = WrapAngle( now.yaw + WrapAngle( placement.yaw - now.yaw ) * f );
@@ -342,6 +342,7 @@ static void ApplyPlacement( int slot, const PropPlacement& placement, Matrix4f& 
 	}
 	now.x += (placement.x - now.x) * f;
 	now.y += (placement.y - now.y) * f;
+	now.z += (placement.z - now.z) * f;
 
 	const float c = cosf( now.turn ), s = sinf( now.turn );
 	for ( int i = 0; i < 3; i++ ) {
@@ -351,6 +352,7 @@ static void ApplyPlacement( int slot, const PropPlacement& placement, Matrix4f& 
 	}
 	at.data[3][0] += now.x;
 	at.data[3][1] += now.y;
+	at.data[3][2] += now.z;
 }
 
 EIStaticModel* PlacedDisguise( int slot, const Disguise& disguise, bool& passable )

@@ -257,11 +257,13 @@ void StepHits( EIHarry* harry, DWORD now )
 		}
 		else if ( step == 1 && placing == 0 && t >= 900 )  { placing = 1; SendKey( VK_RIGHT, false ); SendKey( VK_LSHIFT, true ); SendKey( 'D', true ); }
 		else if ( step == 1 && placing == 1 && t >= 1500 ) { placing = 2; SendKey( 'D', false ); SendKey( VK_LSHIFT, false ); }
+		else if ( step == 1 && placing == 2 && t >= 1800 ) { placing = 3; SendKey( VK_DOWN, true ); }
+		else if ( step == 1 && placing == 3 && t >= 2100 ) { placing = 4; SendKey( VK_DOWN, false ); }
 		else if ( step == 1 && t >= 4000 && !disguisedChecked ) {
 			disguisedChecked = true;
 			const PropPlacement& p = PhMyPlacement();
-			mp_log( "[AT] Hits : our crate faces %.3f, moved %.3f %.3f.\n", WrapAngle( p.yaw ), p.x, p.y );
-			Local::Check( "our crate is turned and moved", p.turned && fabsf( p.x ) + fabsf( p.y ) > 0.2F );
+			mp_log( "[AT] Hits : our crate faces %.3f, moved %.3f %.3f %.3f.\n", WrapAngle( p.yaw ), p.x, p.y, p.z );
+			Local::Check( "our crate is turned and moved", p.turned && fabsf( p.x ) + fabsf( p.y ) > 0.2F && p.z < -0.1F );
 			if ( skins ) Local::Check( "our disguise hides our skin", TestRemoteTriangles(MAX_PEERS) == 0 );
 			if ( skins ) Local::Check( "we know the hunter's skin", other >= 0 && g_players[other].characterPath );
 			RequestSnapshot( "hit_0_prop_view" );
@@ -296,15 +298,15 @@ void StepHits( EIHarry* harry, DWORD now )
 		static DWORD stillSince = 0;
 		if ( other >= 0 ) {
 			const PropPlacement& theirs = g_players[other].placement;
-			if ( theirs.yaw != seen.yaw || theirs.x != seen.x || theirs.y != seen.y || !stillSince ) { seen = theirs; stillSince = now; }
+			if ( theirs.yaw != seen.yaw || theirs.x != seen.x || theirs.y != seen.y || theirs.z != seen.z || !stillSince ) { seen = theirs; stillSince = now; }
 		}
-		const bool placed = ready && seen.turned && (seen.x != 0.0F || seen.y != 0.0F) && now - stillSince >= 1500;
+		const bool placed = ready && seen.turned && (seen.x != 0.0F || seen.y != 0.0F) && seen.z != 0.0F && now - stillSince >= 1500;
 		if ( placed && t >= 2000 ) {
 			bool passable = false;
 			const Disguise* crate = GetDisguise( g_players[other].level, g_players[other].disguise );
 			const EIStaticModel* model = crate ? PlacedDisguise( other, *crate, passable ) : 0;
 			const Matrix4f& body = p->puppet.beast->m_transformMatrix;
-			mp_log( "[AT] Hits : the prop's crate faces %.3f, moved %.3f %.3f.\n", WrapAngle( seen.yaw ), seen.x, seen.y );
+			mp_log( "[AT] Hits : the prop's crate faces %.3f, moved %.3f %.3f %.3f.\n", WrapAngle( seen.yaw ), seen.x, seen.y, seen.z );
 			Local::Check( "the prop's crate is turned here", fabsf( WrapAngle( seen.yaw - FacingOf( body ) ) ) > 0.1F );
 			Local::Check( "and moved here", model && fabsf( model->m_worldTransform.data[3][0] - body.data[3][0] - seen.x ) < 0.02F
 				&& fabsf( model->m_worldTransform.data[3][1] - body.data[3][1] - seen.y ) < 0.02F );

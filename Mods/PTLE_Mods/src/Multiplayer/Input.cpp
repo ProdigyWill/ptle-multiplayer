@@ -14,7 +14,6 @@
 #include <Windows.h>
 #include <dinput.h>
 
-#include <math.h>
 #include <string.h>
 
 
@@ -407,14 +406,13 @@ void InstallInputHooks()
 
 // Role swap controls (see g_swapKey) : the swap key held, then an arrow. Down swaps
 // the role (hide and seek, prop hunt). Prop hunt : left and right go through the
-// disguises, up locks or frees the prop, R keeps its facing. From then until all are let
-// go, the arrows (and a prop's R) are hidden from the game (no item comes out).
+// disguises, up locks or frees the prop. From then until both are let go, the arrows
+// are hidden from the game (no item comes out).
 //
 // The controller's d-pad can come as keys too (JoyToKey and the like map it to the item
 // keys, numpad 5 and an arrow) : while the controller's swap button is in use, those keys
 // are hidden from the game as well.
 static const int KEY_BIND_ITEMS = 18;   // KEY_BINDINGS index (registry k0_18) : the item key, numpad 5.
-static const int DIK_FACING = 0x13;     // R : with the swap key, a prop keeps its facing (R1 on the controller).
 static bool g_padSwapMasking = false;   // RoleSwap_Gamepad hides the d-pad now.
 
 static void RoleSwap_Keyboard( uint8_t* keys )
@@ -431,9 +429,6 @@ static void RoleSwap_Keyboard( uint8_t* keys )
 	bool up = (keys[0xC8] & 0x80) != 0, down = (keys[0xD0] & 0x80) != 0;
 	bool any = false;
 	for ( int i = 0; i < 4; i++ ) any |= (keys[DIK_ARROWS[i]] & 0x80) != 0;
-	const bool facing = PhIsProp() && (keys[DIK_FACING] & 0x80);
-	any |= facing;
-	static bool wasFacing = false;
 	static bool wasLeft = false, wasRight = false, wasUp = false, wasDown = false, masking = false;
 	if ( !PlayingRoles() ) {
 		wasLeft = left;
@@ -450,23 +445,19 @@ static void RoleSwap_Keyboard( uint8_t* keys )
 		if ( left && !wasLeft ) PhCycleDisguise( -1, "keyboard" );
 		if ( right && !wasRight ) PhCycleDisguise( 1, "keyboard" );
 		if ( up && !wasUp ) PhToggleLock( "keyboard" );
-		if ( facing && !wasFacing && g_swapKey != DIK_FACING ) PhToggleFacing( "keyboard" );
 	}
-	wasFacing = facing;
 	wasLeft = left; wasRight = right; wasUp = up; wasDown = down;
 	if ( held ) masking = true;
 	if ( masking ) {
 		if ( !held && !any )
 			masking = false;
-		else {
+		else
 			for ( int i = 0; i < 4; i++ )
 				keys[DIK_ARROWS[i]] = 0;
-			if ( facing ) keys[DIK_FACING] = 0;
-		}
 	}
 }
 
-// The same with the controller (g_swapButton and the d-pad; R1 keeps a prop's facing).
+// The same with the controller (g_swapButton and the d-pad).
 static void RoleSwap_Gamepad( DIJOYSTATE2* state )
 {
 	DWORD& hat = state->rgdwPOV[0];
@@ -477,9 +468,8 @@ static void RoleSwap_Gamepad( DIJOYSTATE2* state )
 	if ( !centred && hat > 22500 && hat < 31500 ) dir = -1;
 	if ( !centred && (hat >= 31500 || hat <= 4500) ) dir = 3;
 	bool held = g_swapButton >= 0 && g_swapButton < 128 && (state->rgbButtons[g_swapButton] & 0x80);
-	const bool facing = PhIsProp() && g_swapButton != PAD_R1 && (state->rgbButtons[PAD_R1] & 0x80);
 	static int lastDir = 0;
-	static bool masking = false, wasFacing = false;
+	static bool masking = false;
 	if ( !PlayingRoles() ) {
 		lastDir = dir;
 		masking = g_padSwapMasking = false;
@@ -491,16 +481,11 @@ static void RoleSwap_Gamepad( DIJOYSTATE2* state )
 		if ( PlayingPropHunt() && (dir == -1 || dir == 1) ) PhCycleDisguise( dir, "controller" );
 		if ( PlayingPropHunt() && dir == 3 ) PhToggleLock( "controller" );
 	}
-	if ( held && facing && !wasFacing ) PhToggleFacing( "controller" );
 	lastDir = dir;
-	wasFacing = facing;
 	if ( held ) masking = true;
 	if ( masking ) {   // Until the d-pad is let go too : no item when the button goes first.
-		if ( !held && centred && !facing ) masking = false;
-		else {
-			hat = 0xFFFFFFFF;
-			if ( facing ) state->rgbButtons[PAD_R1] = 0;
-		}
+		if ( !held && centred ) masking = false;
+		else hat = 0xFFFFFFFF;
 	}
 	g_padSwapMasking = masking;
 }
@@ -534,8 +519,8 @@ static void PlayerList_Gamepad( DIJOYSTATE2* state )
 }
 
 // Prop hunt's lock : like an emote's hold, every key but the camera's (and the role
-// swap's) is kept from the game, so Harry stays where he is. The left and right arrows
-// turn the prop, and with the swap key the movement keys move it a little (Placement.h).
+// swap's) is kept from the game, so Harry stays where he is. The arrows turn, raise and
+// lower the prop, and with the swap key the movement keys move it a little (Placement.h).
 static const int KEY_BIND_MOVE = 0;           // KEY_BINDINGS index : the left stick's up, down, left, right.
 static const int KEY_BIND_CAMERA = 14;        // The camera's two keys (L2, R2). Both held, the arrows look around.
 
@@ -554,11 +539,14 @@ static void PropLock_Keyboard( uint8_t* keys )
 	}
 
 	const bool swap = g_swapKey > 0 && g_swapKey < 256 && (keys[g_swapKey] & 0x80);
-	float turn = 0.0F, x = 0.0F, y = 0.0F;
+	float turn = 0.0F, x = 0.0F, y = 0.0F, z = 0.0F;
 	if ( !KeyBoundDown( keys, KEY_BIND_CAMERA ) || !KeyBoundDown( keys, KEY_BIND_CAMERA + 1 ) ) {   // (RoleSwap_Keyboard hid them if they're its.)
 		if ( keys[0xCB] & 0x80 ) turn -= 1.0F;
 		if ( keys[0xCD] & 0x80 ) turn += 1.0F;
-		keys[0xCB] = keys[0xCD] = 0;
+		if ( keys[0xC8] & 0x80 ) z += 1.0F;
+		if ( keys[0xD0] & 0x80 ) z -= 1.0F;
+		for ( int i = 0; i < 4; i++ )
+			keys[DIK_ARROWS[i]] = 0;
 	}
 	if ( swap ) {
 		if ( KeyBoundDown( keys, KEY_BIND_MOVE ) )     y += 1.0F;
@@ -570,7 +558,7 @@ static void PropLock_Keyboard( uint8_t* keys )
 	for ( int i = 0; i < 4; i++ ) moving |= KeyBoundDown( keys, KEY_BIND_MOVE + i );
 	if ( !moving ) moveReady = true;
 	if ( !moveReady ) x = y = 0.0F;
-	PhPlacementInput( false, turn, x, y );
+	PhPlacementInput( false, turn, x, y, z );
 
 	for ( int k = 1; k < 256; k++ )
 		if ( k != g_swapKey && !KeyKeepsEmote( k ) ) keys[k] = 0;
@@ -578,7 +566,7 @@ static void PropLock_Keyboard( uint8_t* keys )
 
 // The same with the controller : the left stick as it was when the lock began (the
 // left thumb was on the d-pad), no buttons but the camera's and the swap's, no d-pad. The
-// d-pad turns the prop, the swap button with the left stick moves it.
+// d-pad turns, raises and lowers the prop, the swap button with the left stick moves it.
 static const float NUDGE_STICK_MIN = 0.35F;   // Closer to the middle than this, the stick rests.
 
 static void PropLock_Gamepad( DIJOYSTATE2* pad )
@@ -598,9 +586,11 @@ static void PropLock_Gamepad( DIJOYSTATE2* pad )
 	if ( !hold ) return;
 
 	const DWORD hat = pad->rgdwPOV[0];   // (Centred if the role swap took it.)
-	float turn = 0.0F, x = 0.0F, y = 0.0F;
+	float turn = 0.0F, x = 0.0F, y = 0.0F, z = 0.0F;
 	if ( LOWORD( hat ) != 0xFFFF && hat > 4500 && hat < 13500 )  turn = 1.0F;
 	if ( LOWORD( hat ) != 0xFFFF && hat > 22500 && hat < 31500 ) turn = -1.0F;
+	if ( LOWORD( hat ) != 0xFFFF && (hat >= 31500 || hat <= 4500) )  z = 1.0F;
+	if ( LOWORD( hat ) != 0xFFFF && hat >= 13500 && hat <= 22500 ) z = -1.0F;
 	x = big ? (pad->lX - 32767) / 32767.0F : pad->lX / 1000.0F;
 	y = big ? (32767 - pad->lY) / 32767.0F : pad->lY / -1000.0F;
 	if ( x * x + y * y < NUDGE_STICK_MIN * NUDGE_STICK_MIN ) {
@@ -609,7 +599,7 @@ static void PropLock_Gamepad( DIJOYSTATE2* pad )
 	}
 	const bool swap = g_swapButton >= 0 && g_swapButton < 128 && (pad->rgbButtons[g_swapButton] & 0x80);
 	if ( !swap || !moveReady ) x = y = 0.0F;
-	PhPlacementInput( true, turn, x, y );
+	PhPlacementInput( true, turn, x, y, z );
 
 	pad->lX = rest[0];
 	pad->lY = rest[1];
