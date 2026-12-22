@@ -220,6 +220,8 @@ The Debug renderer supplies XYZ, diffuse color and one UV pair. It binds a manag
 
 The same draw checks, D3D9 state and 76-bone pose above are used for the local SKN1 picker in Debug and Release. No new game addresses. Changing the selection drops the previous texture and corner count before loading the next file. A failed load lets the original draw run. The Debug menu test checked Off, Orbit, Scout, a truncated SKN1 and Off in one session. The first version changed only the local body. See below for the later puppet support.
 
+**With prop hunt's disguises** : a disguise is drawn instead of the body's render, so the palette match never runs for it and the custom skin isn't drawn. A crate drawn beside a player with a skin keeps its own model. The skin is back once the prop is found. (verified : the hit test's two games, each with a skin, in Abandoned Cavern; only tried with the crate.)
+
 Release repro.sh showed Orbit standing and running in the opening arena with hand effects. One solo run with Orbit hit a null read at 0x006D03DF in the game during the opening sequence. The same inputs succeeded with the picker off and then with Orbit again. Cause unknown.
 
 Follow-up (2026-12-21, retail PC). The return address 0x00679A5F follows a call to 0x006D0350. That routine checks a pointer at 0x0093BD70 + 0x18 * index, calls vtable offset 0x48, then reloads the pointer. At 0x006D03DF it reads the vtable through that reloaded pointer before calling offset 0x08. The null read was here. The earlier check does not protect this second read.
