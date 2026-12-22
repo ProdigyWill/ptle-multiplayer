@@ -40,10 +40,9 @@ version is in [CHANGELOG.md](Mods/PTLE_Mods/src/Multiplayer/CHANGELOG.md).
 
 ## Custom skins
 
-**Coming in 0.3.10.** Here's how the same player looks before and after
-you install their skin. Without the file, you see their regular outfit.
+**Coming in 0.3.10.**
 
-<img src="docs/screenshots/regular-outfit.webp" width="49%" alt="Before installing the skin, the other player appears as Retro Harry"> <img src="docs/screenshots/custom-skin.webp" width="49%" alt="After installing the skin, both players appear in matching spacesuits">
+<img src="docs/screenshots/lineup.png" width="100%" alt="Eight players at the Gates of El Dorado wearing a mix of regular outfits and custom skins">
 
 Copy a trusted PTLE `.skin` file into `Game\config\Multiplayer\Characters`
 before starting the game. Create the folder if needed. Each file contains
