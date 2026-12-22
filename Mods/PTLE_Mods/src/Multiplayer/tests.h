@@ -25,6 +25,9 @@ struct PlayerSnapshot;
 
 #ifdef PTLE_MP_EMBEDTESTS
 
+extern bool g_zoneTest;
+void TestZoneFrame();
+bool TestLocalSkinDrawn();
 void TestSkinFault( int fault );
 void TestRivalDownload( int requests );
 bool TestDownloadsAllowed();

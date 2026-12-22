@@ -27,6 +27,7 @@ title; players with another version are marked on its Players page.
 
 ### Fixed
 
+- Keep your custom skin visible as you walk into a load zone.
 - Skin downloads suggest a different name when an unfinished download already uses it.
 - In long folder paths, you can load and save skins with short filenames that fit.
 

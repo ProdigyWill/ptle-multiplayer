@@ -22,6 +22,8 @@ are only needed when creating a new skin. For local tests use the instructions b
 
 The separate in-game loader reads a narrower OBJ subset than the fitting bench. Use the sample's exact group names and spacing. Only comments, blank lines, v, g, usemtl and f are supported. Use positive position indices without slashes, convex faces, one bone per group, positions within ±12 per axis and six-digit hex material names. Limits are 10,000 positions, 10,000 triangles after triangulation and 1,023 bytes per line including the newline. Use a trusted local file.
 
+Set PTLE_MP_ZONETEST=1 with PTLE_MP_MODELTEST pointing to a fitted .skin file in the Debug autotest runner to walk from Crash Site to Plane Cockpit and back. The test counts local skin draws on world frames during both fades and samples screenshots.
+
 Set PTLE_MP_MODELTEST to the absolute Windows path of Scout.obj in the background test runner's environment. Run the full1 and full2 Debug autotests. No model is selected by default. Check the logs for 1,920 triangles and inspect the screenshots. The test results cover gameplay and items, so a pass alone cannot confirm the mesh appeared.
 
 The first matching body draw submits the whole replacement using the current pose. Matching is a heuristic. A different camera, identical poses, other outfits or stale shader constants may produce missing or extra geometry. The original shadow stays. This OBJ path has no textures or blended weights. Use the baked format below for those. The direct OBJ path stays Debug-only.

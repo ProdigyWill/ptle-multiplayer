@@ -190,7 +190,9 @@ namespace CharacterDraw
 	// The actor a slot draws : a player's puppet, or our Harry in the last slot.
 	static EICharacter* Actor( int slot )
 	{
+		// Harry still runs through the fade. Only the puppets leave immediately.
 		if ( slot == MAX_PEERS ) return Gizmod::getHarry();
+		if ( g_levelLeaving ) return 0;
 		const Peer& peer = g_peers[slot];
 		return PeerInLimbo(&peer) ? 0 : peer.puppet.beast;
 	}
@@ -342,6 +344,11 @@ namespace CharacterDraw
 }
 
 #ifdef PTLE_MP_EMBEDTESTS
+bool TestLocalSkinDrawn()
+{
+	return CharacterDraw::models[MAX_PEERS].drawn == g_presentCount;
+}
+
 int TestCharacterTriangles()
 {
 	return CharacterDraw::models[MAX_PEERS].count / 3;
@@ -523,7 +530,8 @@ static bool ReplaceDraw( IDirect3DDevice9* dev )
 	buffer->Release();
 	if ( stride != 48 && stride != 64 ) return false;
 
-	uint32_t level = Gizmod::getCurrentLevelCRC();
+	// The game announces the destination while it still draws the old level.
+	uint32_t level = g_tickLevel;
 	if ( level != g_bodyLevel ) {
 		g_bodyLevel = level;
 		ForgetBodyBuffers();

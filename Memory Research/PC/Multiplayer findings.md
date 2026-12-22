@@ -213,6 +213,23 @@ The same opening sequence failed here once each with Orbit (three solo attempts)
 
 Six further Release runs reached gameplay with seven simulated peers. In the opening arena at 1280 x 1024, three 20-second Present samples with regular outfits averaged 60.6, 60.4 and 60.3 FPS. The corresponding Orbit samples averaged 60.8, 58.6 and 60.3 FPS. Frames at the 95th percentile took 20.4 to 20.6 ms across all six runs. A test helper counted eight successful 6,640-triangle DrawPrimitiveUP calls on 909 of 1,206 sampled frames in the last Orbit run. The peers replayed the client's pose at staggered positions over loopback. These timings cover one machine and one arena. They don't measure CPU headroom, eight independent clients or live transfers.
 
+### Custom skins at a load zone
+
+The load event announces the destination while the departing Harry still runs and
+draws. ForgetPuppets clears the local snapshot too, before Harry's next tick.
+During this interval the draw hook uses the current frame's renderer view
+(g_rendFrame) to keep matching the live local pose. It excludes remote actors.
+The body buffer table follows g_tickLevel (the world still visible), so the
+outgoing buffers are forgotten on arrival instead of at the start of the fade.
+
+Debug PTLE_MP_ZONETEST uses ScheduleWorldLoad (0x5EBA90 on 0x917028) only to set
+up the start. Gizmod's find_previous_area_memory() can return null in the opening
+arena. In Plane Cockpit the test sets the previous area to Plane Cockpit before
+loading Crash Site to start by the cave. Both measured crossings use movement.
+With a 1,206-triangle skin, the local draw succeeded on 28/28 world frames
+leaving Crash Site and 26/26 leaving Plane Cockpit (previously 0/28 and 0/29).
+Screenshots sampled both fades. No remote player in this test.
+
 ### Custom characters on remote puppets
 
 A live Evil Harry puppet also matches the c44-c46 and stream stride checks above. Use the puppet's current 76 world-space pose matrices from its animation controller, after playback and the puppet offset. Do not apply the network position a second time. CharacterDraw.cpp compares the draw against Harry and each puppet outside limbo. If multiple actors match, keep the original draw. Each actor has its own texture, rest vertices and last drawn frame. No new game addresses or offsets.

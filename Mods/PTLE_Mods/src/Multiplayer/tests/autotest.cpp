@@ -144,6 +144,7 @@ static DWORD AUTOTEST_TOTAL_TIMEOUT_MS = 360000;   // Longer for the level surve
 // Level survey (PTLE_MP_SURVEY=1) : instead of the scripted test, visit these levels
 // and spawn Evil Harry beside Harry in each, to see where his model loads and draws.
 bool g_survey = false;
+bool g_zoneTest = false;
 static const SurveyLevel SURVEY_ALL[] = {
 	{ 0x7A9B3870, "a55_jungle_trail" },
 	{ 0xEE8F6900, "a03_crash_site" },
@@ -843,6 +844,10 @@ void EnableTests()
 		g_puppetOffset.x = 6.0F;   // Placed beside Harry, from the camera, when the survey starts.
 		AUTOTEST_TOTAL_TIMEOUT_MS = 3600000;
 		mp_log( "[AT] Animation survey mode.\n" );
+	}
+	if ( GetEnvironmentVariableA("PTLE_MP_ZONETEST", env, sizeof(env)) && env[0] == '1' ) {
+		g_survey = true;
+		g_zoneTest = true;
 	}
 	if ( GetEnvironmentVariableA("PTLE_MP_SURVEY", env, sizeof(env)) && (env[0] == '1' || env[0] == '2' || env[0] == '3') ) {
 		g_survey = true;

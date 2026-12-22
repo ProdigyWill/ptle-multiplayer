@@ -3,6 +3,7 @@
 #include "tests/autotest.h"
 #include "Characters.h"
 #include "Render.h"
+#include "ptle/levels/level_info.h"
 
 #ifdef PTLE_MP_EMBEDTESTS
 
@@ -12,8 +13,79 @@ static int g_surveyLoaded = 0, g_surveyDrawn = 0;
 static LONG lastHarryTicks = 0;
 
 
+static int g_fades[2], g_shown[2];
+
+void TestZoneFrame()
+{
+	if ( !g_levelLeaving || g_rendFrame != g_presentCount ) return;
+	int leg = g_tickLevel == levelCRC::CRASH_SITE ? 0 : 1;
+	if ( TestLocalSkinDrawn() ) g_shown[leg]++;
+	if ( g_fades[leg] % 6 == 0 ) {
+		char shot[32];
+		sprintf_s( shot, "fade_%d_%03d", leg, g_fades[leg] );
+		RequestSnapshot( shot );
+	}
+	g_fades[leg]++;
+}
+
+// Start in the cave, then walk through the real load zone both ways.
+static void StepZone( DWORD now )
+{
+	DWORD elapsed = now - g_phaseStart;
+	switch ( g_step ) {
+	case 0:
+		// The opening arena has no previous area variable.
+		ScheduleWorldLoad( (void*) 0x917028, levelCRC::PLANE_COCKPIT, false );
+		break;
+	case 1: {
+		if ( elapsed < 4500 ) return;
+		uint32_t* previous = find_previous_area_memory();
+		if ( !previous ) {
+			mp_log( "[AT] No previous area for the cave entrance.\n" );
+			InterlockedExchange( &g_autotestDone, 2 );
+			return;
+		}
+		*previous = levelCRC::PLANE_COCKPIT;
+		ScheduleWorldLoad( (void*) 0x917028, levelCRC::CRASH_SITE, false );
+		break;
+	}
+	case 2:
+	case 3:
+	case 4: {
+		if ( elapsed < 6500 ) return;
+		bool returning = g_step == 3;
+		if ( g_levelLeaving || g_tickLevel != (returning ? levelCRC::PLANE_COCKPIT : levelCRC::CRASH_SITE) ) {
+			mp_log( "[AT] Wrong level at cave step %d.\n", g_step );
+			InterlockedExchange( &g_autotestDone, 2 );
+			return;
+		}
+		if ( g_step == 4 ) {
+			bool ok = true;
+			for ( int i = 0; i < 2; i++ ) {
+				mp_log( "[AT] Leaving %s : skin drawn in %d of %d frames.\n", i ? "Plane Cockpit" : "Crash Site", g_shown[i], g_fades[i] );
+				if ( !g_fades[i] || g_shown[i] != g_fades[i] ) ok = false;
+			}
+			InterlockedExchange( &g_autotestDone, ok ? 1 : 2 );
+			return;
+		}
+		RequestSnapshot( returning ? "cockpit" : "crash_site" );
+		InterlockedExchange( &g_holdMs, 2950 );
+		InterlockedExchange( &g_holdKey, 'S' );
+		break;
+	}
+	}
+	g_phaseStart = now;
+	g_step++;
+}
+
+
 void StepLevelSurvey( EIHarry* harry, DWORD now )
 {
+	if ( g_zoneTest ) {
+		StepZone( now );
+		return;
+	}
+
 	// The step state the tests share (autotest.h).
 	int&   phase      = g_phase;
 	DWORD& phaseStart = g_phaseStart;

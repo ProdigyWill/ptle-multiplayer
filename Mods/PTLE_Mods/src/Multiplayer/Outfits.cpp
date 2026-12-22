@@ -5,6 +5,7 @@
 #include "Network.h"
 #include "Puppets.h"
 #include "PuppetAnims.h"
+#include "Render.h"
 
 #include "net/snapshot.h"
 #include "net/transport.h"
@@ -231,7 +232,9 @@ bool SetModelTexture( IDirect3DDevice9* dev, IDirect3DTexture9* texture )
 
 static HRESULT __stdcall DrawPrim_Hook( IDirect3DDevice9* dev, D3DPRIMITIVETYPE type, UINT start, UINT prims )
 {
-	if ( g_haveLocal && !g_levelLeaving && DrawCharacter(dev) ) return D3D_OK;
+	// The load event clears the local snapshot before the last few frames of the old world.
+	bool inWorld = g_levelLeaving ? g_rendFrame == g_presentCount : g_haveLocal;
+	if ( inWorld && DrawCharacter(dev) ) return D3D_OK;
 	IDirect3DTexture9* own = g_stage0Retro ? RetroTextureHere( dev ) : 0;
 	if ( !own ) return g_origDrawPrim( dev, type, start, prims );
 	g_origSetTexture( dev, 0, own );
