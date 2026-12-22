@@ -164,6 +164,13 @@ void UiPadlock( float cx, float cy, float size )
 	OverlayRect( cx - size * 0.05F, cy + size * 0.17F, size * 0.10F, size * 0.19F, UI_ON_ACCENT );
 }
 
+void UiCompass( float cx, float cy, float size )
+{
+	OverlayCircleOutline( cx, cy, size * 0.48F, ceilf( size * 0.10F ), UI_ACCENT );
+	OverlayTriangle( cx, cy - size * 0.30F, cx + size * 0.15F, cy + size * 0.02F, cx - size * 0.15F, cy + size * 0.02F, UI_ACCENT );
+	OverlayTriangle( cx + size * 0.15F, cy + size * 0.02F, cx, cy + size * 0.30F, cx - size * 0.15F, cy + size * 0.02F, UI_TEXT_DIM );
+}
+
 void UiChevron( float cx, float cy, float size, int direction, float thickness, uint32_t color )
 {
 	float a = size * 0.25F, b = size * 0.5F;

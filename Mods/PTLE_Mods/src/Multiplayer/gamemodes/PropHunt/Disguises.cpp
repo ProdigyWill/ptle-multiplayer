@@ -312,6 +312,47 @@ static void FollowBody( int slot, const Matrix4f& base, const PlayerSnapshot* bo
 		out.data[3][j] += now[0] * base.data[0][j] + now[1] * base.data[1][j] + now[2] * base.data[2][j];
 }
 
+// --------------------------------------------------------------------------------
+// Turned and moved by its player.
+// --------------------------------------------------------------------------------
+
+static const float PLACE_EASE_MS = 80.0F;   // The others hear about a turn every 100 ms : eased, it looks smooth.
+
+// Each copy's, now. turn : from the way the player faces.
+static struct { float yaw, turn, x, y; uint32_t at; } g_placed[MAX_PEERS + 1];
+
+// at (the player's transform) turned and moved as placement says, for the copy in slot.
+static void ApplyPlacement( int slot, const PropPlacement& placement, Matrix4f& at )
+{
+	auto& now = g_placed[slot];
+	const uint32_t t = NetNowMs(), since = t - now.at;
+	const float f = since > 1000 ? 1.0F : 1.0F - expf( -(float) since / PLACE_EASE_MS );   // (Not drawn for a while : at once.)
+	now.at = t;
+
+	// A kept facing is eased into as an angle in the level : it must not sway when the
+	// player turns. Let go, the angle left from the player's own is eased out.
+	const float facing = FacingOf( at );
+	if ( placement.turned ) {
+		now.yaw  = WrapAngle( now.yaw + WrapAngle( placement.yaw - now.yaw ) * f );
+		now.turn = WrapAngle( now.yaw - facing );
+	}
+	else {
+		now.turn *= 1.0F - f;
+		now.yaw   = WrapAngle( facing + now.turn );
+	}
+	now.x += (placement.x - now.x) * f;
+	now.y += (placement.y - now.y) * f;
+
+	const float c = cosf( now.turn ), s = sinf( now.turn );
+	for ( int i = 0; i < 3; i++ ) {
+		const float x = at.data[i][0], y = at.data[i][1];
+		at.data[i][0] = x * c - y * s;
+		at.data[i][1] = x * s + y * c;
+	}
+	at.data[3][0] += now.x;
+	at.data[3][1] += now.y;
+}
+
 EIStaticModel* PlacedDisguise( int slot, const Disguise& disguise, bool& passable )
 {
 	if ( slot < 0 || slot > MAX_PEERS ) return 0;
@@ -320,7 +361,7 @@ EIStaticModel* PlacedDisguise( int slot, const Disguise& disguise, bool& passabl
 	return c.found && c.generation == g_generation && c.modelCRC == disguise.model ? c.model : 0;
 }
 
-EIStaticModel* PlaceDisguise( int slot, const Disguise& disguise, const Matrix4f& base, const PlayerSnapshot* body )
+EIStaticModel* PlaceDisguise( int slot, const Disguise& disguise, const Matrix4f& base, const PlayerSnapshot* body, const PropPlacement& placement )
 {
 	if ( slot < 0 || slot > MAX_PEERS ) return 0;
 
@@ -331,6 +372,7 @@ EIStaticModel* PlaceDisguise( int slot, const Disguise& disguise, const Matrix4f
 
 	Matrix4f at;
 	FollowBody( slot, base, body, at );
+	ApplyPlacement( slot, placement, at );
 #ifdef PTLE_MP_EMBEDTESTS
 	if ( g_testDisguiseScale > 0.0F && slot < MAX_PEERS ) {
 		Disguise bigger = disguise;
@@ -358,9 +400,9 @@ static void LightDisguise( EIStaticModel* model )
 	EIStaticModel_UpdateLighting( model );
 }
 
-bool DrawDisguise( int slot, const Disguise& disguise, const Matrix4f& base, const PlayerSnapshot* body, void* context, void* arg )
+bool DrawDisguise( int slot, const Disguise& disguise, const Matrix4f& base, const PlayerSnapshot* body, const PropPlacement& placement, void* context, void* arg )
 {
-	EIStaticModel* model = PlaceDisguise( slot, disguise, base, body );
+	EIStaticModel* model = PlaceDisguise( slot, disguise, base, body, placement );
 	if ( !model ) return false;
 	LightDisguise( model );
 	EIStaticModel_Render( model, context, arg );

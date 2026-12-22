@@ -31,6 +31,7 @@
 
 #include <Windows.h>
 
+#include <math.h>
 #include <time.h>
 #include <string.h>
 
@@ -93,6 +94,9 @@ static const uint32_t INFO_INTERVAL_MS = 1000;
 static const uint32_t INFO_TIMEOUT_MS = 15000;
 static const uint8_t INFO_PAUSED = 0x01;   // PACKET_INFO's flags.
 static const uint8_t PROP_LOCKED = 0x01;   // PACKET_INFO's prop hunt flags.
+static const uint8_t PROP_TURNED = 0x02;   // The disguise faces its own way (its placement, last in the packet).
+static const float PLACEMENT_YAW_UNITS  = 65536.0F / 6.2831853F;   // The yaw in 16 bits, a full turn.
+static const float PLACEMENT_MOVE_UNITS = 4096.0F;                  // The move in 16 bits.
 static const uint32_t PAUSE_GRACE_MS = 3000;   // Unpaused, but no snapshot yet : still kept this long.
 
 
@@ -432,19 +436,31 @@ static void ReceiveInfo( const Arrival& a )
 	uint8_t prop = 0; r.read<uint8_t>( prop );
 	info.locked = (prop & PROP_LOCKED) != 0;
 
-	// A custom skin, last. Old senders and unknown formats clear it.
+	// A custom skin. Old senders and unknown formats clear it.
 	info.hasCharacter = false;
 	info.sharing = false;
 	info.characterPath = 0;
-	if ( r.getPtr() + 4 + CHARACTER_ID_SIZE <= a.length ) {
-		char tag[4];
-		r.read( tag, sizeof(tag) );
-		if ( !memcmp(tag, "SKN1", 4) ) {
-			info.hasCharacter = true;
-			r.read( info.characterId, CHARACTER_ID_SIZE );
-			info.characterPath = FindCharacter( info.characterId );
-			info.sharing = r.getPtr() < a.length && *r.getDataPtr() == 1;
-		}
+	if ( r.getPtr() + 4 + CHARACTER_ID_SIZE <= a.length && !memcmp(r.getDataPtr(), "SKN1", 4) ) {
+		r.seek( 4 );
+		info.hasCharacter = true;
+		r.read( info.characterId, CHARACTER_ID_SIZE );
+		info.characterPath = FindCharacter( info.characterId );
+		uint8_t share = 0; r.read<uint8_t>( share );
+		info.sharing = share == 1;
+	}
+
+	// Prop hunt : where the disguise is, from its player (none sent : on them).
+	info.placement = PropPlacement();
+	if ( r.getPtr() + 10 <= a.length && !memcmp(r.getDataPtr(), "PLC1", 4) ) {
+		r.seek( 4 );
+		int yaw = 0, x = 0, y = 0;
+		r.read<uint16_t>( yaw );
+		r.read<int16_t>( x );
+		r.read<int16_t>( y );
+		info.placement.turned = (prop & PROP_TURNED) != 0;
+		info.placement.yaw    = yaw / PLACEMENT_YAW_UNITS;
+		info.placement.x      = fmaxf( -NUDGE_MAX, fminf( NUDGE_MAX, x / PLACEMENT_MOVE_UNITS ) );
+		info.placement.y      = fmaxf( -NUDGE_MAX, fminf( NUDGE_MAX, y / PLACEMENT_MOVE_UNITS ) );
 	}
 
 	info.lastInfo = a.now;
@@ -564,13 +580,15 @@ void SendInfoSoon()
 
 // Who we are and where, once a second. In order : level, name, outfit, retro colors,
 // version, role (and hide time with one), flags, game mode, disguise, prop flags, custom
-// skin (with one). Note : new fields go last, so older versions still read the ones they know.
+// skin (with one), the disguise's placement (if it's turned or moved). Note : new fields go
+// last, so older versions still read the ones they know. The last two start with a tag :
+// a version from before the placement takes it for a skin it doesn't know, or skips it.
 static void SendInfo( int me, uint32_t now, uint32_t level )
 {
 	if ( me < 0 || (now - g_lastInfoSent < INFO_INTERVAL_MS && !g_infoSoon) ) return;
 	g_lastInfoSent = now;
 	g_infoSoon = false;
-	uint8_t info[PACKET_HEADER_SIZE + 5 + MAX_NAME + 1 + sizeof(g_myColors) + 1 + MAX_VERSION + 9 + 4 + CHARACTER_ID_SIZE + 1];
+	uint8_t info[PACKET_HEADER_SIZE + 5 + MAX_NAME + 1 + sizeof(g_myColors) + 1 + MAX_VERSION + 9 + 4 + CHARACTER_ID_SIZE + 1 + 4 + 6];
 	MemoryWriter w(info, sizeof(info));
 
 	const uint32_t where = g_haveLocal ? level : 0;
@@ -597,7 +615,8 @@ static void SendInfo( int me, uint32_t now, uint32_t level )
 	w.write<uint8_t>( paused ? INFO_PAUSED : 0 );
 	w.write<uint8_t>( g_gameMode );
 	w.write<uint8_t>( (uint8_t) g_phDisguise );
-	w.write<uint8_t>( g_phLocked ? PROP_LOCKED : 0 );
+	const PropPlacement& placement = PhMyPlacement();
+	w.write<uint8_t>( (g_phLocked ? PROP_LOCKED : 0) | (placement.turned ? PROP_TURNED : 0) );
 
 	const uint8_t* character = CharacterId();
 	if ( character ) {
@@ -605,6 +624,12 @@ static void SendInfo( int me, uint32_t now, uint32_t level )
 		w.write( character, CHARACTER_ID_SIZE );
 		uint8_t share = SharingCharacter() ? 1 : 0;
 		w.write( &share, 1 );
+	}
+	if ( placement.turned || placement.x != 0.0F || placement.y != 0.0F ) {
+		w.write( "PLC1", 4 );
+		w.write<uint16_t>( (uint16_t) (int) (placement.yaw * PLACEMENT_YAW_UNITS) );
+		w.write<int16_t>( (int16_t) (placement.x * PLACEMENT_MOVE_UNITS) );
+		w.write<int16_t>( (int16_t) (placement.y * PLACEMENT_MOVE_UNITS) );
 	}
 
 	g_transport->Send( info, w.getPtr() );

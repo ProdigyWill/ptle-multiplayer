@@ -16,7 +16,7 @@ struct PlayerSnapshot;
 // A prop can disguise as one of the level's objects (Disguises.h) : the swap key or
 // L1 held, then left or right, goes through the level's list (and back to Harry past
 // its end). Up locks the prop at once, wherever it is (in the air, mid-animation); the
-// camera still turns.
+// camera still turns. Locked, its object can be turned and moved a little (Placement.h).
 //
 // A hunter finds a prop by hitting it (Hits.h) : the prop dies and becomes a hunter.
 //

@@ -25,7 +25,7 @@ void PhPlaceHitbox( int id, EIEvilHarryP* puppet, const PlayerSnapshot* body )
 	const Disguise* d = GetDisguise( info.level, info.disguise );
 	if ( !d ) return;
 
-	EIStaticModel* model = PlaceDisguise( id, *d, puppet->m_transformMatrix, body );
+	EIStaticModel* model = PlaceDisguise( id, *d, puppet->m_transformMatrix, body, info.placement );
 	// Update the world's spatial index as well as the six coordinates.
 	if ( model ) SetInstanceBounds( puppet, &model->m_bounds );
 }

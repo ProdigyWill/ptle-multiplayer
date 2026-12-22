@@ -1,5 +1,6 @@
 // Prop hunt's hits, two games (PTLE_MP_HITTEST=1 : the prop, 2 : the hunter), both in
-// Abandoned Cavern on the same spot. The prop disguises and locks itself in place; the
+// Abandoned Cavern on the same spot. The prop disguises, locks itself in place, then turns
+// and moves its crate a little (the hunter's game has it the same); the
 // hunter climbs it by its edge, then attacks it : the prop dies, comes back a hunter,
 // and the room hears it. Both wear a custom skin : a disguise hides it, and it's back once
 // the prop is found.
@@ -10,6 +11,7 @@
 
 #include "gamemodes/PropHunt/PropHunt.h"
 #include "gamemodes/PropHunt/Disguises.h"
+#include "gamemodes/PropHunt/Placement.h"
 #include "gamemodes/PropHunt/Hits.h"
 #include "gamemodes/PropHunt/Collision.h"
 #include "ptle/EIStaticModel.h"
@@ -49,7 +51,7 @@ static int CheckHitboxes( EIHarry* harry, int id )
 	const PlayerSnapshot* body = GetPuppetTarget( &peer );
 	Disguise d = *crate;
 	d.scale = 2.0F;
-	EIStaticModel* model = PlaceDisguise( id, d, p->m_transformMatrix, body );
+	EIStaticModel* model = PlaceDisguise( id, d, p->m_transformMatrix, body, info.placement );
 	if ( !model ) return 1;
 
 	const Vector3f& at = p->m_position;
@@ -70,12 +72,12 @@ static int CheckHitboxes( EIHarry* harry, int id )
 	Vector3f below = { above.x, above.y, at.z - 5.0F };
 	Check( "Harry lands on the crate, not on a character", Sweep( p, &harry->m_collisionFilter, &above, &below, 0.2F, result ) && *(void**) (result + 0x28) == model );
 	d.scale = 0.25F;
-	PlaceDisguise( id, d, p->m_transformMatrix, body );
+	PlaceDisguise( id, d, p->m_transformMatrix, body, info.placement );
 	Check( "above a small crate misses", !Segment( p, attack, &start, &end, result ) );
 
 	d.scale = 1.0F;
 	d.passable = true;
-	PlaceDisguise( id, d, p->m_transformMatrix, body );
+	PlaceDisguise( id, d, p->m_transformMatrix, body, info.placement );
 	Check( "through foliage", !Sweep( p, &harry->m_collisionFilter, &start, &end, 0.2F, result ) );
 	Check( "foliage takes a hit", Sweep( p, attack, &start, &end, 0.2F, result ) && *(void**) (result + 0x28) == p );
 	Check( "foliage takes a segment hit", Segment( p, attack, &start, &end, result ) );
@@ -212,6 +214,7 @@ void StepHits( EIHarry* harry, DWORD now )
 	static int failures = 0, startHealth = 0;
 	static DWORD foundAt = 0, attackAt = 0;
 	static bool disguisedChecked = false;
+	static int placing = 0;
 	struct Local { static void Check( const char* what, bool ok ) { mp_log( "[AT] Hits : %s : %s\n", what, ok ? "ok" : "WRONG" ); if ( !ok ) failures++; } };
 	// The last step : finished a little after it's reached (the other game may still be checking).
 	struct Finish { static void After( DWORD now ) {
@@ -250,9 +253,15 @@ void StepHits( EIHarry* harry, DWORD now )
 			PhToggleLock( "test" );
 			Local::Check( "a prop, disguised and locked", g_phDisguise == 0 && g_phLocked );
 			step = 1; phaseStart = now;
+			SendKey( VK_RIGHT, true );
 		}
-		else if ( step == 1 && t >= 1000 && !disguisedChecked ) {
+		else if ( step == 1 && placing == 0 && t >= 900 )  { placing = 1; SendKey( VK_RIGHT, false ); SendKey( VK_LSHIFT, true ); SendKey( 'D', true ); }
+		else if ( step == 1 && placing == 1 && t >= 1500 ) { placing = 2; SendKey( 'D', false ); SendKey( VK_LSHIFT, false ); }
+		else if ( step == 1 && t >= 4000 && !disguisedChecked ) {
 			disguisedChecked = true;
+			const PropPlacement& p = PhMyPlacement();
+			mp_log( "[AT] Hits : our crate faces %.3f, moved %.3f %.3f.\n", WrapAngle( p.yaw ), p.x, p.y );
+			Local::Check( "our crate is turned and moved", p.turned && fabsf( p.x ) + fabsf( p.y ) > 0.2F );
 			if ( skins ) Local::Check( "our disguise hides our skin", TestRemoteTriangles(MAX_PEERS) == 0 );
 			if ( skins ) Local::Check( "we know the hunter's skin", other >= 0 && g_players[other].characterPath );
 			RequestSnapshot( "hit_0_prop_view" );
@@ -282,7 +291,23 @@ void StepHits( EIHarry* harry, DWORD now )
 	else if ( step == 1 ) {   // The prop ready : disguised, its puppet solid here.
 		const Peer* p = other >= 0 ? &g_peers[other] : 0;
 		const bool ready = p && g_players[other].role == ROLE_HIDER && g_players[other].disguise != NO_DISGUISE && p->puppet.beast;
-		if ( ready && t >= 2000 ) {
+		// Its crate turned and moved, and still since a second.
+		static PropPlacement seen = {};
+		static DWORD stillSince = 0;
+		if ( other >= 0 ) {
+			const PropPlacement& theirs = g_players[other].placement;
+			if ( theirs.yaw != seen.yaw || theirs.x != seen.x || theirs.y != seen.y || !stillSince ) { seen = theirs; stillSince = now; }
+		}
+		const bool placed = ready && seen.turned && (seen.x != 0.0F || seen.y != 0.0F) && now - stillSince >= 1500;
+		if ( placed && t >= 2000 ) {
+			bool passable = false;
+			const Disguise* crate = GetDisguise( g_players[other].level, g_players[other].disguise );
+			const EIStaticModel* model = crate ? PlacedDisguise( other, *crate, passable ) : 0;
+			const Matrix4f& body = p->puppet.beast->m_transformMatrix;
+			mp_log( "[AT] Hits : the prop's crate faces %.3f, moved %.3f %.3f.\n", WrapAngle( seen.yaw ), seen.x, seen.y );
+			Local::Check( "the prop's crate is turned here", fabsf( WrapAngle( seen.yaw - FacingOf( body ) ) ) > 0.1F );
+			Local::Check( "and moved here", model && fabsf( model->m_worldTransform.data[3][0] - body.data[3][0] - seen.x ) < 0.02F
+				&& fabsf( model->m_worldTransform.data[3][1] - body.data[3][1] - seen.y ) < 0.02F );
 			const Vector3f& at = p->puppet.beast->EIBeast::m_position;
 			const float dx = at.x - harry->m_position.x, dy = at.y - harry->m_position.y;
 			mp_log( "[AT] Hits : the prop's puppet is %.2f away.\n", sqrtf( dx * dx + dy * dy ) );

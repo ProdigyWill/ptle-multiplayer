@@ -18,6 +18,7 @@
 #include "net/transport.h"
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
 #include "gamemodes/PropHunt/PropHunt.h"
+#include "gamemodes/PropHunt/Placement.h"
 #include "gamemodes/PropHunt/Disguises.h"
 #include "tests.h"
 
@@ -597,7 +598,7 @@ static void RolesPage( const RolesPageText& text )
 	char hidden[16];
 	if ( on ) {
 		int role = g_hsMyRole;
-		char swapHint[240];
+		char swapHint[400];
 		sprintf_s( swapHint, text.swap, PadButtonName( g_swapButton ), KeyName( g_swapKey ) );
 		if ( g_menu.Choice("Your role", &role, text.roles, 2, swapHint) ) HsSetRole( role );
 		if ( text.rows ) text.rows();
@@ -676,6 +677,22 @@ static void PropHuntRows()
 	const Disguise* d = PhMyDisguise();
 	sprintf_s( text, "%s%s", d ? d->name : "none", g_phLocked ? ", locked" : "" );
 	g_menu.Info( "Your disguise", text );
+	if ( !d ) return;
+
+	// (One row : the menu doesn't scroll, and the players come under these.)
+	bool keep = g_phKeepFacing;
+	const int* move = (const int*) KEY_BINDINGS;   // The left stick's : up, down, left, right.
+	char keys[100] = "", hint[400];
+	static const int ORDER[4] = { 0, 2, 1, 3 };   // W A S D.
+	for ( int i = 0; i < 4; i++ ) {
+		if ( i ) strcat_s( keys, " " );
+		strcat_s( keys, KeyName( move[ORDER[i]] ) );
+	}
+	const char* button = PadButtonName( g_swapButton );
+	const char* key    = KeyName( g_swapKey );
+	sprintf_s( hint, "On : your prop doesn't turn as you walk. Without the menu : %s + R1, or %s + R. "
+		"Locked, left / right turn it, and %s + the left stick, or %s + %s, moves it a little.", button, key, button, key, keys );
+	if ( g_menu.Toggle( "Keep facing the same way", &keep, hint ) ) PhToggleFacing( "menu" );
 }
 
 static void PropHuntPage()
@@ -792,12 +809,12 @@ static void ControlsPage()
 #endif
 	g_menu.Section( "Game modes" );
 	if ( g_menu.Button( "Swap roles : controller, hold", BoundPad( &g_swapButton ),
-		"Hold it and press down on the d-pad to switch between hider and seeker (prop and hunter in prop hunt). "
-		"Prop hunt : left or right, a disguise; up, locked in place. "
+		"Hold it and press down on the d-pad to switch roles. A prop : left or right, a disguise; up, locked in place; "
+		"R1, keep facing the same way. Locked : the left stick moves it (left or right alone turns it). "
 		"Enter, then press the button to use.", Waiting( &g_swapButton ) ) ) StartBinding( BIND_BUTTON, &g_swapButton );
 	if ( g_menu.Button( "Swap roles : keyboard, hold", BoundKey( &g_swapKey ),
-		"Hold it and press the down arrow to switch between hider and seeker (prop and hunter in prop hunt). "
-		"Prop hunt : the left or right arrow, a disguise; up, locked in place. "
+		"Hold it and press the down arrow to switch roles. A prop : left or right, a disguise; up, locked in place; "
+		"R, keep facing the same way. Locked : the movement keys move it (left or right alone turns it). "
 		"Enter, then press the key to use.", Waiting( &g_swapKey ) ) ) StartBinding( BIND_KEY, &g_swapKey );
 	g_menu.Section( "Emote wheel" );
 	if ( g_menu.Button( "Controller : hold", BoundPad( &g_emoteButton ),

@@ -123,6 +123,19 @@ hit as Harry. Press **Up** with the same button held to lock or unlock your
 position. The timer stays beside the crate icon, followed by the disguise
 name and an amber padlock when locked.
 
+Fine-tune where your prop sits:
+
+| | Controller | Keyboard |
+|---|---|---|
+| Turn it (locked) | D-pad left / right | Left / Right arrow |
+| Move it a little (locked) | L1 / LB + left stick | Left Shift + movement keys |
+| Keep facing the same way as you walk | L1 / LB + R1 / RB | Left Shift + R |
+
+Tap to turn by about a degree, or hold to turn faster. A locked prop can move
+up to about a third of Harry's height from where he stands, but not through walls.
+Unlocking puts it back on Harry. It also faces his way again unless you keep its
+facing, shown by a small compass beside its name.
+
 ## Privacy and the relay server
 
 - The players don't connect to each other. Everything goes through a relay

@@ -85,6 +85,7 @@
     <ClCompile Include="gamemodes\PropHunt\Disguises.cpp" />
     <ClCompile Include="gamemodes\PropHunt\Hits.cpp" />
     <ClCompile Include="gamemodes\PropHunt\Collision.cpp" />
+    <ClCompile Include="gamemodes\PropHunt\Placement.cpp" />
     <ClCompile Include="gamemodes\PropHunt\DisguiseBrowser.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="AnimViewer.cpp" />
@@ -146,6 +147,7 @@
     <ClInclude Include="gamemodes\PropHunt\Disguises.h" />
     <ClInclude Include="gamemodes\PropHunt\Hits.h" />
     <ClInclude Include="gamemodes\PropHunt\Collision.h" />
+    <ClInclude Include="gamemodes\PropHunt\Placement.h" />
     <ClInclude Include="gamemodes\PropHunt\DisguiseBrowser.h" />
     <ClInclude Include="gamemodes\PropHunt\disguises_data.h" />
     <ClInclude Include="tests.h" />

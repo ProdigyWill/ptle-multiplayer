@@ -2,6 +2,7 @@
 
 #include "Disguises.h"
 #include "DisguiseBrowser.h"
+#include "Placement.h"
 
 #include "AnimViewer.h"
 #include "Multiplayer.h"
@@ -52,6 +53,8 @@ static void SetDisguise( int index, const char* why )
 	g_phDisguise = index;
 	const Disguise* d = GetDisguise( Gizmod::getCurrentLevelCRC(), index );
 	mp_log( "[PH] Disguise : %s (%s).\n", d ? d->name : "none", why );
+	if ( d ) PhReleasePlacement();
+	else PhResetPlacement();
 	SendInfoSoon();
 }
 
@@ -60,6 +63,7 @@ static void SetLocked( bool locked, const char* why )
 	if ( locked == g_phLocked ) return;
 
 	g_phLocked = locked;
+	if ( !locked ) PhReleasePlacement();
 	mp_log( "[PH] %s (%s).\n", locked ? "Locked in place" : "Free to move", why );
 	SendInfoSoon();
 }
@@ -109,14 +113,15 @@ static const Disguise* PlayerDisguise( int id )
 bool PhDrawPuppetDisguise( int id, const Matrix4f& at, const PlayerSnapshot* body, void* context, void* arg )
 {
 	const Disguise* d = PlayerDisguise( id );
-	if ( !d || !DrawDisguise( id, *d, at, body, context, arg ) ) return false;
+	if ( !d || !DrawDisguise( id, *d, at, body, g_players[id].placement, context, arg ) ) return false;
 
 	TestDrewDisguise( id );
 	return true;
 }
 
-void PhUpdate( EIHarry* )
+void PhUpdate( EIHarry* harry )
 {
+	PhUpdatePlacement( harry );
 	if ( PhIsProp() ) return;
 
 	SetDisguise( NO_DISGUISE, "not a prop" );
@@ -169,7 +174,7 @@ static __declspec(naked) uint32_t __stdcall CallSlot( void* slot, void* self, vo
 static void __stdcall _EIHarry_Render_Hook( EIHarry* self, void* context, void* arg )
 {
 	const Disguise* d = self == Gizmod::getHarry() ? PhMyDisguise() : 0;
-	if ( d && DrawDisguise( MAX_PEERS, *d, self->m_transformMatrix, g_haveLocal ? &g_local : 0, context, arg ) ) {
+	if ( d && DrawDisguise( MAX_PEERS, *d, self->m_transformMatrix, g_haveLocal ? &g_local : 0, PhMyPlacement(), context, arg ) ) {
 		TestDrewDisguise( MAX_PEERS );
 		return;   // The disguise instead of Harry.
 	}
@@ -204,7 +209,7 @@ static void* g_puppetVisible = 0;
 static uint32_t __stdcall _EIHarry_Visible_Hook( EIHarry* self, void* camera, uint32_t flags )
 {
 	const Disguise* d = self == Gizmod::getHarry() ? PhMyDisguise() : 0;
-	EIStaticModel* model = d ? PlaceDisguise( MAX_PEERS, *d, self->m_transformMatrix, g_haveLocal ? &g_local : 0 ) : 0;
+	EIStaticModel* model = d ? PlaceDisguise( MAX_PEERS, *d, self->m_transformMatrix, g_haveLocal ? &g_local : 0, PhMyPlacement() ) : 0;
 	if ( model ) return CameraSeesBox( camera, &model->m_bounds, flags );
 	return CallSlot( g_harryVisible, self, camera, (void*) flags );
 }
@@ -217,7 +222,7 @@ static EIStaticModel* PlacePuppetDisguise( EIEvilHarryP* self )
 	if ( !peer || g_levelLeaving || IsViewerPeer(peer) || IsParkedPeer(peer) ) return 0;
 	const PlayerSnapshot* body = GetPuppetTarget( peer );
 	const Disguise* d = body ? PlayerDisguise( peer->id ) : 0;
-	return d ? PlaceDisguise( peer->id, *d, self->m_transformMatrix, body ) : 0;
+	return d ? PlaceDisguise( peer->id, *d, self->m_transformMatrix, body, g_players[peer->id].placement ) : 0;
 }
 
 static uint32_t __stdcall _EIEvilHarryP_Visible_Hook( EIEvilHarryP* self, void* camera, uint32_t flags )

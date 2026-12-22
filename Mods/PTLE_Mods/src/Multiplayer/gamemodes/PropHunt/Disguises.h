@@ -5,6 +5,7 @@
 #include <stdint.h>
 
 struct PlayerSnapshot;
+struct PropPlacement;
 class EIStaticModel;
 
 
@@ -33,7 +34,8 @@ int NumDisguises( uint32_t level );
 const Disguise* GetDisguise( uint32_t level, int index );
 
 	/// Place the same model for collision and drawing, even when it's off screen.
-EIStaticModel* PlaceDisguise( int slot, const Disguise& disguise, const Matrix4f& base, const PlayerSnapshot* body );
+	/// placement : how the player turned or moved it (Placement.h), eased into.
+EIStaticModel* PlaceDisguise( int slot, const Disguise& disguise, const Matrix4f& base, const PlayerSnapshot* body, const PropPlacement& placement );
 	/// The last placement, only while it belongs to this level and model.
 EIStaticModel* PlacedDisguise( int slot, const Disguise& disguise, bool& passable );
 
@@ -41,7 +43,7 @@ EIStaticModel* PlacedDisguise( int slot, const Disguise& disguise, bool& passabl
 	/// transform), from their render. slot : whose copy it is (a peer's id; ours is
 	/// MAX_PEERS). body : their pose, followed where it leaves the transform (vines,
 	/// ropes, ledges), or 0. False : not drawn (no object with its model in this level).
-bool DrawDisguise( int slot, const Disguise& disguise, const Matrix4f& base, const PlayerSnapshot* body, void* context, void* arg );
+bool DrawDisguise( int slot, const Disguise& disguise, const Matrix4f& base, const PlayerSnapshot* body, const PropPlacement& placement, void* context, void* arg );
 
 	/// A level is loading or loaded : the copies' level objects are gone.
 void ForgetDisguiseCopies();

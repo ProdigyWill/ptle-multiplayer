@@ -61,6 +61,7 @@ static inline bool PeerInLimbo( const Peer* p ) { return p->puppet.limboTicks >=
 // Player info.
 
 #include "Outfits.h"
+#include "gamemodes/PropHunt/Placement.h"
 
 struct PlayerInfo
 {
@@ -79,6 +80,7 @@ struct PlayerInfo
 	uint32_t hideMs;     // Their total hide time.
 	uint8_t disguise;    // Prop hunt : their disguise, its number in their level's list (NO_DISGUISE : none).
 	bool locked;         // Prop hunt : locked in place.
+	PropPlacement placement;   // Prop hunt : their disguise turned or moved from where they are.
 	bool paused;         // Their game is paused (the Esc menu, F1) : their puppet stays, still.
 };
 extern PlayerInfo g_players[MAX_PEERS];

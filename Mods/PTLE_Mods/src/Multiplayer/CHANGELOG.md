@@ -44,6 +44,11 @@ title; players with another version are marked on its Players page.
   has. Hunters find props by hitting them with any attack (not torch fire) : a
   hit prop dies and comes back as a hunter, and everyone hears who found whom.
   A prop can't be hit for 3 seconds after arriving.
+- Prop hunt : place a locked prop precisely. Left and right (the d-pad or the arrows)
+  turn it, a tap for about a degree, and L1 + the left stick (or Left Shift + the
+  movement keys) moves it a little. Everyone sees it, and hits and ledges follow it.
+- Prop hunt : L1 + R1 (or Left Shift + R) keeps your prop facing the same way while you
+  walk, and keeps the angle you gave it once you unlock. A small compass shows it's on.
 - Custom skins : put a .skin file in config\Multiplayer\Characters before starting the game
   and choose it in F1, Appearance, Custom skins. Players with the same file see it on you,
   whatever its name; everyone else sees your outfit.

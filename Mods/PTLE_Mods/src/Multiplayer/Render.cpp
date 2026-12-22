@@ -14,6 +14,7 @@
 #include "util/MatrixUtils.h"
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
 #include "gamemodes/PropHunt/PropHunt.h"
+#include "gamemodes/PropHunt/Placement.h"
 #include "gamemodes/PropHunt/Disguises.h"
 #include "gamemodes/PropHunt/DisguiseBrowser.h"
 #include "tests.h"
@@ -666,6 +667,7 @@ static void DrawHideAndSeekBox( float sw, float sh, float h )
 	const OverlayRole role = hunt ? (hiding ? ROLE_ICON_PROP : ROLE_ICON_HUNTER) : (hiding ? ROLE_ICON_HIDER : ROLE_ICON_SEEKER);
 	const Disguise* disguise = role == ROLE_ICON_PROP ? PhMyDisguise() : 0;
 	const bool locked = role == ROLE_ICON_PROP && g_phLocked;
+	const bool facing = role == ROLE_ICON_PROP && g_phKeepFacing;
 
 	// Align with the outer end of the health bar, including its gold tip.
 	const float x    = floorf( sw * (22.0F / 640.0F) );
@@ -694,20 +696,25 @@ static void DrawHideAndSeekBox( float sw, float sh, float h )
 	tx += OverlayTextWidth( hidden );
 	OverlaySetFont( FONT_BODY );
 
-	if ( disguise || locked ) {
+	if ( disguise || locked || facing ) {
 		tx += gap;
 		OverlayRect( tx, mid - gap, 1.0F, gap * 2.0F, UI_FIELD_STRONG );
 		tx += gap;
 		if ( disguise ) {
 			char name[64];
 			const float right = g_showList ? sw - fmaxf( sw * 0.4F, h * 14.0F ) - h * 2 : sw - x;
-			OverlayFitText( disguise->name, right - tx - gap * 1.5F - (locked ? h * 1.3F : 0.0F), name, sizeof(name) );
+			OverlayFitText( disguise->name, right - tx - gap * 1.5F - (locked ? h * 1.3F : 0.0F) - (facing ? h * 1.3F : 0.0F), name, sizeof(name) );
 			OverlayTextMid( tx, mid, name, UI_TEXT_DIM );
 			tx += OverlayTextWidth( name );
-			if ( locked && name[0] ) tx += floorf( h * 0.4F );
+			if ( (locked || facing) && name[0] ) tx += floorf( h * 0.4F );
 		}
 		if ( locked ) {
 			UiPadlock( tx + h * 0.45F, mid, h * 0.9F );
+			tx += h * 0.9F;
+		}
+		if ( facing ) {
+			if ( locked ) tx += floorf( h * 0.4F );
+			UiCompass( tx + h * 0.45F, mid, h * 0.9F );
 			tx += h * 0.9F;
 		}
 	}
