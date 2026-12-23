@@ -1,0 +1,179 @@
+"""Checks a level file before the game sees it, and draws it from above.
+
+    python -I check.py ../../levels/files/puscas-climb.level [map.svg]
+
+Each jump from a piece to the next in the file (leaving out the deadly and the aside ones)
+is held against what Harry was measured to do. It's a first look : a wall in the way or a
+hazard isn't seen here. The route test in the game (suite.sh, route1-<name> to route4-<name>)
+has the last word.
+"""
+import math
+import os
+import sys
+
+FLAT_JUMP = 14.0    # A held running jump, on the flat.
+JUMP_RISE = 6.3     # Its height.
+STEP_UP   = 1.2     # He steps onto an edge this much higher than the jump.
+GRAB_RISE = 12.5    # Up to here (the highest tried) he grabs the edge and climbs.
+MARGIN    = 1.5     # Kept in hand : nobody jumps at the very edge.
+HERE      = os.path.dirname(os.path.abspath(__file__))
+
+
+def catalogue():
+    models = {}
+    for line in open(os.path.join(HERE, "catalogue.txt"), encoding="utf-8"):
+        if line.startswith("#") or not line.strip():
+            continue
+        crc, name, box, tested = [part.strip() for part in line.split("|")][:4]
+        models[int(crc, 16)] = (name, [float(v) for v in box.split()], tested)
+    return models
+
+
+def read(path):
+    level = {"models": {}, "pieces": [], "checkpoints": [], "name": os.path.basename(path), "fall": -20.0}
+    for number, line in enumerate(open(path, encoding="utf-8"), 1):
+        words = line.split("#")[0].split()
+        if not words:
+            continue
+        key, rest = words[0], words[1:]
+        if key == "name":
+            level["name"] = " ".join(rest)
+        elif key == "model":
+            level["models"][rest[0]] = int(rest[1], 16)
+        elif key == "fall":
+            level["fall"] = float(rest[0])
+        elif key in ("start", "finish"):
+            level[key] = [float(v) for v in rest]
+        elif key == "checkpoint":
+            level["checkpoints"].append([float(v) for v in rest])
+        elif key == "piece":
+            piece = {"line": number, "model": rest[0], "at": [float(v) for v in rest[1:4]], "turn": float(rest[4]),
+                     "move": None, "spin": 0.0, "deadly": "deadly" in rest, "aside": "aside" in rest, "tilt": "tilt" in rest}
+            if "move" in rest:
+                piece["move"] = [float(v) for v in rest[rest.index("move") + 1:][:4]]
+            if "spin" in rest:
+                piece["spin"] = float(rest[rest.index("spin") + 1])
+            level["pieces"].append(piece)
+    return level
+
+
+def places(piece, box):
+    """The box's corners and top where the piece can be : along its way, all round if it spins."""
+    x0, y0, z0, x1, y1, z1 = box
+    turns = range(0, 360, 30) if piece["spin"] else [piece["turn"]]
+    move = piece["move"] or [0.0, 0.0, 0.0, 0.0]
+    for step in range(9 if piece["move"] else 1):
+        x, y, z = [a + d * step / 8.0 for a, d in zip(piece["at"], move)]
+        for turn in turns:
+            c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
+            yield [(x + px * c - py * s, y + px * s + py * c) for px, py in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))], z + z1
+
+
+def gap(a, b):
+    """Between two convex outlines : 0 when they overlap."""
+    def inside(p, poly):
+        signs = [(q[0] - o[0]) * (p[1] - o[1]) - (q[1] - o[1]) * (p[0] - o[0]) for o, q in zip(poly, poly[1:] + poly[:1])]
+        return all(v >= 0 for v in signs) or all(v <= 0 for v in signs)
+
+    def to_edge(p, o, q):
+        dx, dy = q[0] - o[0], q[1] - o[1]
+        t = max(0.0, min(1.0, ((p[0] - o[0]) * dx + (p[1] - o[1]) * dy) / (dx * dx + dy * dy)))
+        return math.hypot(p[0] - o[0] - t * dx, p[1] - o[1] - t * dy)
+
+    if any(inside(p, b) for p in a) or any(inside(p, a) for p in b):
+        return 0.0
+    return min(to_edge(p, o, q) for one, two in ((a, b), (b, a)) for p in one for o, q in zip(two, two[1:] + two[:1]))
+
+
+def verdict(distance, rise):
+    if rise > GRAB_RISE:
+        return "TOO HIGH", 2
+    reach = FLAT_JUMP if rise <= 0 else FLAT_JUMP * (0.5 + 0.5 * math.sqrt(max(0.0, 1.0 - rise / JUMP_RISE)))
+    if rise > JUMP_RISE + STEP_UP:
+        reach = FLAT_JUMP * 0.5   # At the top of the jump, at the edge he grabs.
+    if distance > reach:
+        return "TOO FAR (%.1f at most)" % reach, 2
+    if distance > reach - MARGIN:
+        return "tight", 1
+    return ("climb" if rise > JUMP_RISE + STEP_UP else "ok"), 0
+
+
+def check(level, models):
+    wrong = 0
+    boxes = []
+    for piece in level["pieces"]:
+        crc = level["models"].get(piece["model"])
+        if crc is None:
+            print("line %d : no model called %s" % (piece["line"], piece["model"]))
+            return None, 1
+        if crc not in models:
+            print("line %d : %s (%08X) isn't in catalogue.txt : its size isn't known" % (piece["line"], piece["model"], crc))
+            return None, 1
+        name, box, tested = models[crc]
+        if tested == "hidden":
+            print("line %d : WRONG : %s doesn't draw" % (piece["line"], name))
+            wrong += 1
+        elif tested == "-" and not piece["deadly"]:
+            print("line %d : %s hasn't been stood on yet : try it in the game" % (piece["line"], name))
+        boxes.append(list(places(piece, box)))
+
+    route = [i for i, p in enumerate(level["pieces"]) if not p["deadly"] and not p["aside"]]
+    for i, j in zip(route, route[1:]):
+        tries = [(verdict(gap(a, b), zb - za), gap(a, b), zb - za) for a, za in boxes[i] for b, zb in boxes[j]]
+        (text, bad), distance, rise = min(tries, key=lambda t: (t[0][1], t[1]))
+        wrong += bad == 2
+        print("%2d %-8s to %2d %-8s gap %5.1f  rise %5.1f  %s%s" % (i + 1, level["pieces"][i]["model"], j + 1, level["pieces"][j]["model"],
+              distance, rise, "WRONG : " if bad == 2 else "", text))
+
+    for label, flag in [("start", level.get("start"))] + [("checkpoint %d" % (n + 1), f) for n, f in enumerate(level["checkpoints"])] + [("finish", level.get("finish"))]:
+        if not flag:
+            print("no %s" % label)
+            wrong += label == "start"
+            continue
+        under = [top for i in route for outline, top in boxes[i] if within(flag, outline)]
+        close = [top for top in under if -1.0 <= flag[2] - top <= 3.0]
+        if not close:
+            print("%s : WRONG : no piece right under it" % label)
+            wrong += 1
+        if flag[2] <= level["fall"]:
+            print("%s : WRONG : below the fall height" % label)
+            wrong += 1
+    return boxes, wrong
+
+
+def within(flag, poly):
+    signs = [(q[0] - o[0]) * (flag[1] - o[1]) - (q[1] - o[1]) * (flag[0] - o[0]) for o, q in zip(poly, poly[1:] + poly[:1])]
+    return all(v >= 0 for v in signs) or all(v <= 0 for v in signs)
+
+
+def draw(level, boxes, path):
+    points = [p for places_ in boxes for outline, _ in places_ for p in outline]
+    left, right = min(p[0] for p in points) - 12, max(p[0] for p in points) + 12
+    low, high = min(p[1] for p in points) - 12, max(p[1] for p in points) + 12
+    out = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="%.1f %.1f %.1f %.1f" width="1100" font-family="Segoe UI" font-size="4">' % (left, -high, right - left, high - low),
+           '<rect x="%.1f" y="%.1f" width="100%%" height="100%%" fill="#f6f3ea"/>' % (left, -high)]
+    for i, (piece, places_) in enumerate(zip(level["pieces"], boxes)):
+        color = "#c0392b" if piece["deadly"] else "#3b7dd8" if piece["move"] or piece["spin"] else "#8a7a55"
+        for n, (outline, _) in enumerate(places_):
+            out.append('<polygon points="%s" fill="%s" fill-opacity="%s" stroke="%s" stroke-width="0.4"/>' % (
+                " ".join("%.1f,%.1f" % (x, -y) for x, y in outline), color, 0.55 if n == 0 else 0.06, color))
+        x, y = piece["at"][:2]
+        out.append('<text x="%.1f" y="%.1f" text-anchor="middle">%d %s, %.0f</text>' % (x, -y + 1, i + 1, piece["model"], places_[0][1]))
+    for label, flag, color in [("start", level.get("start"), "#111")] + [("flag %d" % (n + 1), f, "#c0392b") for n, f in enumerate(level["checkpoints"])] + [("finish", level.get("finish"), "#1e8449")]:
+        if flag:
+            out.append('<circle cx="%.1f" cy="%.1f" r="1.6" fill="%s"/><text x="%.1f" y="%.1f" fill="%s" font-weight="bold">%s</text>' % (flag[0], -flag[1], color, flag[0] + 2.5, -flag[1] - 3, color, label))
+    out.append("</svg>")
+    open(path, "w", encoding="utf-8").write("\n".join(out))
+
+
+def main():
+    level = read(sys.argv[1])
+    boxes, wrong = check(level, catalogue())
+    if boxes and len(sys.argv) > 2:
+        draw(level, boxes, sys.argv[2])
+    print("%s : %s" % (level["name"], "%d wrong" % wrong if wrong else "ok"))
+    return 1 if wrong else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

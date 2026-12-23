@@ -1,0 +1,14 @@
+# Moving and deadly pieces, for the test on them (PTLE_MP_LEVELTEST=3).
+name    Moving
+base    CFD2FE10
+remove  EIPusca EIPuscaMinion EIPuscaRigidBody EIProjectileGen EICinematic
+remove  EIParticleEmitDanger EICameraBossPenguin EICameraWatch
+start   0 -112 0.1 0
+model   cube 042B3759
+piece   cube -40 -90 4.5 0 move 0 30 0 6
+piece   cube -10 -90 4.5 0 move 0 0 12 6
+piece   cube 20 -90 4.5 0 spin 6
+piece   cube 50 -90 4.5 0 deadly
+model   roller 8CB688F7
+piece   roller 50 -38 22 0 spin 4 deadly
+fall    -5

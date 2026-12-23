@@ -6,6 +6,7 @@
 #include "levels/CustomLevels.h"
 #include "levels/LevelFile.h"
 #include "levels/LevelObjects.h"
+#include "menu.h"
 
 #include "ptle/ERLevel.h"
 #include "ptle/containers/HashMap/HashMap.h"
@@ -159,6 +160,165 @@ void StepLevelRun( EIHarry* harry, DWORD now )
 		Check( "and Pusca", CountObjects( "EIPusca" ) == 1 );
 		Check( "and no pieces", CountPieces() == 0 );
 		RequestSnapshot( "level_4_own_arena" );
+		Next( now );
+		break;
+	default:
+		if ( elapsed < 1500 ) return;
+		mp_log( "[AT] RUN : %d wrong.\n", g_wrong );
+		InterlockedExchange( &g_autotestDone, g_wrong ? 2 : 1 );
+	}
+}
+
+// --------------------------------------------------------------------------------
+// Two players in the course (PTLE_MP_LEVELTEST=8 and 9, PTLE_MP_COURSE : its file) : 8 rides
+// the first moving piece, 9 stands by and must see 8's puppet on its own copy of it.
+// --------------------------------------------------------------------------------
+
+static EInstance* MovingPiece()
+{
+	const CustomLevel* level = PlayingLevel();
+	for ( size_t i = 0; level && i < level->pieces.size(); i++ ) {
+		const LevelPiece& piece = level->pieces[i];
+		if ( piece.deadly || (piece.move[0] == 0.0F && piece.move[1] == 0.0F && piece.move[2] == 0.0F) ) continue;
+		for ( HashMapEntry* e = Gizmod::getLevel()->m_entitiesByID.m_iterateFirst; e; e = e->m_iterateNext ) {
+			EInstance* instance = (EInstance*) e->m_ptr;
+			if ( instance && instance->m_uniqueID == PieceID( (int) i ) ) return instance;
+		}
+	}
+	return 0;
+}
+
+static LevelFlag Top( const AABB& box )
+{
+	const LevelFlag top = { { (box.m_min.x + box.m_max.x) / 2.0F, (box.m_min.y + box.m_max.y) / 2.0F, box.m_max.z + 0.5F }, 0.0F };
+	return top;
+}
+
+void StepLevelDuo( EIHarry* harry, DWORD now )
+{
+	static const DWORD WATCH_FROM = 9000, WATCH_TO = 23000, RIDE_TO = 30000;
+	static int seen = 0, on = 0;
+	static float lowest = 1e9F, highest = -1e9F;
+
+	const DWORD elapsed = now - g_phaseStart;
+	EInstance* wheel = MovingPiece();
+	if ( !wheel ) { Check( "the course is loaded", false ); InterlockedExchange( &g_autotestDone, 2 ); return; }
+	const AABB& box = wheel->m_bounds;
+	if ( g_step == 0 ) {
+		PutHarry( harry, g_levelTest == 8 ? Top( box ) : PlayingLevel()->start );
+		g_step = 1;
+		return;
+	}
+	if ( g_levelTest == 8 ) {
+		if ( elapsed < RIDE_TO ) return;
+		Check( "still riding", harry->m_position.z > box.m_max.z - 1.0F );
+		InterlockedExchange( &g_autotestDone, g_wrong ? 2 : 1 );
+		return;
+	}
+
+	for ( int i = 0; elapsed > WATCH_FROM && i < MAX_PEERS; i++ ) {
+		const EIEvilHarryP* puppet = g_peers[i].puppet.beast;
+		if ( !puppet || !g_players[i].present ) continue;
+		const Vector3f at = puppet->EIBeast::m_position;
+		seen++;
+		if ( at.x > box.m_min.x && at.x < box.m_max.x && at.y > box.m_min.y && at.y < box.m_max.y && fabsf( at.z - box.m_max.z ) < 1.5F ) on++;
+		if ( at.y < lowest ) lowest = at.y;
+		if ( at.y > highest ) highest = at.y;
+	}
+	if ( elapsed < WATCH_TO ) return;
+	RequestSnapshot( "level_duo" );
+	mp_log( "[AT] RUN : the puppet on its piece %d of %d ticks, from y %.1f to %.1f.\n", on, seen, lowest, highest );
+	Check( "the other player rides the same piece here", seen > 200 && on > seen * 9 / 10 );
+	Check( "and moves with it", highest - lowest > 20.0F );
+	InterlockedExchange( &g_autotestDone, g_wrong ? 2 : 1 );
+}
+
+
+// --------------------------------------------------------------------------------
+// The menu's Custom levels page (PTLE_MP_LEVELTEST=7, PTLE_MP_LEVELSDIR : a folder with one
+// good level and one broken one), with the mouse.
+// --------------------------------------------------------------------------------
+
+static const int LEVELS_PAGE = 8;
+
+static void Click( float x, float y )
+{
+	g_testMouse.x      = x;
+	g_testMouse.y      = y;
+	g_testMouse.active = true;
+	g_testMouse.down   = true;
+}
+
+static void ClickRow( int row )
+{
+	float x = 0.0F, y = 0.0F;
+	Check( "the row is there", g_menu.RowCenter( row, &x, &y ) );
+	Click( x, y );
+}
+
+static void OpenPage()
+{
+	float x = 0.0F, y = 0.0F;
+	Check( "the tab is there", g_menu.TabCenter( LEVELS_PAGE, &x, &y ) );
+	Click( x, y );
+}
+
+void StepLevelMenu( EIHarry* harry, DWORD now )
+{
+	const DWORD elapsed = now - g_phaseStart;
+	if ( elapsed > 300 ) g_testMouse.down = false;
+
+	switch ( g_step )
+	{
+	case 0: case 4: case 8:   // Open the menu.
+		if ( elapsed < 1000 ) return;
+		InterlockedIncrement( &g_reqMenu );
+		Next( now );
+		break;
+	case 1: case 5: case 9:   // Its last page.
+		if ( elapsed < 800 ) return;
+		OpenPage();
+		Next( now );
+		break;
+	case 2: {
+		static bool pictured = false;
+		if ( elapsed > 500 && !pictured ) RequestSnapshot( "level_1_page" );
+		pictured |= elapsed > 500;
+		if ( elapsed < 1100 ) return;
+		ClickRow( 0 );
+		Next( now );
+		break;
+	}
+	case 3:
+		if ( elapsed < 8000 ) return;
+		Check( "clicking a level goes to it", PlayingLevel() && CountPieces() == (int) PlayingLevel()->pieces.size() );
+		Check( "and closes the menu", !g_menu.IsOpen() );
+		if ( !PlayingLevel() ) { InterlockedExchange( &g_autotestDone, 2 ); return; }
+		PutHarry( harry, PlayingLevel()->checkpoints[0] );
+		Next( now );
+		break;
+	case 6:
+		if ( elapsed < 900 ) return;
+		RequestSnapshot( "level_2_playing" );
+		ClickRow( 0 );
+		Next( now );
+		break;
+	case 7:   // The flag he grabbed is forgotten : a fall goes back to the start too.
+		if ( elapsed < 1000 ) return;
+		Check( "Start again", At( harry, PlayingLevel()->start ) );
+		DropHarry( harry );
+		Next( now );
+		break;
+	case 10:
+		if ( elapsed < 2000 ) return;
+		Check( "with no flags", At( harry, PlayingLevel()->start ) );
+		ClickRow( 1 );
+		Next( now );
+		break;
+	case 11:
+		if ( elapsed < 9000 ) return;
+		Check( "Leave : back where he came from", !PlayingLevel() && Gizmod::getCurrentLevelCRC() == OTHER_LEVEL );
+		RequestSnapshot( "level_3_left" );
 		Next( now );
 		break;
 	default:

@@ -13,8 +13,15 @@ struct LevelFlag;
 // Playing a custom level (LevelFile.h : what one is, LevelObjects.h : how the game is made
 // to load it).
 
-	/// Reads the level file and goes there. False : the log says what's wrong with it.
+	/// Reads the level file and goes there. False : the log says what's wrong with it, or
+	/// Harry can't go now (no game started yet, dying).
 bool StartCustomLevel( const char* path );
+
+	/// Back to its start, the flags as they were at first.
+void RestartCustomLevel();
+
+	/// Back to the level he came from (custom levels have no doors).
+void LeaveCustomLevel();
 
 	/// The custom level Harry is in or on his way to, or 0.
 const CustomLevel* PlayingLevel();

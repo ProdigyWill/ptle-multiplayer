@@ -1,0 +1,75 @@
+# Models known to work as pieces, measured in the game (test cat-<n> of tools/suite.sh).
+# crc | name | box from the piece's position, turn 0 : low x y z, high x y z | tested | what it looks like
+# tested : stand (Harry stood on it), hurt (used as a deadly piece), hidden (it doesn't draw), - (only looked at)
+042B3759 | Havok_Platform01 | -4.8 -4.8 -4.8 4.8 4.8 4.8 | stand | Wooden crate.
+43D0085C | _TopplePlat01 | -27.57 -27.57 0 27.57 27.57 6.07 | stand | Round stone disc.
+39C5CF56 | rising_column | -4.02 -3.98 -31.37 4.06 4 13.28 | stand | Stone column.
+E56A52F3 | rising_stairs | -3 -5 -25 3 5 25 | -
+CD7E4F10 | falling_slabs_unbroken | -8.99 -9.54 -0.07 11.6 5.76 53.97 | -
+35F7735C | Platform_step01 | -5.89 -8.27 -3.37 5.89 8.27 3.37 | -
+ACFE22E6 | Platform_step02 | -5.89 -8.27 -3.37 5.89 8.27 3.37 | -
+DBF91270 | Platform_step03 | -5.89 -8.27 -3.37 5.89 8.27 3.37 | -
+C9280936 | _platform_model | -9 -9.19 8.35 8.97 8.78 9.49 | stand | Stone wheel.
+14E89321 | _platform_model_b | -9 -9.19 8.35 8.97 8.78 9.92 | - | Stone wheel, green.
+63EFA3B7 | _platform_model_c | -9 -9.19 8.35 8.97 8.78 9.96 | stand | Stone wheel, glows yellow.
+7E58B3D3 | _platform_model_s | -9 -9.19 8.35 8.97 8.78 10.09 | - | Stone wheel, glows white.
+2B2036E8 | Bridge | -71.56 15.95 -1.78 -18.97 68.14 33.69 | - | Sloped bridge.
+EB2A9277 | K_Breakable_Crumbling_Floor_Tile_A_Unbroken | -5 -5.32 -1 5 5.32 1 | stand | Mossy stones, thin.
+74879BAC | Pressure_Plate | -4.4 -4.42 80.63 4.4 4.37 87.91 | - | Its shape is 80 above its position.
+60B49DE2 | MeterCube | -9.95 -9.93 -9.83 9.92 10.43 10.35 | - | 20 cube.
+75B6B306 | rMeterCube | -9.95 -9.49 -9.49 9.92 10.05 10.02 | hidden
+56F95BD3 | a_Pillar | -7.09 -7.03 -14.3 6.91 7 14.29 | stand | Pusca's pillar, grass on top.
+EADC69E0 | Trap_Block | -5.25 -5.33 0 5.25 5.33 9.1 | hidden
+11C87B05 | GP_Tent_Block | -0.83 -3.49 -5.28 1.09 4.05 4.1 | hidden
+AD05DF3B | GP Stairs Block | -11.93 -21.92 0 9.71 10.3 16.58 | hidden
+CAA1B241 | Central_Column | -9.52 -9.71 -63.94 9.76 9.63 81.13 | -
+622B122F | windmill_blades | -32.17 -3.41 -28.34 35.46 7.35 32.33 | - | Windmill blades.
+5B3AA1CB | etblock 01 | -5.1 -12.65 -10.36 5.1 12.65 10.36 | -
+DD20B31B | argetblock 02 | -4.14 -7.23 -10.03 4.14 7.23 10.03 | -
+59692EA3 | KBridgePlankTest | -4 -1 -0.25 4 1 0.25 | -
+46127D4E | Havok_Bridge_Upper_01 | -12.76 -25.36 -0.26 12.76 25.37 0.57 | stand | Wide thin bridge.
+61963BCA | HAVOK_floating_glacial_block_01 | -7.77 -7.3 -5.06 8.43 8.05 7.56 | stand | Floating ice, snow on top.
+23F96911 | kable_Icicle_Platform_A_Idle | -2.85 -3.71 -13.95 3 2.72 0.58 | -
+F8F63C44 | kable_Collapsing_Platform_Small_evil_Static | -13.72 -12.51 -14.24 12.22 15.21 7.5 | -
+16265450 | turtle_mouth_static_01 | -0.06 -21.09 -29.02 33.78 21.09 1.48 | -
+3E8B6070 | mouth statue | -3.22 -3.01 -0.47 3.03 3.23 10.08 | -
+79582320 | bird_totem | -0.58 -1.25 -2.08 0.58 1.12 3.94 | -
+CEDB0279 | K_Breakable_Totem_Renegade_Native_A_Unbroken | -2.4 -2.69 0 2.3 2.69 18.3 | -
+F86A7405 | K_Floating_Ice_Snow_Bowler_A | -4.08 -2.9 -2.1 3.14 1.87 1.73 | -
+5DA0408B | Raft | -1.87 -0.71 -1.85 1.87 0.71 1.85 | -
+C461B0E2 | ar_Stage_01 | -7.44 -7.44 -8.66 7.44 7.44 16 | stand | Stone tower, grass on top.
+F9614960 | Boulder | -4.1 -4.12 -4.04 4.14 4.12 4.2 | - | Boulder.
+2BD164F8 | Pillar_Left | -2.33 -1.69 -20.67 2.42 1.69 20.67 | -
+0AB55F39 | scope bottom platform | -11.87 -11.87 -13.77 11.87 11.87 -8.01 | stand | Round stone ring.
+892F6456 | scope base | -11.29 -11.34 -8.04 11.3 11.31 15.06 | -
+11E62184 | AnimPlat-Gondola 02 | -6.97 -7.14 -44.78 4.98 8.28 1.68 | hidden
+860A8D81 | abSnowball_Large | -5 -5 -5 5 5 5 | - | Snowball.
+C652CFC7 | _stone big | -2.43 -2.42 -0.03 2.71 2.5 13.18 | -
+0D5EC528 | treasure_head_gameplatform | -3.09 -3.16 -5.28 3.09 3.16 7.77 | -
+90D8D0B3 | K_Breakable_TNT_cage_Unbroken_A | -9.97 -12.43 -5.18 9.97 -11.86 5.16 | -
+CE99A4AF | boss_TNT_crate | -1.66 -1.87 -3.86 1.37 1.52 0.9 | - | TNT crate.
+60F76533 | monkey box | -161.37 -45.7 0 161.37 45.7 66.33 | hidden
+1731C9E1 | ladder_back | -0.37 -1.71 -12.24 0.37 1.71 12.24 | hidden
+4DD18E9E | Model_StompingSegment | -29 -10.72 -29.7 29.82 11.28 89.91 | hidden
+B352AD2B | Model_RotatingSegments | -40.38 -10.96 9.89 39.23 11.58 135.86 | hidden
+CF057D8B | Model_PendulumSegment | 122.61 227.01 93.71 137.23 239.94 204.99 | hidden
+765EF727 | Model_HangingSegment | -15.22 -17.68 -7.21 13.36 20.44 142.44 | hidden
+174A1AC5 | Model_CollapsingSegment | -27.61 -15.42 7.77 27.89 16.26 142.44 | hidden
+D4B161E1 | Inner_Ring | -63.2 -61.79 -146.71 63.2 61.96 -7.5 | - | A huge ring, far below its position.
+B34A6D6E | Gong | -1.4 -3.11 -3.24 0.48 3.25 3.21 | -
+2925CEBA | Spikes 01 | -16.23 -4.76 -6.34 15.79 4.78 1.52 | -
+B02C9F00 | Spikes 02 | -9.74 -11.21 -6.34 9.76 10.78 1.52 | -
+C72BAF96 | Spikes 03 | -13.47 -9.72 -6.34 13.47 9.74 1.52 | -
+594F3A35 | Spikes 04 | -9.78 -8.49 -6.34 9.81 9.75 1.52 | -
+2E480AA3 | Spikes 05 | -8.75 -9.77 -6.34 9.61 9.8 1.52 | -
+B7415B19 | Spikes 06 | -16 -9.77 -6.34 16 8.53 1.52 | -
+C0466B8F | Spikes 07 | -14.56 -9.52 -6.34 13.75 8.7 1.52 | -
+8CB688F7 | spinning_spikes01 | -15.26 -15.26 -21.99 15.26 15.26 21.99 | hurt | Column with spikes all round.
+15BFD94D | spinning_spikes02 | -15.26 -15.26 -21.99 15.26 15.26 21.99 | - | Column with spikes all round.
+85B4971B | dz spikes | -10.22 -7.61 -0 10.64 7.66 15 | - | Draws as a yellow box.
+5BBBFDF0 | spear | -0.48 -11.78 0.52 0.39 0.72 1.53 | -
+A733F7EC | spear2 | -0.48 -11.78 0.09 0.39 0.72 6.8 | -
+E6C5D82F | porcupine_floating_mine_01 | -2.7 -2.42 -2.45 2.7 2.42 2.45 | hurt | Spiny ball.
+57EFA48B | y_Fireball | -1 -1 -1 1 1 1 | - | Ball of fire.
+B79DE8BD | TNT | -0.66 -0.26 -0.92 0.57 0.26 0.88 | -
+F2C725A3 | chute | -0.65 -1.59 3.08 0.65 -0.84 4.63 | hidden

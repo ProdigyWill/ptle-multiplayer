@@ -25,12 +25,14 @@ static void* const WORLD_LOADER = (void*) 0x917028;
 
 GET_METHOD( 0x4B55F0, void, EIHarry_Teleport, EIHarry*, Matrix4f*, bool, float );   // As CheatLab's save slots.
 
+static const uint32_t GATES_OF_EL_DORADO  = 0x93F89D45;
 static const uint32_t FOLLOW_CAMERA_VTABLE = 0x8715F0;
 
 static const float FLAG_REACH = 5.0F, FLAG_HEIGHT = 9.0F;   // This close, Harry grabs it.
 
 static CustomLevel g_level;
 static bool g_playing = false;
+static uint32_t g_cameFrom = 0;    // The level he was in before.
 
 static bool g_asked    = false;    // StartCustomLevel asked the game for the level; it hasn't loaded it yet.
 static bool g_loaded   = false;    // The level shown is ours.
@@ -52,6 +54,9 @@ bool LevelFinished()
 
 bool StartCustomLevel( const char* path )
 {
+	EIHarry* harry = Gizmod::getHarry();
+	if ( !harry || harry->m_healthValue <= 0 ) return false;   // At the title, or dying.
+
 	CustomLevel level;
 	char error[256];
 	if ( !ReadLevelFile( path, level, error, sizeof(error) ) ) {
@@ -59,6 +64,7 @@ bool StartCustomLevel( const char* path )
 		return false;
 	}
 
+	if ( !g_playing ) g_cameFrom = Gizmod::getCurrentLevelCRC();
 	g_level      = level;
 	g_playing    = true;
 	g_asked      = true;
@@ -70,6 +76,27 @@ bool StartCustomLevel( const char* path )
 	mp_log( "[LV] Going to \"%s\" (in level 0x%.8X, %u pieces, file 0x%.8X).\n", g_level.name, g_level.base, (unsigned) g_level.pieces.size(), g_level.hash );
 	ScheduleWorldLoad( WORLD_LOADER, g_level.base, false );
 	return true;
+}
+
+void RestartCustomLevel()
+{
+	EIHarry* harry = Gizmod::getHarry();
+	if ( !g_loaded || !harry || harry->m_healthValue <= 0 ) return;
+
+	g_finished   = false;
+	g_checkpoint = -1;
+	g_grabbedAt.assign( g_level.checkpoints.size() + 1, 0 );
+	PutHarry( harry, g_level.start );
+}
+
+void LeaveCustomLevel()
+{
+	EIHarry* harry = Gizmod::getHarry();
+	if ( !g_loaded || !harry || harry->m_healthValue <= 0 ) return;
+
+	// From the level's own arena, not back into the fight.
+	const bool same = !g_cameFrom || g_cameFrom == g_level.base;
+	ScheduleWorldLoad( WORLD_LOADER, same ? GATES_OF_EL_DORADO : g_cameFrom, false );
 }
 
 const CustomLevel* CustomLevelLoading( bool again )

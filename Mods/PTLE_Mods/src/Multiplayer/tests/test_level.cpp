@@ -53,61 +53,83 @@ static void LogObjects()
 	mp_log( "[AT] %d objects.\n", count );
 }
 
-// The physics test (PTLE_MP_LEVELTEST=2, on probe.level) : Harry is put somewhere, runs
-// ahead and maybe jumps; where he goes is logged every tick.
+// The physics test (PTLE_MP_LEVELTEST=2, on tests/levels/probe.level) : Harry is put
+// somewhere, runs ahead and maybe jumps; where he goes is logged every tick, and he must end
+// up in the right place. Its numbers are what scripts/levels/check.py goes by.
 struct Probe
 {
 	const char* name;
 	float at[4];                // Where, and which way.
+	int   riding;               // Put on this piece instead (1 : the first), and still on it at the end. 0 : none.
 	int   runFrom, runFor;      // ms.
 	int   jumpAt, jumpFor;      // ms (at 0 : he doesn't; for 0 : a tap).
 	int   length;
+	float x[2], y[2], z[2];     // Where he must end up.
+	float peak[2];              // How high he must have been.
 };
+
+static const float ANY = 1000.0F;
 
 static const Probe PROBES[] = {
-	{ "stand",  { 0, -90, 14, 0 },       0,    0,    0,    0,   1200 },
-	{ "block",  { 0, -112, 0.1F, 0 },    800,  2000, 0,    0,   2800 },
-	{ "run",    { 90, -100, 0.1F, 0 },   600,  2200, 0,    0,   2800 },
-	{ "tap",    { 90, -100, 0.1F, 0 },   600,  2200, 1600, 0,   2900 },
-	{ "held",   { 90, -100, 0.1F, 0 },   600,  2200, 1600, 900, 2900 },
-	// Against cubes of rising height (their tops : 3, 4.5, 6, 7.5, 9.3, 11, 12.5), jump held.
-	{ "top3",   { -60, -60, 0.1F, 0 },   600,  2500, 1300, 700, 3600 },
-	{ "top4.5", { -40, -60, 0.1F, 0 },   600,  2500, 1300, 700, 3600 },
-	{ "top6",   { -20, -60, 0.1F, 0 },   600,  2500, 1300, 700, 3600 },
-	{ "top7.5", { 0, -60, 0.1F, 0 },     600,  2500, 1300, 700, 3600 },
-	{ "top9.3", { 20, -60, 0.1F, 0 },    600,  2500, 1300, 700, 3600 },
-	{ "top11",  { 40, -60, 0.1F, 0 },    600,  2500, 1300, 700, 3600 },
-	{ "top12.5",{ 60, -60, 0.1F, 0 },    600,  2500, 1300, 700, 3600 },
+	{ "stand",  { 0, -90, 14, 0 },     0, 0,   0,    0,    0,   1200, { -1, 1 },     { -91, -89 },   { 9, 9.6F },       { 9, ANY } },
+	{ "block",  { 0, -112, 0.1F, 0 },  0, 800, 2000, 0,    0,   2800, { -1, 1 },     { -98, -96 },   { 0, 0.5F },       { 0, 1 } },
+	{ "run",    { 90, -100, 0.1F, 0 }, 0, 600, 2200, 0,    0,   2800, { 88, 92 },    { -65, -45 },   { 0, 1 },          { 0, 1.5F } },
+	{ "tap",    { 90, -100, 0.1F, 0 }, 0, 600, 2200, 1600, 0,   2900, { 88, 92 },    { -65, -45 },   { 0, 1 },          { 4, 6 } },
+	{ "held",   { 90, -100, 0.1F, 0 }, 0, 600, 2200, 1600, 900, 2900, { 88, 92 },    { -65, -45 },   { 0, 1 },          { 6, 8 } },
+	// Against cubes of rising height (their tops : 3, 4.5, 6, 7.5, 9.3, 11, 12.5), jump held :
+	// over the low ones, up onto the others.
+	{ "top3",   { -60, -60, 0.1F, 0 }, 0, 600, 2500, 1300, 700, 3600, { -62, -58 },  { -20, 20 },    { 0, 1 },          { 6, 8 } },
+	{ "top4.5", { -40, -60, 0.1F, 0 }, 0, 600, 2500, 1300, 700, 3600, { -42, -38 },  { -20, 20 },    { 0, 1 },          { 6, 8 } },
+	{ "top6",   { -20, -60, 0.1F, 0 }, 0, 600, 2500, 1300, 700, 3600, { -22, -18 },  { -20, 20 },    { 0, 1 },          { 6, 8 } },
+	{ "top7.5", { 0, -60, 0.1F, 0 },   0, 600, 2500, 1300, 700, 3600, { -2, 2 },     { -20, 20 },    { 0, 1 },          { 7.4F, 8 } },
+	{ "top9.3", { 20, -60, 0.1F, 0 },  0, 600, 2500, 1300, 700, 3600, { 15, 25 },    { -46, -35 },   { 9, 9.6F },       { 9, 10 } },
+	{ "top11",  { 40, -60, 0.1F, 0 },  0, 600, 2500, 1300, 700, 3600, { 35, 45 },    { -46, -35 },   { 10.7F, 11.3F },  { 10.7F, 12 } },
+	{ "top12.5",{ 60, -60, 0.1F, 0 },  0, 600, 2500, 1300, 700, 3600, { 55, 65 },    { -46, -35 },   { 12.2F, 12.8F },  { 12.2F, 13 } },
 };
 
-// The same on moving pieces (PTLE_MP_LEVELTEST=3, on moving.level).
+// The same on moving pieces (PTLE_MP_LEVELTEST=3, on tests/levels/moving.level).
 static const Probe MOVING_PROBES[] = {
-	{ "sideways", { -40, -90, 10, 0 },   0,   0,    0,   0, 7000 },
-	{ "lift",     { -10, -90, 24, 0 },   0,   0,    0,   0, 7000 },
-	{ "spin",     { 23, -90, 10, 0 },    0,   0,    0,   0, 7000 },
-	{ "deadly",   { 50, -110, 0.1F, 0 }, 600, 2000, 0,   0, 3500 },   // Sent back to the start.
-	{ "spikes",   { 50, -65, 0.1F, 0 },  600, 2500, 0,   0, 3500 },   // The spiked roller : sent back...
-	{ "corner",   { 38, -26, 0.1F, 0 },  0,   0,    0,   0, 1000 },   // ...but not beside it, in its box's corner.
-	{ "east",     { 0, -70, 0.1F, -90 }, 900, 1500, 0,   0, 2600 },   // Forward is where he was put facing.
-	{ "south",    { 0, 60, 0.1F, 180 },  900, 1500, 0,   0, 2600 },
-	{ "drop",     { -70, -40, 45, 0 },   0,   0,    0,   0, 4000 },   // A long fall : onto the floor, alive ?
+	{ "sideways", { 0, 0, 0, 0 },         1, 0,   0,    0, 0, 7000, { -42, -38 }, { -95, -55 },   { 9, 10 },  { 9, 11 } },
+	{ "lift",     { 0, 0, 0, 0 },         2, 0,   0,    0, 0, 7000, { -12, -8 },  { -92, -88 },   { 9, 22 },  { 20, 23 } },
+	{ "spin",     { 0, 0, 0, 0 },         3, 0,   0,    0, 0, 7000, { 15, 25 },   { -95, -85 },   { 9, 10 },  { 9, 11 } },
+	{ "deadly",   { 50, -110, 0.1F, 0 },  0, 600, 2000, 0, 0, 3500, { -3, 3 },    { -115, -75 },  { 0, 1 },   { 0, 2 } },   // Sent back to the start.
+	{ "spikes",   { 50, -65, 0.1F, 0 },   0, 600, 2500, 0, 0, 3500, { -3, 3 },    { -115, -60 },  { 0, 1 },   { 0, 2 } },   // The spiked roller : sent back...
+	{ "corner",   { 38, -26, 0.1F, 0 },   0, 0,   0,    0, 0, 1000, { 37, 39 },   { -27, -25 },   { 0, 1 },   { 0, 2 } },   // ...but not beside it, in its box's corner.
+	{ "east",     { 0, -70, 0.1F, -90 },  0, 900, 1500, 0, 0, 2600, { 20, 45 },   { -73, -67 },   { 0, 1 },   { 0, 2 } },   // Forward is where he was put facing.
+	{ "south",    { 0, 60, 0.1F, 180 },   0, 900, 1500, 0, 0, 2600, { -3, 3 },    { 15, 40 },     { 0, 1 },   { 0, 2 } },
+	{ "drop",     { -70, -40, 45, 0 },    0, 0,   0,    0, 0, 4000, { -72, -68 }, { -42, -38 },   { 0, 1 },   { 40, 46 } },   // A long fall : onto the floor, alive.
 };
+
+static bool Between( float value, const float range[2] )
+{
+	return value >= range[0] && value <= range[1];
+}
+
+static EIStaticModel* PieceNumber( int index );
 
 static void StepProbes( EIHarry* harry, DWORD now )
 {
 	const Probe* probes = g_levelTest == 3 ? MOVING_PROBES : PROBES;
 	const int NUM_PROBES = g_levelTest == 3 ? _countof(MOVING_PROBES) : _countof(PROBES);
-	static int done = 0;
+	static int done = 0, wrong = 0;
+	static float peak = 0.0F;
 
 	const int elapsed = (int) (now - g_phaseStart);
 	if ( g_step >= NUM_PROBES ) {
-		if ( elapsed > 1000 ) InterlockedExchange( &g_autotestDone, 1 );
+		if ( elapsed > 1000 ) InterlockedExchange( &g_autotestDone, wrong ? 2 : 1 );
 		return;
 	}
 	const Probe& p = probes[g_step];
+	const EIStaticModel* piece = p.riding ? PieceNumber( p.riding - 1 ) : 0;
 	if ( done == 0 ) {
-		const LevelFlag at = { { p.at[0], p.at[1], p.at[2] }, p.at[3] };
+		LevelFlag at = { { p.at[0], p.at[1], p.at[2] }, p.at[3] };
+		if ( piece ) {
+			at.position[0] = (piece->m_bounds.m_min.x + piece->m_bounds.m_max.x) / 2.0F;
+			at.position[1] = (piece->m_bounds.m_min.y + piece->m_bounds.m_max.y) / 2.0F;
+			at.position[2] = piece->m_bounds.m_max.z + 0.3F;
+		}
 		PutHarry( harry, at );
+		peak = at.position[2];
 		done = 1;
 	}
 	if ( done == 1 && p.runFor && elapsed >= p.runFrom ) { InterlockedExchange( &g_holdMs, p.runFor ); InterlockedExchange( &g_holdKey, 'W' ); done = 2; }
@@ -116,10 +138,18 @@ static void StepProbes( EIHarry* harry, DWORD now )
 		else InterlockedExchange( &g_tapKey, VK_NUMPAD2 );
 		done = 3;
 	}
+	if ( elapsed > 100 && harry->m_position.z > peak )   // (At first he's still where the last one ended.)
+		peak = harry->m_position.z;
 	const short state = *(short*) ((uint8_t*) harry + HARRY_STATE);
 	mp_log( "[AT] PROBE %s %d %.2f %.2f %.2f ground %d state %d %s\n", p.name, elapsed, harry->m_position.x, harry->m_position.y, harry->m_position.z,
 		harry->m_onGround, state, *(const char**) (0x8EAB38 + state * 0x30 + 4) );
 	if ( elapsed < p.length ) return;
+
+	const Vector3f end = harry->m_position;
+	const bool on = !piece || fabsf( end.z - piece->m_bounds.m_max.z ) < 1.0F;
+	const bool ok = Between( end.x, p.x ) && Between( end.y, p.y ) && Between( end.z, p.z ) && Between( peak, p.peak ) && on && harry->m_healthValue > 0;
+	mp_log( "[AT] PROBED %s : ended at (%.1f, %.1f, %.1f), %.1f at the highest : %s\n", p.name, end.x, end.y, end.z, peak, ok ? "ok" : "WRONG" );
+	if ( !ok ) wrong++;
 
 	char name[64];
 	sprintf_s( name, "level_%d_%s", g_step, p.name );
@@ -284,6 +314,14 @@ static void StepRoute( EIHarry* harry, DWORD now )
 
 void StepLevel( EIHarry* harry, DWORD now )
 {
+	if ( g_levelTest >= 8 ) {
+		StepLevelDuo( harry, now );
+		return;
+	}
+	if ( g_levelTest == 7 ) {
+		StepLevelMenu( harry, now );
+		return;
+	}
 	if ( g_levelTest == 6 ) {
 		StepLevelRun( harry, now );
 		return;

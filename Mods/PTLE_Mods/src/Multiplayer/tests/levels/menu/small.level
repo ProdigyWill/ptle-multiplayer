@@ -1,0 +1,12 @@
+# The menu test (PTLE_MP_LEVELTEST=7) starts this one.
+name    Small one
+base    CFD2FE10
+remove  EIPusca EIPuscaMinion EIPuscaRigidBody EIProjectileGen EICinematic
+remove  EIParticleEmitDanger EICameraBossPenguin EICameraWatch
+start   0 -120 6.5 0
+fall    2
+model   disc 43D0085C
+piece   disc 0 -120 0 0
+piece   disc 0 100 0 0
+checkpoint 0 90 6.5 0
+finish  0 110 6.5 0

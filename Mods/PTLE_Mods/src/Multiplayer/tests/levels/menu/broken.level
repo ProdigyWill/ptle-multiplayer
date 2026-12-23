@@ -1,0 +1,5 @@
+# The menu shows what is wrong with this one : a piece of an unknown model.
+name    Broken one
+base    CFD2FE10
+start   0 0 0 0
+piece   nothing 0 0 0 0
