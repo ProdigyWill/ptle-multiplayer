@@ -4,7 +4,6 @@
 
 
 class EIHarry;
-struct IDirect3DDevice9;
 
 struct CustomLevel;
 struct LevelFlag;
@@ -12,6 +11,14 @@ struct LevelFlag;
 
 // Playing a custom level (LevelFile.h : what one is, LevelObjects.h : how the game is made
 // to load it).
+//
+// Note : all of it is for the game's own thread (Harry's tick). The menu runs on the one
+// that draws : it asks with AskForLevel, and the next tick does it.
+
+enum LevelRequest { LEVEL_NOTHING, LEVEL_START, LEVEL_RESTART, LEVEL_LEAVE };
+
+	/// From any thread (path : the file, for LEVEL_START).
+void AskForLevel( LevelRequest request, const char* path = "" );
 
 	/// Reads the level file and goes there. False : the log says what's wrong with it, or
 	/// Harry can't go now (no game started yet, dying).
@@ -38,6 +45,3 @@ void CustomLevelTick( EIHarry* harry );
 
 	/// Stands him there, facing that way.
 void PutHarry( EIHarry* harry, const LevelFlag& at );
-
-	/// Before each thing the game draws in the world : the flags, once a frame.
-void DrawLevelFlags( IDirect3DDevice9* dev );

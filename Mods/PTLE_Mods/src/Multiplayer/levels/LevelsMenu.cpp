@@ -83,11 +83,11 @@ void LevelsPage()
 		g_menu.Section( "Now" );
 		g_menu.Info( "Playing", playing->name, Menu::GREEN );
 		if ( g_menu.Action( "Start again", "Back to the start, with no flags grabbed." ) ) {
-			RestartCustomLevel();
+			AskForLevel( LEVEL_RESTART );
 			g_menu.Close();
 		}
 		if ( g_menu.Action( "Leave", "Back to the level you came from. Custom levels have no doors." ) ) {
-			LeaveCustomLevel();
+			AskForLevel( LEVEL_LEAVE );
 			g_menu.Close();
 		}
 	}
@@ -102,8 +102,8 @@ void LevelsPage()
 		char hint[256];
 		sprintf_s( hint, "%s Grab a flag and falling takes you back to it. To race, everyone starts the same level.", level.detail.c_str() );
 		if ( !g_menu.Button( level.name.c_str(), "Start", hint ) ) continue;
-		if ( StartCustomLevel( level.path.c_str() ) ) g_menu.Close();
-		else Toast( "That level can't be started now" );
+		AskForLevel( LEVEL_START, level.path.c_str() );
+		g_menu.Close();
 	}
 	if ( g_found.empty() ) g_menu.Info( "None found", "config\\Multiplayer\\Levels", Menu::DIM );
 }

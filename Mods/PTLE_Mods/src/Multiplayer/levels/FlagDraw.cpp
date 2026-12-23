@@ -1,11 +1,8 @@
 #include "FlagDraw.h"
 
-#include "LevelFile.h"
 #include "Multiplayer.h"
 #include "PuppetAnims.h"
 #include "Render.h"
-
-#include "util/MatrixUtils.h"
 
 #include <math.h>
 
@@ -18,7 +15,9 @@ struct FlagVertex
 	DWORD color;
 };
 
-static std::vector<FlagVertex> g_vertices;
+static SRWLOCK g_shownLock = SRWLOCK_INIT;
+static std::vector<ShownFlag> g_shown;      // Written by the game's thread, read by the drawing one.
+static std::vector<FlagVertex> g_vertices;  // The drawing thread's only.
 
 static const float POLE_HEIGHT = 11.0F, POLE_WIDTH = 0.22F, BALL_SIZE = 0.5F;
 static const float CLOTH_LENGTH = 5.0F, CLOTH_HEIGHT = 3.2F;
@@ -75,7 +74,7 @@ static Vector3f ClothPoint( const LevelFlag& flag, bool finish, float along, flo
 	return p;
 }
 
-void AddFlag( const LevelFlag& flag, bool finish, uint32_t grabbedAt )
+static void AddFlag( const LevelFlag& flag, bool finish, uint32_t grabbedAt )
 {
 	const uint32_t now = GetTickCount();
 	const float seconds = (now % 1000000) / 1000.0F;
@@ -121,36 +120,33 @@ static bool DrawsOnScreen( IDirect3DDevice9* dev )
 	return same;
 }
 
-bool StartFlags( IDirect3DDevice9* dev )
+// The camera the game draws this very thing with : its shaders keep the view times the
+// projection in c32 to c35 (transposed). Our own copies of the camera (Render.h) are written
+// by the game's thread, often a frame early or late : the flags blinked with those.
+static bool DrawCamera( IDirect3DDevice9* dev, D3DMATRIX* camera )
 {
-	static uint32_t drawnFrame = 0;
-	if ( drawnFrame == g_presentCount ) return false;
-	if ( g_rendFrame != g_presentCount || !CameraProjection() ) return false;   // This frame's view isn't set yet.
+	static const UINT VIEW_PROJECTION = 32;
+	float rows[4][4];
+	if ( FAILED( dev->GetVertexShaderConstantF( VIEW_PROJECTION, rows[0], 4 ) ) ) return false;
 
-	// What the game draws first (the sky) leaves the depth alone.
-	DWORD depth = 0, write = 0;
-	dev->GetRenderState( D3DRS_ZENABLE, &depth );
-	dev->GetRenderState( D3DRS_ZWRITEENABLE, &write );
-	if ( !depth || !write || !DrawsOnScreen( dev ) ) return false;
-
-	drawnFrame = g_presentCount;
-	g_vertices.clear();
+	// The last row is where the camera looks, one long. (Not so for something flat.)
+	const float* w = rows[3];
+	if ( fabsf( w[0] * w[0] + w[1] * w[1] + w[2] * w[2] - 1.0F ) > 0.01F ) return false;
+	for ( int i = 0; i < 4; i++ )
+		for ( int j = 0; j < 4; j++ ) camera->m[i][j] = rows[j][i];
 	return true;
 }
 
-void FinishFlags( IDirect3DDevice9* dev )
+static void DrawVertices( IDirect3DDevice9* dev, const D3DMATRIX& camera )
 {
-	Matrix4f view;
-	if ( g_vertices.empty() || !MatInverseAffine( g_rendCam, &view ) ) return;
-
 	IDirect3DStateBlock9* saved = 0;
 	if ( FAILED( dev->CreateStateBlock( D3DSBT_ALL, &saved ) ) ) return;
 
-	D3DMATRIX world = { };
-	world._11 = world._22 = world._33 = world._44 = 1.0F;
-	dev->SetTransform( D3DTS_WORLD, &world );
-	dev->SetTransform( D3DTS_VIEW, (const D3DMATRIX*) &view );
-	dev->SetTransform( D3DTS_PROJECTION, (const D3DMATRIX*) CameraProjection() );
+	D3DMATRIX none = { };
+	none._11 = none._22 = none._33 = none._44 = 1.0F;
+	dev->SetTransform( D3DTS_WORLD, &none );
+	dev->SetTransform( D3DTS_VIEW, &none );
+	dev->SetTransform( D3DTS_PROJECTION, &camera );
 	dev->SetVertexShader( 0 );
 	dev->SetPixelShader( 0 );
 	dev->SetFVF( D3DFVF_XYZ | D3DFVF_DIFFUSE );
@@ -168,4 +164,41 @@ void FinishFlags( IDirect3DDevice9* dev )
 	dev->DrawPrimitiveUP( D3DPT_TRIANGLELIST, (UINT) g_vertices.size() / 3, &g_vertices[0], sizeof(FlagVertex) );
 	saved->Apply();
 	saved->Release();
+}
+
+void ShowFlags( const std::vector<ShownFlag>& flags )
+{
+	AcquireSRWLockExclusive( &g_shownLock );
+	g_shown = flags;
+	ReleaseSRWLockExclusive( &g_shownLock );
+}
+
+#ifdef PTLE_MP_EMBEDTESTS
+volatile LONG g_flagFrames = 0, g_flagFramesMissed = 0;
+#endif
+
+void DrawFlags( IDirect3DDevice9* dev )
+{
+	static uint32_t drawnFrame = 0;
+	if ( drawnFrame == g_presentCount ) return;
+
+	// What the game draws first (the sky) leaves the depth alone.
+	DWORD depth = 0, write = 0;
+	dev->GetRenderState( D3DRS_ZENABLE, &depth );
+	dev->GetRenderState( D3DRS_ZWRITEENABLE, &write );
+	D3DMATRIX camera;
+	if ( !depth || !write || !DrawCamera( dev, &camera ) || !DrawsOnScreen( dev ) ) return;
+
+	g_vertices.clear();
+	AcquireSRWLockShared( &g_shownLock );
+	for ( const ShownFlag& shown : g_shown ) AddFlag( shown.flag, shown.finish, shown.grabbedAt );
+	ReleaseSRWLockShared( &g_shownLock );
+#ifdef PTLE_MP_EMBEDTESTS
+	static bool before = false;
+	if ( before && !g_vertices.empty() ) g_flagFramesMissed += g_presentCount - drawnFrame - 1;
+	before = !g_vertices.empty();
+	if ( before ) g_flagFrames++;
+#endif
+	drawnFrame = g_presentCount;
+	if ( !g_vertices.empty() ) DrawVertices( dev, camera );
 }

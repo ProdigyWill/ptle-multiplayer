@@ -824,10 +824,10 @@ void EnableTests()
 		g_characterTest = env[0] - '0';
 		g_puppetOffset.x = 3.0F;
 	}
-	if ( GetEnvironmentVariableA("PTLE_MP_LEVELTEST", env, sizeof(env)) && env[0] >= '1' && env[0] <= '9' ) {
-		g_levelTest = env[0] - '0';
+	if ( GetEnvironmentVariableA("PTLE_MP_LEVELTEST", env, sizeof(env)) && atoi( env ) > 0 ) {
+		g_levelTest = atoi( env );
 		AUTOTEST_LEVEL = g_levelTest == 7 ? 0x93F89D45 : 0xCFD2FE10;   // Gates of El Dorado (it starts from the menu), or Pusca's arena.
-		GetEnvironmentVariableA( g_levelTest >= 8 ? "PTLE_MP_COURSE" : "PTLE_MP_LEVELFILE", g_levelFile, sizeof(g_levelFile) );
+		GetEnvironmentVariableA( g_levelTest == 8 || g_levelTest == 9 ? "PTLE_MP_COURSE" : "PTLE_MP_LEVELFILE", g_levelFile, sizeof(g_levelFile) );
 		mp_log( "[AT] Custom level test %d (%s).\n", g_levelTest, g_levelFile[0] ? g_levelFile : "the game's own level" );
 	}
 	if ( GetEnvironmentVariableA("PTLE_MP_SHOTTEST", env, sizeof(env)) && (env[0] == '1' || env[0] == '2') ) {

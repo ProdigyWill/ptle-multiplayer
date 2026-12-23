@@ -19,6 +19,8 @@
 
 #include <math.h>
 
+#include <string>
+
 
 GET_METHOD( 0x5EBA90, void, ScheduleWorldLoad, void*, uint32_t, bool );   // As Gizmod's "Go to" menu.
 static void* const WORLD_LOADER = (void*) 0x917028;
@@ -28,15 +30,25 @@ GET_METHOD( 0x4B55F0, void, EIHarry_Teleport, EIHarry*, Matrix4f*, bool, float )
 static const uint32_t GATES_OF_EL_DORADO  = 0x93F89D45;
 static const uint32_t FOLLOW_CAMERA_VTABLE = 0x8715F0;
 
+static const uint32_t CAMERA_HOLD_MS = 150, CAMERA_LOAD_HOLD_MS = 600;   // Held behind him this long (after a load the game sets it up again).
+
 static const float FLAG_REACH = 5.0F, FLAG_HEIGHT = 9.0F;   // This close, Harry grabs it.
 
 static CustomLevel g_level;
+
+// What the menu asked for. It runs on the thread that draws, the level on the game's.
+static SRWLOCK g_requestLock  = SRWLOCK_INIT;
+static LevelRequest g_request = LEVEL_NOTHING;
+static std::string g_requestPath;
+
 static bool g_playing = false;
 static uint32_t g_cameFrom = 0;    // The level he was in before.
 
 static bool g_asked    = false;    // StartCustomLevel asked the game for the level; it hasn't loaded it yet.
 static bool g_loaded   = false;    // The level shown is ours.
 static bool g_placed   = false;    // Harry was put at the start (or, after dying, at his last flag).
+static LevelFlag g_cameraAt;       // Where he was put last...
+static uint32_t g_cameraSince = 0, g_cameraHold = 0;   // ...when (GetTickCount), and how long the camera is held there.
 static bool g_finished = false;
 static int  g_checkpoint = -1;     // The last one grabbed (-1 : the start).
 static std::vector<uint32_t> g_grabbedAt;   // Each flag, the finish last : when (GetTickCount, 0 : not yet).
@@ -52,6 +64,27 @@ bool LevelFinished()
 	return g_playing && g_finished;
 }
 
+// Hands the flags, as they are now, to the thread that draws them.
+static void ShowLevelFlags()
+{
+	std::vector<ShownFlag> flags;
+	const size_t count = g_level.checkpoints.size();
+	for ( size_t i = 0; i < count; i++ ) {
+		const ShownFlag shown = { g_level.checkpoints[i], false, g_grabbedAt[i] };
+		flags.push_back( shown );
+	}
+	if ( g_level.hasFinish ) {
+		const ShownFlag shown = { g_level.finish, true, g_grabbedAt[count] };
+		flags.push_back( shown );
+	}
+	ShowFlags( flags );
+}
+
+static void HideFlags()
+{
+	ShowFlags( std::vector<ShownFlag>() );
+}
+
 bool StartCustomLevel( const char* path )
 {
 	EIHarry* harry = Gizmod::getHarry();
@@ -64,6 +97,7 @@ bool StartCustomLevel( const char* path )
 		return false;
 	}
 
+	HideFlags();
 	if ( !g_playing ) g_cameFrom = Gizmod::getCurrentLevelCRC();
 	g_level      = level;
 	g_playing    = true;
@@ -86,6 +120,7 @@ void RestartCustomLevel()
 	g_finished   = false;
 	g_checkpoint = -1;
 	g_grabbedAt.assign( g_level.checkpoints.size() + 1, 0 );
+	ShowLevelFlags();
 	PutHarry( harry, g_level.start );
 }
 
@@ -102,6 +137,7 @@ void LeaveCustomLevel()
 const CustomLevel* CustomLevelLoading( bool again )
 {
 	if ( !g_playing ) return 0;
+	HideFlags();
 
 	// Again : Harry comes back to life. A first load that we didn't ask for is a door, or the
 	// game's own arena.
@@ -132,6 +168,26 @@ static EICameraFollow* FollowCamera()
 	return 0;
 }
 
+// Behind him, looking his way, as when it has followed him there. It eases towards him from
+// where it was otherwise, across the whole level, and keeps looking the old way.
+static void PlaceCamera( const LevelFlag& at )
+{
+	// The places it eases : what it looks at, and where it is itself (its matrix too).
+	static const uint32_t LOOKS_AT[] = { 0xC0, 0x158, 0x164, 0x18C, 0x198 }, STANDS_AT[] = { 0xCC, 0x110 };
+	static const float LOOK_HEIGHT = 4.1F, DISTANCE = 34.8F, RISE = 3.5F;
+
+	EICameraFollow* camera = FollowCamera();
+	if ( !camera ) return;
+
+	const float angle = at.turn * MP_PI / 180.0F;
+	const Vector3f look  = { at.position[0], at.position[1], at.position[2] + LOOK_HEIGHT };
+	const Vector3f stand = { look.x + sinf( angle ) * DISTANCE, look.y - cosf( angle ) * DISTANCE, look.z + RISE };
+	for ( uint32_t offset : LOOKS_AT )  *(Vector3f*) ((uint8_t*) camera + offset) = look;
+	for ( uint32_t offset : STANDS_AT ) *(Vector3f*) ((uint8_t*) camera + offset) = stand;
+	// (Its yaw is 0 when it looks along -Y, and turns the other way.)
+	camera->m_yaw = camera->m_targetYaw = remainderf( MP_PI - angle, 2.0F * MP_PI );
+}
+
 void PutHarry( EIHarry* harry, const LevelFlag& at )
 {
 	const float angle = at.turn * MP_PI / 180.0F;
@@ -142,10 +198,10 @@ void PutHarry( EIHarry* harry, const LevelFlag& at )
 		{ at.position[0], at.position[1], at.position[2], 1.0F } } };
 	EIHarry_Teleport( harry, &m, true, 1.0F );
 
-	// The camera keeps looking the old way otherwise. (Its yaw is 0 when it looks along -Y,
-	// and turns the other way.)
-	if ( EICameraFollow* camera = FollowCamera() )
-		camera->m_yaw = camera->m_targetYaw = remainderf( MP_PI - angle, 2.0F * MP_PI );
+	PlaceCamera( at );
+	g_cameraAt    = at;
+	g_cameraSince = GetTickCount();
+	g_cameraHold  = CAMERA_HOLD_MS;
 }
 
 static const LevelFlag& LastFlag()
@@ -159,15 +215,42 @@ static bool Reached( const Vector3f& harry, const LevelFlag& flag )
 	return dx * dx + dy * dy < FLAG_REACH * FLAG_REACH && fabsf( dz ) < FLAG_HEIGHT;
 }
 
+void AskForLevel( LevelRequest request, const char* path )
+{
+	AcquireSRWLockExclusive( &g_requestLock );
+	g_request     = request;
+	g_requestPath = path;
+	ReleaseSRWLockExclusive( &g_requestLock );
+}
+
+// True : something was.
+static bool DoWhatWasAsked()
+{
+	AcquireSRWLockExclusive( &g_requestLock );
+	const LevelRequest request = g_request;
+	const std::string path     = g_requestPath;
+	g_request = LEVEL_NOTHING;
+	ReleaseSRWLockExclusive( &g_requestLock );
+
+	if ( request == LEVEL_RESTART ) RestartCustomLevel();
+	if ( request == LEVEL_LEAVE )   LeaveCustomLevel();
+	if ( request == LEVEL_START && !StartCustomLevel( path.c_str() ) ) Toast( "That level can't be started now" );
+	return request != LEVEL_NOTHING;
+}
+
 void CustomLevelTick( EIHarry* harry )
 {
-	if ( !g_loaded ) return;
+	// Not the rest too : his position is still the old one, he'd grab the flag he stood at.
+	if ( DoWhatWasAsked() || !g_loaded ) return;
 
 	if ( !g_placed ) {
 		g_placed = true;
 		PutHarry( harry, LastFlag() );
+		g_cameraHold = CAMERA_LOAD_HOLD_MS;
+		ShowLevelFlags();
 		return;
 	}
+	if ( GetTickCount() - g_cameraSince < g_cameraHold ) PlaceCamera( g_cameraAt );
 
 	MovePieces( g_level );
 
@@ -183,25 +266,15 @@ void CustomLevelTick( EIHarry* harry )
 		if ( !Reached( at, g_level.checkpoints[i] ) ) continue;
 		g_checkpoint   = i;
 		g_grabbedAt[i] = GetTickCount() | 1;
+		ShowLevelFlags();
 		mp_log( "[LV] Checkpoint %d of %u.\n", i + 1, (unsigned) g_level.checkpoints.size() );
 		Toast( "Checkpoint!" );
 	}
 	if ( g_level.hasFinish && !g_finished && Reached( at, g_level.finish ) ) {
 		g_finished = true;
 		g_grabbedAt.back() = GetTickCount() | 1;
+		ShowLevelFlags();
 		mp_log( "[LV] Finished \"%s\".\n", g_level.name );
 		Toast( "Finish!" );
 	}
-}
-
-void DrawLevelFlags( IDirect3DDevice9* dev )
-{
-	if ( !g_loaded || !g_placed ) return;
-	if ( !StartFlags( dev ) ) return;
-
-	const size_t count = g_level.checkpoints.size();
-	for ( size_t i = 0; i < count; i++ )
-		AddFlag( g_level.checkpoints[i], false, g_grabbedAt[i] );
-	if ( g_level.hasFinish ) AddFlag( g_level.finish, true, g_grabbedAt[count] );
-	FinishFlags( dev );
 }

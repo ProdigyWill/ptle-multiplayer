@@ -1,21 +1,36 @@
 #pragma once
 
+#include "LevelFile.h"
+
 #include <stdint.h>
+
+#include <vector>
 
 
 struct IDirect3DDevice9;
-struct LevelFlag;
 
 
 // The checkpoints' and the finish's flags. The game has no flag model, so they're drawn
 // here, in the game's own picture and depth.
+//
+// Note : the game ticks on one thread and draws on another. ShowFlags is for the first,
+// DrawFlags for the second, which only sees the copy ShowFlags made.
 
-	/// True when it's time : once a frame, as the game starts drawing the world on the
-	/// screen. Then AddFlag for each, and FinishFlags draws them.
-bool StartFlags( IDirect3DDevice9* dev );
+struct ShownFlag
+{
+	LevelFlag flag;
+	bool finish;
+	uint32_t grabbedAt;   // When Harry grabbed it (GetTickCount, 0 : not yet).
+};
 
-	/// A red flag halfway up its pole, that goes to the top and turns green once it's grabbed
-	/// (grabbedAt : GetTickCount, 0 : not yet). The finish's is a black and white checkerboard.
-void AddFlag( const LevelFlag& flag, bool finish, uint32_t grabbedAt );
+	/// The flags to draw from now on (none : an empty list). A checkpoint's is red, halfway up
+	/// its pole, and goes to the top and turns green once it's grabbed. The finish's is a
+	/// black and white checkerboard.
+void ShowFlags( const std::vector<ShownFlag>& flags );
 
-void FinishFlags( IDirect3DDevice9* dev );
+	/// Before each thing the game draws in the world : draws them, once a frame.
+void DrawFlags( IDirect3DDevice9* dev );
+
+#ifdef PTLE_MP_EMBEDTESTS
+extern volatile LONG g_flagFrames, g_flagFramesMissed;   // Frames with the flags, and without them in between.
+#endif

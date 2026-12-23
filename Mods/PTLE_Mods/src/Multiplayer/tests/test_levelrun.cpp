@@ -4,8 +4,11 @@
 #include "tests/autotest.h"
 
 #include "levels/CustomLevels.h"
+#include "levels/FlagDraw.h"
 #include "levels/LevelFile.h"
 #include "levels/LevelObjects.h"
+#include "Idles.h"
+#include "Render.h"
 #include "menu.h"
 
 #include "ptle/ERLevel.h"
@@ -65,6 +68,19 @@ static void DropHarry( EIHarry* harry )
 	PutHarry( harry, over );
 }
 
+// The world as it's drawn : the camera near him, looking the flag's way.
+static bool CameraBehind( EIHarry* harry, const LevelFlag& flag )
+{
+	const Vector3f p = harry->m_position;
+	const float* c = g_rendCam.data[3];
+	const float dx = p.x - c[0], dy = p.y - c[1], dz = p.z - c[2];
+	const float away = sqrtf( dx * dx + dy * dy + dz * dz );
+	const short state = *(short*) ((uint8_t*) harry + HARRY_STATE);
+	mp_log( "[AT] RUN : the camera is at (%.1f, %.1f, %.1f), %.1f away; Harry's state %d %s.\n", c[0], c[1], c[2], away, state, *(const char**) (0x8EAB38 + state * 0x30 + 4) );
+	const float angle = flag.turn * MP_PI / 180.0F, along = dx * -sinf( angle ) + dy * cosf( angle );   // How far ahead of it he is, his way.
+	return away < 40.0F && along > 25.0F;
+}
+
 static void Next( DWORD now )
 {
 	g_step++;
@@ -75,7 +91,7 @@ void StepLevelRun( EIHarry* harry, DWORD now )
 {
 	const DWORD elapsed = now - g_phaseStart;
 	const CustomLevel* level = PlayingLevel();
-	if ( g_step < 8 && (!level || level->checkpoints.size() < 2 || !level->hasFinish) ) {
+	if ( (g_step < 8 || g_step == 20) && (!level || level->checkpoints.size() < 2 || !level->hasFinish) ) {
 		Check( "a level with two checkpoints and a finish", false );
 		InterlockedExchange( &g_autotestDone, 2 );
 		return;
@@ -85,12 +101,13 @@ void StepLevelRun( EIHarry* harry, DWORD now )
 	{
 	case 0:
 		Check( "he begins at the start", At( harry, level->start ) );
+		Check( "with the camera behind him", CameraBehind( harry, level->start ) );
 		Check( "every piece is there", CountPieces() == (int) level->pieces.size() );
 		DropHarry( harry );
 		Next( now );
 		break;
 	case 1:   // Fallen, before any flag.
-		if ( elapsed < 2500 ) return;
+		if ( elapsed < 1500 ) return;
 		Check( "a fall takes him back to the start", At( harry, level->start ) );
 		PutHarry( harry, level->checkpoints[0] );
 		Next( now );
@@ -101,9 +118,10 @@ void StepLevelRun( EIHarry* harry, DWORD now )
 		DropHarry( harry );
 		Next( now );
 		break;
-	case 3:
-		if ( elapsed < 2500 ) return;
+	case 3:   // (The fall takes 0.3 s : the camera has to be there at once.)
+		if ( elapsed < 700 ) return;
 		Check( "a fall takes him back to checkpoint 1", At( harry, level->checkpoints[0] ) );
+		Check( "with the camera", CameraBehind( harry, level->checkpoints[0] ) );
 		PutHarry( harry, level->checkpoints[1] );
 		Next( now );
 		break;
@@ -130,9 +148,19 @@ void StepLevelRun( EIHarry* harry, DWORD now )
 		Check( "dying takes him back to his flag", At( harry, level->checkpoints[1] ) );
 		Check( "the pieces are still there", CountPieces() == (int) level->pieces.size() );
 		Check( "and no pillars", CountObjects( "EIPuscaRigidBody" ) == 0 );
+		Check( "the camera is with him", CameraBehind( harry, level->checkpoints[1] ) );
 		RequestSnapshot( "level_2_after_death" );
+		InterlockedExchange( &g_holdMs, 400 );
+		InterlockedExchange( &g_holdKey, 'W' );
+		g_phaseStart = now;
+		g_step = 20;
+		break;
+	case 20:
+		if ( elapsed < 700 ) return;
+		Check( "he walks again", !At( harry, level->checkpoints[1] ) );
 		PutHarry( harry, level->finish );
-		Next( now );
+		g_phaseStart = now;
+		g_step = 8;
 		break;
 	case 8:
 		if ( elapsed < 1500 ) return;
@@ -231,6 +259,68 @@ void StepLevelDuo( EIHarry* harry, DWORD now )
 	Check( "the other player rides the same piece here", seen > 200 && on > seen * 9 / 10 );
 	Check( "and moves with it", highest - lowest > 20.0F );
 	InterlockedExchange( &g_autotestDone, g_wrong ? 2 : 1 );
+}
+
+
+// --------------------------------------------------------------------------------
+// The flags are in every frame (PTLE_MP_LEVELTEST=10) : from pieces all over the course,
+// facing a flag, standing and then with the camera turning. They blinked (one frame in 20)
+// when they waited for the camera the game's other thread sets. PTLE_MP_MODELFILM=1 films
+// consecutive frames of it too (flag_<step>_<frame>), to look at.
+// --------------------------------------------------------------------------------
+
+void StepLevelFlags( EIHarry* harry, DWORD now )
+{
+	static const int FRAMES = 24, PLACES = 9;
+	static const DWORD LOOK_MS = 1500;
+	static const bool film = GetEnvironmentVariableA( "PTLE_MP_MODELFILM", 0, 0 ) > 1;
+	static int filmed = 0, put = -1;
+	static bool turning = false;
+
+	const CustomLevel* level = PlayingLevel();
+	const DWORD elapsed = now - g_phaseStart;
+	if ( g_step >= 2 * PLACES ) {
+		mp_log( "[AT] FLAGS : in %d frames, missing in %d.\n", g_flagFrames, g_flagFramesMissed );
+		Check( "the flags are in every frame", g_flagFrames > 500 && g_flagFramesMissed == 0 );
+		InterlockedExchange( &g_autotestDone, g_wrong ? 2 : 1 );
+		return;
+	}
+	const bool turns = g_step % 2 != 0;
+	const int place = g_step / 2;
+
+	if ( !turns && put != place ) {
+		put = place;
+		int piece = place * (int) level->pieces.size() / PLACES;
+		while ( level->pieces[piece].deadly || level->pieces[piece].move[0] != 0.0F || level->pieces[piece].move[1] != 0.0F || level->pieces[piece].move[2] != 0.0F ) piece++;
+		const LevelFlag& flag = place % 3 == 2 ? level->finish : level->checkpoints[place % 3];
+		for ( HashMapEntry* e = Gizmod::getLevel()->m_entitiesByID.m_iterateFirst; e; e = e->m_iterateNext ) {
+			EInstance* instance = (EInstance*) e->m_ptr;
+			if ( !instance || instance->m_uniqueID != PieceID( piece ) ) continue;
+			LevelFlag at = Top( instance->m_bounds );
+			at.turn = atan2f( at.position[0] - flag.position[0], flag.position[1] - at.position[1] ) * 180.0F / MP_PI;
+			PutHarry( harry, at );
+			mp_log( "[AT] FLAGS : place %d, piece %d, facing (%.0f, %.0f, %.0f).\n", place, piece, flag.position[0], flag.position[1], flag.position[2] );
+		}
+		g_phaseStart = now;
+		return;
+	}
+	if ( !turns && elapsed < 1000 ) return;   // He lands, the camera settles.
+	if ( turns && !turning ) {
+		turning = true;
+		InterlockedExchange( &g_holdMs, 1200 );
+		InterlockedExchange( &g_holdKey, VK_NUMPAD9 );
+	}
+	if ( film && filmed < FRAMES ) {
+		if ( g_cropPending ) return;
+		g_crop = { 0, 0, 1280, 1024 };
+		sprintf_s( g_cropName, "flag_%02d_%02d", g_step, filmed++ );
+		InterlockedExchange( &g_cropPending, 1 );
+		return;
+	}
+	if ( elapsed < LOOK_MS ) return;
+	filmed  = 0;
+	turning = false;
+	Next( now );
 }
 
 
