@@ -16,6 +16,10 @@
 //	model       slab 75B6B306               a short name for one of the game's models
 //	piece       slab x y z turn             a solid piece, then maybe :
 //	            tilt pitch roll             (degrees)
+//	            move dx dy dz seconds       goes that far and back, over and over
+//	            spin seconds                a full turn in that long (negative : clockwise)
+//	            phase 0..1                  how far into its move or spin it is at first
+//	            deadly                      touching it is like falling
 //	checkpoint  x y z turn                  a flag : falling brings Harry back to the last one
 //	finish      x y z turn                  the last flag
 //
@@ -27,7 +31,12 @@ struct LevelPiece
 	uint32_t model;
 	float    position[3];
 	float    turn, pitch, roll;   // Degrees.
-	int      line;                // In the file, for messages.
+	float    move[3], moveSeconds;   // 0 seconds : it stays put.
+	float    spinSeconds;            // 0 : it doesn't.
+	float    phase;
+	bool     deadly;
+
+	bool Moves() const { return moveSeconds != 0.0F || spinSeconds != 0.0F; }
 };
 
 struct LevelFlag

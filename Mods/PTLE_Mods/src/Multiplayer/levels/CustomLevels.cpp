@@ -3,6 +3,7 @@
 #include "FlagDraw.h"
 #include "LevelFile.h"
 #include "LevelObjects.h"
+#include "LevelPieces.h"
 #include "Multiplayer.h"
 #include "PuppetAnims.h"
 
@@ -104,9 +105,12 @@ void CustomLevelTick( EIHarry* harry )
 		return;
 	}
 
+	MovePieces( g_level );
+
 	const Vector3f at = harry->m_position;
-	if ( at.z < g_level.fall ) {
-		mp_log( "[LV] Fell at (%.1f, %.1f, %.1f) : back to checkpoint %d.\n", at.x, at.y, at.z, g_checkpoint + 1 );
+	const bool hit = TouchesDeadly( g_level, harry );
+	if ( hit || at.z < g_level.fall ) {
+		mp_log( "[LV] %s at (%.1f, %.1f, %.1f) : back to checkpoint %d.\n", hit ? "Hit" : "Fell", at.x, at.y, at.z, g_checkpoint + 1 );
 		PutHarry( harry, g_checkpoint < 0 ? g_level.start : g_level.checkpoints[g_checkpoint] );
 		return;
 	}

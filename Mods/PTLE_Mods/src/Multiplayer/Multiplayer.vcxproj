@@ -85,6 +85,7 @@
     <ClCompile Include="levels\FlagDraw.cpp" />
     <ClCompile Include="levels\LevelFile.cpp" />
     <ClCompile Include="levels\LevelObjects.cpp" />
+    <ClCompile Include="levels\LevelPieces.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="AnimViewer.cpp" />
     <ClCompile Include="Emotes.cpp" />
@@ -144,6 +145,7 @@
     <ClInclude Include="levels\FlagDraw.h" />
     <ClInclude Include="levels\LevelFile.h" />
     <ClInclude Include="levels\LevelObjects.h" />
+    <ClInclude Include="levels\LevelPieces.h" />
     <ClInclude Include="tests.h" />
     <ClInclude Include="tests\autotest.h" />
     <ClInclude Include="Multiplayer.h" />

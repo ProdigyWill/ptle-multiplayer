@@ -11,6 +11,7 @@
 static const size_t MAX_FILE_SIZE = 1024 * 1024;
 static const int    MAX_PIECES    = 1000;
 static const float  MAX_DISTANCE  = 10000.0F;
+static const float  MIN_SECONDS   = 0.5F;   // A move or a spin.
 
 uint32_t NameCRC( const char* name, int length )
 {
@@ -84,12 +85,31 @@ static bool ReadPiece( Words& words, const std::vector<ModelName>& models, Level
 	if ( !piece.model ) return false;
 
 	piece.pitch = piece.roll = 0.0F;
+	piece.move[0] = piece.move[1] = piece.move[2] = 0.0F;
+	piece.moveSeconds = piece.spinSeconds = piece.phase = 0.0F;
+	piece.deadly = false;
 	if ( !words.Numbers( piece.position, 3 ) || !words.Number( piece.turn ) ) return false;
 
 	while ( !words.Done() ) {
 		if ( words.Is( "tilt" ) ) {
 			words.Take();
 			if ( !words.Number( piece.pitch ) || !words.Number( piece.roll ) ) return false;
+		}
+		else if ( words.Is( "move" ) ) {
+			words.Take();
+			if ( !words.Numbers( piece.move, 3 ) || !words.Number( piece.moveSeconds ) || piece.moveSeconds < MIN_SECONDS ) return false;
+		}
+		else if ( words.Is( "spin" ) ) {
+			words.Take();
+			if ( !words.Number( piece.spinSeconds ) || fabsf( piece.spinSeconds ) < MIN_SECONDS ) return false;
+		}
+		else if ( words.Is( "phase" ) ) {
+			words.Take();
+			if ( !words.Number( piece.phase ) || piece.phase < 0.0F || piece.phase > 1.0F ) return false;
+		}
+		else if ( words.Is( "deadly" ) ) {
+			words.Take();
+			piece.deadly = true;
 		}
 		else return false;
 	}
@@ -181,7 +201,6 @@ bool ReadLevelFile( const char* path, CustomLevel& out, char* error, int errorSi
 		}
 		else if ( _stricmp( what, "piece" ) == 0 ) {
 			LevelPiece piece;
-			piece.line = number;
 			ok = ReadPiece( words, models, piece ) && out.pieces.size() < MAX_PIECES;
 			if ( ok ) out.pieces.push_back( piece );
 		}

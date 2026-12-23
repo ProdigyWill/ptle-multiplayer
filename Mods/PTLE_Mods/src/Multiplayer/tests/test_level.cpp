@@ -80,9 +80,18 @@ static const Probe PROBES[] = {
 	{ "top12.5",{ 60, -60, 0.1F, 0 },    600,  2500, 1300, 700, 3600 },
 };
 
+// The same on moving pieces (PTLE_MP_LEVELTEST=3, on moving.level).
+static const Probe MOVING_PROBES[] = {
+	{ "sideways", { -40, -90, 10, 0 },   0,   0,    0,   0, 7000 },
+	{ "lift",     { -10, -90, 24, 0 },   0,   0,    0,   0, 7000 },
+	{ "spin",     { 23, -90, 10, 0 },    0,   0,    0,   0, 7000 },
+	{ "deadly",   { 50, -110, 0.1F, 0 }, 600, 2000, 0,   0, 3500 },
+};
+
 static void StepProbes( EIHarry* harry, DWORD now )
 {
-	static const int NUM_PROBES = sizeof(PROBES) / sizeof(PROBES[0]);
+	const Probe* probes = g_levelTest == 3 ? MOVING_PROBES : PROBES;
+	const int NUM_PROBES = g_levelTest == 3 ? _countof(MOVING_PROBES) : _countof(PROBES);
 	static int done = 0;
 
 	const int elapsed = (int) (now - g_phaseStart);
@@ -90,7 +99,7 @@ static void StepProbes( EIHarry* harry, DWORD now )
 		if ( elapsed > 1000 ) InterlockedExchange( &g_autotestDone, 1 );
 		return;
 	}
-	const Probe& p = PROBES[g_step];
+	const Probe& p = probes[g_step];
 	if ( done == 0 ) {
 		const float angle = p.at[3] * MP_PI / 180.0F;
 		Matrix4f m = { {
@@ -122,7 +131,7 @@ static void StepProbes( EIHarry* harry, DWORD now )
 
 void StepLevel( EIHarry* harry, DWORD now )
 {
-	if ( g_levelTest == 2 ) {
+	if ( g_levelTest >= 2 ) {
 		StepProbes( harry, now );
 		return;
 	}

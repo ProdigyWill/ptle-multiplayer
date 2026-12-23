@@ -125,8 +125,7 @@ static_assert( sizeof(PlatformRecord) == 114, "EIGamePlatform's record, version 
 
 static const uint16_t PLATFORM_VERSION = 5;
 
-// Turned about X (pitch), then Y (roll), then Z (turn).
-static void Quaternion( float turn, float pitch, float roll, float out[4] )
+void Quaternion( float turn, float pitch, float roll, float out[4] )
 {
 	const float HALF_RADIAN = 3.14159265F / 360.0F;
 	const float cx = cosf( pitch * HALF_RADIAN ), sx = sinf( pitch * HALF_RADIAN );

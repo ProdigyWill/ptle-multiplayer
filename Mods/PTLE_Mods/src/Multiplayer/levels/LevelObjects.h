@@ -15,4 +15,7 @@ void SetLevelObjects( const CustomLevel* level );
 	/// The id of piece number index's object in the level (Gizmod's getLevel()'s m_entitiesByID).
 unsigned int PieceID( int index );
 
+	/// A rotation as the game's objects keep it : about X (pitch), Y (roll), then Z (turn), degrees.
+void Quaternion( float turn, float pitch, float roll, float out[4] );
+
 void InstallLevelObjectHooks();
