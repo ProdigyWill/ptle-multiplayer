@@ -9,6 +9,9 @@ static const Disguise DISGUISES[] = {
 	{ 0xEA667977, 0x62270AD3, 1.00F, 0.00F, false, "Stone post" },
 	{ 0xEA667977, 0xA7A26FCB, 1.00F, 0.00F, false, "Stone well" },
 	{ 0xEA667977, 0x816D97BF, 1.00F, 0.00F, false, "Treasure idol" },
+	{ 0xEA667977, 0xC1C22880, 1.00F, 0.00F, false, "Torn rope net" },
+	{ 0xEA667977, 0x2E0043BE, 1.00F, 0.00F, false, "Torn metal net" },
+	{ 0xEA667977, 0x2AF59383, 1.00F, 0.00F, false, "Metal floor grates" },
 	// Altar of Huitaca
 	{ 0x70EBFCA3, 0x62270AD3, 1.00F, 0.00F, false, "Stone post" },
 	{ 0x70EBFCA3, 0x38B58053, 1.00F, 0.00F, true, "Leafy plant" },
@@ -18,6 +21,7 @@ static const Disguise DISGUISES[] = {
 	{ 0x70EBFCA3, 0xA7A26FCB, 1.00F, 0.00F, false, "Stone well" },
 	{ 0x70EBFCA3, 0x816D97BF, 1.00F, 0.00F, false, "Treasure idol" },
 	{ 0x70EBFCA3, 0x841BA6D0, 1.00F, 0.00F, false, "Stone blocks" },
+	{ 0x70EBFCA3, 0x00601490, 1.00F, 0.00F, true, "Red-leaf bush" },
 	// Battered Bridge
 	{ 0x69F0CDE2, 0x62270AD3, 1.00F, 0.00F, false, "Stone post" },
 	{ 0x69F0CDE2, 0x00601490, 1.00F, 0.00F, true, "Red-leaf bush" },
@@ -30,6 +34,13 @@ static const Disguise DISGUISES[] = {
 	{ 0x69F0CDE2, 0xA81C1C62, 1.00F, 0.00F, false, "Rope bridge section" },
 	{ 0x69F0CDE2, 0x8F5070FA, 1.00F, 0.00F, false, "Small gold idol" },
 	{ 0x69F0CDE2, 0x0D5EC528, 1.00F, 0.00F, false, "Stone mouth" },
+	{ 0x69F0CDE2, 0xAF71D87B, 1.00F, 0.00F, false, "Bridge deck 1" },
+	{ 0x69F0CDE2, 0x38B58053, 1.00F, 0.00F, true, "Leafy plant" },
+	{ 0x69F0CDE2, 0x367889C1, 1.00F, 0.00F, false, "Bridge deck 2" },
+	{ 0x69F0CDE2, 0xD876E8ED, 1.00F, 0.00F, false, "Bridge deck 3" },
+	{ 0x69F0CDE2, 0xB16C6955, 1.00F, 0.00F, true, "Big leafy plant" },
+	{ 0x69F0CDE2, 0x46127D4E, 1.00F, 0.00F, false, "Bridge deck 4" },
+	{ 0x69F0CDE2, 0x417FB957, 1.00F, 0.00F, false, "Bridge deck 5" },
 	// Bittenbinder's Camp
 	{ 0x0EF63551, 0x62270AD3, 1.00F, 0.00F, false, "Stone post" },
 	{ 0x0EF63551, 0xB16C6955, 1.00F, 0.00F, true, "Big leafy plant" },
@@ -41,6 +52,11 @@ static const Disguise DISGUISES[] = {
 	{ 0x0EF63551, 0xA1EF43BB, 1.00F, 0.00F, false, "Tent" },
 	{ 0x0EF63551, 0xC2FF0291, 1.00F, 0.00F, false, "Plane wreck" },
 	{ 0x0EF63551, 0x65D74F9E, 1.00F, 0.00F, false, "Plane fragment" },
+	{ 0x0EF63551, 0xA7A26FCB, 1.00F, 0.00F, false, "Stone well" },
+	{ 0x0EF63551, 0x1087F528, 1.00F, 0.00F, false, "Fallen log" },
+	{ 0x0EF63551, 0x7EC4F637, 1.00F, 0.00F, false, "Tank" },
+	{ 0x0EF63551, 0x916F329E, 1.00F, 0.00F, false, "Broken temple wall" },
+	{ 0x0EF63551, 0x11D6C3E9, 1.00F, 0.00F, false, "Tall dead tree" },
 	// Butterfly Glade
 	{ 0xCD944049, 0x62270AD3, 1.00F, 0.00F, false, "Stone post" },
 	{ 0xCD944049, 0xC69C03AF, 1.00F, 0.00F, true, "Grass tuft" },
@@ -49,10 +65,14 @@ static const Disguise DISGUISES[] = {
 	{ 0xCD944049, 0x816D97BF, 1.00F, 0.00F, false, "Treasure idol" },
 	{ 0xCD944049, 0x38B58053, 1.00F, 0.00F, true, "Leafy plant" },
 	{ 0xCD944049, 0xA7A26FCB, 1.00F, 0.00F, false, "Stone well" },
+	{ 0xCD944049, 0x9FF482CA, 1.00F, 0.00F, false, "Spiked column" },
 	// Cavern Lake
 	{ 0x8B372E42, 0x37FA19D6, 1.00F, 0.00F, false, "Frosty post" },
 	{ 0x8B372E42, 0x9ADD8452, 1.00F, 0.00F, false, "Penguin nest" },
 	{ 0x8B372E42, 0x04ADF9C7, 1.00F, 0.00F, false, "Broken spike" },
+	{ 0x8B372E42, 0x5F2D01CC, 1.00F, 0.00F, false, "Frozen well" },
+	{ 0x8B372E42, 0x63AF6D31, 1.00F, 0.00F, false, "Hanging icicles" },
+	{ 0x8B372E42, 0xB67BF3C1, 1.00F, 0.00F, false, "Giant ice crystal" },
 	// Copacanti Lake
 	{ 0x8147EA91, 0x37FA19D6, 1.00F, 0.00F, false, "Frosty post" },
 	{ 0x8147EA91, 0x0C9EA592, 1.00F, 0.00F, false, "Stone drum" },
@@ -63,6 +83,12 @@ static const Disguise DISGUISES[] = {
 	{ 0x8147EA91, 0xBBA5B7F6, 1.00F, 0.00F, false, "Large ice crystal" },
 	{ 0x8147EA91, 0x98EBCFCF, 1.00F, 0.00F, false, "Stone drum" },
 	{ 0x8147EA91, 0xDD20B31B, 1.00F, 0.00F, false, "Stone slab" },
+	{ 0x8147EA91, 0x0AB55F39, 1.00F, 0.00F, false, "Stone dais" },
+	{ 0x8147EA91, 0xA79F9E08, 1.00F, 0.00F, false, "Carved stone panel" },
+	{ 0x8147EA91, 0x5B3AA1CB, 1.00F, 0.00F, false, "Stone face wall" },
+	{ 0x8147EA91, 0x892F6456, 1.00F, 0.00F, false, "Stone pavilion" },
+	{ 0x8147EA91, 0x12BE749A, 1.00F, 0.00F, false, "Ice sheet" },
+	{ 0x8147EA91, 0x4F81D008, 1.00F, 0.00F, false, "Broken carved column" },
 	// Crash Site
 	{ 0xEE8F6900, 0x62270AD3, 1.00F, 0.00F, false, "Stone post" },
 	{ 0xEE8F6900, 0x38B58053, 1.00F, 0.00F, true, "Leafy plant" },
@@ -74,6 +100,7 @@ static const Disguise DISGUISES[] = {
 	{ 0xEE8F6900, 0xB6E1317D, 1.00F, 0.00F, false, "Curved blade" },
 	{ 0xEE8F6900, 0xF68E43C6, 1.00F, 0.00F, false, "Dead scorpion" },
 	{ 0xEE8F6900, 0x816D97BF, 1.00F, 0.00F, false, "Treasure idol" },
+	{ 0xEE8F6900, 0xA7A26FCB, 1.00F, 0.00F, false, "Stone well" },
 	// Crystal Cavern
 	{ 0x0DDE5470, 0x9D10286D, 1.00F, 0.00F, false, "Fragile crate" },
 	{ 0x0DDE5470, 0xFEC4DF04, 1.00F, 0.00F, false, "Metal crate" },
@@ -81,6 +108,7 @@ static const Disguise DISGUISES[] = {
 	{ 0x0DDE5470, 0xA7A26FCB, 1.00F, 0.00F, false, "Stone well" },
 	{ 0x0DDE5470, 0x816D97BF, 1.00F, 0.00F, false, "Treasure idol" },
 	{ 0x0DDE5470, 0xCE99A4AF, 1.00F, 0.00F, false, "TNT box" },
+	{ 0x0DDE5470, 0xF2555792, 1.00F, 0.00F, false, "Dark rock pile" },
 	// Fire-bombed Towers
 	{ 0xF0F99C58, 0x62270AD3, 1.00F, 0.00F, false, "Stone post" },
 	{ 0xF0F99C58, 0xB16C6955, 1.00F, 0.00F, true, "Big leafy plant" },
@@ -91,6 +119,7 @@ static const Disguise DISGUISES[] = {
 	{ 0xF0F99C58, 0xA7A26FCB, 1.00F, 0.00F, false, "Stone well" },
 	{ 0xF0F99C58, 0x816D97BF, 1.00F, 0.00F, false, "Treasure idol" },
 	{ 0xF0F99C58, 0xE49689B4, 1.00F, 0.00F, false, "Camp tripod and stones" },
+	{ 0xF0F99C58, 0x9FF482CA, 1.00F, 0.00F, false, "Spiked column" },
 	// Flooded Courtyard
 	{ 0xECC9D759, 0x62270AD3, 1.00F, 0.00F, false, "Stone post" },
 	{ 0xECC9D759, 0xC69C03AF, 1.00F, 0.00F, true, "Grass tuft" },
@@ -104,6 +133,12 @@ static const Disguise DISGUISES[] = {
 	{ 0xECC9D759, 0x7C436D74, 1.00F, 0.00F, false, "Mossy stone block" },
 	{ 0xECC9D759, 0xB1AC67E7, 1.00F, 0.00F, false, "White pebble" },
 	{ 0xECC9D759, 0x83E44C74, 1.00F, 0.00F, false, "Gunpowder" },
+	{ 0xECC9D759, 0x8F436EA3, 1.00F, 0.00F, false, "Tall stone beam" },
+	{ 0xECC9D759, 0xF9C8E787, 1.00F, 0.00F, false, "Stacked stone blocks" },
+	{ 0xECC9D759, 0x9FF482CA, 1.00F, 0.00F, false, "Spiked column" },
+	{ 0xECC9D759, 0x14B4183E, 1.00F, 0.00F, false, "Boat" },
+	{ 0xECC9D759, 0x8DE01660, 1.00F, 0.00F, false, "Wooden scaffold" },
+	{ 0xECC9D759, 0x0DD123CF, 1.00F, 0.00F, false, "Carved stone gate" },
 	// Gates of El Dorado
 	{ 0x93F89D45, 0x62270AD3, 1.00F, 0.00F, false, "Stone post" },
 	{ 0x93F89D45, 0xB16C6955, 1.00F, 0.00F, true, "Big leafy plant" },
@@ -122,6 +157,7 @@ static const Disguise DISGUISES[] = {
 	{ 0x3292B6C9, 0xA7A26FCB, 1.00F, 0.00F, false, "Stone well" },
 	{ 0x3292B6C9, 0x816D97BF, 1.00F, 0.00F, false, "Treasure idol" },
 	{ 0x3292B6C9, 0x752B606F, 1.00F, 0.00F, false, "Target" },
+	{ 0x3292B6C9, 0xEBDC8B42, 1.00F, 0.00F, false, "Carved face slab" },
 	// Jungle Canyon
 	{ 0xDEDA69BC, 0x62270AD3, 1.00F, 0.00F, false, "Stone post" },
 	{ 0xDEDA69BC, 0xC69C03AF, 1.00F, 0.00F, true, "Grass tuft" },
@@ -129,6 +165,9 @@ static const Disguise DISGUISES[] = {
 	{ 0xDEDA69BC, 0x10B1C06C, 1.00F, 0.00F, false, "Pillar" },
 	{ 0xDEDA69BC, 0x816D97BF, 1.00F, 0.00F, false, "Treasure idol" },
 	{ 0xDEDA69BC, 0xA7A26FCB, 1.00F, 0.00F, false, "Stone well" },
+	{ 0xDEDA69BC, 0xD2FD8093, 1.00F, 0.00F, false, "Cracked stone wall" },
+	{ 0xDEDA69BC, 0xB16C6955, 1.00F, 0.00F, true, "Big leafy plant" },
+	{ 0xDEDA69BC, 0x38B58053, 1.00F, 0.00F, true, "Leafy plant" },
 	// Jungle Trail
 	{ 0x7A9B3870, 0x62270AD3, 1.00F, 0.00F, false, "Stone post" },
 	{ 0x7A9B3870, 0xC69C03AF, 1.00F, 0.00F, true, "Grass tuft" },
@@ -139,6 +178,7 @@ static const Disguise DISGUISES[] = {
 	{ 0x7A9B3870, 0x816D97BF, 1.00F, 0.00F, false, "Treasure idol" },
 	{ 0x7A9B3870, 0xA7A26FCB, 1.00F, 0.00F, false, "Stone well" },
 	{ 0x7A9B3870, 0x71EB20BB, 1.00F, 0.00F, false, "Caged monkey" },
+	{ 0x7A9B3870, 0x134216C2, 1.00F, 0.00F, false, "Leaf cover" },
 	// Ladder of Miles
 	{ 0x619E1126, 0x62270AD3, 1.00F, 0.00F, false, "Stone post" },
 	{ 0x619E1126, 0xC69C03AF, 1.00F, 0.00F, true, "Grass tuft" },
@@ -152,6 +192,7 @@ static const Disguise DISGUISES[] = {
 	{ 0x07ECCC35, 0x816D97BF, 1.00F, 0.00F, false, "Treasure idol" },
 	{ 0x07ECCC35, 0x016D20D9, 1.00F, 0.00F, false, "Mossy platform" },
 	{ 0x07ECCC35, 0xC9E459E2, 1.00F, 0.00F, false, "Upright shard" },
+	{ 0x07ECCC35, 0xB16C6955, 1.00F, 0.00F, true, "Big leafy plant" },
 	// Mountain Sled Run
 	{ 0x1B8833D3, 0x37FA19D6, 1.00F, 0.00F, false, "Frosty post" },
 	{ 0x1B8833D3, 0x24F72FE6, 1.00F, 0.00F, false, "Snowman" },
@@ -160,6 +201,11 @@ static const Disguise DISGUISES[] = {
 	{ 0x1B8833D3, 0x3E8B6070, 1.00F, 0.00F, false, "Totem Statue" },
 	{ 0x1B8833D3, 0xEA6E4B0C, 1.00F, 0.00F, false, "Skull staff" },
 	{ 0x1B8833D3, 0xF217F019, 1.00F, 0.00F, false, "Stone drum" },
+	{ 0x1B8833D3, 0x5F2D01CC, 1.00F, 0.00F, false, "Frozen well" },
+	{ 0x1B8833D3, 0xA79F9E08, 1.00F, 0.00F, false, "Carved stone panel" },
+	{ 0x1B8833D3, 0x28B7E3DB, 1.00F, 0.00F, false, "Broken trunk" },
+	{ 0x1B8833D3, 0xC38058D8, 1.00F, 0.00F, false, "Big broken trunk" },
+	{ 0x1B8833D3, 0xCFBDE33F, 1.00F, 0.00F, false, "Snowball pile" },
 	// Mouth of Inti
 	{ 0xB8D5CE86, 0x62270AD3, 1.00F, 0.00F, false, "Stone post" },
 	{ 0xB8D5CE86, 0x00601490, 1.00F, 0.00F, true, "Red-leaf bush" },
@@ -175,6 +221,15 @@ static const Disguise DISGUISES[] = {
 	{ 0xB8D5CE86, 0xB1AC67E7, 1.00F, 0.00F, false, "White pebble" },
 	{ 0xB8D5CE86, 0x83E44C74, 1.00F, 0.00F, false, "Gunpowder" },
 	{ 0xB8D5CE86, 0x687B8977, 1.00F, 0.00F, false, "Dark stone" },
+	{ 0xB8D5CE86, 0xECDBE42C, 1.00F, 0.00F, false, "Metal pole" },
+	{ 0xB8D5CE86, 0xC461B0E2, 1.00F, 0.00F, false, "Cracked stone drum 1" },
+	{ 0xB8D5CE86, 0x2A6FD1CE, 1.00F, 0.00F, false, "Cracked stone drum 2" },
+	{ 0xB8D5CE86, 0x5D68E158, 1.00F, 0.00F, false, "Cracked stone drum 3" },
+	{ 0xB8D5CE86, 0xB40B446D, 1.00F, 0.00F, false, "Cracked stone drum 4" },
+	{ 0xB8D5CE86, 0xC91E77F0, 1.00F, 0.00F, false, "Wooden pole" },
+	{ 0xB8D5CE86, 0xF3238ABB, 1.00F, 0.00F, false, "Rock pile" },
+	{ 0xB8D5CE86, 0x44D0873E, 1.00F, 0.00F, false, "Stone idol" },
+	{ 0xB8D5CE86, 0x6B9877A5, 1.00F, 0.00F, false, "Idol on a cart" },
 	// Native Jungle
 	{ 0x0AF1CCFF, 0x62270AD3, 1.00F, 0.00F, false, "Stone post" },
 	{ 0x0AF1CCFF, 0xC69C03AF, 1.00F, 0.00F, true, "Grass tuft" },
@@ -184,6 +239,9 @@ static const Disguise DISGUISES[] = {
 	{ 0x0AF1CCFF, 0xA7A26FCB, 1.00F, 0.00F, false, "Stone well" },
 	{ 0x0AF1CCFF, 0x816D97BF, 1.00F, 0.00F, false, "Treasure idol" },
 	{ 0x0AF1CCFF, 0x4BAB45DA, 1.00F, 0.00F, false, "Leaf bundle" },
+	{ 0x0AF1CCFF, 0xCEC2D0F9, 1.00F, 0.00F, false, "Bamboo cart" },
+	{ 0x0AF1CCFF, 0x34CDED9A, 1.00F, 0.00F, false, "Tall bamboo cart" },
+	{ 0x0AF1CCFF, 0xFE899404, 1.00F, 0.00F, false, "Long log" },
 	// Native Village
 	{ 0x05AA726C, 0x62270AD3, 1.00F, 0.00F, false, "Stone post" },
 	{ 0x05AA726C, 0xC69C03AF, 1.00F, 0.00F, true, "Grass tuft" },
@@ -196,11 +254,20 @@ static const Disguise DISGUISES[] = {
 	{ 0x05AA726C, 0xA7A26FCB, 1.00F, 0.00F, false, "Stone well" },
 	{ 0x05AA726C, 0x1124A158, 1.00F, 0.00F, false, "Bamboo cage" },
 	{ 0x05AA726C, 0xB34A6D6E, 1.00F, 0.00F, false, "Gong" },
+	{ 0x05AA726C, 0xDE458C31, 1.00F, 0.00F, false, "Bamboo post" },
+	{ 0x05AA726C, 0x4D365031, 1.00F, 0.00F, false, "Hut door" },
+	{ 0x05AA726C, 0x9FF482CA, 1.00F, 0.00F, false, "Spiked column" },
+	{ 0x05AA726C, 0x91BE3FF0, 1.00F, 0.00F, false, "Tall bamboo post" },
 	// Penguin Den
 	{ 0x1553BBE1, 0x37FA19D6, 1.00F, 0.00F, false, "Frosty post" },
 	{ 0x1553BBE1, 0x9ADD8452, 1.00F, 0.00F, false, "Penguin nest" },
 	{ 0x1553BBE1, 0xF86A7405, 1.00F, 0.00F, false, "Frozen penguin" },
 	{ 0x1553BBE1, 0x816D97BF, 1.00F, 0.00F, false, "Treasure idol" },
+	{ 0x1553BBE1, 0x5F2D01CC, 1.00F, 0.00F, false, "Frozen well" },
+	{ 0x1553BBE1, 0x0FCAD655, 1.00F, 0.00F, false, "Ice formation" },
+	{ 0x1553BBE1, 0x3CA8A7A0, 1.00F, 0.00F, false, "Frozen ledge" },
+	{ 0x1553BBE1, 0x61963BCA, 1.00F, 0.00F, false, "Ice wedge" },
+	{ 0x1553BBE1, 0xCB6989E4, 1.00F, 0.00F, false, "Ice block" },
 	// Punchau Shrine
 	{ 0x38C7AE7D, 0x62270AD3, 1.00F, 0.00F, false, "Stone post" },
 	{ 0x38C7AE7D, 0xB16C6955, 1.00F, 0.00F, true, "Big leafy plant" },
@@ -218,6 +285,8 @@ static const Disguise DISGUISES[] = {
 	{ 0x38C7AE7D, 0x2C96031C, 1.00F, 0.00F, false, "Totem teeth" },
 	{ 0x38C7AE7D, 0x816D97BF, 1.00F, 0.00F, false, "Treasure idol" },
 	{ 0x38C7AE7D, 0xADA699BD, 1.00F, 0.00F, false, "Pitfall Cartridge" },
+	{ 0x38C7AE7D, 0xA7A26FCB, 1.00F, 0.00F, false, "Stone well" },
+	{ 0x38C7AE7D, 0x39C5CF56, 1.00F, 0.00F, false, "Stone column" },
 	// Renegade Fort
 	{ 0x0C1C3E47, 0x62270AD3, 1.00F, 0.00F, false, "Stone post" },
 	{ 0x0C1C3E47, 0xC69C03AF, 1.00F, 0.00F, true, "Grass tuft" },
@@ -228,6 +297,8 @@ static const Disguise DISGUISES[] = {
 	{ 0x0C1C3E47, 0xA7A26FCB, 1.00F, 0.00F, false, "Stone well" },
 	{ 0x0C1C3E47, 0x816D97BF, 1.00F, 0.00F, false, "Treasure idol" },
 	{ 0x0C1C3E47, 0xEB5FF44B, 1.00F, 0.00F, false, "Frog" },
+	{ 0x0C1C3E47, 0x9FF482CA, 1.00F, 0.00F, false, "Spiked column" },
+	{ 0x0C1C3E47, 0x9C7C16BB, 1.00F, 0.00F, false, "Spiked log gate" },
 	// Renegade Headquarters
 	{ 0x1CB1432D, 0x62270AD3, 1.00F, 0.00F, false, "Stone post" },
 	{ 0x1CB1432D, 0xB16C6955, 1.00F, 0.00F, true, "Big leafy plant" },
@@ -242,6 +313,11 @@ static const Disguise DISGUISES[] = {
 	{ 0x1CB1432D, 0x9D10286D, 1.00F, 0.00F, false, "Fragile crate" },
 	{ 0x1CB1432D, 0x0159F00F, 1.00F, 0.00F, false, "Skull banner" },
 	{ 0x1CB1432D, 0xB77C6CF4, 1.00F, 0.00F, false, "Vase rack" },
+	{ 0x1CB1432D, 0x00601490, 1.00F, 0.00F, true, "Red-leaf bush" },
+	{ 0x1CB1432D, 0xAC6BC918, 1.00F, 0.00F, false, "Log palisade" },
+	{ 0x1CB1432D, 0x363114DA, 1.00F, 0.00F, false, "Spiked pillar" },
+	{ 0x1CB1432D, 0x22596D13, 1.00F, 0.00F, false, "Tall spiked pillar" },
+	{ 0x1CB1432D, 0xF3238ABB, 1.00F, 0.00F, false, "Rock pile" },
 	// St. Claire's Excavation Camp (Day)
 	{ 0xBA9370DF, 0x62270AD3, 1.00F, 0.00F, false, "Stone post" },
 	{ 0xBA9370DF, 0xC69C03AF, 1.00F, 0.00F, true, "Grass tuft" },
@@ -265,6 +341,9 @@ static const Disguise DISGUISES[] = {
 	{ 0xBA9370DF, 0x15F36407, 1.00F, 0.00F, false, "Large wooden crate" },
 	{ 0xBA9370DF, 0x50F3AF16, 1.00F, 0.00F, false, "Metal grate" },
 	{ 0xBA9370DF, 0xC9FAFEAC, 1.00F, 0.00F, false, "Iron post" },
+	{ 0xBA9370DF, 0xB16C6955, 1.00F, 0.00F, true, "Big leafy plant" },
+	{ 0xBA9370DF, 0x758BE0AB, 1.00F, 0.00F, false, "Floor grate" },
+	{ 0xBA9370DF, 0x236B9A76, 1.00F, 0.00F, false, "Wooden mast" },
 	// St. Claire's Excavation Camp (Night)
 	{ 0x72AD42FA, 0x00601490, 1.00F, 0.00F, true, "Red-leaf bush" },
 	{ 0x72AD42FA, 0xC69C03AF, 1.00F, 0.00F, true, "Grass tuft" },
@@ -304,6 +383,9 @@ static const Disguise DISGUISES[] = {
 	{ 0xA85A2793, 0xA7A26FCB, 1.00F, 0.00F, false, "Stone well" },
 	{ 0xA85A2793, 0x816D97BF, 1.00F, 0.00F, false, "Treasure idol" },
 	{ 0xA85A2793, 0x286EFEEC, 1.00F, 0.00F, false, "Snake" },
+	{ 0xA85A2793, 0x7475AF92, 1.00F, 0.00F, false, "Gold medallion slab" },
+	{ 0xA85A2793, 0x00601490, 1.00F, 0.00F, true, "Red-leaf bush" },
+	{ 0xA85A2793, 0x43D0085C, 1.00F, 0.00F, false, "Giant stone disc" },
 	// Turtle Monument
 	{ 0x239A2165, 0x62270AD3, 1.00F, 0.00F, false, "Stone post" },
 	{ 0x239A2165, 0xBDD790D1, 1.00F, 0.00F, false, "Skull vase" },
@@ -314,6 +396,11 @@ static const Disguise DISGUISES[] = {
 	{ 0x239A2165, 0x25DC89C4, 1.00F, 0.00F, false, "Giant skull vase" },
 	{ 0x239A2165, 0x69EE0606, 1.00F, 0.00F, false, "Bamboo cage" },
 	{ 0x239A2165, 0x01E3C0B9, 1.00F, 0.00F, false, "Stone pedestal" },
+	{ 0x239A2165, 0xA7A26FCB, 1.00F, 0.00F, false, "Stone well" },
+	{ 0x239A2165, 0xFBD0E155, 1.00F, 0.00F, false, "Mossy pillar" },
+	{ 0x239A2165, 0x02D8DCE6, 1.00F, 0.00F, false, "Vine-wrapped pillar" },
+	{ 0x239A2165, 0xF3238ABB, 1.00F, 0.00F, false, "Rock pile" },
+	{ 0x239A2165, 0x16265450, 1.00F, 0.00F, false, "Ruined stone ring" },
 	// Twin Outposts
 	{ 0xE6B9138A, 0x62270AD3, 1.00F, 0.00F, false, "Stone post" },
 	{ 0xE6B9138A, 0xC69C03AF, 1.00F, 0.00F, true, "Grass tuft" },
@@ -342,6 +429,8 @@ static const Disguise DISGUISES[] = {
 	{ 0x9D6149E1, 0x8853B8AC, 1.00F, 0.00F, false, "Black shard" },
 	{ 0x9D6149E1, 0x816D97BF, 1.00F, 0.00F, false, "Treasure idol" },
 	{ 0x9D6149E1, 0xFD5B5CE5, 1.00F, 0.00F, false, "Broken grate" },
+	{ 0x9D6149E1, 0xA7A26FCB, 1.00F, 0.00F, false, "Stone well" },
+	{ 0x9D6149E1, 0xF2555792, 1.00F, 0.00F, false, "Dark rock pile" },
 	// Valley of the Spirits
 	{ 0x08E3C641, 0x37FA19D6, 1.00F, 0.00F, false, "Frosty post" },
 	{ 0x08E3C641, 0x9ADD8452, 1.00F, 0.00F, false, "Penguin nest" },
@@ -351,5 +440,7 @@ static const Disguise DISGUISES[] = {
 	{ 0x08E3C641, 0x5F2D01CC, 1.00F, 0.00F, false, "Frozen well" },
 	{ 0x08E3C641, 0x3B00B021, 1.00F, 0.00F, false, "Large ice crystal" },
 	{ 0x08E3C641, 0xF0CB21E1, 1.00F, 0.00F, false, "Ice shard" },
+	{ 0x08E3C641, 0xD78884CE, 1.00F, 0.00F, false, "Stone door" },
+	{ 0x08E3C641, 0xB67BF3C1, 1.00F, 0.00F, false, "Giant ice crystal" },
 };
-static const int NUM_DISGUISES = 317;
+static const int NUM_DISGUISES = 408;

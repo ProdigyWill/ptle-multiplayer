@@ -110,6 +110,30 @@ static int CountRenderItems( const ERModel* model )
 	return count;
 }
 
+// Some models are drawn away from their own origin (pieces placed as part of something
+// bigger) : at the player's feet they would stand beside them, or out of sight. True when
+// the model's middle is that far off : how far it is along the ground (w : its transform).
+// Measured whichever way it's turned, so turning a prop never changes the answer.
+static const float ASIDE_MIN = 0.5F;   // Times half the model's diagonal.
+
+static bool SitsAside( const DisguiseCopy& c, float scale, const Matrix4f& w, float aside[2] )
+{
+	const AABB& b = c.model->m_modelResource->m_bounds;
+	const float middle[3] = { (b.m_min.x + b.m_max.x) * 0.5F, (b.m_min.y + b.m_max.y) * 0.5F, (b.m_min.z + b.m_max.z) * 0.5F };
+	const float half[3]   = { b.m_max.x - middle[0], b.m_max.y - middle[1], b.m_max.z - middle[2] };
+
+	float size = 0.0F;
+	for ( int i = 0; i < 3; i++ ) {
+		const float* row = c.shape.data[i];
+		size += half[i] * half[i] * (row[0] * row[0] + row[1] * row[1] + row[2] * row[2]);
+	}
+	size = scale * sqrtf( size );
+
+	for ( int j = 0; j < 2; j++ )
+		aside[j] = middle[0] * w.data[0][j] + middle[1] * w.data[1][j] + middle[2] * w.data[2][j];
+	return sqrtf( aside[0] * aside[0] + aside[1] * aside[1] ) > ASIDE_MIN * size;
+}
+
 // The copy made a copy of a level object with that model (false : this level has none).
 static bool MakeCopy( DisguiseCopy& c, uint32_t modelCRC )
 {
@@ -145,7 +169,9 @@ static bool MakeCopy( DisguiseCopy& c, uint32_t modelCRC )
 	c.shape.data[3][0] = c.shape.data[3][1] = c.shape.data[3][2] = 0.0F;
 
 	c.found = true;
-	mp_log( "[PH] Disguise copy of model 0x%.8X made (%d render items).\n", modelCRC, numItems );
+	float aside[2];
+	const bool centred = SitsAside( c, 1.0F, c.shape, aside );
+	mp_log( "[PH] Disguise copy of model 0x%.8X made (%d render items)%s.\n", modelCRC, numItems, centred ? ", centred" : "" );
 	return true;
 }
 
@@ -178,7 +204,7 @@ static void Invert( const Matrix4f& m, Matrix4f& out )
 
 // The copy where the player stands : its own shape, scaled, then turned the way they
 // face (base's rotation, its rows made unit length), its lowest point at their feet
-// (base's position) plus the lift.
+// (base's position) plus the lift. A model that sits beside its origin is centred on them.
 static void PlaceCopy( DisguiseCopy& c, const Disguise& disguise, const Matrix4f& base )
 {
 	float turn[3][3];
@@ -213,7 +239,12 @@ static void PlaceCopy( DisguiseCopy& c, const Disguise& disguise, const Matrix4f
 			hi[j] = fmaxf( hi[j], p );
 		}
 	}
-	const float at[3] = { base.data[3][0], base.data[3][1], base.data[3][2] - lo[2] + disguise.lift };
+	float at[3] = { base.data[3][0], base.data[3][1], base.data[3][2] - lo[2] + disguise.lift };
+	float aside[2];
+	if ( SitsAside( c, disguise.scale, w, aside ) ) {
+		at[0] -= aside[0];
+		at[1] -= aside[1];
+	}
 	for ( int j = 0; j < 3; j++ ) {
 		w.data[3][j] = at[j];
 		lo[j] += at[j];
@@ -386,6 +417,25 @@ EIStaticModel* PlaceDisguise( int slot, const Disguise& disguise, const Matrix4f
 	PlaceCopy( c, disguise, at );
 	c.passable = disguise.passable;
 	return c.model;
+}
+
+bool InsideDisguise( int slot, const float camera[3] )
+{
+	static const float MARGIN = 1.0F;   // Units : the picture starts a little ahead of the camera.
+	if ( slot < 0 || slot > MAX_PEERS ) return false;
+	const DisguiseCopy& c = g_copies[slot];
+	if ( !c.found || c.generation != g_generation || c.passable ) return false;   // (Plants are easy to see through.)
+
+	// In the model's own axes, where its box fits it whichever way it's turned.
+	const Matrix4f& in = c.model->m_inverseWorldTransform;
+	const AABB& b = c.model->m_modelResource->m_bounds;
+	for ( int j = 0; j < 3; j++ ) {
+		const float at = camera[0] * in.data[0][j] + camera[1] * in.data[1][j] + camera[2] * in.data[2][j] + in.data[3][j];
+		const float* row = c.model->m_worldTransform.data[j];
+		const float margin = MARGIN / fmaxf( sqrtf( row[0] * row[0] + row[1] * row[1] + row[2] * row[2] ), 1e-6F );
+		if ( at < b.m_min.data[j] - margin || at > b.m_max.data[j] + margin ) return false;
+	}
+	return true;
 }
 
 // The level object came with lighting for its old position. A copy isn't in the

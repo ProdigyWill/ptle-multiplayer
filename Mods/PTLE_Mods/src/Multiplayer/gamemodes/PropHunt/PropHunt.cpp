@@ -7,6 +7,7 @@
 #include "AnimViewer.h"
 #include "Multiplayer.h"
 #include "Network.h"
+#include "Render.h"   // The camera.
 #include "tests.h"
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
 
@@ -173,6 +174,10 @@ static __declspec(naked) uint32_t __stdcall CallSlot( void* slot, void* self, vo
 static void __stdcall _EIHarry_Render_Hook( EIHarry* self, void* context, void* arg )
 {
 	const Disguise* d = self == Gizmod::getHarry() ? PhMyDisguise() : 0;
+	// A big prop can reach around our camera : then we see Harry, not the inside of a
+	// wall. (The others still see the prop.)
+	if ( d && PlaceDisguise( MAX_PEERS, *d, self->m_transformMatrix, g_haveLocal ? &g_local : 0, PhMyPlacement() )
+	     && g_haveCamera && InsideDisguise( MAX_PEERS, g_cameraWorld.data[3] ) ) d = 0;
 	if ( d && DrawDisguise( MAX_PEERS, *d, self->m_transformMatrix, g_haveLocal ? &g_local : 0, PhMyPlacement(), context, arg ) ) {
 		TestDrewDisguise( MAX_PEERS );
 		return;   // The disguise instead of Harry.

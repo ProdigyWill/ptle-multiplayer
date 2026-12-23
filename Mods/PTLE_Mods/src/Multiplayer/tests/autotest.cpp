@@ -124,7 +124,7 @@ int g_fullPart = 0;                        // PTLE_MP_FULLPART=1 : the full test
 int g_hsTest = 0;                          // PTLE_MP_HSTEST=1 : hide and seek, one game (role, hide time).
 uint32_t g_firstLevelModel = 0;                  // Harry's model in the first level (the one loaded from the main menu).
 int g_hitTest = 0;                         // PTLE_MP_HITTEST=1 : prop hunt's hits, two games : the prop; 2 : the hunter.
-int g_disguiseTest = 0;                    // PTLE_MP_DISGUISETEST=1 : prop hunt's disguises; 2 : the level's objects, each worn.
+int g_disguiseTest = 0;                    // PTLE_MP_DISGUISETEST=1 : prop hunt's disguises; 2 : the level's objects, each worn; 3 : only those not in its list.
 static bool g_skinTest = false;                  // PTLE_MP_SKINTEST=1 : the autotest puts each outfit's model on the puppet.
 static bool g_menuTest = false;                  // PTLE_MP_MENUTEST=1 : the autotest drives the menu (F1).
 static bool g_viewerTest = false;                // PTLE_MP_VIEWERTEST=1 : the autotest drives the animation viewer.
@@ -847,7 +847,7 @@ void EnableTests()
 		AUTOTEST_LEVEL = 0xEA667977;   // Abandoned Cavern : it has disguises.
 		mp_log( "[AT] Hit test %d (%s).\n", g_hitTest, g_hitTest == 1 ? "the prop" : "the hunter" );
 	}
-	if ( GetEnvironmentVariableA( "PTLE_MP_DISGUISETEST", env, sizeof(env) ) && (env[0] == '1' || env[0] == '2') ) {
+	if ( GetEnvironmentVariableA( "PTLE_MP_DISGUISETEST", env, sizeof(env) ) && (env[0] >= '1' && env[0] <= '3') ) {
 		g_disguiseTest = env[0] - '0';
 		{ char lv[16] = { 0, }; if ( GetEnvironmentVariableA( "PTLE_MP_LEVEL", lv, sizeof(lv) ) ) AUTOTEST_LEVEL = strtoul( lv, 0, 16 ); }   // Its level (its CRC, hex).
 		mp_log( "[AT] Disguise test %d.\n", g_disguiseTest );

@@ -3,6 +3,8 @@
 // PTLE_MP_DISGUISETEST=2 : the level's objects (the survey for the disguise lists) :
 // Harry wears each drawable model below the size limit for a picture.
 // tools/contact-sheet.py puts the pictures on one sheet.
+// PTLE_MP_DISGUISETEST=3 : the same for the models not in the level's list yet, each at
+// its own size, then scaled to fit the picture.
 
 #include "tests/autotest.h"
 
@@ -45,7 +47,15 @@ void TestDrewDisguise( int slot )
 // The survey (2).
 // --------------------------------------------------------------------------------
 
-static const float SURVEY_MAX_SIZE = 30.0F;   // A model's size (LevelModel).
+static const float SURVEY_MAX_SIZE = 120.0F;   // A model's size (LevelModel).
+static const float SURVEY_FIT_SIZE = 20.0F;    // Scaled to this, a model fits the picture.
+
+static bool IsListed( uint32_t level, uint32_t model )
+{
+	for ( int i = 0; i < NumDisguises( level ); i++ )
+		if ( GetDisguise( level, i )->model == model ) return true;
+	return false;
+}
 
 static LevelModel g_models[256];
 static int g_numModels = 0;
@@ -83,7 +93,8 @@ static void StepSurvey( EIHarry* harry, DWORD now )
 	}
 	const LevelModel& s = g_models[model];
 	if ( step == 1 ) {   // Wear it.
-		if ( !s.drawable || s.size >= SURVEY_MAX_SIZE ) { model++; return; }
+		const bool skip = g_disguiseTest == 3 && IsListed( Gizmod::getCurrentLevelCRC(), s.crc );
+		if ( !s.drawable || s.size >= SURVEY_MAX_SIZE || skip ) { model++; return; }
 		g_testDisguise.level = Gizmod::getCurrentLevelCRC();
 		g_testDisguise.model = s.crc;
 		g_testDisguise.scale = 1.0F;
@@ -101,7 +112,17 @@ static void StepSurvey( EIHarry* harry, DWORD now )
 		mp_log( "[AT] Disguise survey shot %s : x %d, size %.1f, height %.1f, %s\n", shot, s.count, s.size, s.height, s.type );
 		step = 3; phaseStart = now;
 	}
-	else if ( step == 3 && t >= 300 ) {
+	else if ( step == 3 && t >= 300 && g_disguiseTest == 3 ) {   // Again, to fit the picture.
+		g_testDisguise.scale = SURVEY_FIT_SIZE / max( s.size, 0.1F );
+		step = 4; phaseStart = now;
+	}
+	else if ( step == 4 && t >= 500 ) {
+		char shot[64];
+		sprintf_s( shot, "disguise_fit_%02d_%.8X", model, s.crc );
+		RequestSnapshot( shot );
+		step = 5; phaseStart = now;
+	}
+	else if ( (step == 3 || step == 5) && t >= 300 ) {
 		model++;
 		step = 1; phaseStart = now;
 	}
@@ -457,7 +478,7 @@ static bool StepPlacement( EIHarry* harry, DWORD now, int puppetId, int& failure
 
 void StepDisguise( EIHarry* harry, DWORD now )
 {
-	if ( g_disguiseTest == 2 ) {
+	if ( g_disguiseTest >= 2 ) {
 		StepSurvey( harry, now );
 		return;
 	}
@@ -692,6 +713,39 @@ void StepDisguise( EIHarry* harry, DWORD now )
 	case 11:
 		if ( t < 1000 ) break;
 		Local::Check( "F9 again : closed, Harry is himself", BrowsedDisguise() == 0 && PhMyDisguise() == 0 );
+		// (Spinja Lair now.) A post so big that it reaches around the camera : Harry is drawn instead.
+		g_testDisguise.level = Gizmod::getCurrentLevelCRC();
+		g_testDisguise.model = 0x37FA19D6;   // The frosty post.
+		g_testDisguise.scale = 1.0F;
+		g_testDisguise.lift  = 0.0F;
+		g_testDisguise.name  = "test";
+		g_testDisguiseOn = true;
+		step = 12; sub = 0; phaseStart = now;
+		break;
+
+	case 12:
+		{
+			static int drawn = 0;
+			if ( t < 500 ) break;
+			if ( sub == 0 ) { drawn = g_disguiseDraws[MAX_PEERS]; sub = 1; }
+			if ( t < 1000 ) break;
+			if ( sub == 1 ) {
+				Local::Check( "a post its own size : drawn", g_disguiseDraws[MAX_PEERS] > drawn );
+				g_testDisguise.scale = 12.0F;
+				sub = 2;
+			}
+			if ( t < 1500 ) break;
+			if ( sub == 2 ) { drawn = g_disguiseDraws[MAX_PEERS]; sub = 3; }
+			if ( t < 2000 ) break;
+			Local::Check( "the camera inside a huge one : Harry instead", g_disguiseDraws[MAX_PEERS] == drawn );
+			RequestSnapshot( "disguise_11_inside" );
+			step = 13; phaseStart = now;
+		}
+		break;
+
+	case 13:
+		if ( t < 500 ) break;
+		g_testDisguiseOn = false;
 		InterlockedExchange( &g_autotestDone, failures ? 2 : 1 );
 		break;
 	}

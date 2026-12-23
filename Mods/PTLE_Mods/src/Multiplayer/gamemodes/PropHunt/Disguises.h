@@ -45,5 +45,9 @@ EIStaticModel* PlacedDisguise( int slot, const Disguise& disguise, bool& passabl
 	/// ropes, ledges), or 0. False : not drawn (no object with its model in this level).
 bool DrawDisguise( int slot, const Disguise& disguise, const Matrix4f& base, const PlayerSnapshot* body, const PropPlacement& placement, void* context, void* arg );
 
+	/// The camera (where it is) is inside what's placed in slot : it would only show the
+	/// inside of the object.
+bool InsideDisguise( int slot, const float camera[3] );
+
 	/// A level is loading or loaded : the copies' level objects are gone.
 void ForgetDisguiseCopies();

@@ -7,8 +7,12 @@ title; players with another version are marked on its Players page.
 
 ### Changed
 
-- Prop hunt now has 317 disguises across 32 levels. Cycle past the original
-  choices to try wells, tents, cages, tiny treasures and more.
+- Prop hunt now has 408 disguises across 32 levels. Cycle past the original
+  choices to try wells, tents, cages, tiny treasures and more, and now big ones
+  too : a tank, a boat, a stone pavilion, spiked pillars, long logs and giant
+  ice crystals.
+- When your own prop is so big that the camera is inside it, you see Harry
+  instead of the inside of a wall. Everyone else still sees the prop.
 - The role display under the health bar uses binoculars for seeker, a target
   for hunter, leaves for hider and a crate for prop. The timer stays beside
   the icon. The panel lines up with the left tip of the health bar, and
