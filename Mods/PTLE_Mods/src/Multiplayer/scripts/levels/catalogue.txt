@@ -40,7 +40,7 @@ F86A7405 | K_Floating_Ice_Snow_Bowler_A | -4.08 -2.9 -2.1 3.14 1.87 1.73 | -
 C461B0E2 | ar_Stage_01 | -7.44 -7.44 -8.66 7.44 7.44 16 | stand | Stone tower, grass on top.
 F9614960 | Boulder | -4.1 -4.12 -4.04 4.14 4.12 4.2 | - | Boulder.
 2BD164F8 | Pillar_Left | -2.33 -1.69 -20.67 2.42 1.69 20.67 | -
-0AB55F39 | scope bottom platform | -11.87 -11.87 -13.77 11.87 11.87 -8.01 | stand | Round stone ring.
+0AB55F39 | scope bottom platform | -11.87 -11.87 -13.77 11.87 11.87 -8.01 | - | A stone ring : a hole 8 across in its middle, he falls in and hangs.
 892F6456 | scope base | -11.29 -11.34 -8.04 11.3 11.31 15.06 | -
 11E62184 | AnimPlat-Gondola 02 | -6.97 -7.14 -44.78 4.98 8.28 1.68 | hidden
 860A8D81 | abSnowball_Large | -5 -5 -5 5 5 5 | - | Snowball.

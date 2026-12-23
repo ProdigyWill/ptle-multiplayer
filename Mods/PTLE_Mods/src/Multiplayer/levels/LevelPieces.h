@@ -3,6 +3,7 @@
 
 class EIHarry;
 struct CustomLevel;
+struct LevelPiece;
 
 
 // What the pieces of a custom level do once the game has made them (LevelObjects.h).
@@ -10,6 +11,9 @@ struct CustomLevel;
 	/// Every tick : the moving and spinning pieces, where they are now. The same for all
 	/// players, as far as their computers' clocks agree.
 void MovePieces( const CustomLevel& level );
+
+	/// Where a piece is that many ms from now.
+void PiecePosition( const LevelPiece& piece, int aheadMs, float position[3] );
 
 	/// Is Harry touching a deadly piece ?
 bool TouchesDeadly( const CustomLevel& level, EIHarry* harry );

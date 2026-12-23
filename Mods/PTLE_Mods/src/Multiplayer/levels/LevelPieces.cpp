@@ -36,14 +36,21 @@ static EInstance* FindPiece( ERLevel* level, uint32_t id )
 
 // How far into something that takes this many seconds we are, 0 to 1. By the computer's
 // clock (UTC), so the pieces are at the same place for everyone, whenever they came.
-static float Progress( float seconds, float phase )
+static float Progress( float seconds, float phase, int aheadMs )
 {
 	FILETIME now;
 	GetSystemTimeAsFileTime( &now );
-	const uint64_t ms = (((uint64_t) now.dwHighDateTime << 32) | now.dwLowDateTime) / 10000;
+	const uint64_t ms = (((uint64_t) now.dwHighDateTime << 32) | now.dwLowDateTime) / 10000 + aheadMs;
 	const uint64_t period = (uint64_t) (fabsf( seconds ) * 1000.0F);
 	const float at = (float) (ms % period) / period + phase;
 	return at - floorf( at );
+}
+
+void PiecePosition( const LevelPiece& piece, int aheadMs, float position[3] )
+{
+	// Slower towards both ends.
+	const float along = piece.moveSeconds ? 0.5F - 0.5F * cosf( Progress( piece.moveSeconds, piece.phase, aheadMs ) * 2.0F * MP_PI ) : 0.0F;
+	for ( int k = 0; k < 3; k++ ) position[k] = piece.position[k] + piece.move[k] * along;
 }
 
 void MovePieces( const CustomLevel& level )
@@ -57,14 +64,9 @@ void MovePieces( const CustomLevel& level )
 		EInstance* piece = FindPiece( world, PieceID( (int) i ) );
 		if ( !piece ) continue;
 
-		if ( p.moveSeconds ) {
-			// Slower towards both ends.
-			const float along = 0.5F - 0.5F * cosf( Progress( p.moveSeconds, p.phase ) * 2.0F * MP_PI );
-			float* position = (float*) ((uint8_t*) piece + PLATFORM_POSITION);
-			for ( int k = 0; k < 3; k++ ) position[k] = p.position[k] + p.move[k] * along;
-		}
+		if ( p.moveSeconds ) PiecePosition( p, 0, (float*) ((uint8_t*) piece + PLATFORM_POSITION) );
 		if ( p.spinSeconds ) {
-			const float turned = Progress( p.spinSeconds, p.phase ) * (p.spinSeconds > 0.0F ? 360.0F : -360.0F);
+			const float turned = Progress( p.spinSeconds, p.phase, 0 ) * (p.spinSeconds > 0.0F ? 360.0F : -360.0F);
 			Quaternion( p.turn + turned, p.pitch, p.roll, (float*) ((uint8_t*) piece + PLATFORM_ROTATION) );
 		}
 	}

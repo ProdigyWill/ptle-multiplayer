@@ -5,6 +5,7 @@
 #include "levels/CustomLevels.h"
 #include "levels/LevelFile.h"
 #include "levels/LevelObjects.h"
+#include "levels/LevelPieces.h"
 
 #include "ptle/EIStaticModel.h"
 #include "ptle/ERLevel.h"
@@ -235,9 +236,31 @@ static bool OnPiece( const Vector3f& at, const AABB& b, float inside )
 	return at.x > b.m_min.x + inside && at.x < b.m_max.x - inside && at.y > b.m_min.y + inside && at.y < b.m_max.y - inside;
 }
 
+// Would the moving hazards miss him, if he landed there now, ran and jumped that way ? As a
+// player sees it coming.
+static bool WayIsClear( const CustomLevel& level, const LevelFlag& start, float dirX, float dirY, float length, DWORD landMs )
+{
+	static const float RUN_SPEED = 21.0F, CLEARANCE = 7.0F, TALL = 8.0F;   // The hazard's half, Harry's reach and a bit.
+
+	const int lastMs = (int) (landMs + length / RUN_SPEED * 1000.0F) + 200;
+	for ( const LevelPiece& piece : level.pieces ) {
+		if ( !piece.deadly || !piece.moveSeconds ) continue;
+		for ( int ms = 0; ms <= lastMs; ms += 50 ) {
+			const float run = ms > (int) landMs ? (ms - landMs) / 1000.0F * RUN_SPEED : 0.0F;
+			float at[3];
+			PiecePosition( piece, ms, at );
+			const float dx = start.position[0] + dirX * run - at[0], dy = start.position[1] + dirY * run - at[1], dz = start.position[2] + 2.0F - at[2];
+			if ( dx * dx + dy * dy < CLEARANCE * CLEARANCE && fabsf( dz ) < TALL ) return false;
+		}
+	}
+	return true;
+}
+
 static void StepRoute( EIHarry* harry, DWORD now )
 {
-	static const int TRIES = 6;
+	static const int   TRIES     = 10;
+	static const DWORD LAND_MS   = 450, GIVE_UP_MS = 5000, LONGEST_WAIT_MS = 12000;
+	static const float SENT_BACK = 60.0F;   // This far from both pieces : a hazard or a fall took him back to a flag.
 	static int from = -1, to = -1, tries = 0, done = 0, failed = 0, link = 0;
 	static float dirX, dirY, highest;
 
@@ -263,7 +286,8 @@ static void StepRoute( EIHarry* harry, DWORD now )
 	const AABB& b = PieceNumber( to )->m_bounds;
 	const Vector3f at = harry->m_position;
 	const DWORD elapsed = now - g_phaseStart;
-	if ( done == 0 ) {   // Onto the piece, back from the edge he'll jump from.
+	if ( done == 0 ) {   // Onto the piece, back from the edge he'll jump from; each try at another moment.
+		if ( elapsed < 200u + tries * 370u ) return;
 		const float ax = (a.m_min.x + a.m_max.x) / 2.0F, ay = (a.m_min.y + a.m_max.y) / 2.0F;
 		const float bx = (b.m_min.x + b.m_max.x) / 2.0F, by = (b.m_min.y + b.m_max.y) / 2.0F;
 		const float length = sqrtf( (bx - ax) * (bx - ax) + (by - ay) * (by - ay) ) + 0.01F;
@@ -276,12 +300,17 @@ static void StepRoute( EIHarry* harry, DWORD now )
 			start.position[0] = p.x;
 			start.position[1] = p.y;
 		}
+		if ( !WayIsClear( *level, start, dirX, dirY, length, LAND_MS ) ) {
+			if ( elapsed < LONGEST_WAIT_MS ) return;
+			mp_log( "[AT] ROUTE %d to %d : the hazards never leave the way clear.\n", from + 1, to + 1 );
+		}
 		PutHarry( harry, start );
+		g_phaseStart = now;
 		highest = a.m_max.z;
 		done = 1;
 		return;
 	}
-	if ( done == 1 && elapsed > 900u + tries * 350u ) {
+	if ( done == 1 && elapsed > LAND_MS ) {
 		InterlockedExchange( &g_holdMs, 2200 );
 		InterlockedExchange( &g_holdKey, 'W' );
 		done = 2;
@@ -293,8 +322,19 @@ static void StepRoute( EIHarry* harry, DWORD now )
 		done = 3;
 	}
 	if ( at.z > highest ) highest = at.z;
+	if ( done >= 1 ) {   // His way, for a jump that fails.
+		static DWORD lastTrace = 0;
+		if ( now - lastTrace >= 100 ) {
+			float hazard[3] = { 0, };
+			for ( const LevelPiece& piece : level->pieces )
+				if ( piece.deadly && fabsf( piece.position[0] - at.x ) < 40.0F && fabsf( piece.position[1] - at.y ) < 40.0F ) PiecePosition( piece, 0, hazard );
+			lastTrace = now;
+			mp_log( "[AT] WAY %u : step %d, at (%.1f, %.1f, %.1f), ground %d, hazard (%.1f, %.1f).\n", elapsed, done, at.x, at.y, at.z, harry->m_onGround, hazard[0], hazard[1] );
+		}
+	}
 	const bool there = done >= 2 && harry->m_onGround && OnPiece( at, b, -1.5F ) && at.z > b.m_max.z - 6.0F && !OnPiece( at, a, -1.0F );
-	if ( !there && elapsed < 900u + tries * 350u + 4500u && at.z > level->fall + 0.5F ) return;
+	const bool sentBack = elapsed > 200 && !OnPiece( at, a, -SENT_BACK ) && !OnPiece( at, b, -SENT_BACK );
+	if ( !there && !sentBack && elapsed < GIVE_UP_MS && at.z > level->fall + 0.5F ) return;
 
 	mp_log( "[AT] ROUTE %d to %d, try %d : %s at (%.1f, %.1f, %.1f), top %.1f to %.1f.\n", from + 1, to + 1, tries + 1, there ? "there" : "MISSED",
 		at.x, at.y, at.z, a.m_max.z, b.m_max.z );
