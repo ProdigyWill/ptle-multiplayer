@@ -102,6 +102,16 @@ spaces, underscores or hyphens before the extension. Avoid leading or trailing
 spaces, Windows device names and the reserved name `Off`. If a file fails to load, the regular
 outfit stays visible.
 
+## Custom levels
+
+Open **F1 > Custom levels** and pick one. The first, *Pusca's climb*, is an
+obstacle course in Pusca's arena, without the fight. Touch a flag and falling
+or hitting a hazard takes you back to it. To race, everyone starts the same
+level. **Leave**, on the same page, goes back to where you were.
+
+Levels are `.level` files in `config\Multiplayer\Levels`.
+[How to make one](Mods/PTLE_Mods/src/Multiplayer/scripts/levels/README.md).
+
 ## Privacy and the relay server
 
 - The players don't connect to each other. Everything goes through a relay

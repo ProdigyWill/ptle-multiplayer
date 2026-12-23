@@ -161,6 +161,24 @@ How the mod shows other players' shots (`Projectiles.cpp`, projectile-sync, 2026
 - **Drawing a copy by hand works**: the static model's Render (`0x620070`, thiscall (context, flags)) draws from a per-instance array of render items at `+0x158`, one 0x38-byte item per item of each of the model's parts (parts at `ERModel +0x14`, count `+0x18`, 16 bytes each, item count at `+4`), which the level's loading makes; the copy has none, so Render writes through null (`0x620181`). Given the original's `+0x140`..`+0x1DF` and an array of its own (the original's copied), it draws where its `m_worldTransform` says when Render is called from Evil Harry's render hook (vtable `0x875240 +0x34`, chained), moved every tick. (verified, screenshot : the pillar beside a hidden Harry)
 - Render items hold per-draw fields (`+0x0C` flags, `+0x18` from vtable `+0x114`, `+0x1C` a matrix copy, `+0x20`) and are queued with `0x628640(world [inst+0xC], inst, item)`. (read)
 
+## Custom levels (Pusca's arena)
+
+Read in the exe and the game's files, and used by `Multiplayer/levels/`. Unless it says otherwise, seen working in the game (Debug autotests, `PTLE_MP_LEVELTEST`), always in Pusca's arena.
+
+- **The arena** is level `a62`, CRC `0xCFD2FE10`, reached from the Gates of El Dorado (`0x93F89D45`). 272 objects. The floor is at z 0, open for about 110 units each way in X and 150 in Y; Harry's own start is (-0.1, 105.3, 0). It has no door out once the fight is gone, and no save point.
+- **The 12 pillars** are `EIPuscaRigidBody` objects (model `0x56F95BD3`), in a ring at x +-90, +-40 and y +-30, +-90, z 0.8 to 29.4. The plates under them belong to the level's own mesh and stay.
+- **Archives.** `data\index.ind` holds a table per archive (levels at `0x90`, models at `0x14E4`) : a count, that many sorted CRCs, then (offset, size) pairs into the uncompressed `.arc`. A model's name is at +10 of its record. 1797 models.
+- **A level's object list** : u32 how many in all, then per class its name (ends with 0), u16 version, u32 count, u32 bytes, the records (u32 id, then what the class's Deserialize reads) and u32 `0x900DBEEF`. A wrong version : the class is skipped.
+- **Who reads it** : `0x625C20` (thiscall on the world : stream, bool again, list; `ret 0xC`). It only calls the stream's vtable +8, `Read( void* to, size )` (to 0 : skip). Called at `0x625883` when a level loads, and at `0x625949` when Harry comes back to life in it.
+- **How the mod uses it** : both calls get our own stream, holding the list with classes left out and `EIGamePlatform` records (version 5, 114 bytes, `PlatformRecord` in `LevelObjects.cpp`) added. The game makes, draws, lights and collides with them itself. No game file changes. Models load when an object needs them, from any level's : all 72 tried did.
+- **Gizmod's LoadLevelEvent isn't raised** for `ScheduleWorldLoad` (`0x5EBA90`, Gizmod's "Go to"), so it can't tell when a custom level ends. The mod decides at `0x625883` instead.
+- **The level's own script** : `0x509760`, called once at `0x5EC105` at the end of a load, runs the ERScript with the level's CRC. The arena's starts the fight, and crashes at `0x418700` (a null object, SetState from `0x423A10`) when Pusca or his minions aren't there. The mod skips the call in custom levels. Harry is then at (0, 0, 0), not at the EIPlayerStart, so the mod puts him at the start.
+- **EIGamePlatform**, in the object : position `+0x1EC`, scale `+0x1F8`, rotation (quaternion, w last) `+0x204`. Its tick (`0x48DFB0`) makes the transform, box and collision again from them, and carries whoever stands on it : writing them each tick is all a moving platform needs. No platform in the game is scaled, and one scaled and turned got a box of NaN and infinity.
+- **What a line hits** : `EInstance` vtable `+0x44`, thiscall `(filter*, from*, to*, hit*)`, `0x48E420` for platforms (`+0x48`, `0x48E450`, is the sweep). Asked with Harry's own filter (`+0x230`), it tells a spike from the empty corner of its box. The mod's deadly pieces use it. A spiny ball's 5 units are under its size limit, so it goes by the box.
+- **Putting Harry somewhere** : `EIHarry_Teleport` `0x4B55F0` `(matrix*, true, 1.0F)`. Row 1 of the matrix is forward. It doesn't turn the camera : the EICameraFollow (vtable `0x8715F0`) needs `m_yaw` and `m_targetYaw` = pi - Harry's angle (0 looks along -Y and it turns the other way), otherwise "forward" is still the old way.
+- **How far he jumps** (measured, `tests/levels/probe.level`) : he runs 21 units a second. A tapped jump rises 4.75 and covers 10.9 on the flat, a held one 6.3 and 14. He lands straight on tops up to 7.5, and grabs the edge and climbs (1.5 s) from there to 12.5, the highest tried. A fall of 45 doesn't kill him.
+- Not tried : bases other than the arena, dying to an enemy in a custom level, classes other than EIGamePlatform added to a list.
+
 ## Mod loader 0.4.0
 
 - Loads `mods\*.dll`. 0.3.0 loaded `*.asi`. (read)

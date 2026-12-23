@@ -13,8 +13,8 @@
 //	remove      EIPusca EIPuscaMinion       these classes' objects aren't made
 //	start       x y z turn                  where Harry starts (turn : degrees, 0 faces +Y)
 //	fall        z                           below this height, back to the last checkpoint
-//	model       slab 75B6B306               a short name for one of the game's models
-//	piece       slab x y z turn             a solid piece, then maybe :
+//	model       crate 042B3759              a short name for one of the game's models
+//	piece       crate x y z turn            a solid piece, then maybe :
 //	            tilt pitch roll             (degrees)
 //	            move dx dy dz seconds       goes that far and back, over and over
 //	            spin seconds                a full turn in that long (negative : clockwise)

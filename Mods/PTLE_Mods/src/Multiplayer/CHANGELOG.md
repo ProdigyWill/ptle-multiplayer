@@ -24,6 +24,10 @@ title; players with another version are marked on its Players page.
 - Other players' sling rocks and TNT : you see them fly from their character and the TNT
   go off. They're only for show : they don't hurt you or break anything in your game, and
   they go through characters, as they do on the thrower's screen.
+- Custom levels : F1, Custom levels lists the .level files in config\Multiplayer\Levels and
+  starts one. The first, Pusca's climb, is an obstacle course in Pusca's arena, without him or
+  his pillars. Grab a flag and falling, or touching a hazard, takes you back to it. Everyone
+  with the mod sees each other in the arena; to race, each player starts the same level.
 
 ### Fixed
 
