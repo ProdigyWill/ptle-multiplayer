@@ -27,7 +27,7 @@
 0xBDD790D1  1.0  0.0  solid  Skull vase
 0xA7A26FCB  1.0  0.0  solid  Stone well
 0x816D97BF  1.0  0.0  solid  Treasure idol
-0x841BA6D0  1.0  0.0  solid  Trapdoor
+0x841BA6D0  1.0  0.0  solid  Stone blocks
 
 [0x69F0CDE2 Battered Bridge]
 0x62270AD3  1.0  0.0  solid  Stone post
@@ -49,7 +49,7 @@
 0xF1C21B53  1.0  0.0  solid  Coconut
 0x816D97BF  1.0  0.0  solid  Treasure idol
 0xE49689B4  1.0  0.0  solid  Camp tripod and stones
-0xD2AE5994  1.0  0.0  solid  Wooden trap
+0xD2AE5994  1.0  0.0  solid  Rising Strike Plank
 0xA1EF43BB  1.0  0.0  solid  Tent
 0xC2FF0291  1.0  0.0  solid  Plane wreck
 0x65D74F9E  1.0  0.0  solid  Plane fragment
@@ -62,7 +62,6 @@
 0x816D97BF  1.0  0.0  solid  Treasure idol
 0x38B58053  1.0  0.0  pass   Leafy plant
 0xA7A26FCB  1.0  0.0  solid  Stone well
-0x606B0DE2  1.0  0.0  solid  Dark shard
 
 [0x8B372E42 Cavern Lake]
 0x37FA19D6  1.0  0.0  solid  Frosty post
@@ -123,7 +122,7 @@
 0x816D97BF  1.0  0.0  solid  Treasure idol
 0x7C436D74  1.0  0.0  solid  Mossy stone block
 0xB1AC67E7  1.0  0.0  solid  White pebble
-0x83E44C74  1.0  0.0  solid  Purple shard
+0x83E44C74  1.0  0.0  solid  Gunpowder
 
 [0x93F89D45 Gates of El Dorado]
 0x62270AD3  1.0  0.0  solid  Stone post
@@ -143,13 +142,13 @@
 0x4FA1392A  1.0  0.0  solid  Rock arch
 0xA7A26FCB  1.0  0.0  solid  Stone well
 0x816D97BF  1.0  0.0  solid  Treasure idol
-0x752B606F  1.0  0.0  solid  Log
+0x752B606F  1.0  0.0  solid  Target
 
 [0xDEDA69BC Jungle Canyon]
 0x62270AD3  1.0  0.0  solid  Stone post
 0xC69C03AF  1.0  0.0  pass   Grass tuft
 0xF1C21B53  1.0  0.0  solid  Coconut
-0x10B1C06C  1.0  0.0  solid  Tree trunk
+0x10B1C06C  1.0  0.0  solid  Pillar
 0x816D97BF  1.0  0.0  solid  Treasure idol
 0xA7A26FCB  1.0  0.0  solid  Stone well
 
@@ -159,7 +158,7 @@
 0xB16C6955  1.0  0.0  pass   Big leafy plant
 0x38B58053  1.0  0.0  pass   Leafy plant
 0x01AFB0B6  1.0  0.0  pass   Leaf mound
-0x10B1C06C  1.0  0.0  solid  Tree trunk
+0x10B1C06C  1.0  0.0  solid  Pillar
 0x816D97BF  1.0  0.0  solid  Treasure idol
 0xA7A26FCB  1.0  0.0  solid  Stone well
 0x71EB20BB  1.0  0.0  solid  Caged monkey
@@ -184,7 +183,7 @@
 0x24F72FE6  1.0  0.0  solid  Snowman
 0x888EFF30  1.0  0.0  solid  Stone column
 0x816D97BF  1.0  0.0  solid  Treasure idol
-0x3E8B6070  1.0  0.0  solid  Broken pillar
+0x3E8B6070  1.0  0.0  solid  Totem Statue
 0xEA6E4B0C  1.0  0.0  solid  Skull staff
 0xF217F019  1.0  0.0  solid  Stone drum
 
@@ -197,12 +196,11 @@
 0xA7A26FCB  1.0  0.0  solid  Stone well
 0x042B3759  1.0  0.0  solid  Stone crate
 0x32EB54C6  1.0  0.0  solid  Broken planks
-0x606B0DE2  1.0  0.0  solid  Dark shard
 0x6A91480C  1.0  0.0  solid  Split planks
 0x27ED0562  1.0  0.0  solid  Twin planks
 0x816D97BF  1.0  0.0  solid  Treasure idol
 0xB1AC67E7  1.0  0.0  solid  White pebble
-0x83E44C74  1.0  0.0  solid  Purple shard
+0x83E44C74  1.0  0.0  solid  Gunpowder
 0x687B8977  1.0  0.0  solid  Dark stone
 
 [0x0AF1CCFF Native Jungle]
@@ -210,7 +208,7 @@
 0xC69C03AF  1.0  0.0  pass   Grass tuft
 0x38B58053  1.0  0.0  pass   Leafy plant
 0xB16C6955  1.0  0.0  pass   Big leafy plant
-0x10B1C06C  1.0  0.0  solid  Tree trunk
+0x10B1C06C  1.0  0.0  solid  Pillar
 0xA7A26FCB  1.0  0.0  solid  Stone well
 0x816D97BF  1.0  0.0  solid  Treasure idol
 0x4BAB45DA  1.0  0.0  solid  Leaf bundle
@@ -247,10 +245,10 @@
 0x5BBBFDF0  1.0  0.0  solid  Floor spike
 0x8031B646  1.0  0.0  solid  Short spike
 0xF73686D0  1.0  0.0  solid  Fallen spike
-0x96E878C2  1.0  0.0  solid  Pink fragment
-0x2C96031C  1.0  0.0  solid  Pink wedge
+0x96E878C2  1.0  0.0  solid  Totem teeth 2
+0x2C96031C  1.0  0.0  solid  Totem teeth
 0x816D97BF  1.0  0.0  solid  Treasure idol
-0xADA699BD  1.0  0.0  solid  Gold bar
+0xADA699BD  1.0  0.0  solid  Pitfall Cartridge
 
 [0x0C1C3E47 Renegade Fort]
 0x62270AD3  1.0  0.0  solid  Stone post
@@ -268,10 +266,10 @@
 0xB16C6955  1.0  0.0  pass   Big leafy plant
 0xC69C03AF  1.0  0.0  pass   Grass tuft
 0xBDD790D1  1.0  0.0  solid  Skull vase
-0x10B1C06C  1.0  0.0  solid  Tree trunk
+0x10B1C06C  1.0  0.0  solid  Pillar
 0xF9614960  1.0  0.0  solid  Boulder
 0xA7A26FCB  1.0  0.0  solid  Stone well
-0x85B90335  1.0  0.0  solid  Blue relic
+0x85B90335  1.0  0.0  solid  Gas Mask
 0x816D97BF  1.0  0.0  solid  Treasure idol
 0xB2597D0C  1.0  0.0  solid  Firewood
 0x9D10286D  1.0  0.0  solid  Fragile crate
@@ -289,7 +287,7 @@
 0xB45B1F6A  1.0  0.0  solid  Ventilated box
 0x816D97BF  1.0  0.0  solid  Treasure idol
 0xA7A26FCB  1.0  0.0  solid  Stone well
-0xB79DE8BD  1.0  0.0  solid  Red gem
+0xB79DE8BD  1.0  0.0  solid  Tnt
 0xE49689B4  1.0  0.0  solid  Camp tripod and stones
 0x97B514AA  1.0  0.0  solid  Iron bars
 0xE0B2243C  1.0  0.0  solid  Wooden beam
@@ -313,7 +311,7 @@
 0x95CCCD76  1.0  0.0  solid  TNT crate
 0xB45B1F6A  1.0  0.0  solid  Ventilated box
 0x50F3AF16  1.0  0.0  solid  Metal grate
-0x5DA0408B  1.0  0.0  solid  Large coin
+0x5DA0408B  1.0  0.0  solid  Raft
 0xE49689B4  1.0  0.0  solid  Camp tripod and stones
 0x4D06748E  1.0  0.0  solid  Wooden post
 0xC9FAFEAC  1.0  0.0  solid  Iron post
@@ -322,19 +320,19 @@
 0x816D97BF  1.0  0.0  solid  Treasure idol
 0xC02A375A  1.0  0.0  solid  Crown
 0x34AF5059  1.0  0.0  solid  Spiked ball
-0x34F68DDD  1.0  0.0  solid  Curved relic
+0x34F68DDD  1.0  0.0  solid  Slingshot
 0x914C77EA  1.0  0.0  solid  Pickaxe
 0x850149EE  1.0  0.0  solid  Dark panel
 0xDC037C32  1.0  0.0  solid  Carved pillar
 0x85B90335  1.0  0.0  solid  Blue relic
-0xA101D16E  1.0  0.0  solid  Small rod
-0x1EB77F70  1.0  0.0  solid  Carved coin
+0xA101D16E  1.0  0.0  solid  Torch
+0x1EB77F70  1.0  0.0  solid  Relic 2
 0x05D4D6E5  1.0  0.0  solid  Canvas panel
-0x87BE2ECA  1.0  0.0  solid  Green coin
-0xF0B91E5C  1.0  0.0  solid  Gold coin
-0xAF6C8584  1.0  0.0  solid  Green gem
+0x87BE2ECA  1.0  0.0  solid  Relic 3
+0xF0B91E5C  1.0  0.0  solid  Relic 4
+0xAF6C8584  1.0  0.0  solid  Canteen
 0xA7A26FCB  1.0  0.0  solid  Stone well
-0x6EDD8BFF  1.0  0.0  solid  Thin coin
+0x6EDD8BFF  1.0  0.0  solid  Relic 1
 
 [0xA85A2793 Statues of Ayar]
 0x62270AD3  1.0  0.0  solid  Stone post
@@ -347,7 +345,7 @@
 0x62270AD3  1.0  0.0  solid  Stone post
 0xBDD790D1  1.0  0.0  solid  Skull vase
 0x95CCCD76  1.0  0.0  solid  TNT crate
-0x83E44C74  1.0  0.0  solid  Purple shard
+0x83E44C74  1.0  0.0  solid  Gunpowder
 0xB1AC67E7  1.0  0.0  solid  White pebble
 0x816D97BF  1.0  0.0  solid  Treasure idol
 0x25DC89C4  1.0  0.0  solid  Giant skull vase
@@ -364,13 +362,13 @@
 0x3567C528  1.0  0.0  solid  Vase cluster
 0xEA6E4B0C  1.0  0.0  solid  Skull staff
 0x0159F00F  1.0  0.0  solid  Skull banner
-0x10E69830  1.0  0.0  solid  Red shield
+0x10E69830  1.0  0.0  solid  Red wood section
 0x89696E39  1.0  0.0  solid  Clay pot
 0xD2489B25  1.0  0.0  solid  Thin pole
 0xD2F501A1  1.0  0.0  solid  Broken rack
 0xE3039237  1.0  0.0  solid  Large red jar
-0xCEDB0279  1.0  0.0  solid  Totem face
-0x972F9423  1.0  0.0  solid  Skeleton
+0xCEDB0279  1.0  0.0  solid  Totem pole
+0x972F9423  1.0  0.0  solid  Ground hog
 0x816D97BF  1.0  0.0  solid  Treasure idol
 
 [0x9D6149E1 Underground Dam]
@@ -378,7 +376,7 @@
 0x9D10286D  1.0  0.0  solid  Fragile crate
 0xFEC4DF04  1.0  0.0  solid  Metal crate
 0x95CCCD76  1.0  0.0  solid  TNT crate
-0x83E44C74  1.0  0.0  solid  Purple shard
+0x83E44C74  1.0  0.0  solid  Gunpowder
 0xB1AC67E7  1.0  0.0  solid  White pebble
 0x8853B8AC  1.0  0.0  solid  Black shard
 0x816D97BF  1.0  0.0  solid  Treasure idol

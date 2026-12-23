@@ -7,7 +7,7 @@ title; players with another version are marked on its Players page.
 
 ### Changed
 
-- Prop hunt now has 319 disguises across 32 levels. Cycle past the original
+- Prop hunt now has 317 disguises across 32 levels. Cycle past the original
   choices to try wells, tents, cages, tiny treasures and more.
 - The role display under the health bar uses binoculars for seeker, a target
   for hunter, leaves for hider and a crate for prop. The timer stays beside
