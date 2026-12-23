@@ -9,7 +9,6 @@
 #include "gizmod/Gizmod.h"
 #include "ptle/EIHarry.h"
 #include "ptle/EIEvilHarryP.h"
-#include "util/MatrixUtils.h"
 
 #ifdef PTLE_MP_EMBEDTESTS
 #include "tests/autotest.h"
@@ -43,6 +42,8 @@ namespace CharacterDraw
 	static Vertex vertices[30000];
 
 #ifdef PTLE_MP_EMBEDTESTS
+	static D3DMATRIX g_lastProjection;   // What the last draw was given.
+
 	struct Corner { Point rest; int bone; DWORD color; };
 
 	static Corner corners[30000];
@@ -290,20 +291,40 @@ namespace CharacterDraw
 
 #endif
 
+	// The view and projection the game is drawing with, together : its skin shaders have
+	// them in c32..c35, one column of the matrix in each. Note : the captured cameras
+	// (Render.h) aren't always this frame's. The look-at one isn't while another camera
+	// takes over (a cutscene, aiming), and both can be off in the frame of a cut : the
+	// skin was drawn where that camera would have seen it.
+	static const UINT VIEW_PROJECTION_REGISTER = 32;
+
+	static bool ReadViewProjection( IDirect3DDevice9* dev, D3DMATRIX* out )
+	{
+		float columns[4][4];
+		if ( FAILED(dev->GetVertexShaderConstantF(VIEW_PROJECTION_REGISTER, &columns[0][0], 4)) ) return false;
+		for ( int r = 0; r < 4; r++ )
+			for ( int c = 0; c < 4; c++ )
+				out->m[r][c] = columns[c][r];
+		return true;
+	}
+
 	// Keep the scene depth buffer. Restore the stream and shaders before the
 	// game draws the next item, even when the replacement draw fails.
-	static bool Draw( const Model& model, IDirect3DDevice9* dev, const Matrix4f* pose, const Matrix4f& view, const Matrix4f& projection )
+	static bool Draw( const Model& model, IDirect3DDevice9* dev, const Matrix4f* pose, const D3DMATRIX& viewProjection )
 	{
 		BuildMesh( model, pose );
 		IDirect3DTexture9* atlas = model.atlas;
 		int count = model.count;
 		IDirect3DStateBlock9* saved = 0;
 		if ( FAILED(dev->CreateStateBlock(D3DSBT_ALL, &saved)) ) return false;
-		D3DMATRIX world = {};
-		world._11 = world._22 = world._33 = world._44 = 1;
-		dev->SetTransform( D3DTS_WORLD, &world );
-		dev->SetTransform( D3DTS_VIEW, (const D3DMATRIX*) &view );
-		dev->SetTransform( D3DTS_PROJECTION, (const D3DMATRIX*) &projection );
+		D3DMATRIX identity = {};
+		identity._11 = identity._22 = identity._33 = identity._44 = 1;
+		dev->SetTransform( D3DTS_WORLD, &identity );   // The mesh is built in the world.
+		dev->SetTransform( D3DTS_VIEW, &identity );
+		dev->SetTransform( D3DTS_PROJECTION, &viewProjection );
+#ifdef PTLE_MP_EMBEDTESTS
+		g_lastProjection = viewProjection;
+#endif
 		dev->SetVertexShader( 0 );
 		dev->SetPixelShader( 0 );
 		dev->SetFVF( D3DFVF_XYZ | D3DFVF_DIFFUSE | D3DFVF_TEX1 );
@@ -349,6 +370,32 @@ bool TestLocalSkinDrawn()
 	return CharacterDraw::models[MAX_PEERS].drawn == g_presentCount;
 }
 
+// The skin view test : our skin's draws, those not where the game's own shader puts
+// them, and the pieces of the outfit under it that were left to the game.
+static SkinViews g_views;
+
+SkinViews TestSkinViews()
+{
+	SkinViews seen = g_views;
+	g_views = {};
+	return seen;
+}
+
+// The view and projection our last draw was given, against the ones in the game's registers.
+static void NoteSkinView( IDirect3DDevice9* dev )
+{
+	D3DMATRIX game;
+	if ( !CharacterDraw::ReadViewProjection(dev, &game) ) return;
+	g_views.draws++;
+	const D3DMATRIX& ours = CharacterDraw::g_lastProjection;
+	float worst = 0.0F;
+	for ( int r = 0; r < 4; r++ )
+		for ( int c = 0; c < 4; c++ )
+			worst = fmaxf( worst, fabsf(ours.m[r][c] - game.m[r][c]) );
+	if ( worst > 0.02F ) g_views.off++;
+	g_views.worst = fmaxf( g_views.worst, worst );
+}
+
 int TestCharacterTriangles()
 {
 	return CharacterDraw::models[MAX_PEERS].count / 3;
@@ -390,15 +437,16 @@ static const Matrix4f* MatchingPose( EICharacter* actor, const float rows[3][4] 
 	return 0;
 }
 
-// Some body pieces are drawn with a pose a tick or two old (0.002 to 0.02 units
-// off, more for a puppet now and then), so the exact test above misses them : the
-// stock hair and backpack flickered through, in levels with water most of all.
+// Some body pieces are drawn with a pose a tick or two old, so the exact test above
+// misses them : the stock hair and backpack flickered through, in levels with water
+// most of all. Standing still that's 0.002 to 0.02 units off, but running, a piece
+// was seen 3.5 units from where Harry is now.
 // Each outfit is some 70 vertex buffers, one per piece. Those of pieces that did
 // match exactly are remembered, per level : a piece from one of them belongs to
 // the actor with the bone nearest its first palette matrix, if close enough.
 static const int   BODY_TABLE_SIZE = 2048;   // A power of two. Room for every outfit of 8 players.
 static const int   BODY_TABLE_FULL = 1536;
-static const float NEAR_BONE       = 0.6F;   // Units.
+static const float NEAR_BONE       = 6.0F;   // Units.
 
 static void* g_bodyBuffers[BODY_TABLE_SIZE];   // Compared only, never used.
 static int   g_bodyBufferCount = 0;
@@ -518,7 +566,7 @@ static void NotePass( IDirect3DDevice9* dev, int owner, const char* outcome )
 
 static bool ReplaceDraw( IDirect3DDevice9* dev )
 {
-	if ( !CharacterDraw::Prepare(dev) || !g_haveCamera || !CameraProjection() ) return false;
+	if ( !CharacterDraw::Prepare(dev) ) return false;
 	D3DVIEWPORT9 vp;
 	if ( FAILED(dev->GetViewport(&vp)) || vp.Width < 640 ) return false;
 	float rows[3][4];
@@ -562,10 +610,11 @@ static bool ReplaceDraw( IDirect3DDevice9* dev )
 	NotePass( dev, owner, model.drawn == g_presentCount ? "repeat" : "drawn" );
 #endif
 	if ( model.drawn == g_presentCount ) return true;
-	Matrix4f view;
-	if ( !MatInverseAffine(g_cameraWorld, &view) ) return false;
-	if ( !CharacterDraw::Draw(model, dev, pose, view, *CameraProjection()) ) return false;
+	D3DMATRIX viewProjection;
+	if ( !CharacterDraw::ReadViewProjection(dev, &viewProjection) ) return false;
+	if ( !CharacterDraw::Draw(model, dev, pose, viewProjection) ) return false;
 #ifdef PTLE_MP_EMBEDTESTS
+	if ( owner == MAX_PEERS ) NoteSkinView( dev );
 	if ( owner == MAX_PEERS ) CharacterDraw::FilmMovement();
 #endif
 	model.drawn = g_presentCount;
@@ -597,8 +646,12 @@ static void NoteLeftDraw( IDirect3DDevice9* dev )
 		float x = t[0] - rows[0][3], y = t[1] - rows[1][3], z = t[2] - rows[2][3];
 		if ( x * x + y * y + z * z < best ) best = x * x + y * y + z * z;
 	}
-	if ( best >= 1.5F * 1.5F ) return;
 	bool known = KnownBodyBuffer( buffer );
+	// Wider than NEAR_BONE, to see the pieces it misses.
+	if ( known && best < 12.0F * 12.0F && ++g_views.stock <= 5 ) {
+		mp_log( "[AT] A piece of the outfit left, %.2f from Harry (frame %u, stride %u).\n", sqrtf(best), g_presentCount, stride );
+	}
+	if ( best >= 1.5F * 1.5F ) return;
 	int kind = stride == 48 ? 0 : stride == 64 ? 1 : 2;
 	int band = best < 0.09F ? 0 : best < 0.36F ? 1 : 2;
 	g_leftNear[kind][known][band]++;
