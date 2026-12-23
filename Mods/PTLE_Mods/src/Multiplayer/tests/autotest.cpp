@@ -1,5 +1,8 @@
 #include "tests/autotest.h"
 
+#include "levels/CustomLevels.h"
+#include "levels/LevelFile.h"
+
 
 #ifdef PTLE_MP_EMBEDTESTS
 
@@ -100,6 +103,7 @@ static bool EnsureGameFocus( HWND wnd )
 
 
 
+static char g_levelFile[MAX_PATH];                // PTLE_MP_LEVELFILE : the custom level to go to (none : the game's own).
 bool g_autotest = false;                       // PTLE_MP_AUTOTEST=1 (see the autotest section).
 
 // Animation survey (PTLE_MP_ANIMSURVEY=1) : every clip loaded on Harry and on Evil
@@ -287,7 +291,9 @@ static void AutotestStep( EIHarry* harry )
 		if ( now - phaseStart < 1000 ) break;
 		g_firstLevelModel = harry->m_modelCRC;
 		mp_log( "[AT] Going to level 0x%.8X (from level 0x%.8X).\n", AUTOTEST_LEVEL, Gizmod::getCurrentLevelCRC() );
-		ScheduleWorldLoad( (void*) 0x917028, AUTOTEST_LEVEL, false );
+		if ( !g_levelFile[0] ) ScheduleWorldLoad( (void*) 0x917028, AUTOTEST_LEVEL, false );
+		else if ( StartCustomLevel( g_levelFile ) ) AUTOTEST_LEVEL = PlayingLevel()->base;
+		else { InterlockedExchange( &g_autotestDone, 2 ); break; }
 		phase = -2; phaseStart = now; lastLevel = Gizmod::getCurrentLevelCRC();
 		break;
 
@@ -315,6 +321,7 @@ static void AutotestStep( EIHarry* harry )
 			InterlockedExchange( &g_autotestDone, 2 );
 			return;
 		}
+		if ( g_levelTest ) { phase = 1900; phaseStart = now; step = 0; break; }
 		if ( g_animSurvey ) { phase = 200; phaseStart = now; step = 0; break; }
 		if ( g_viewerTest ) { phase = 300; phaseStart = now; step = 0; break; }
 		if ( g_menuTest ) { phase = 600; phaseStart = now; step = 0; break; }
@@ -395,6 +402,9 @@ static void AutotestStep( EIHarry* harry )
 		break;
 	case 1700:
 		StepShots( harry, now );
+		break;
+	case 1900:
+		StepLevel( harry, now );
 		break;
 	case 1300:
 		StepEmotes( harry, now );
@@ -813,6 +823,12 @@ void EnableTests()
 	if ( GetEnvironmentVariableA("PTLE_MP_CHARACTERTEST", env, sizeof(env)) && (env[0] == '1' || env[0] == '2') ) {
 		g_characterTest = env[0] - '0';
 		g_puppetOffset.x = 3.0F;
+	}
+	if ( GetEnvironmentVariableA("PTLE_MP_LEVELTEST", env, sizeof(env)) && env[0] >= '1' && env[0] <= '9' ) {
+		g_levelTest = env[0] - '0';
+		AUTOTEST_LEVEL = 0xCFD2FE10;   // Pusca's arena.
+		GetEnvironmentVariableA( "PTLE_MP_LEVELFILE", g_levelFile, sizeof(g_levelFile) );
+		mp_log( "[AT] Custom level test %d (%s).\n", g_levelTest, g_levelFile[0] ? g_levelFile : "the game's own level" );
 	}
 	if ( GetEnvironmentVariableA("PTLE_MP_SHOTTEST", env, sizeof(env)) && (env[0] == '1' || env[0] == '2') ) {
 		g_shotTest = env[0] - '0';

@@ -81,6 +81,9 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="gamemodes\HideAndSeek\HideAndSeek.cpp" />
+    <ClCompile Include="levels\CustomLevels.cpp" />
+    <ClCompile Include="levels\LevelFile.cpp" />
+    <ClCompile Include="levels\LevelObjects.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="AnimViewer.cpp" />
     <ClCompile Include="Emotes.cpp" />
@@ -116,6 +119,7 @@
     <ClCompile Include="CharacterDraw.cpp" />
     <ClCompile Include="tests\test_hideandseek.cpp" />
     <ClCompile Include="tests\test_ice.cpp" />
+    <ClCompile Include="tests\test_level.cpp" />
     <ClCompile Include="tests\test_menu.cpp" />
     <ClCompile Include="tests\test_outfits.cpp" />
     <ClCompile Include="tests\test_pause.cpp" />
@@ -135,6 +139,9 @@
     <ClInclude Include="emotes_data.h" />
     <ClInclude Include="Idles.h" />
     <ClInclude Include="gamemodes\HideAndSeek\HideAndSeek.h" />
+    <ClInclude Include="levels\CustomLevels.h" />
+    <ClInclude Include="levels\LevelFile.h" />
+    <ClInclude Include="levels\LevelObjects.h" />
     <ClInclude Include="tests.h" />
     <ClInclude Include="tests\autotest.h" />
     <ClInclude Include="Multiplayer.h" />

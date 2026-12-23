@@ -68,6 +68,8 @@ Do NOT remove them, I use these to Ctrl+F locations that require my attention.
 #include "tests.h"
 
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
+#include "levels/CustomLevels.h"
+#include "levels/LevelObjects.h"
 
 
 
@@ -336,6 +338,7 @@ static void __stdcall _EIHarry_Tick_Hook( EIHarry* self )
 	NetUpdate();
 	FireShots( NetNowMs() );   // Other players' shots, as their puppets fire them.
 	HsUpdate( self );
+	CustomLevelTick( self );
 	// Another player in this level : show them (Evil Harry appears on his own).
 	// (The autotest spawns the main peer's itself, when its steps need it.)
 	if ( g_networked ) {
@@ -460,6 +463,7 @@ public:
 		InstallFadeHooks();
 		InstallNoIdleVariations();
 		HookCamera();
+		InstallLevelObjectHooks();
 
 		Gizmod::getInstance()->getEventListener()->registerEvent<LoadLevelEvent>( this );
 		Gizmod::getInstance()->getEventListener()->registerEvent<LevelLoadedEvent>( this );
@@ -507,6 +511,7 @@ public:
 	{
 		mp_log( "[MP] Loading level 0x%.8X.\n", e.getLevelCRC() );
 		NoteLevelLeaving( e.getLevelCRC() );
+		CustomLevelLoading( e.getLevelCRC() );
 		ApplyMyOutfit();   // The game clears its cheats while it starts : set again before each level loads.
 		ForgetRetroTextures();
 		ForgetPuppets();

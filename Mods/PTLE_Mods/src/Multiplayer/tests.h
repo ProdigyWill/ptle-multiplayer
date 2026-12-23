@@ -46,6 +46,9 @@ void EnableTests();
 void TestBeforeHarryTick();
 void TestAfterHarryTick( EIHarry* harry );
 
+// The renderer's view : true, the test looks from eye at target instead.
+bool TestCamera( Vector3f* eye, Vector3f* target );
+
 // The puppets.
 bool TestSpawnsPuppet( const Peer* peer );          // The test spawns this one itself (not when its player arrives).
 void TestFiredShot( int player, EIProjectile* shot );   // Another player's shot left their puppet.
@@ -80,6 +83,8 @@ static inline void EnableTests() { }
 
 static inline void TestBeforeHarryTick() { }
 static inline void TestAfterHarryTick( EIHarry* ) { }
+
+static inline bool TestCamera( Vector3f*, Vector3f* ) { return false; }
 
 static inline bool TestSpawnsPuppet( const Peer* ) { return false; }
 static inline void TestFiredShot( int, EIProjectile* ) { }

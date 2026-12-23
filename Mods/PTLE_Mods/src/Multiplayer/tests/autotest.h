@@ -69,6 +69,7 @@ extern volatile LONG g_tapLaterAt;        // tick (the test script) doesn't run 
 // Which test (EnableTests, from the PTLE_MP_*TEST variables).
 extern int g_pitTest, g_iceTest, g_pauseTest, g_aimTest, g_distTest, g_hsTest;
 extern int g_roomTest;                     // PTLE_MP_ROOMTEST=1 / 2 : joining another room (two games).
+extern int g_levelTest;                    // PTLE_MP_LEVELTEST : a custom level (PTLE_MP_LEVELFILE).
 extern int g_shotTest;                     // PTLE_MP_SHOTTEST=1 / 2 : other players' shots (two games).
 extern int g_fullPart;                     // PTLE_MP_FULLPART=1 / 2 : only the full test's moves, or only its items.
 
@@ -123,6 +124,7 @@ void StepPause( EIHarry* harry, DWORD now );
 void StepRooms( EIHarry* harry, DWORD now );
 void StepCharacters( int side, DWORD now );
 void StepShots( EIHarry* harry, DWORD now );
+void StepLevel( EIHarry* harry, DWORD now );
 void StepEmotes( EIHarry* harry, DWORD now );
 void StepPlayback( EIHarry* harry, DWORD now );
 
