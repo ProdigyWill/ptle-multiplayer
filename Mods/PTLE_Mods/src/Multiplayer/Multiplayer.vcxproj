@@ -82,6 +82,7 @@
   <ItemGroup>
     <ClCompile Include="gamemodes\HideAndSeek\HideAndSeek.cpp" />
     <ClCompile Include="levels\CustomLevels.cpp" />
+    <ClCompile Include="levels\FlagDraw.cpp" />
     <ClCompile Include="levels\LevelFile.cpp" />
     <ClCompile Include="levels\LevelObjects.cpp" />
     <ClCompile Include="main.cpp" />
@@ -140,6 +141,7 @@
     <ClInclude Include="Idles.h" />
     <ClInclude Include="gamemodes\HideAndSeek\HideAndSeek.h" />
     <ClInclude Include="levels\CustomLevels.h" />
+    <ClInclude Include="levels\FlagDraw.h" />
     <ClInclude Include="levels\LevelFile.h" />
     <ClInclude Include="levels\LevelObjects.h" />
     <ClInclude Include="tests.h" />

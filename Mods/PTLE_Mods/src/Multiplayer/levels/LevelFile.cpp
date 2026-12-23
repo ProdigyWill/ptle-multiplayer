@@ -185,7 +185,6 @@ bool ReadLevelFile( const char* path, CustomLevel& out, char* error, int errorSi
 			ok = ReadPiece( words, models, piece ) && out.pieces.size() < MAX_PIECES;
 			if ( ok ) out.pieces.push_back( piece );
 		}
-		else if ( _stricmp( what, "flag" ) == 0 ) ok = words.CRC( out.flagModel ) && out.flagModel;
 		else if ( _stricmp( what, "checkpoint" ) == 0 ) {
 			LevelFlag flag;
 			ok = ReadFlag( words, flag );

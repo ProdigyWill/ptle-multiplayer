@@ -16,7 +16,6 @@
 //	model       slab 75B6B306               a short name for one of the game's models
 //	piece       slab x y z turn             a solid piece, then maybe :
 //	            tilt pitch roll             (degrees)
-//	flag        A101D16E                    the model of the checkpoints and the finish
 //	checkpoint  x y z turn                  a flag : falling brings Harry back to the last one
 //	finish      x y z turn                  the last flag
 //
@@ -46,7 +45,6 @@ struct CustomLevel
 	LevelFlag start;
 	float    fall;
 	std::vector<LevelPiece> pieces;
-	uint32_t flagModel;   // 0 : none drawn.
 	std::vector<LevelFlag>  checkpoints;
 	bool      hasFinish;
 	LevelFlag finish;

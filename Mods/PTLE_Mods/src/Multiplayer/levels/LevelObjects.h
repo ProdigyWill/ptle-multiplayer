@@ -15,7 +15,4 @@ void SetLevelObjects( const CustomLevel* level );
 	/// The id of piece number index's object in the level (Gizmod's getLevel()'s m_entitiesByID).
 unsigned int PieceID( int index );
 
-	/// The same for flags : the checkpoints in the file's order, then the finish.
-unsigned int FlagID( int index );
-
 void InstallLevelObjectHooks();

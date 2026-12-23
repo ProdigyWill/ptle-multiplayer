@@ -4,6 +4,7 @@
 
 
 class EIHarry;
+struct IDirect3DDevice9;
 
 struct CustomLevel;
 
@@ -22,3 +23,6 @@ void CustomLevelLoading( uint32_t level );
 
 	/// Every Harry tick : the start, the checkpoints, falls and the finish.
 void CustomLevelTick( EIHarry* harry );
+
+	/// Before each thing the game draws in the world : the flags, once a frame.
+void DrawLevelFlags( IDirect3DDevice9* dev );

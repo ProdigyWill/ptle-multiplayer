@@ -1,0 +1,171 @@
+#include "FlagDraw.h"
+
+#include "LevelFile.h"
+#include "Multiplayer.h"
+#include "PuppetAnims.h"
+#include "Render.h"
+
+#include "util/MatrixUtils.h"
+
+#include <math.h>
+
+#include <vector>
+
+
+struct FlagVertex
+{
+	float x, y, z;
+	DWORD color;
+};
+
+static std::vector<FlagVertex> g_vertices;
+
+static const float POLE_HEIGHT = 11.0F, POLE_WIDTH = 0.22F, BALL_SIZE = 0.5F;
+static const float CLOTH_LENGTH = 5.0F, CLOTH_HEIGHT = 3.2F;
+static const int   CLOTH_COLUMNS = 8, CLOTH_ROWS = 4;
+static const float RISE_SECONDS = 0.6F;
+
+static const DWORD GOLD = 0xFFFFC83C, POLE = 0xFFD8D8E0, RED = 0xFFE03028, GREEN = 0xFF38C850, WHITE = 0xFFF0F0F0, BLACK = 0xFF181818;
+
+
+// --------------------------------------------------------------------------------
+// The shapes.
+// --------------------------------------------------------------------------------
+
+static DWORD Shade( DWORD color, float light )
+{
+	return D3DCOLOR_XRGB( (int) (((color >> 16) & 255) * light), (int) (((color >> 8) & 255) * light), (int) ((color & 255) * light) );
+}
+
+static void AddQuad( const Vector3f& a, const Vector3f& b, const Vector3f& c, const Vector3f& d, DWORD color )
+{
+	const Vector3f* corners[6] = { &a, &b, &c, &a, &c, &d };
+	for ( const Vector3f* p : corners ) {
+		FlagVertex v = { p->x, p->y, p->z, color };
+		g_vertices.push_back( v );
+	}
+}
+
+// A round post (its radius at the bottom and at the top).
+static void AddPost( float x, float y, float bottom, float top, float bottomRadius, float topRadius, DWORD color )
+{
+	const int SIDES = 8;
+	for ( int i = 0; i < SIDES; i++ ) {
+		const float a = i * 2.0F * MP_PI / SIDES, b = (i + 1) * 2.0F * MP_PI / SIDES;
+		Vector3f p[4];
+		p[0].x = x + cosf( a ) * bottomRadius; p[0].y = y + sinf( a ) * bottomRadius; p[0].z = bottom;
+		p[1].x = x + cosf( b ) * bottomRadius; p[1].y = y + sinf( b ) * bottomRadius; p[1].z = bottom;
+		p[2].x = x + cosf( b ) * topRadius;    p[2].y = y + sinf( b ) * topRadius;    p[2].z = top;
+		p[3].x = x + cosf( a ) * topRadius;    p[3].y = y + sinf( a ) * topRadius;    p[3].z = top;
+		AddQuad( p[0], p[1], p[2], p[3], Shade( color, 0.75F + 0.25F * cosf( a - 0.8F ) ) );
+	}
+}
+
+// The cloth waves more towards its end, which is narrower on a checkpoint's (a pennant).
+static Vector3f ClothPoint( const LevelFlag& flag, bool finish, float along, float down, float top, float seconds )
+{
+	const float angle = flag.turn * MP_PI / 180.0F;
+	const float wave  = sinf( along * 6.0F - seconds * 5.0F ) * 0.45F * along;
+	const float edge  = finish ? down : 0.5F + (down - 0.5F) * (1.0F - along * 0.85F);
+	const float out   = POLE_WIDTH + along * CLOTH_LENGTH;
+	Vector3f p;
+	p.x = flag.position[0] + cosf( angle ) * out - sinf( angle ) * wave;
+	p.y = flag.position[1] + sinf( angle ) * out + cosf( angle ) * wave;
+	p.z = top - edge * CLOTH_HEIGHT;
+	return p;
+}
+
+void AddFlag( const LevelFlag& flag, bool finish, uint32_t grabbedAt )
+{
+	const uint32_t now = GetTickCount();
+	const float seconds = (now % 1000000) / 1000.0F;
+	float up = 0.0F;
+	if ( grabbedAt ) up = min( 1.0F, (now - grabbedAt) / (RISE_SECONDS * 1000.0F) );
+	if ( finish ) up = 1.0F;
+
+	const float x = flag.position[0], y = flag.position[1], z = flag.position[2];
+	AddPost( x, y, z, z + POLE_HEIGHT, POLE_WIDTH, POLE_WIDTH, POLE );
+	AddPost( x, y, z + POLE_HEIGHT, z + POLE_HEIGHT + BALL_SIZE, POLE_WIDTH, BALL_SIZE, GOLD );
+	AddPost( x, y, z + POLE_HEIGHT + BALL_SIZE, z + POLE_HEIGHT + 2.0F * BALL_SIZE, BALL_SIZE, 0.0F, GOLD );
+
+	const float lowest = z + POLE_HEIGHT * 0.55F, highest = z + POLE_HEIGHT - 0.3F;
+	const float top = lowest + (highest - lowest) * up;
+	for ( int c = 0; c < CLOTH_COLUMNS; c++ ) {
+		const float a = (float) c / CLOTH_COLUMNS, b = (float) (c + 1) / CLOTH_COLUMNS;
+		const float light = 0.85F + 0.15F * cosf( a * 6.0F - seconds * 5.0F );
+		for ( int r = 0; r < CLOTH_ROWS; r++ ) {
+			const float d = (float) r / CLOTH_ROWS, e = (float) (r + 1) / CLOTH_ROWS;
+			DWORD color = grabbedAt ? GREEN : RED;
+			if ( finish ) color = (c / 2 + r / 1) % 2 ? BLACK : WHITE;
+			AddQuad( ClothPoint( flag, finish, a, d, top, seconds ), ClothPoint( flag, finish, b, d, top, seconds ),
+				ClothPoint( flag, finish, b, e, top, seconds ), ClothPoint( flag, finish, a, e, top, seconds ), Shade( color, light ) );
+		}
+	}
+}
+
+
+// --------------------------------------------------------------------------------
+// Drawing them.
+// --------------------------------------------------------------------------------
+
+// The screen itself, not the shadows, the water or the menu's little pictures.
+static bool DrawsOnScreen( IDirect3DDevice9* dev )
+{
+	IDirect3DSurface9* target = 0;
+	IDirect3DSurface9* screen = 0;
+	dev->GetRenderTarget( 0, &target );
+	dev->GetBackBuffer( 0, 0, D3DBACKBUFFER_TYPE_MONO, &screen );
+	const bool same = target && target == screen;
+	if ( target ) target->Release();
+	if ( screen ) screen->Release();
+	return same;
+}
+
+bool StartFlags( IDirect3DDevice9* dev )
+{
+	static uint32_t drawnFrame = 0;
+	if ( drawnFrame == g_presentCount ) return false;
+	if ( g_rendFrame != g_presentCount || !CameraProjection() ) return false;   // This frame's view isn't set yet.
+
+	// What the game draws first (the sky) leaves the depth alone.
+	DWORD depth = 0, write = 0;
+	dev->GetRenderState( D3DRS_ZENABLE, &depth );
+	dev->GetRenderState( D3DRS_ZWRITEENABLE, &write );
+	if ( !depth || !write || !DrawsOnScreen( dev ) ) return false;
+
+	drawnFrame = g_presentCount;
+	g_vertices.clear();
+	return true;
+}
+
+void FinishFlags( IDirect3DDevice9* dev )
+{
+	Matrix4f view;
+	if ( g_vertices.empty() || !MatInverseAffine( g_rendCam, &view ) ) return;
+
+	IDirect3DStateBlock9* saved = 0;
+	if ( FAILED( dev->CreateStateBlock( D3DSBT_ALL, &saved ) ) ) return;
+
+	D3DMATRIX world = { };
+	world._11 = world._22 = world._33 = world._44 = 1.0F;
+	dev->SetTransform( D3DTS_WORLD, &world );
+	dev->SetTransform( D3DTS_VIEW, (const D3DMATRIX*) &view );
+	dev->SetTransform( D3DTS_PROJECTION, (const D3DMATRIX*) CameraProjection() );
+	dev->SetVertexShader( 0 );
+	dev->SetPixelShader( 0 );
+	dev->SetFVF( D3DFVF_XYZ | D3DFVF_DIFFUSE );
+	dev->SetRenderState( D3DRS_LIGHTING, FALSE );
+	dev->SetRenderState( D3DRS_FOGENABLE, FALSE );
+	dev->SetRenderState( D3DRS_CULLMODE, D3DCULL_NONE );
+	dev->SetRenderState( D3DRS_ZFUNC, D3DCMP_LESSEQUAL );
+	dev->SetRenderState( D3DRS_ALPHATESTENABLE, FALSE );
+	dev->SetRenderState( D3DRS_ALPHABLENDENABLE, FALSE );
+	dev->SetTextureStageState( 0, D3DTSS_COLOROP, D3DTOP_SELECTARG1 );
+	dev->SetTextureStageState( 0, D3DTSS_COLORARG1, D3DTA_DIFFUSE );
+	dev->SetTextureStageState( 0, D3DTSS_ALPHAOP, D3DTOP_SELECTARG1 );
+	dev->SetTextureStageState( 0, D3DTSS_ALPHAARG1, D3DTA_DIFFUSE );
+	dev->SetTextureStageState( 1, D3DTSS_COLOROP, D3DTOP_DISABLE );
+	dev->DrawPrimitiveUP( D3DPT_TRIANGLELIST, (UINT) g_vertices.size() / 3, &g_vertices[0], sizeof(FlagVertex) );
+	saved->Apply();
+	saved->Release();
+}

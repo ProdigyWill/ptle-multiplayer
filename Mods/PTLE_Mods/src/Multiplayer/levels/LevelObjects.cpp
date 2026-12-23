@@ -89,16 +89,11 @@ struct Section
 // Our pieces.
 // --------------------------------------------------------------------------------
 
-static const uint32_t FIRST_PIECE_ID = 0x4C560000, FIRST_FLAG_ID = 0x4C570000;
+static const uint32_t FIRST_PIECE_ID = 0x4C560000;
 
 unsigned int PieceID( int index )
 {
 	return FIRST_PIECE_ID + index;
-}
-
-unsigned int FlagID( int index )
-{
-	return FIRST_FLAG_ID + index;
 }
 
 // A still, solid EIGamePlatform, as the game's levels have them (version 5) : read by 0x48D590.
@@ -170,12 +165,6 @@ static void AddPieces( const CustomLevel& level, std::vector<Section>& sections 
 	for ( size_t i = 0; i < level.pieces.size(); i++ ) {
 		const LevelPiece& p = level.pieces[i];
 		AddPlatform( s, PieceID( (int) i ), p.model, p.position, p.turn, p.pitch, p.roll );
-	}
-	if ( level.flagModel ) {
-		for ( size_t i = 0; i < level.checkpoints.size(); i++ )
-			AddPlatform( s, FlagID( (int) i ), level.flagModel, level.checkpoints[i].position, level.checkpoints[i].turn, 0.0F, 0.0F );
-		if ( level.hasFinish )
-			AddPlatform( s, FlagID( (int) level.checkpoints.size() ), level.flagModel, level.finish.position, level.finish.turn, 0.0F, 0.0F );
 	}
 	if ( s.count ) sections.push_back( s );
 }

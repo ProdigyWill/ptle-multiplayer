@@ -19,6 +19,7 @@ static const uint32_t CAMERA_LOOKAT_CALLS[] = {
 
 static const int NUM_CAMERA_LOOKAT_CALLS = sizeof(CAMERA_LOOKAT_CALLS) / sizeof(CAMERA_LOOKAT_CALLS[0]);
 extern uint32_t g_presentCount;
+extern Matrix4f g_rendCam;     // The camera it was set up with.
 extern uint32_t g_rendFrame;   // Last frame the renderer set up a world view.
 const Matrix4f* CameraProjection();
 extern Matrix4f g_cameraWorld;
@@ -64,7 +65,6 @@ extern uint32_t g_cameraSite;   // The call that built it.
 extern int g_cameraSiteCount[NUM_CAMERA_LOOKAT_CALLS];
 extern TagDiag g_tagDiag;
 extern bool g_tagDiagOn;
-extern Matrix4f g_rendCam;
 extern uint32_t g_rendSets, g_rendSetsMax;
 extern void* g_rendSelf;
 extern int g_rendTwiceLogged;

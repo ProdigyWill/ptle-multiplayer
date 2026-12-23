@@ -1,5 +1,6 @@
 #include "CustomLevels.h"
 
+#include "FlagDraw.h"
 #include "LevelFile.h"
 #include "LevelObjects.h"
 #include "Multiplayer.h"
@@ -9,6 +10,8 @@
 #include "ptle/EIHarry.h"
 
 #include "utils/func.h"
+
+#include <Windows.h>
 
 #include <math.h>
 
@@ -26,6 +29,7 @@ static bool g_playing = false;
 static bool g_placed   = false;    // Harry was put at the start.
 static bool g_finished = false;
 static int  g_checkpoint = -1;     // The last one grabbed (-1 : the start).
+static std::vector<uint32_t> g_grabbedAt;   // Each flag, the finish last : when (GetTickCount, 0 : not yet).
 
 
 const CustomLevel* PlayingLevel()
@@ -95,6 +99,7 @@ void CustomLevelTick( EIHarry* harry )
 		g_placed     = true;
 		g_finished   = false;
 		g_checkpoint = -1;
+		g_grabbedAt.assign( g_level.checkpoints.size() + 1, 0 );
 		PutHarry( harry, g_level.start );
 		return;
 	}
@@ -108,13 +113,27 @@ void CustomLevelTick( EIHarry* harry )
 	// Only onwards : an earlier flag doesn't take him back.
 	for ( int i = g_checkpoint + 1; i < (int) g_level.checkpoints.size(); i++ ) {
 		if ( !Reached( at, g_level.checkpoints[i] ) ) continue;
-		g_checkpoint = i;
+		g_checkpoint   = i;
+		g_grabbedAt[i] = GetTickCount() | 1;
 		mp_log( "[LV] Checkpoint %d of %u.\n", i + 1, (unsigned) g_level.checkpoints.size() );
 		Toast( "Checkpoint!" );
 	}
 	if ( g_level.hasFinish && !g_finished && Reached( at, g_level.finish ) ) {
 		g_finished = true;
+		g_grabbedAt.back() = GetTickCount() | 1;
 		mp_log( "[LV] Finished \"%s\".\n", g_level.name );
 		Toast( "Finish!" );
 	}
+}
+
+void DrawLevelFlags( IDirect3DDevice9* dev )
+{
+	if ( !g_playing || !g_placed || Gizmod::getCurrentLevelCRC() != g_level.base ) return;
+	if ( !StartFlags( dev ) ) return;
+
+	const size_t count = g_level.checkpoints.size();
+	for ( size_t i = 0; i < count; i++ )
+		AddFlag( g_level.checkpoints[i], false, g_grabbedAt[i] );
+	if ( g_level.hasFinish ) AddFlag( g_level.finish, true, g_grabbedAt[count] );
+	FinishFlags( dev );
 }
