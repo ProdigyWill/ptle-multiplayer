@@ -29,6 +29,8 @@ struct PlayerSnapshot;
 extern bool g_zoneTest;
 void TestZoneFrame();
 bool TestLocalSkinDrawn();
+struct SkinViews { int draws, off, stock; float worst; };
+SkinViews TestSkinViews();   // Since the last call.
 void TestSkinFault( int fault );
 void TestRivalDownload( int requests );
 bool TestDownloadsAllowed();

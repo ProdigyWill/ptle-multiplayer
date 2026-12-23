@@ -69,6 +69,9 @@ title; players with another version are marked on its Players page.
   the screen, and you can stand on top of a solid disguise without sliding off.
 - Hide and seek (and prop hunt) : L1 + the d-pad no longer brings out an item
   too when JoyToKey (or the like) maps the d-pad to the keyboard's item keys.
+- Custom skins stay in place while you aim and in cutscenes. They followed the
+  wrong camera, as in the Great Tree's opening.
+- Your outfit no longer flickers through your custom skin while you move.
 - Keep your custom skin visible as you walk into a load zone.
 - Skin downloads suggest a different name when an unfinished download already uses it.
 - In long folder paths, you can load and save skins with short filenames that fit.

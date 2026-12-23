@@ -118,6 +118,7 @@ int g_distTest = 0;                        // PTLE_MP_DISTTEST=1 : the autotest 
 static int g_emoteTest = 0;                       // PTLE_MP_EMOTETEST=1 : emotes, one game.
 int g_roomTest = 0;                        // PTLE_MP_ROOMTEST=1 / 2 : joining another room (two games).
 static int g_characterTest = 0;
+static bool g_skinViewTest = false;               // PTLE_MP_SKINVIEWTEST=1 : a custom skin, running, aiming and in the Great Tree's opening.
 int g_shotTest = 0;                        // PTLE_MP_SHOTTEST=1 : fires a sling rock and a TNT; 2 : sees them, unhurt (two games).
 int g_fullPart = 0;                        // PTLE_MP_FULLPART=1 : the full test's moves only; 2 : its items only (two games at once : quicker).
 int g_hsTest = 0;                          // PTLE_MP_HSTEST=1 : hide and seek, one game (role, hide time).
@@ -324,6 +325,7 @@ static void AutotestStep( EIHarry* harry )
 		if ( g_hsTest ) { phase = g_hsTest >= 2 ? 1210 : 1200; phaseStart = now; step = 0; break; }
 		if ( g_roomTest ) { phase = 1230; phaseStart = now; step = 0; break; }
 		if ( g_characterTest ) { phase = 1800; phaseStart = now; step = 0; break; }
+		if ( g_skinViewTest ) { phase = 1900; phaseStart = now; step = 0; break; }
 		if ( g_shotTest ) { phase = 1700; phaseStart = now; step = 0; break; }
 		if ( g_disguiseTest ) { phase = 1500; phaseStart = now; step = 0; break; }
 		if ( g_hitTest ) { phase = 1600; phaseStart = now; step = 0; break; }
@@ -399,6 +401,9 @@ static void AutotestStep( EIHarry* harry )
 		break;
 	case 1700:
 		StepShots( harry, now );
+		break;
+	case 1900:
+		StepSkinView( harry, now );
 		break;
 	case 1300:
 		StepEmotes( harry, now );
@@ -764,6 +769,10 @@ void EnableTests()
 	g_puppetOffset.x = 6.0F;   // Stand beside Harry, so screenshots show whether it follows.
 	g_showList = true;         // Screenshots show the player list.
 	EnableAutoSkipCutscenes();
+	if ( GetEnvironmentVariableA("PTLE_MP_TESTOUTFIT", env, sizeof(env)) ) {   // The outfit Harry starts with.
+		g_myOutfit = atoi( env );
+		ApplyMyOutfit();
+	}
 	if ( GetEnvironmentVariableA( "PTLE_MP_CRASHTEST", env, sizeof(env) ) ) {
 		g_crashTest = strcmp( env, "div" ) == 0 ? 2 : strcmp( env, "stack" ) == 0 ? 3 : 1;
 		mp_log( "[AT] Crash test (%s).\n", env );
@@ -823,6 +832,11 @@ void EnableTests()
 	if ( GetEnvironmentVariableA("PTLE_MP_CHARACTERTEST", env, sizeof(env)) && (env[0] == '1' || env[0] == '2') ) {
 		g_characterTest = env[0] - '0';
 		g_puppetOffset.x = 3.0F;
+	}
+	if ( GetEnvironmentVariableA("PTLE_MP_SKINVIEWTEST", env, sizeof(env)) && env[0] == '1' ) {
+		g_skinViewTest = true;
+		g_showList = false;
+		mp_log( "[AT] Skin view test.\n" );
 	}
 	if ( GetEnvironmentVariableA("PTLE_MP_SHOTTEST", env, sizeof(env)) && (env[0] == '1' || env[0] == '2') ) {
 		g_shotTest = env[0] - '0';
