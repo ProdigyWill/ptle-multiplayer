@@ -28,12 +28,16 @@ static uint32_t g_lastHitAt[MAX_PEERS];      // When we last hit each prop (GetT
 static uint32_t g_lastHitHeard[MAX_PEERS];   // Each hunter's last hit number heard.
 
 
+// Note : only while its player is shown here. Their puppet stays where they last stood
+// once they're in another level or silent, and a solid one was an invisible wall there,
+// whose hits found the prop wherever they were by then.
 bool PhPuppetSolid( int id )
 {
 	const int me = g_transport ? g_transport->PlayerId() : -1;
 	const PlayerInfo& info = g_players[id];
 	return PlayingPropHunt() && g_hsMyRole == ROLE_SEEKER && id != me
-		&& info.present && info.mode == MODE_PROP_HUNT && info.role == ROLE_HIDER;
+		&& info.present && info.mode == MODE_PROP_HUNT && info.role == ROLE_HIDER
+		&& GetPuppetTarget( &g_peers[id] );
 }
 
 // Harry's own attack, or one of his projectiles (a thrown TNT : EIProjectile, its
@@ -79,10 +83,14 @@ void PhReceiveHit( int hunter, int prop, int seq, int me )
 	if ( g_lastHitHeard[hunter] == (uint32_t) seq ) return;   // A resend.
 	g_lastHitHeard[hunter] = seq;
 
+	// Where the hunter's last snapshot was from (0 : not known, or between two levels).
+	const uint32_t hunterLevel = g_peers[hunter].lastLevel;
+
 	EIHarry* harry = Gizmod::getHarry();
 	const char* why = 0;
 	if ( !PlayingPropHunt() || g_hsMyRole != ROLE_HIDER ) why = "we're not a prop";
 	else if ( !harry || harry->m_healthValue <= 0 ) why = "Harry is dead";
+	else if ( hunterLevel && hunterLevel != ShownLevel() ) why = "they're in another level";
 	else if ( HsArrivalSafe() ) why = "we just arrived";
 	if ( why ) {
 		mp_log( "[PH] Hit by player %d (\"%s\"), but %s : nothing happens.\n", hunter, PlayerName( hunter ), why );

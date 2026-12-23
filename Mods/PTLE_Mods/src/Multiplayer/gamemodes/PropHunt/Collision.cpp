@@ -3,6 +3,7 @@
 #include "Disguises.h"
 #include "Hits.h"
 #include "Network.h"
+#include "Puppets.h"
 
 #include "gizmod/Gizmod.h"
 #include "injector/injector.hpp"
@@ -152,7 +153,7 @@ static EIStaticModel* HitModel( EIEvilHarryP* self, bool& passable )
 {
 	if ( !self->m_enableCollision || g_levelLeaving ) return 0;
 	Peer* peer = FindPeerFromBeast( self );
-	if ( !peer || !PhPuppetSolid(peer->id) || !GetPuppetTarget(peer) ) return 0;
+	if ( !peer || !PhPuppetSolid(peer->id) ) return 0;
 	const PlayerInfo& info = g_players[peer->id];
 	const Disguise* d = GetDisguise( info.level, info.disguise );
 	return d ? PlacedDisguise( peer->id, *d, passable ) : 0;
@@ -160,6 +161,11 @@ static EIStaticModel* HitModel( EIEvilHarryP* self, bool& passable )
 
 static bool Intersect( EIEvilHarryP* self, uint32_t* filter, Vector3f* start, Vector3f* end, float radius, Intersection* hit, bool sweep )
 {
+	// A puppet that isn't solid any more keeps the game's collision until its next tick
+	// (DrivePuppet), and one the game stopped ticking keeps it for good.
+	const Peer* peer = FindPeerFromBeast( self );
+	if ( peer && !g_puppetSolid && !PhPuppetSolid(peer->id) ) return false;
+
 	bool passable = false;
 	EIStaticModel* model = HitModel( self, passable );
 	if ( !model ) return CallOriginal( self, filter, start, end, radius, hit, sweep );

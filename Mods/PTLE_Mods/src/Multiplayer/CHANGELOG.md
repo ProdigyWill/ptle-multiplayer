@@ -69,6 +69,8 @@ title; players with another version are marked on its Players page.
   the screen, and you can stand on top of a solid disguise without sliding off.
 - Hide and seek (and prop hunt) : L1 + the d-pad no longer brings out an item
   too when JoyToKey (or the like) maps the d-pad to the keyboard's item keys.
+- Prop hunt : a prop that leaves the level no longer leaves an invisible hitbox behind.
+  You could run into it, and hitting it killed the prop wherever they were.
 - Custom skins stay in place while you aim and in cutscenes. They followed the
   wrong camera, as in the Great Tree's opening.
 - Your outfit no longer flickers through your custom skin while you move.

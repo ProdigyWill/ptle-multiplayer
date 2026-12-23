@@ -87,6 +87,15 @@ static int CheckHitboxes( EIHarry* harry, int id )
 	info.disguise = NO_DISGUISE;
 	Check( "back to Harry", Sweep( p, &harry->m_collisionFilter, &start, &end, 0.2F, result ) );
 	info.disguise = saved;
+	// Its player in another level (no target) : nothing left to run into or hit, though
+	// the puppet still has its collision on.
+	Peer& theirs = g_peers[id];
+	const PlayerSnapshot* target = theirs.target;
+	theirs.target = 0;
+	Check( "gone to another level : not solid", p->m_enableCollision && !PhPuppetSolid(id) );
+	Check( "nothing blocks Harry there", !Sweep( p, &harry->m_collisionFilter, &start, &end, 0.2F, result ) );
+	Check( "nothing takes a hit there", !Sweep( p, attack, &start, &end, 0.2F, result ) && !Segment( p, attack, &start, &end, result ) );
+	theirs.target = target;
 	// Seen by its own box : with Evil Harry's sphere (+0x11C) moved far below the level,
 	// the crate in front of us is still drawn.
 	GET_METHOD( *(void**) (EIEvilHarryP::VTABLE + 0x30), uint32_t, Visible, EIEvilHarryP*, void*, uint32_t );
@@ -265,6 +274,13 @@ void StepHits( EIHarry* harry, DWORD now )
 			mp_log( "[AT] Hits : our crate faces %.3f, moved %.3f %.3f %.3f.\n", WrapAngle( p.yaw ), p.x, p.y, p.z );
 			Local::Check( "our crate is turned and moved", p.turned && fabsf( p.x ) + fabsf( p.y ) > 0.2F && p.z < -0.1F );
 			if ( skins ) Local::Check( "our disguise hides our skin", TestRemoteTriangles(MAX_PEERS) == 0 );
+			if ( other >= 0 ) {   // A hit from another level (a build that still sends one).
+				const uint32_t level = g_peers[other].lastLevel;
+				g_peers[other].lastLevel = level + 1;
+				PhReceiveHit( other, me, 1, me );
+				g_peers[other].lastLevel = level;
+				Local::Check( "a hit from another level does nothing", g_hsMyRole == ROLE_HIDER && harry->m_healthValue > 0 );
+			}
 			if ( skins ) Local::Check( "we know the hunter's skin", other >= 0 && g_players[other].characterPath );
 			RequestSnapshot( "hit_0_prop_view" );
 		}
