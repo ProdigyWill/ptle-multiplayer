@@ -19,8 +19,12 @@ bool StartCustomLevel( const char* path );
 	/// The custom level Harry is in or on his way to, or 0.
 const CustomLevel* PlayingLevel();
 
-	/// The game is loading a level : a different one ends the custom level.
-void CustomLevelLoading( uint32_t level );
+	/// He has been to its finish.
+bool LevelFinished();
+
+	/// The game is about to make a level's objects (again : Harry comes back to life in it).
+	/// The custom level to put in it, or 0 : one of the game's own, which ends ours.
+const CustomLevel* CustomLevelLoading( bool again );
 
 	/// Every Harry tick : the start, the checkpoints, falls and the finish.
 void CustomLevelTick( EIHarry* harry );

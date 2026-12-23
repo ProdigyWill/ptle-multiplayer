@@ -122,6 +122,7 @@
     <ClCompile Include="tests\test_hideandseek.cpp" />
     <ClCompile Include="tests\test_ice.cpp" />
     <ClCompile Include="tests\test_level.cpp" />
+    <ClCompile Include="tests\test_levelrun.cpp" />
     <ClCompile Include="tests\test_menu.cpp" />
     <ClCompile Include="tests\test_outfits.cpp" />
     <ClCompile Include="tests\test_pause.cpp" />

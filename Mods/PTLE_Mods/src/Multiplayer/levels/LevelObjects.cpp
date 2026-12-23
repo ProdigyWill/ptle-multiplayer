@@ -1,5 +1,6 @@
 #include "LevelObjects.h"
 
+#include "CustomLevels.h"
 #include "LevelFile.h"
 #include "Multiplayer.h"
 
@@ -31,12 +32,7 @@ static void* const CREATE_OBJECTS = (void*) 0x625C20;
 static const uint32_t CREATE_CALLS[] = { 0x625883, 0x625949 };
 static const uint32_t SECTION_END = 0x900DBEEF;
 
-static const CustomLevel* g_level = 0;
-
-void SetLevelObjects( const CustomLevel* level )
-{
-	g_level = level;
-}
+static const CustomLevel* g_level = 0;   // The one being loaded, or shown (0 : the game's own).
 
 // The game's stream (vtable 0x89A1E4 and others). Reading into 0 skips.
 class LevelStream
@@ -276,6 +272,7 @@ static __declspec(naked) void __stdcall CallCreateObjects( void* function, void*
 
 static void __stdcall CreateObjects( void* world, LevelStream* stream, bool again, void* made )
 {
+	g_level = CustomLevelLoading( again );
 	if ( !g_level ) {
 		CallCreateObjects( CREATE_OBJECTS, world, stream, again, made );
 		return;

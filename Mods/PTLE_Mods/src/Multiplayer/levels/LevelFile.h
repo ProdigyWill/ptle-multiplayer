@@ -27,6 +27,8 @@
 // Distances are the game's units (Harry is about 5.5 tall), Z is up. Pieces keep their
 // model's own size : no platform in the game is scaled, and one that is gets a broken box.
 
+static const int MAX_PIECES = 1000;
+
 struct LevelPiece
 {
 	uint32_t model;

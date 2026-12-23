@@ -284,6 +284,10 @@ static void StepRoute( EIHarry* harry, DWORD now )
 
 void StepLevel( EIHarry* harry, DWORD now )
 {
+	if ( g_levelTest == 6 ) {
+		StepLevelRun( harry, now );
+		return;
+	}
 	if ( g_levelTest == 5 ) {
 		StepRoute( harry, now );
 		return;

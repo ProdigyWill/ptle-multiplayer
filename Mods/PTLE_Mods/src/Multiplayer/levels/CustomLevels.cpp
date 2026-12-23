@@ -32,7 +32,9 @@ static const float FLAG_REACH = 5.0F, FLAG_HEIGHT = 9.0F;   // This close, Harry
 static CustomLevel g_level;
 static bool g_playing = false;
 
-static bool g_placed   = false;    // Harry was put at the start.
+static bool g_asked    = false;    // StartCustomLevel asked the game for the level; it hasn't loaded it yet.
+static bool g_loaded   = false;    // The level shown is ours.
+static bool g_placed   = false;    // Harry was put at the start (or, after dying, at his last flag).
 static bool g_finished = false;
 static int  g_checkpoint = -1;     // The last one grabbed (-1 : the start).
 static std::vector<uint32_t> g_grabbedAt;   // Each flag, the finish last : when (GetTickCount, 0 : not yet).
@@ -41,6 +43,11 @@ static std::vector<uint32_t> g_grabbedAt;   // Each flag, the finish last : when
 const CustomLevel* PlayingLevel()
 {
 	return g_playing ? &g_level : 0;
+}
+
+bool LevelFinished()
+{
+	return g_playing && g_finished;
 }
 
 bool StartCustomLevel( const char* path )
@@ -52,27 +59,34 @@ bool StartCustomLevel( const char* path )
 		return false;
 	}
 
-	g_level   = level;
-	g_playing = true;
-	g_placed  = false;
-	SetLevelObjects( &g_level );
+	g_level      = level;
+	g_playing    = true;
+	g_asked      = true;
+	g_loaded     = false;
+	g_placed     = false;
+	g_finished   = false;
+	g_checkpoint = -1;
+	g_grabbedAt.assign( g_level.checkpoints.size() + 1, 0 );
 	mp_log( "[LV] Going to \"%s\" (in level 0x%.8X, %u pieces, file 0x%.8X).\n", g_level.name, g_level.base, (unsigned) g_level.pieces.size(), g_level.hash );
 	ScheduleWorldLoad( WORLD_LOADER, g_level.base, false );
 	return true;
 }
 
-void CustomLevelLoading( uint32_t level )
+const CustomLevel* CustomLevelLoading( bool again )
 {
-	if ( !g_playing ) return;
+	if ( !g_playing ) return 0;
 
-	if ( level == g_level.base ) {
-		g_placed = false;
-		return;
-	}
+	// Again : Harry comes back to life. A first load that we didn't ask for is a door, or the
+	// game's own arena.
+	const bool ours = Gizmod::getCurrentLevelCRC() == g_level.base && (again || g_asked);
+	g_asked  = false;
+	g_loaded = ours;
+	g_placed = false;
+	if ( ours ) return &g_level;
 
 	mp_log( "[LV] Left \"%s\".\n", g_level.name );
 	g_playing = false;
-	SetLevelObjects( 0 );
+	return 0;
 }
 
 
@@ -107,6 +121,11 @@ void PutHarry( EIHarry* harry, const LevelFlag& at )
 		camera->m_yaw = camera->m_targetYaw = remainderf( MP_PI - angle, 2.0F * MP_PI );
 }
 
+static const LevelFlag& LastFlag()
+{
+	return g_checkpoint < 0 ? g_level.start : g_level.checkpoints[g_checkpoint];
+}
+
 static bool Reached( const Vector3f& harry, const LevelFlag& flag )
 {
 	const float dx = harry.x - flag.position[0], dy = harry.y - flag.position[1], dz = harry.z - flag.position[2];
@@ -115,14 +134,11 @@ static bool Reached( const Vector3f& harry, const LevelFlag& flag )
 
 void CustomLevelTick( EIHarry* harry )
 {
-	if ( !g_playing || Gizmod::getCurrentLevelCRC() != g_level.base ) return;
+	if ( !g_loaded ) return;
 
 	if ( !g_placed ) {
-		g_placed     = true;
-		g_finished   = false;
-		g_checkpoint = -1;
-		g_grabbedAt.assign( g_level.checkpoints.size() + 1, 0 );
-		PutHarry( harry, g_level.start );
+		g_placed = true;
+		PutHarry( harry, LastFlag() );
 		return;
 	}
 
@@ -132,7 +148,7 @@ void CustomLevelTick( EIHarry* harry )
 	const bool hit = TouchesDeadly( g_level, harry );
 	if ( hit || at.z < g_level.fall ) {
 		mp_log( "[LV] %s at (%.1f, %.1f, %.1f) : back to checkpoint %d.\n", hit ? "Hit" : "Fell", at.x, at.y, at.z, g_checkpoint + 1 );
-		PutHarry( harry, g_checkpoint < 0 ? g_level.start : g_level.checkpoints[g_checkpoint] );
+		PutHarry( harry, LastFlag() );
 		return;
 	}
 	// Only onwards : an earlier flag doesn't take him back.
@@ -153,7 +169,7 @@ void CustomLevelTick( EIHarry* harry )
 
 void DrawLevelFlags( IDirect3DDevice9* dev )
 {
-	if ( !g_playing || !g_placed || Gizmod::getCurrentLevelCRC() != g_level.base ) return;
+	if ( !g_loaded || !g_placed ) return;
 	if ( !StartFlags( dev ) ) return;
 
 	const size_t count = g_level.checkpoints.size();

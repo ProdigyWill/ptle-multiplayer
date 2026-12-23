@@ -511,7 +511,6 @@ public:
 	{
 		mp_log( "[MP] Loading level 0x%.8X.\n", e.getLevelCRC() );
 		NoteLevelLeaving( e.getLevelCRC() );
-		CustomLevelLoading( e.getLevelCRC() );
 		ApplyMyOutfit();   // The game clears its cheats while it starts : set again before each level loads.
 		ForgetRetroTextures();
 		ForgetPuppets();

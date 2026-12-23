@@ -9,7 +9,6 @@
 
 
 static const size_t MAX_FILE_SIZE = 1024 * 1024;
-static const int    MAX_PIECES    = 1000;
 static const float  MAX_DISTANCE  = 10000.0F;
 static const float  MIN_SECONDS   = 0.5F;   // A move or a spin.
 

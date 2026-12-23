@@ -125,6 +125,7 @@ void StepRooms( EIHarry* harry, DWORD now );
 void StepCharacters( int side, DWORD now );
 void StepShots( EIHarry* harry, DWORD now );
 void StepLevel( EIHarry* harry, DWORD now );
+void StepLevelRun( EIHarry* harry, DWORD now );
 void StepEmotes( EIHarry* harry, DWORD now );
 void StepPlayback( EIHarry* harry, DWORD now );
 
