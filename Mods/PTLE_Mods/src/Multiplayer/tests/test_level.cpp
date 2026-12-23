@@ -85,7 +85,12 @@ static const Probe MOVING_PROBES[] = {
 	{ "sideways", { -40, -90, 10, 0 },   0,   0,    0,   0, 7000 },
 	{ "lift",     { -10, -90, 24, 0 },   0,   0,    0,   0, 7000 },
 	{ "spin",     { 23, -90, 10, 0 },    0,   0,    0,   0, 7000 },
-	{ "deadly",   { 50, -110, 0.1F, 0 }, 600, 2000, 0,   0, 3500 },
+	{ "deadly",   { 50, -110, 0.1F, 0 }, 600, 2000, 0,   0, 3500 },   // Sent back to the start.
+	{ "spikes",   { 50, -65, 0.1F, 0 },  600, 2500, 0,   0, 3500 },   // The spiked roller : sent back...
+	{ "corner",   { 38, -26, 0.1F, 0 },  0,   0,    0,   0, 1000 },   // ...but not beside it, in its box's corner.
+	{ "east",     { 0, -70, 0.1F, -90 }, 900, 1500, 0,   0, 2600 },   // Forward is where he was put facing.
+	{ "south",    { 0, 60, 0.1F, 180 },  900, 1500, 0,   0, 2600 },
+	{ "drop",     { -70, -40, 45, 0 },   0,   0,    0,   0, 4000 },   // A long fall : onto the floor, alive ?
 };
 
 static void StepProbes( EIHarry* harry, DWORD now )
@@ -101,13 +106,8 @@ static void StepProbes( EIHarry* harry, DWORD now )
 	}
 	const Probe& p = probes[g_step];
 	if ( done == 0 ) {
-		const float angle = p.at[3] * MP_PI / 180.0F;
-		Matrix4f m = { {
-			{  cosf( angle ), sinf( angle ), 0.0F, 0.0F },
-			{ -sinf( angle ), cosf( angle ), 0.0F, 0.0F },
-			{ 0.0F, 0.0F, 1.0F, 0.0F },
-			{ p.at[0], p.at[1], p.at[2], 1.0F } } };
-		harry->Teleport( &m, true, 1.0F );
+		const LevelFlag at = { { p.at[0], p.at[1], p.at[2] }, p.at[3] };
+		PutHarry( harry, at );
 		done = 1;
 	}
 	if ( done == 1 && p.runFor && elapsed >= p.runFrom ) { InterlockedExchange( &g_holdMs, p.runFor ); InterlockedExchange( &g_holdKey, 'W' ); done = 2; }
@@ -129,8 +129,169 @@ static void StepProbes( EIHarry* harry, DWORD now )
 	g_phaseStart = now;
 }
 
+// The catalogue (PTLE_MP_LEVELTEST=4) : each piece's box, from its own position, and a picture.
+static void StepCatalogue( DWORD now )
+{
+	const CustomLevel* level = PlayingLevel();
+	static int looking = -1;
+	if ( now - g_phaseStart < 500 ) return;
+	g_phaseStart = now;
+	if ( !level || g_step >= (int) level->pieces.size() ) {
+		InterlockedExchange( &g_autotestDone, level ? 1 : 2 );
+		return;
+	}
+
+	const LevelPiece& p = level->pieces[g_step];
+	const uint32_t id = PieceID( g_step );
+	EIStaticModel* piece = 0;
+	for ( HashMapEntry* e = Gizmod::getLevel()->m_entitiesByID.m_iterateFirst; e; e = e->m_iterateNext ) {
+		EInstance* i = (EInstance*) e->m_ptr;
+		if ( i && i->m_uniqueID == id ) piece = type_cast<EIStaticModel>( i );
+	}
+	if ( !piece || !piece->m_modelResource ) {
+		mp_log( "[AT] MODEL %.8X not loaded\n", p.model );
+		g_step++;
+		return;
+	}
+	const AABB& b = piece->m_bounds;
+	if ( looking != g_step ) {   // First the camera, then its picture.
+		looking = g_step;
+		mp_log( "[AT] MODEL %.8X box %.2f %.2f %.2f %.2f %.2f %.2f\n", p.model,
+			b.m_min.x - p.position[0], b.m_min.y - p.position[1], b.m_min.z - p.position[2],
+			b.m_max.x - p.position[0], b.m_max.y - p.position[1], b.m_max.z - p.position[2] );
+		const float x = (b.m_min.x + b.m_max.x) / 2.0F, y = (b.m_min.y + b.m_max.y) / 2.0F, z = (b.m_min.z + b.m_max.z) / 2.0F;
+		const float dx = b.m_max.x - b.m_min.x, dy = b.m_max.y - b.m_min.y, dz = b.m_max.z - b.m_min.z;
+		const float away = sqrtf( dx * dx + dy * dy + dz * dz ) * 0.85F + 2.0F;
+		Look( x + away * 0.45F, y - away * 0.75F, z + away * 0.55F, x, y, z );
+		return;
+	}
+	char name[64];
+	sprintf_s( name, "model_%.8X", p.model );
+	RequestSnapshot( name );
+	g_step++;
+}
+
+// The route (PTLE_MP_LEVELTEST=5) : from each piece to the next one in the file, a run and a
+// held jump as he leaves the edge. The moving ones get a few tries, at other moments.
+static EIStaticModel* PieceNumber( int index )
+{
+	for ( HashMapEntry* e = Gizmod::getLevel()->m_entitiesByID.m_iterateFirst; e; e = e->m_iterateNext ) {
+		EInstance* i = (EInstance*) e->m_ptr;
+		if ( i && i->m_uniqueID == PieceID( index ) ) return type_cast<EIStaticModel>( i );
+	}
+	return 0;
+}
+
+// PTLE_MP_LEVELPART=1 to 4 : only every fourth jump, from that one (four games share a route).
+static int RoutePart()
+{
+	static int part = -1;
+	if ( part < 0 ) {
+		char env[8];
+		part = GetEnvironmentVariableA( "PTLE_MP_LEVELPART", env, sizeof(env) ) ? atoi( env ) : 0;
+	}
+	return part;
+}
+
+static int NextOnRoute( const CustomLevel& level, int index )
+{
+	for ( index++; index < (int) level.pieces.size(); index++ )
+		if ( !level.pieces[index].deadly && !level.pieces[index].aside ) return index;
+	return -1;
+}
+
+static bool OnPiece( const Vector3f& at, const AABB& b, float inside )
+{
+	return at.x > b.m_min.x + inside && at.x < b.m_max.x - inside && at.y > b.m_min.y + inside && at.y < b.m_max.y - inside;
+}
+
+static void StepRoute( EIHarry* harry, DWORD now )
+{
+	static const int TRIES = 6;
+	static int from = -1, to = -1, tries = 0, done = 0, failed = 0, link = 0;
+	static float dirX, dirY, highest;
+
+	const CustomLevel* level = PlayingLevel();
+	if ( !level ) { InterlockedExchange( &g_autotestDone, 2 ); return; }
+	if ( from < 0 ) {
+		from = NextOnRoute( *level, -1 );
+		to   = NextOnRoute( *level, from );
+	}
+	if ( to >= 0 && done == 0 && tries == 0 && RoutePart() && link % 4 != RoutePart() - 1 ) {
+		link++;
+		from = to;
+		to = NextOnRoute( *level, from );
+		return;
+	}
+	if ( to < 0 ) {
+		mp_log( "[AT] ROUTE : %d links failed : %s\n", failed, failed ? "WRONG" : "ok" );
+		InterlockedExchange( &g_autotestDone, failed ? 2 : 1 );
+		return;
+	}
+
+	const AABB& a = PieceNumber( from )->m_bounds;
+	const AABB& b = PieceNumber( to )->m_bounds;
+	const Vector3f at = harry->m_position;
+	const DWORD elapsed = now - g_phaseStart;
+	if ( done == 0 ) {   // Onto the piece, back from the edge he'll jump from.
+		const float ax = (a.m_min.x + a.m_max.x) / 2.0F, ay = (a.m_min.y + a.m_max.y) / 2.0F;
+		const float bx = (b.m_min.x + b.m_max.x) / 2.0F, by = (b.m_min.y + b.m_max.y) / 2.0F;
+		const float length = sqrtf( (bx - ax) * (bx - ax) + (by - ay) * (by - ay) ) + 0.01F;
+		dirX = (bx - ax) / length;
+		dirY = (by - ay) / length;
+		LevelFlag start = { { ax, ay, a.m_max.z + 1.0F }, atan2f( -dirX, dirY ) * 180.0F / MP_PI };
+		for ( float back = 1.0F; back < 12.0F; back += 0.5F ) {
+			const Vector3f p = { ax - dirX * back, ay - dirY * back, 0.0F };
+			if ( !OnPiece( p, a, 2.0F ) ) break;
+			start.position[0] = p.x;
+			start.position[1] = p.y;
+		}
+		PutHarry( harry, start );
+		highest = a.m_max.z;
+		done = 1;
+		return;
+	}
+	if ( done == 1 && elapsed > 900u + tries * 350u ) {
+		InterlockedExchange( &g_holdMs, 2200 );
+		InterlockedExchange( &g_holdKey, 'W' );
+		done = 2;
+	}
+	const Vector3f ahead = { at.x + dirX * 1.6F, at.y + dirY * 1.6F, 0.0F };
+	if ( done == 2 && !OnPiece( ahead, a, 0.0F ) ) {
+		InterlockedExchange( &g_holdMs2, 700 );
+		InterlockedExchange( &g_holdKey2, VK_NUMPAD2 );
+		done = 3;
+	}
+	if ( at.z > highest ) highest = at.z;
+	const bool there = done >= 2 && harry->m_onGround && OnPiece( at, b, -1.5F ) && at.z > b.m_max.z - 6.0F && !OnPiece( at, a, -1.0F );
+	if ( !there && elapsed < 900u + tries * 350u + 4500u && at.z > level->fall + 0.5F ) return;
+
+	mp_log( "[AT] ROUTE %d to %d, try %d : %s at (%.1f, %.1f, %.1f), top %.1f to %.1f.\n", from + 1, to + 1, tries + 1, there ? "there" : "MISSED",
+		at.x, at.y, at.z, a.m_max.z, b.m_max.z );
+	InterlockedExchange( &g_holdMs, 1 );
+	done = 0;
+	g_phaseStart = now;
+	if ( !there && ++tries < TRIES ) return;
+	if ( !there ) failed++;
+	char name[64];
+	sprintf_s( name, "level_%02d", to + 1 );
+	RequestSnapshot( name );
+	tries = 0;
+	link++;
+	from = to;
+	to = NextOnRoute( *level, from );
+}
+
 void StepLevel( EIHarry* harry, DWORD now )
 {
+	if ( g_levelTest == 5 ) {
+		StepRoute( harry, now );
+		return;
+	}
+	if ( g_levelTest == 4 ) {
+		StepCatalogue( now );
+		return;
+	}
 	if ( g_levelTest >= 2 ) {
 		StepProbes( harry, now );
 		return;

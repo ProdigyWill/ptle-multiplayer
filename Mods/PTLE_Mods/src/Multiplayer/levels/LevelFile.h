@@ -20,6 +20,7 @@
 //	            spin seconds                a full turn in that long (negative : clockwise)
 //	            phase 0..1                  how far into its move or spin it is at first
 //	            deadly                      touching it is like falling
+//	            aside                       not part of the route (which is the pieces in their order)
 //	checkpoint  x y z turn                  a flag : falling brings Harry back to the last one
 //	finish      x y z turn                  the last flag
 //
@@ -35,6 +36,7 @@ struct LevelPiece
 	float    spinSeconds;            // 0 : it doesn't.
 	float    phase;
 	bool     deadly;
+	bool     aside;                  // Not on the way from one flag to the next (for the tools and tests).
 
 	bool Moves() const { return moveSeconds != 0.0F || spinSeconds != 0.0F; }
 };

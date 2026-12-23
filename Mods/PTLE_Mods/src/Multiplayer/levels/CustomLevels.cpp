@@ -8,7 +8,10 @@
 #include "PuppetAnims.h"
 
 #include "gizmod/Gizmod.h"
+#include "ptle/EICameraFollow.h"
 #include "ptle/EIHarry.h"
+#include "ptle/ERLevel.h"
+#include "ptle/containers/HashMap/HashMap.h"
 
 #include "utils/func.h"
 
@@ -21,6 +24,8 @@ GET_METHOD( 0x5EBA90, void, ScheduleWorldLoad, void*, uint32_t, bool );   // As 
 static void* const WORLD_LOADER = (void*) 0x917028;
 
 GET_METHOD( 0x4B55F0, void, EIHarry_Teleport, EIHarry*, Matrix4f*, bool, float );   // As CheatLab's save slots.
+
+static const uint32_t FOLLOW_CAMERA_VTABLE = 0x8715F0;
 
 static const float FLAG_REACH = 5.0F, FLAG_HEIGHT = 9.0F;   // This close, Harry grabs it.
 
@@ -75,7 +80,18 @@ void CustomLevelLoading( uint32_t level )
 // The run.
 // --------------------------------------------------------------------------------
 
-static void PutHarry( EIHarry* harry, const LevelFlag& at )
+static EICameraFollow* FollowCamera()
+{
+	ERLevel* level = Gizmod::getLevel();
+	if ( !level ) return 0;
+	for ( HashMapEntry* e = level->m_entitiesByID.m_iterateFirst; e; e = e->m_iterateNext ) {
+		EInstance* instance = (EInstance*) e->m_ptr;
+		if ( instance && *(uint32_t*) instance == FOLLOW_CAMERA_VTABLE ) return (EICameraFollow*) instance;
+	}
+	return 0;
+}
+
+void PutHarry( EIHarry* harry, const LevelFlag& at )
 {
 	const float angle = at.turn * MP_PI / 180.0F;
 	Matrix4f m = { {
@@ -84,6 +100,11 @@ static void PutHarry( EIHarry* harry, const LevelFlag& at )
 		{ 0.0F, 0.0F, 1.0F, 0.0F },
 		{ at.position[0], at.position[1], at.position[2], 1.0F } } };
 	EIHarry_Teleport( harry, &m, true, 1.0F );
+
+	// The camera keeps looking the old way otherwise. (Its yaw is 0 when it looks along -Y,
+	// and turns the other way.)
+	if ( EICameraFollow* camera = FollowCamera() )
+		camera->m_yaw = camera->m_targetYaw = remainderf( MP_PI - angle, 2.0F * MP_PI );
 }
 
 static bool Reached( const Vector3f& harry, const LevelFlag& flag )

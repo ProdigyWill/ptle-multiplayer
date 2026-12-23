@@ -87,7 +87,7 @@ static bool ReadPiece( Words& words, const std::vector<ModelName>& models, Level
 	piece.pitch = piece.roll = 0.0F;
 	piece.move[0] = piece.move[1] = piece.move[2] = 0.0F;
 	piece.moveSeconds = piece.spinSeconds = piece.phase = 0.0F;
-	piece.deadly = false;
+	piece.deadly = piece.aside = false;
 	if ( !words.Numbers( piece.position, 3 ) || !words.Number( piece.turn ) ) return false;
 
 	while ( !words.Done() ) {
@@ -110,6 +110,10 @@ static bool ReadPiece( Words& words, const std::vector<ModelName>& models, Level
 		else if ( words.Is( "deadly" ) ) {
 			words.Take();
 			piece.deadly = true;
+		}
+		else if ( words.Is( "aside" ) ) {
+			words.Take();
+			piece.aside = true;
 		}
 		else return false;
 	}

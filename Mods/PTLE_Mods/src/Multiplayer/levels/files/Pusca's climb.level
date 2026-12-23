@@ -1,0 +1,54 @@
+# Up and round Pusca's arena, over his floor : touching the floor is a fall.
+# The pieces are in the order of the route.
+
+name    Pusca's climb
+base    CFD2FE10
+remove  EIPusca EIPuscaMinion EIPuscaRigidBody EIProjectileGen EICinematic
+remove  EIParticleEmitDanger EICameraBossPenguin EICameraWatch
+start   0 -122 6.5 -90
+fall    2
+
+model   disc    43D0085C        # Round, 55 across.
+model   crate   042B3759        # 10 x 10 x 10.
+model   tile    EB2A9277        # Mossy stones, 10 x 11, thin.
+model   pillar  56F95BD3        # Pusca's own, 14 across, 29 high.
+model   wheel   C9280936        # A stone wheel, 18 across.
+model   sand    63EFA3B7
+model   tower   C461B0E2        # Grass on top, 15 across, 25 high.
+model   ring    0AB55F39        # 24 across, 6 high.
+model   column  39C5CF56        # 8 x 8, 45 high.
+model   ice     61963BCA        # 16 across, snow on top.
+model   bridge  46127D4E        # 26 x 51, thin.
+model   mine    E6C5D82F        # A spiny ball, 5 across.
+model   roller  8CB688F7        # Spikes all round, 44 high.
+
+# Getting going.
+piece   disc      0 -118    0    0
+piece   crate    40 -115    3.5  0
+piece   crate    55 -108    5.2  0
+piece   tile     69 -100   10    0
+piece   tile     80  -84   12    0
+piece   pillar   84  -62    1.7  0
+piece   wheel    84  -40    6.5  0      move 0 40 0 7
+piece   tower    84   22    2    0
+checkpoint       84   25   18    0
+
+# A mine to time, then up the column.
+piece   ring     80   50   26    0
+piece   mine     66   50   20.6  0      move 28 0 0 4 deadly
+piece   tile     61   60   19    0
+piece   tile     45   62   21    0
+piece   column   31   62   17.7  0
+piece   sand      9   62   18.5  0      move 0 0 14 6
+piece   ice     -14   62   34.4  0
+checkpoint      -17   65   42    180
+
+# The turning bridge.
+piece   bridge  -14   24   40    0      spin 12
+piece   tile    -14  -12   41    0
+piece   crate   -14  -29   37.2  0
+piece   mine    -26  -29   44.8  0      move 24 0 0 3 deadly
+piece   tile    -14  -45   41    0
+piece   wheel   -34  -52   32.5  0      move -26 0 0 6
+piece   tower   -82  -52   26    0
+finish          -84  -52   42    90
