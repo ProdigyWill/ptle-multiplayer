@@ -324,7 +324,7 @@
 0x914C77EA  1.0  0.0  solid  Pickaxe
 0x850149EE  1.0  0.0  solid  Dark panel
 0xDC037C32  1.0  0.0  solid  Carved pillar
-0x85B90335  1.0  0.0  solid  Blue relic
+0x85B90335  1.0  0.0  solid  Gas Mask
 0xA101D16E  1.0  0.0  solid  Torch
 0x1EB77F70  1.0  0.0  solid  Relic 2
 0x05D4D6E5  1.0  0.0  solid  Canvas panel

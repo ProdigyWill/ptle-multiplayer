@@ -289,7 +289,7 @@ static const Disguise DISGUISES[] = {
 	{ 0x72AD42FA, 0x914C77EA, 1.00F, 0.00F, false, "Pickaxe" },
 	{ 0x72AD42FA, 0x850149EE, 1.00F, 0.00F, false, "Dark panel" },
 	{ 0x72AD42FA, 0xDC037C32, 1.00F, 0.00F, false, "Carved pillar" },
-	{ 0x72AD42FA, 0x85B90335, 1.00F, 0.00F, false, "Blue relic" },
+	{ 0x72AD42FA, 0x85B90335, 1.00F, 0.00F, false, "Gas Mask" },
 	{ 0x72AD42FA, 0xA101D16E, 1.00F, 0.00F, false, "Torch" },
 	{ 0x72AD42FA, 0x1EB77F70, 1.00F, 0.00F, false, "Relic 2" },
 	{ 0x72AD42FA, 0x05D4D6E5, 1.00F, 0.00F, false, "Canvas panel" },
