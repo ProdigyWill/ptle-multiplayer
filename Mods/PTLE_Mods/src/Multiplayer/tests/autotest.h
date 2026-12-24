@@ -133,6 +133,7 @@ extern volatile LONG g_netClashes;         // Times a thread came in while the o
 extern volatile LONG g_netDrawingUses;     // Times the drawing thread used it.
 void StepCharacters( int side, DWORD now );
 void StepShots( EIHarry* harry, DWORD now );
+void StepSkinView( EIHarry* harry, DWORD now );
 void StepEmotes( EIHarry* harry, DWORD now );
 void StepPlayback( EIHarry* harry, DWORD now );
 
