@@ -1,6 +1,7 @@
 #pragma once
 
-// How packets leave and arrive. Used from the game thread only.
+// How packets leave and arrive. Used by one thread at a time (NetLock, in Network.cpp),
+// except where it says otherwise : reading PlayerId() or RoundTripMs() is fine from any.
 
 #include <stdint.h>
 
