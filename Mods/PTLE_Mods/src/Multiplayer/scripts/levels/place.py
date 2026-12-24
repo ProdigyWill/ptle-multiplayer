@@ -5,6 +5,7 @@
 	floor.vertex( (x, y, z), (u, v), (r, g, b, a) )    # its number
 	floor.triangle( a, b, c )                          # counterclockwise from the front
 	place.solid( SHADER, points, triangles )
+	door = place.model()                               # its own part, solid : a piece's model
 	place.lines()                                      # for the level file
 
 SHADER is the CRC of one of the game's shaders. Colors are 0 to 255, 128 : as the texture is.
@@ -76,13 +77,42 @@ class Part:
 		return self.meshes[shader]
 
 
-class Place:
+class Shape:
+	"""Something drawn, and solid or not : the ground, or a model of the place's own."""
+
+	def __init__( self, place ):
+		self.place, self.parts, self.solids = place, [], {}
+
+	def part( self, through = False ):
+		self.parts.append( Part( self.place, through ) )
+		return self.parts[-1]
+
+	def solid( self, shader, points, triangles ):
+		if shader not in self.solids: self.solids[shader] = Mesh( self.place.material( shader ) )
+		mesh = self.solids[shader]
+		at   = [mesh.vertex( p ) for p in points]
+		for a, b, c in triangles: mesh.triangle( at[a], at[b], at[c] )
+
+	def write( self ):
+		parts = [(part.through, [m for m in part.meshes.values() if m.triangles]) for part in self.parts]
+		parts = [(through, meshes) for through, meshes in parts if meshes]
+		out = struct.pack( '<H', len( parts ) )
+		for through, meshes in parts:
+			out += struct.pack( '<BB', through, len( meshes ) )
+			for mesh in meshes: out += mesh.write()
+		solids = [m for m in self.solids.values() if m.triangles]
+		out += struct.pack( '<H', len( solids ) )
+		for mesh in solids: out += mesh.write( solid = True )
+		return out
+
+
+class Place( Shape ):
 	def __init__( self, ambient = (0.4, 0.4, 0.4) ):
+		Shape.__init__( self, self )
 		self.ambient   = ambient
 		self.materials = []
 		self.lights    = []
-		self.parts     = []
-		self.solids    = {}
+		self.models    = []
 
 	def material( self, shader ):
 		if shader not in self.materials: self.materials.append( shader )
@@ -91,30 +121,17 @@ class Place:
 	def light( self, position, color, full, none ):
 		self.lights.append( (*position, *color, full, none) )
 
-	def part( self, through = False ):
-		self.parts.append( Part( self, through ) )
-		return self.parts[-1]
-
-	def solid( self, shader, points, triangles ):
-		if shader not in self.solids: self.solids[shader] = Mesh( self.material( shader ) )
-		mesh = self.solids[shader]
-		at   = [mesh.vertex( p ) for p in points]
-		for a, b, c in triangles: mesh.triangle( at[a], at[b], at[c] )
+	def model( self ):
+		"""One of its own, round its own middle : the level file knows it by its number (own), from 1."""
+		self.models.append( Shape( self ) )
+		return self.models[-1]
 
 	def data( self ):
+		shapes = [Shape.write( shape ) for shape in [self] + self.models]
 		out  = b'PLC1' + struct.pack( '<H', len( self.materials ) ) + struct.pack( '<%dI' % len( self.materials ), *self.materials )
 		out += struct.pack( '<3f', *self.ambient ) + struct.pack( '<H', len( self.lights ) )
 		for light in self.lights: out += struct.pack( '<8f', *light )
-		parts = [(part.through, [m for m in part.meshes.values() if m.triangles]) for part in self.parts]
-		parts = [(through, meshes) for through, meshes in parts if meshes]
-		out += struct.pack( '<H', len( parts ) )
-		for through, meshes in parts:
-			out += struct.pack( '<BB', through, len( meshes ) )
-			for mesh in meshes: out += mesh.write()
-		solids = [m for m in self.solids.values() if m.triangles]
-		out += struct.pack( '<H', len( solids ) )
-		for mesh in solids: out += mesh.write( solid = True )
-		return out
+		return out + shapes[0] + struct.pack( '<H', len( self.models ) ) + b''.join( shapes[1:] )
 
 	def lines( self ):
 		packer = zlib.compressobj( 9, zlib.DEFLATED, -15 )

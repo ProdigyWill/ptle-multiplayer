@@ -213,12 +213,12 @@ static uint16_t MakeCell( Octree& tree, const std::vector<uint32_t>& faces, cons
 	return (uint16_t) index;
 }
 
-static bool MakeOctree( const LevelPlace& place, Octree& tree )
+static bool MakeOctree( const PlaceShape& shape, Octree& tree )
 {
 	Box box;
 	uint32_t vertex = 0;
-	for ( size_t s = 0; s < place.solids.size(); s++ ) {
-		const PlaceMesh& solid = place.solids[s];
+	for ( size_t s = 0; s < shape.solids.size(); s++ ) {
+		const PlaceMesh& solid = shape.solids[s];
 		for ( size_t t = 0; t < solid.triangles.size(); t += 3 ) {
 			SolidFace face;
 			face.solid = (int) s;
@@ -312,25 +312,26 @@ static void WriteModelPart( const std::vector<PlaceMesh>& meshes, MemoryStream& 
 	for ( const PlaceMesh& mesh : meshes ) WriteMesh( mesh, out );
 }
 
-bool WritePlaceModel( const LevelPlace& place, MemoryStream& out )
+bool WritePlaceModel( const PlaceShape& shape, float scale, MemoryStream& out )
 {
+	const bool solid = !shape.solids.empty();
 	Octree tree;
-	if ( !MakeOctree( place, tree ) ) return false;
+	if ( solid && !MakeOctree( shape, tree ) ) return false;
 
 	out.Add( (uint32_t) 0 );
 	out.Add( (uint16_t) 0 );
 	out.Add( "place", 6 );
 	out.Add( (uint8_t) 0 );
-	out.Add( 1.0F );
+	out.Add( scale );
 
 	// The solids are parts too, after the ones that are drawn : the level just has none of them seen.
 	Box box;
-	out.Add( (uint32_t) (place.parts.size() + place.solids.size()) );
-	for ( const PlacePart& part : place.parts ) {
+	out.Add( (uint32_t) (shape.parts.size() + shape.solids.size()) );
+	for ( const PlacePart& part : shape.parts ) {
 		WriteModelPart( part.meshes, out );
 		box.Add( PartBox( part ) );
 	}
-	for ( const PlaceMesh& solid : place.solids ) {
+	for ( const PlaceMesh& solid : shape.solids ) {
 		WriteModelPart( std::vector<PlaceMesh>( 1, solid ), out );
 		box.Add( solid );
 	}
@@ -341,27 +342,28 @@ bool WritePlaceModel( const LevelPlace& place, MemoryStream& out )
 		out.Add( box.high );
 	}
 	out.Add( (uint32_t) 0 );             // Four switches, all off.
-	out.Add( (uint32_t) 0x2000010F );    // What may bump into it, as the game's levels have it.
+	out.Add( (uint32_t) (solid ? 0x2000010F : 0x20000000) );    // What may bump into it, as the game's own have it.
 	out.Add( (uint32_t) 0 );             // No shape of its own for the physics.
 
 	// Which vertices are whose (last, first, chunk, part, mesh) : only the solids' are asked for.
-	out.Add( (uint32_t) place.solids.size() );
+	out.Add( (uint32_t) shape.solids.size() );
 	uint32_t vertex = 0;
-	for ( size_t s = 0; s < place.solids.size(); s++ ) {
-		const uint32_t count = (uint32_t) place.solids[s].positions.size() / 3;
-		const uint32_t group[5] = { vertex + count - 1, vertex, 0, (uint32_t) (place.parts.size() + s), 0 };
+	for ( size_t s = 0; s < shape.solids.size(); s++ ) {
+		const uint32_t count = (uint32_t) shape.solids[s].positions.size() / 3;
+		const uint32_t group[5] = { vertex + count - 1, vertex, 0, (uint32_t) (shape.parts.size() + s), 0 };
 		out.Add( group );
 		vertex += count;
 	}
 
-	out.Add( (uint32_t) 1 );
+	out.Add( (uint32_t) (solid ? 1 : 0) );
+	if ( !solid ) return true;
 	WriteOctree( tree, out );
-	out.Add( (uint32_t) place.solids.size() );
+	out.Add( (uint32_t) shape.solids.size() );
 	size_t face = 0;
-	for ( size_t s = 0; s < place.solids.size(); s++ ) {
+	for ( size_t s = 0; s < shape.solids.size(); s++ ) {
 		const size_t first = face;
 		while ( face < tree.faces.size() && tree.faces[face].solid == (int) s ) face++;
-		const uint32_t group[3] = { tree.faces[face - 1].at, tree.faces[first].at, place.solids[s].shader };
+		const uint32_t group[3] = { tree.faces[face - 1].at, tree.faces[first].at, shape.solids[s].shader };
 		out.Add( group );
 	}
 	out.Add( (uint32_t) 0 );
@@ -513,8 +515,8 @@ void WritePlaceLevel( const LevelPlace& place, const char* name, MemoryStream& o
 	std::vector<Box> boxes;
 	std::vector<int> parts, plain, through;
 	Box all;
-	for ( size_t i = 0; i < place.parts.size(); i++ ) {
-		boxes.push_back( PartBox( place.parts[i] ) );
+	for ( size_t i = 0; i < place.ground.parts.size(); i++ ) {
+		boxes.push_back( PartBox( place.ground.parts[i] ) );
 		all.Add( boxes.back() );
 		parts.push_back( (int) i );
 	}
@@ -563,7 +565,7 @@ void WritePlaceLevel( const LevelPlace& place, const char* name, MemoryStream& o
 		// The solids (first, last) that are this part's : what bumps into one asks whose it is.
 		// Any will do, so the first part has them all.
 		out.Add( (int32_t) (i == 0 ? 0 : -1) );
-		out.Add( (int32_t) (i == 0 ? place.solids.size() - 1 : -1) );
+		out.Add( (int32_t) (i == 0 ? place.ground.solids.size() - 1 : -1) );
 		out.Add( OBJECT_END );
 	}
 

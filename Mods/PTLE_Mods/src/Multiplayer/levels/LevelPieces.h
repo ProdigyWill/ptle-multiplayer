@@ -13,8 +13,13 @@ struct LevelPiece;
 	/// those that crumble : they go by our own Harry.
 void MovePieces( const CustomLevel& level, EIHarry* harry );
 
-	/// Those that crumbled are back at once (he's back at a flag).
+	/// Those that crumbled are back at once, and those whose signal is over (he's back at a flag).
 void MendPieces();
+
+	/// All as at first, what he took too. (He starts over.)
+void ForgetPieces();
+
+int TreasuresFound();
 
 	/// Where a piece is that many ms from now.
 void PiecePosition( const LevelPiece& piece, int aheadMs, float position[3] );

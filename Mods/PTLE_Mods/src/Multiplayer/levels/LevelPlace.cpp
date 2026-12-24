@@ -110,6 +110,36 @@ static bool ReadMesh( MemoryReader& r, const LevelPlace& place, bool solid, Plac
 	return true;
 }
 
+struct Counted { uint32_t vertices, triangles, solidTriangles; };   // In all of it so far.
+
+static bool ReadShape( MemoryReader& r, const LevelPlace& place, bool ground, Counted& counted, PlaceShape& out )
+{
+	uint16_t count = 0;
+	if ( !r.read<uint16_t>( count ) || !count || count > MAX_PLACE_PARTS ) return false;
+	out.parts.resize( count );
+	for ( PlacePart& part : out.parts ) {
+		uint8_t seeThrough = 0, meshes = 0;
+		if ( !r.read<uint8_t>( seeThrough ) || !r.read<uint8_t>( meshes ) || !meshes ) return false;
+		part.seeThrough = seeThrough != 0;
+		part.meshes.resize( meshes );
+		for ( PlaceMesh& mesh : part.meshes ) {
+			if ( !ReadMesh( r, place, false, mesh ) ) return false;
+			counted.vertices  += (uint32_t) mesh.positions.size() / 3;
+			counted.triangles += (uint32_t) mesh.triangles.size() / 3;
+			if ( counted.vertices > MAX_PLACE_VERTICES || counted.triangles > MAX_PLACE_TRIANGLES ) return false;
+		}
+	}
+	if ( !r.read<uint16_t>( count ) || (ground && !count) || count > MAX_PLACE_SOLIDS ) return false;
+	out.solids.resize( count );
+	for ( PlaceMesh& solid : out.solids ) {
+		if ( !ReadMesh( r, place, true, solid ) ) return false;
+		counted.vertices       += (uint32_t) solid.positions.size() / 3;
+		counted.solidTriangles += (uint32_t) solid.triangles.size() / 3;
+		if ( counted.vertices > MAX_PLACE_VERTICES || counted.solidTriangles > MAX_SOLID_TRIANGLES ) return false;
+	}
+	return true;
+}
+
 static bool ReadData( MemoryReader& r, LevelPlace& out )
 {
 	char magic[4];
@@ -128,29 +158,12 @@ static bool ReadData( MemoryReader& r, LevelPlace& out )
 		if ( light.full < 0.0F || light.none <= light.full ) return false;
 	}
 
-	uint32_t vertices = 0, triangles = 0, solidTriangles = 0;
-	if ( !r.read<uint16_t>( count ) || !count || count > MAX_PLACE_PARTS ) return false;
-	out.parts.resize( count );
-	for ( PlacePart& part : out.parts ) {
-		uint8_t seeThrough = 0, meshes = 0;
-		if ( !r.read<uint8_t>( seeThrough ) || !r.read<uint8_t>( meshes ) || !meshes ) return false;
-		part.seeThrough = seeThrough != 0;
-		part.meshes.resize( meshes );
-		for ( PlaceMesh& mesh : part.meshes ) {
-			if ( !ReadMesh( r, out, false, mesh ) ) return false;
-			vertices  += (uint32_t) mesh.positions.size() / 3;
-			triangles += (uint32_t) mesh.triangles.size() / 3;
-			if ( vertices > MAX_PLACE_VERTICES || triangles > MAX_PLACE_TRIANGLES ) return false;
-		}
-	}
-	if ( !r.read<uint16_t>( count ) || !count || count > MAX_PLACE_SOLIDS ) return false;
-	out.solids.resize( count );
-	for ( PlaceMesh& solid : out.solids ) {
-		if ( !ReadMesh( r, out, true, solid ) ) return false;
-		vertices       += (uint32_t) solid.positions.size() / 3;
-		solidTriangles += (uint32_t) solid.triangles.size() / 3;
-		if ( vertices > MAX_PLACE_VERTICES || solidTriangles > MAX_SOLID_TRIANGLES ) return false;
-	}
+	Counted counted = { 0, 0, 0 };
+	if ( !ReadShape( r, out, true, counted, out.ground ) ) return false;
+	if ( !r.read<uint16_t>( count ) || count > MAX_PLACE_MODELS ) return false;
+	out.models.resize( count );
+	for ( PlaceShape& model : out.models )
+		if ( !ReadShape( r, out, false, counted, model ) ) return false;
 	return true;
 }
 
@@ -168,4 +181,26 @@ bool ReadPlace( const std::string& text, LevelPlace& out, char* error, int error
 		return false;
 	}
 	return true;
+}
+
+// (Slow : it looks at every triangle.)
+bool PlaceGroundBelow( const LevelPlace& place, const float position[3], float down )
+{
+	const float x = position[0], y = position[1];
+	for ( const PlaceMesh& solid : place.ground.solids ) {
+		for ( size_t t = 0; t < solid.triangles.size(); t += 3 ) {
+			const float* a = &solid.positions[solid.triangles[t] * 3];
+			const float* b = &solid.positions[solid.triangles[t + 1] * 3];
+			const float* c = &solid.positions[solid.triangles[t + 2] * 3];
+			// (Seen from above, counterclockwise : its top.)
+			const float all = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
+			if ( all <= 0.0F ) continue;
+			const float ofC = ((b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0])) / all;
+			const float ofB = ((x - a[0]) * (c[1] - a[1]) - (y - a[1]) * (c[0] - a[0])) / all;
+			if ( ofB < 0.0F || ofC < 0.0F || ofB + ofC > 1.0F ) continue;
+			const float z = a[2] + (b[2] - a[2]) * ofB + (c[2] - a[2]) * ofC;
+			if ( z <= position[2] && z >= position[2] - down ) return true;
+		}
+	}
+	return false;
 }

@@ -25,6 +25,8 @@
 //	          triangles, u16x3, counterclockwise from the front
 //	u16   solids, what stops Harry and the camera, then for each :
 //	      u8 material, u16 vertices, u16 triangles, f32x3 origin, positions and triangles as above
+//	u16   models of its own, for its pieces and its sky, then for each : parts and solids as
+//	      above, round its own middle (no solids : nothing bumps into it)
 //
 // The i16 and u16 lists are kept as differences, one coordinate after the other : they pack better.
 
@@ -33,6 +35,7 @@ static const int      MAX_PLACE_MATERIALS = 200;
 static const int      MAX_PLACE_LIGHTS    = 200;
 static const int      MAX_PLACE_PARTS     = 2000;
 static const int      MAX_PLACE_SOLIDS    = 500;
+static const int      MAX_PLACE_MODELS    = 100;
 static const uint32_t MAX_PLACE_VERTICES  = 250000;             // In all, the solids' too.
 static const uint32_t MAX_PLACE_TRIANGLES = 300000;
 static const uint32_t MAX_SOLID_TRIANGLES = 60000;
@@ -58,15 +61,24 @@ struct PlaceLight
 	float full, none;
 };
 
+struct PlaceShape
+{
+	std::vector<PlacePart> parts;
+	std::vector<PlaceMesh> solids;
+};
+
 struct LevelPlace
 {
 	std::vector<uint32_t>   shaders;
 	float ambient[3];
 	std::vector<PlaceLight> lights;
-	std::vector<PlacePart>  parts;
-	std::vector<PlaceMesh>  solids;
+	PlaceShape              ground;
+	std::vector<PlaceShape> models;
 };
 
 	/// Reads a level's place lines (all their base 64 put together). It may come from another
 	/// player : nothing in it is believed. False : error says what's wrong.
 bool ReadPlace( const std::string& text, LevelPlace& out, char* error, int errorSize );
+
+	/// Is there ground to stand on right under this place (this far down at most) ?
+bool PlaceGroundBelow( const LevelPlace& place, const float position[3], float down );

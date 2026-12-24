@@ -31,14 +31,38 @@ struct LevelPlace;
 //	            phase 0..1                  how far into all that it is at first (not crumble)
 //	            deadly                      touching it is like falling
 //	            aside                       not part of the route (which is the pieces in their order)
+//	            swing degrees seconds       from side to side round its own middle, like a pendulum
+//	            when <signal>               its move is only once that has happened, one way, and it
+//	                                        stays there (up to 3 of them : all have to). Without a
+//	                                        move it isn't there before
+//	            until <signal>              it isn't there any more once that has happened
+//	            after seconds               that long after the signal
+//	            steady                      that move at one speed (or it's slower towards both ends)
+//	            rolls radius                turns over as it goes, like a ball that big
+//	            gives <signal>              stepping on it (or taking it) makes that happen
+//	            take                        touching it takes it away
+//	            treasure                    the same, and they're counted : the level's secrets
+//	            say <text>                  shown when it's stepped on or taken (the rest of the line)
 //	checkpoint  x y z turn                  a flag : falling brings Harry back to the last one, then maybe :
 //	            fall z                      the fall height from this flag on (a tower : falling
 //	                                        onto the floors below counts too)
 //	finish      x y z turn                  the last flag
 //	sky         r g b                       the color behind everything (0 to 255 each)
 //	far         distance                    how far one sees
+//	zone        <signal> x y z x y z        a box : being in it makes that happen, then maybe say <text>
+//	signal      <signal>                    more about one, then :
+//	            lasts seconds               it's over that long after he left the plate or the box
+//	            again                       it's over when he's brought back to a flag
+//	fog         r g b distance              everything fades to that color, wholly so far away
+//	music       <CRC>                       what plays (one of the game's streams)
+//	mood        x y z x y z r g b distance  the fog in a box, then maybe the CRC of its music. The last
+//	                                        one he's in counts
 //	place       <base 64>                   the level's own ground and walls, instead of the base's :
 //	                                        LevelPlace.h, in as many lines as it takes, in order
+//	own         door 3                      a short name for the place's third model
+//	dome        sky                         the one that's the sky : seen from its middle, 400 away
+//
+// A signal is a word, and happens for one player only (the others have their own doors).
 //
 // Distances are the game's units (Harry is about 5.5 tall), Z is up. Pieces keep their
 // model's own size : no platform in the game is scaled, and one that is gets a broken box.
@@ -47,6 +71,11 @@ static const int MAX_PIECES      = 1000;
 static const int MAX_MODELS      = 500;
 static const int MAX_CHECKPOINTS = 100;
 static const int MAX_REMOVED     = 200;
+static const int MAX_SIGNALS     = 100;
+static const int MAX_ZONES       = 200;
+static const int MAX_MOODS       = 100;
+static const int MAX_WHENS       = 3;
+static const int MAX_SAID        = 79;    // Characters.
 static const int MAX_LEVEL_NAME  = 63, MAX_LEVEL_AUTHOR = 31;   // Characters; longer is cut short.
 static const uint32_t MAX_LEVEL_SIZE = 3 * 1024 * 1024;          // Bytes, of the whole file.
 
@@ -64,10 +93,61 @@ struct LevelPiece
 	float    phase;
 	bool     deadly;
 	bool     aside;                  // Not on the way from one flag to the next (for the tools and tests).
+	int      own;                    // Which of the place's models it is (from 1). 0 : the game's.
+	float    swingDegrees, swingSeconds;    // 0 seconds : it doesn't.
+	int      when[MAX_WHENS], whens;        // Signals, by number.
+	int      until, gives;                  // -1 : none.
+	float    afterSeconds;
+	bool     steady;
+	float    rollRadius;             // 0 : it doesn't.
+	bool     taken, treasure;        // (A treasure is taken too.)
+	std::string says;
 
-	bool Travels() const { return moveSeconds != 0.0F || circleSeconds != 0.0F; }
-	bool Moves() const   { return Travels() || spinSeconds != 0.0F; }
+	bool Waits() const   { return whens > 0; }
+	bool Goes() const    { return Waits() && moveSeconds != 0.0F; }      // Once, when its signals say so.
+	bool Travels() const { return (moveSeconds != 0.0F && !Waits()) || circleSeconds != 0.0F; }
+	bool Moves() const   { return Travels() || Goes() || spinSeconds != 0.0F || swingSeconds != 0.0F; }
 	bool Vanishes() const { return goneSeconds != 0.0F || holdsSeconds != 0.0F; }
+	bool Appears() const { return (Waits() && moveSeconds == 0.0F) || until >= 0 || taken; }   // Or goes away, by the signals.
+};
+
+struct LevelBox
+{
+	float low[3], high[3];
+
+	bool Has( const float at[3] ) const
+	{
+		for ( int i = 0; i < 3; i++ )
+			if ( at[i] < low[i] || at[i] > high[i] ) return false;
+		return true;
+	}
+};
+
+struct LevelSignal
+{
+	std::string name;
+	float lasts;             // Seconds. 0 : for good.
+	bool  again;
+};
+
+struct LevelZone
+{
+	LevelBox    box;
+	int         signal;
+	std::string says;
+};
+
+struct LevelFog
+{
+	float color[3];          // 0 to 1.
+	float distance;          // 0 : none.
+};
+
+struct LevelMood
+{
+	LevelBox box;
+	LevelFog fog;
+	uint32_t music;          // 0 : whatever plays.
 };
 
 struct LevelFlag
@@ -95,6 +175,13 @@ struct CustomLevel
 	bool      hasSky;
 	float     sky[3];                          // 0 to 1.
 	float     farPlane;                        // 0 : the game's.
+	LevelFog  fog;
+	uint32_t  music;                           // 0 : none.
+	int       dome;                            // Which of the place's models is the sky (from 1). 0 : none.
+	std::vector<LevelSignal> signals;
+	std::vector<LevelZone>   zones;
+	std::vector<LevelMood>   moods;
+	int       treasures;                       // How many there are to find.
 };
 
 	/// Reads a level file. False : error says what's wrong and on which line.
@@ -109,3 +196,8 @@ void CleanLevelName( const char* in, int length, char* out, int size );
 
 	/// The CRC the game gives a name (its classes, for instance).
 uint32_t NameCRC( const char* name, int length = -1 );
+
+	/// What the game knows one of a place's own models by (from 1; 0 : its ground). In capitals :
+	/// that's how it makes a CRC of a name.
+void PlaceModelName( uint32_t levelHash, int model, char* name, int size );
+uint32_t PlaceModelCRC( uint32_t levelHash, int model );

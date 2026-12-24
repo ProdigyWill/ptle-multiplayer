@@ -1,0 +1,71 @@
+#include "LevelSignals.h"
+
+#include "LevelFile.h"
+#include "Multiplayer.h"
+
+#include "ptle/EIHarry.h"
+
+#include <string.h>
+
+#include <Windows.h>
+
+
+struct SignalState
+{
+	bool     on;
+	uint32_t since, last;   // GetTickCount : when it began, and when it was last given.
+};
+
+static SignalState g_signals[MAX_SIGNALS];
+
+
+void ForgetSignals()
+{
+	memset( g_signals, 0, sizeof(g_signals) );
+}
+
+void ForgetRepeatedSignals( const CustomLevel& level )
+{
+	for ( size_t i = 0; i < level.signals.size(); i++ )
+		if ( level.signals[i].again ) g_signals[i].on = false;
+}
+
+bool GiveSignal( int signal )
+{
+	SignalState& s = g_signals[signal];
+	const uint32_t now = GetTickCount();
+	const bool isNew = !s.on;
+	if ( isNew ) s.since = now;
+	s.on   = true;
+	s.last = now;
+	return isNew;
+}
+
+bool SignalIsOn( int signal )
+{
+	return g_signals[signal].on;
+}
+
+bool SignalsLetGo( const LevelPiece& piece )
+{
+	const uint32_t now = GetTickCount(), after = (uint32_t) (piece.afterSeconds * 1000.0F);
+	for ( int i = 0; i < piece.whens; i++ ) {
+		const SignalState& s = g_signals[piece.when[i]];
+		if ( !s.on || now - s.since < after ) return false;
+	}
+	return true;
+}
+
+void SignalsTick( const CustomLevel& level, EIHarry* harry )
+{
+	const uint32_t now = GetTickCount();
+	for ( size_t i = 0; i < level.signals.size(); i++ ) {
+		const uint32_t lasts = (uint32_t) (level.signals[i].lasts * 1000.0F);
+		if ( lasts && now - g_signals[i].last > lasts ) g_signals[i].on = false;
+	}
+	for ( const LevelZone& zone : level.zones ) {
+		if ( !zone.box.Has( &harry->m_position.x ) || !GiveSignal( zone.signal ) ) continue;
+		mp_log( "[LV] Signal \"%s\" : he's in its box.\n", level.signals[zone.signal].name.c_str() );
+		if ( !zone.says.empty() ) Toast( zone.says.c_str() );
+	}
+}

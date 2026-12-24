@@ -15,6 +15,8 @@
 
 #include <Windows.h>
 
+#include <vector>
+
 
 // --------------------------------------------------------------------------------
 // How a level loads : 0x6257A0 reads its file (levels.arc). First how long the first half
@@ -40,6 +42,7 @@ static void* const GET_RESOURCE = (void*) 0x621120;
 static const uint32_t LEVEL_MODEL_CALLS[] = { 0x62737F, 0x6B3F8C };
 
 static uint32_t g_placeModel = 0;   // The CRC the level that loaded last has its model under (0 : its own).
+static std::vector<void*> g_ownModels;   // Its pieces' and its sky's, kept while it's there : they come and go.
 
 // Our first half, then the rest of the level's own file.
 class PlaceStream : public MemoryStream
@@ -74,23 +77,54 @@ static __declspec(naked) void* __stdcall CallLoadLevel( void* function, GameStre
 	}
 }
 
+// Has the game read a model of ours. 0 : it can't be made.
+static void* LoadModel( const PlaceShape& shape, uint32_t crc, float scale = 1.0F )
+{
+	MemoryStream model;
+	if ( !WritePlaceModel( shape, scale, model ) ) return 0;
+	MemoryFile file( model );
+	void* loaded = Resources_AddRef( MODELS, crc, &file, 0, true );
+	if ( model.m_at != model.m_data.size() ) mp_log( "[LV] The game read %u of the %u bytes of model 0x%.8X.\n", (unsigned) model.m_at, (unsigned) model.m_data.size(), crc );
+	return loaded;
+}
+
+// (The level they were for is gone by now, and its pieces with it.)
+static void ReleaseOwnModels()
+{
+	for ( void* model : g_ownModels ) Resource_Release( model );
+	g_ownModels.clear();
+}
+
+static void LoadOwnModels( const CustomLevel& level )
+{
+	// The game draws its skies 1500 times their size, all round the camera. Ours is made 400 in
+	// radius, and drawn 5 : it has to be in front of the fog (LevelLook.cpp).
+	static const float SKY_SCALE = 5.0F / 1500.0F / 400.0F;
+
+	const std::vector<PlaceShape>& models = level.place->models;
+	for ( size_t i = 0; i < models.size(); i++ ) {
+		void* loaded = LoadModel( models[i], PlaceModelCRC( level.hash, (int) i + 1 ), (int) i + 1 == level.dome ? SKY_SCALE : 1.0F );
+		if ( loaded ) g_ownModels.push_back( loaded );
+		else mp_log( "[LV] The place's model %u can't be made.\n", (unsigned) i + 1 );
+	}
+}
+
 static void* __cdecl LoadLevelHook( GameStream* original )
 {
 	const CustomLevel* level = CustomLevelAboutToLoad();
 	g_placeModel = 0;
+	ReleaseOwnModels();
 	if ( !level || !level->place ) return CallLoadLevel( LOAD_LEVEL, original );
 
 	const DWORD started = GetTickCount();
-	char name[32];   // In capitals : that's how the game makes a CRC of it.
-	sprintf_s( name, "PLACE_%.8X", level->hash );
-	const uint32_t crc = NameCRC( name );
-	MemoryStream model;
-	MemoryFile file( model );
-	void* loaded = WritePlaceModel( *level->place, model ) ? Resources_AddRef( MODELS, crc, &file, 0, true ) : 0;
-	mp_log( "[LV] The level's own place : %u bytes, model 0x%.8X %s.\n", (unsigned) model.m_data.size(), crc, loaded ? "loaded" : "NOT LOADED" );
+	const uint32_t crc = PlaceModelCRC( level->hash, 0 );
+	void* loaded = LoadModel( level->place->ground, crc );
+	mp_log( "[LV] The level's own place : model 0x%.8X %s.\n", crc, loaded ? "loaded" : "NOT LOADED" );
 	if ( !loaded ) return CallLoadLevel( LOAD_LEVEL, original );
-	if ( model.m_at != model.m_data.size() ) mp_log( "[LV] The game read %u bytes of its model.\n", (unsigned) model.m_at );
+	LoadOwnModels( *level );
 
+	char name[32];
+	PlaceModelName( level->hash, 0, name, sizeof(name) );
 	PlaceStream stream;
 	WritePlaceLevel( *level->place, name, stream );
 	uint32_t half = 0;
@@ -111,49 +145,6 @@ static void* __fastcall LevelModelHook( void* models, void*, uint32_t crc, GameF
 	return ((void* (__thiscall*)( void*, uint32_t, GameFile*, int )) GET_RESOURCE)( models, crc, file, unknown );
 }
 
-
-// --------------------------------------------------------------------------------
-// The view. The levels' own scripts set these (SetFarPlane, SetBackgroundFillColor), and
-// custom levels don't run them.
-// --------------------------------------------------------------------------------
-
-static uint8_t** const RENDERER = (uint8_t**) 0x90F0AC;
-static const uint32_t FAR_PLANE = 0x5D64;
-GET_METHOD( 0x647280, void, Renderer_SetProjection, void*, int );
-
-GET_FUNC( 0x5E2ED0, void*, GetBackground );
-GET_METHOD( 0x50A7F0, void, Background_SetColor, void*, const float* );
-GET_METHOD( 0x50A820, void, Background_Restore, void* );
-
-static float g_ownFarPlane = 0.0F;   // The one it was before (0 : it's still that).
-static bool  g_ownSky = true;
-
-static void SetFarPlane( float distance )
-{
-	*(float*) (*RENDERER + FAR_PLANE) = distance;
-	Renderer_SetProjection( *RENDERER, 0 );
-}
-
-void ApplyLevelLook( const CustomLevel& level )
-{
-	if ( level.farPlane > 0.0F ) {
-		if ( g_ownFarPlane == 0.0F ) g_ownFarPlane = *(float*) (*RENDERER + FAR_PLANE);
-		SetFarPlane( level.farPlane );
-	}
-	if ( level.hasSky ) {
-		const float color[4] = { level.sky[0], level.sky[1], level.sky[2], 1.0F };
-		Background_SetColor( GetBackground(), color );
-		g_ownSky = false;
-	}
-}
-
-void EndLevelLook()
-{
-	if ( g_ownFarPlane > 0.0F ) SetFarPlane( g_ownFarPlane );
-	if ( !g_ownSky ) Background_Restore( GetBackground() );
-	g_ownFarPlane = 0.0F;
-	g_ownSky = true;
-}
 
 void InstallPlaceHooks()
 {

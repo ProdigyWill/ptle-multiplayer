@@ -3,13 +3,14 @@
 #include "FlagDraw.h"
 #include "LevelFile.h"
 #include "LevelLibrary.h"
+#include "LevelLook.h"
 #include "LevelObjects.h"
 #include "LevelPieces.h"
 #include "LevelRace.h"
 #include "LevelRoom.h"
 #include "LevelShare.h"
+#include "LevelSignals.h"
 #include "Multiplayer.h"
-#include "PlaceLoad.h"
 #include "PuppetAnims.h"
 
 #include "gizmod/Gizmod.h"
@@ -23,6 +24,7 @@
 #include <Windows.h>
 
 #include <math.h>
+#include <stdio.h>
 
 #include <string>
 
@@ -110,7 +112,7 @@ bool StartCustomLevel( const char* path, bool invite )
 		return false;
 	}
 	if ( !GameHasModels( level ) ) {
-		mp_log( "[LV] %s : it has a model the game doesn't.\n", path );
+		mp_log( "[LV] %s : it has something the game doesn't.\n", path );
 		return false;
 	}
 
@@ -127,6 +129,8 @@ bool StartCustomLevel( const char* path, bool invite )
 	g_checkpoint = -1;
 	g_grabbedAt.assign( g_level.checkpoints.size() + 1, 0 );
 	mp_log( "[LV] Going to \"%s\" (in level 0x%.8X, %u pieces, file 0x%.8X).\n", g_level.name, g_level.base, (unsigned) g_level.pieces.size(), g_level.hash );
+	ForgetSignals();
+	ForgetPieces();
 	LeaveRace();
 	EnterLevel( g_level, invite && !PlayersInLevel( g_level.hash, 0 ) );
 	OfferLevel( &g_level );
@@ -141,6 +145,8 @@ static void StartOver( EIHarry* harry, const LevelFlag& at )
 	g_checkpoint = -1;
 	g_grabbedAt.assign( g_level.checkpoints.size() + 1, 0 );
 	ShowLevelFlags();
+	ForgetSignals();
+	ForgetPieces();
 	PutHarry( harry, at );
 }
 
@@ -233,6 +239,7 @@ void PutHarry( EIHarry* harry, const LevelFlag& at )
 		{ at.position[0], at.position[1], at.position[2], 1.0F } } };
 	EIHarry_Teleport( harry, &m, true, 1.0F );
 
+	ForgetRepeatedSignals( g_level );
 	MendPieces();
 	PlaceCamera( at );
 	g_cameraAt    = at;
@@ -283,8 +290,8 @@ void CustomLevelTick( EIHarry* harry )
 
 	if ( !g_placed ) {
 		g_placed = true;
-		ApplyLevelLook( g_level );
 		PutHarry( harry, LastFlag() );
+		LevelLookTick( g_level, harry, true );
 		g_cameraHold = CAMERA_LOAD_HOLD_MS;
 		ShowLevelFlags();
 		if ( !g_arrived ) ArrivedInLevel();
@@ -293,7 +300,9 @@ void CustomLevelTick( EIHarry* harry )
 	}
 	if ( GetTickCount() - g_cameraSince < g_cameraHold ) PlaceCamera( g_cameraAt );
 
+	SignalsTick( g_level, harry );
 	MovePieces( g_level, harry );
+	LevelLookTick( g_level, harry, false );
 	if ( RaceTick( harry ) ) {
 		LevelFlag start = g_level.start;
 		RaceStartPlace( g_level, harry, start.position );
@@ -322,7 +331,9 @@ void CustomLevelTick( EIHarry* harry )
 		g_grabbedAt.back() = GetTickCount() | 1;
 		ShowLevelFlags();
 		mp_log( "[LV] Finished \"%s\".\n", g_level.name );
-		Toast( "Finish!" );
+		char text[64] = "Finish!";
+		if ( g_level.treasures ) sprintf_s( text, "Finish! %d of %d treasures", TreasuresFound(), g_level.treasures );
+		Toast( text );
 		FinishRace();
 	}
 }

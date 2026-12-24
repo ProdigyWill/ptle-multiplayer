@@ -15,6 +15,7 @@ static const float UNSET        = 2.0F * MAX_DISTANCE;   // No number in a file 
 static const float MIN_SECONDS  = 0.5F;   // A move, a spin or a circle.
 static const float MIN_BLINK    = 0.1F;
 static const float MIN_FAR_PLANE = 50.0F;
+static const float MIN_FOG      = 20.0F;
 
 uint32_t NameCRC( const char* name, int length )
 {
@@ -72,27 +73,80 @@ struct Words
 	}
 };
 
-struct ModelName { const char* name; uint32_t crc; };
+struct ModelName { const char* name; uint32_t crc; int own; };
+
+void PlaceModelName( uint32_t levelHash, int model, char* name, int size )
+{
+	if ( model ) sprintf_s( name, size, "PLACE_%.8X_%d", levelHash, model );
+	else sprintf_s( name, size, "PLACE_%.8X", levelHash );
+}
+
+uint32_t PlaceModelCRC( uint32_t levelHash, int model )
+{
+	char name[32];
+	PlaceModelName( levelHash, model, name, sizeof(name) );
+	return NameCRC( name );
+}
+
+// A signal's number, by its name : a new one if it wasn't there. -1 : too many.
+static int SignalNumber( const char* name, CustomLevel& level )
+{
+	if ( !name[0] ) return -1;
+	for ( size_t i = 0; i < level.signals.size(); i++ )
+		if ( _stricmp( level.signals[i].name.c_str(), name ) == 0 ) return (int) i;
+	if ( level.signals.size() >= MAX_SIGNALS ) return -1;
+	const LevelSignal signal = { name, 0.0F, false };
+	level.signals.push_back( signal );
+	return (int) level.signals.size() - 1;
+}
+
+// The rest of the line, to show.
+static std::string TakeText( Words& words )
+{
+	std::string all;
+	while ( !words.Done() ) all += std::string( all.empty() ? "" : " " ) + words.Take();
+	char clean[MAX_SAID + 1];
+	CleanLevelName( all.c_str(), (int) all.size(), clean, sizeof(clean) );
+	return clean;
+}
+
+static bool ReadBox( Words& words, LevelBox& box )
+{
+	if ( !words.Numbers( box.low, 3 ) || !words.Numbers( box.high, 3 ) ) return false;
+	for ( int i = 0; i < 3; i++ )
+		if ( box.low[i] >= box.high[i] ) return false;
+	return true;
+}
+
+static bool ReadColor( Words& words, float color[3] )
+{
+	if ( !words.Numbers( color, 3 ) ) return false;
+	for ( int i = 0; i < 3; i++ ) {
+		if ( color[i] < 0.0F || color[i] > 255.0F ) return false;
+		color[i] /= 255.0F;
+	}
+	return true;
+}
+
+static bool ReadFog( Words& words, LevelFog& fog )
+{
+	return ReadColor( words, fog.color ) && words.Number( fog.distance ) && fog.distance >= MIN_FOG;
+}
 
 static bool ReadFlag( Words& words, LevelFlag& flag )
 {
 	return words.Numbers( flag.position, 3 ) && words.Number( flag.turn );
 }
 
-static bool ReadPiece( Words& words, const std::vector<ModelName>& models, LevelPiece& piece )
+static bool ReadPiece( Words& words, const std::vector<ModelName>& models, CustomLevel& level, LevelPiece& piece )
 {
 	const char* name = words.Take();
-	piece.model = 0;
+	piece = LevelPiece();
+	piece.until = piece.gives = -1;
 	for ( const ModelName& m : models )
-		if ( _stricmp( m.name, name ) == 0 ) piece.model = m.crc;
+		if ( _stricmp( m.name, name ) == 0 ) { piece.model = m.crc; piece.own = m.own; }
 	if ( !piece.model ) return false;
 
-	piece.pitch = piece.roll = 0.0F;
-	piece.move[0] = piece.move[1] = piece.move[2] = 0.0F;
-	piece.moveSeconds = piece.spinSeconds = piece.phase = 0.0F;
-	piece.circleRadius = piece.circleSeconds = 0.0F;
-	piece.thereSeconds = piece.goneSeconds = piece.holdsSeconds = piece.backSeconds = 0.0F;
-	piece.upright = piece.deadly = piece.aside = false;
 	if ( !words.Numbers( piece.position, 3 ) || !words.Number( piece.turn ) ) return false;
 
 	while ( !words.Done() ) {
@@ -132,6 +186,46 @@ static bool ReadPiece( Words& words, const std::vector<ModelName>& models, Level
 		else if ( words.Is( "aside" ) ) {
 			words.Take();
 			piece.aside = true;
+		}
+		else if ( words.Is( "swing" ) ) {
+			words.Take();
+			if ( !words.Number( piece.swingDegrees ) || !words.Number( piece.swingSeconds ) || piece.swingSeconds < MIN_SECONDS ) return false;
+		}
+		else if ( words.Is( "when" ) ) {
+			words.Take();
+			const int signal = SignalNumber( words.Take(), level );
+			if ( signal < 0 || piece.whens >= MAX_WHENS ) return false;
+			piece.when[piece.whens++] = signal;
+		}
+		else if ( words.Is( "until" ) ) {
+			words.Take();
+			if ( (piece.until = SignalNumber( words.Take(), level )) < 0 ) return false;
+		}
+		else if ( words.Is( "gives" ) ) {
+			words.Take();
+			if ( (piece.gives = SignalNumber( words.Take(), level )) < 0 ) return false;
+		}
+		else if ( words.Is( "after" ) ) {
+			words.Take();
+			if ( !words.Number( piece.afterSeconds ) || piece.afterSeconds < 0.0F ) return false;
+		}
+		else if ( words.Is( "steady" ) ) {
+			words.Take();
+			piece.steady = true;
+		}
+		else if ( words.Is( "rolls" ) ) {
+			words.Take();
+			if ( !words.Number( piece.rollRadius ) || piece.rollRadius < 0.5F ) return false;
+		}
+		else if ( words.Is( "take" ) || words.Is( "treasure" ) ) {
+			piece.taken    = true;
+			piece.treasure = words.Is( "treasure" );
+			words.Take();
+			level.treasures += piece.treasure;
+		}
+		else if ( words.Is( "say" ) ) {
+			words.Take();
+			piece.says = TakeText( words );
 		}
 		else return false;
 	}
@@ -177,14 +271,60 @@ static bool ReadLine( Words& words, const char* what, CustomLevel& out, std::vec
 		place += words.Take();
 		return true;
 	}
-	if ( _stricmp( what, "sky" ) == 0 ) {
-		if ( !words.Numbers( out.sky, 3 ) ) return false;
-		for ( float& part : out.sky ) {
-			if ( part < 0.0F || part > 255.0F ) return false;
-			part /= 255.0F;
-		}
-		return out.hasSky = true;
+	if ( _stricmp( what, "own" ) == 0 ) {
+		ModelName m;
+		m.name = words.Take();
+		if ( words.Done() || models.size() >= MAX_MODELS ) return false;
+		m.own = atoi( words.Take() );
+		if ( m.own < 1 || m.own > MAX_PLACE_MODELS ) return false;
+		m.crc = PlaceModelCRC( out.hash, m.own );
+		models.push_back( m );
+		return true;
 	}
+	if ( _stricmp( what, "dome" ) == 0 ) {
+		const char* name = words.Take();
+		for ( const ModelName& m : models )
+			if ( _stricmp( m.name, name ) == 0 ) out.dome = m.own;
+		return out.dome > 0;
+	}
+	if ( _stricmp( what, "zone" ) == 0 ) {
+		LevelZone zone;
+		zone.signal = SignalNumber( words.Take(), out );
+		if ( zone.signal < 0 || !ReadBox( words, zone.box ) || out.zones.size() >= MAX_ZONES ) return false;
+		if ( words.Is( "say" ) ) {
+			words.Take();
+			zone.says = TakeText( words );
+		}
+		out.zones.push_back( zone );
+		return true;
+	}
+	if ( _stricmp( what, "signal" ) == 0 ) {
+		const int number = SignalNumber( words.Take(), out );
+		if ( number < 0 ) return false;
+		LevelSignal& signal = out.signals[number];
+		while ( !words.Done() ) {
+			if ( words.Is( "again" ) ) {
+				words.Take();
+				signal.again = true;
+				continue;
+			}
+			if ( !words.Is( "lasts" ) ) return false;
+			words.Take();
+			if ( !words.Number( signal.lasts ) || signal.lasts < MIN_BLINK ) return false;
+		}
+		return true;
+	}
+	if ( _stricmp( what, "mood" ) == 0 ) {
+		LevelMood mood;
+		mood.music = 0;
+		if ( !ReadBox( words, mood.box ) || !ReadFog( words, mood.fog ) || out.moods.size() >= MAX_MOODS ) return false;
+		if ( !words.Done() && !words.CRC( mood.music ) ) return false;
+		out.moods.push_back( mood );
+		return true;
+	}
+	if ( _stricmp( what, "fog" ) == 0 )   return ReadFog( words, out.fog );
+	if ( _stricmp( what, "music" ) == 0 ) return words.CRC( out.music );
+	if ( _stricmp( what, "sky" ) == 0 )   return out.hasSky = ReadColor( words, out.sky );
 	if ( _stricmp( what, "far" ) == 0 ) return words.Number( out.farPlane ) && out.farPlane >= MIN_FAR_PLANE;
 	if ( _stricmp( what, "base" ) == 0 ) return words.CRC( out.base );
 	if ( _stricmp( what, "remove" ) == 0 ) {
@@ -197,13 +337,14 @@ static bool ReadLine( Words& words, const char* what, CustomLevel& out, std::vec
 	if ( _stricmp( what, "model" ) == 0 ) {
 		ModelName m;
 		m.name = words.Take();
+		m.own  = 0;
 		if ( !words.CRC( m.crc ) || !m.crc || models.size() >= MAX_MODELS ) return false;
 		models.push_back( m );
 		return true;
 	}
 	if ( _stricmp( what, "piece" ) == 0 ) {
 		LevelPiece piece;
-		if ( !ReadPiece( words, models, piece ) || out.pieces.size() >= MAX_PIECES ) return false;
+		if ( !ReadPiece( words, models, out, piece ) || out.pieces.size() >= MAX_PIECES ) return false;
 		out.pieces.push_back( piece );
 		return true;
 	}
@@ -289,6 +430,13 @@ bool ReadLevelText( const std::string& text, CustomLevel& out, char* error, int 
 		const std::shared_ptr<LevelPlace> read = std::make_shared<LevelPlace>();
 		if ( !ReadPlace( place, *read, error, errorSize ) ) return false;
 		out.place = read;
+	}
+	const int ownModels = out.place ? (int) out.place->models.size() : 0;
+	bool missing = out.dome > ownModels;
+	for ( const LevelPiece& piece : out.pieces ) missing |= piece.own > ownModels;
+	if ( missing ) {
+		sprintf_s( error, errorSize, "its place doesn't have a model it uses" );
+		return false;
 	}
 	if ( !out.name[0] ) strcpy_s( out.name, "No name" );
 	return true;

@@ -1,0 +1,28 @@
+#pragma once
+
+
+class EIHarry;
+struct CustomLevel;
+struct LevelPiece;
+
+
+// What has happened in a custom level so far : plates stepped on, boxes he has been in, things
+// taken (LevelFile.h : signal, zone, gives, when). It's all our own Harry's : each player has his
+// own doors and treasures.
+
+	/// Nothing has. (He starts over.)
+void ForgetSignals();
+
+	/// He's back at a flag : what's to happen again is forgotten.
+void ForgetRepeatedSignals( const CustomLevel& level );
+
+	/// Every tick, before the pieces move : the boxes he's in, and what's over.
+void SignalsTick( const CustomLevel& level, EIHarry* harry );
+
+	/// It happens, or goes on happening. True : it hadn't yet.
+bool GiveSignal( int signal );
+
+bool SignalIsOn( int signal );
+
+	/// All a piece waits for has happened, long enough ago.
+bool SignalsLetGo( const LevelPiece& piece );

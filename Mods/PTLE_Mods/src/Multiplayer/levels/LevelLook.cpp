@@ -1,0 +1,174 @@
+#include "LevelLook.h"
+
+#include "CustomLevels.h"
+#include "LevelFile.h"
+#include "LevelObjects.h"
+#include "Multiplayer.h"
+#include "Render.h"
+
+#include "injector/injector.hpp"
+
+#include "ptle/EIHarry.h"
+
+#include "utils/func.h"
+
+#include <math.h>
+#include <string.h>
+
+#include <Windows.h>
+
+
+// The game's fog begins at the near plane, and is whole at a quarter of the far one (0x648B20).
+static uint8_t** const RENDERER = (uint8_t**) 0x90F0AC;
+static const uint32_t FAR_PLANE = 0x5D64;
+static const float    FOG_OF_FAR_PLANE = 4.0F;
+GET_METHOD( 0x647280, void, Renderer_SetProjection, void*, int );
+GET_METHOD( 0x648C00, void, Renderer_SetFog, void*, bool, float, float, float );   // As the scripts' fog.
+
+GET_FUNC( 0x5E2ED0, void*, GetBackground );
+GET_METHOD( 0x50A7F0, void, Background_SetColor, void*, const float* );
+GET_METHOD( 0x50A820, void, Background_Restore, void* );
+
+static uint32_t* const MUSIC = (uint32_t*) 0x910850;             // What plays, first.
+GET_METHOD( 0x522A60, void, Music_Transition, void*, uint32_t, float, uint32_t );
+
+static float    g_ownFarPlane = 0.0F;   // The one it was before (0 : it's still that).
+static bool     g_ownSky = true;
+static bool     g_ownFog = true;
+static LevelFog g_fog;                  // As it is now.
+static uint32_t g_lastTick = 0;
+
+
+static void SetFarPlane( float distance )
+{
+	if ( g_ownFarPlane == 0.0F ) g_ownFarPlane = *(float*) (*RENDERER + FAR_PLANE);
+	*(float*) (*RENDERER + FAR_PLANE) = distance;
+	Renderer_SetProjection( *RENDERER, 0 );
+}
+
+static void SetSky( const float color[3] )
+{
+	const float whole[4] = { color[0], color[1], color[2], 1.0F };
+	Background_SetColor( GetBackground(), whole );
+	g_ownSky = false;
+}
+
+static const LevelMood* MoodAt( const CustomLevel& level, const float at[3] )
+{
+	for ( size_t i = level.moods.size(); i-- > 0; )
+		if ( level.moods[i].box.Has( at ) ) return &level.moods[i];
+	return 0;
+}
+
+// Towards the fog of where he is, over a second or two.
+static void EaseFog( const LevelFog& to, bool atOnce )
+{
+	static const float SECONDS = 0.7F;
+
+	const uint32_t now = GetTickCount();
+	const float passed = (now - g_lastTick) / 1000.0F;
+	g_lastTick = now;
+	const float step = atOnce || g_ownFog ? 1.0F : 1.0F - expf( -passed / SECONDS );
+	for ( int i = 0; i < 3; i++ ) g_fog.color[i] += (to.color[i] - g_fog.color[i]) * step;
+	g_fog.distance += (to.distance - g_fog.distance) * step;
+	g_ownFog = false;
+
+	SetFarPlane( g_fog.distance * FOG_OF_FAR_PLANE );
+	Renderer_SetFog( *RENDERER, true, g_fog.color[0], g_fog.color[1], g_fog.color[2] );
+	SetSky( g_fog.color );
+}
+
+void LevelLookTick( const CustomLevel& level, EIHarry* harry, bool atOnce )
+{
+	const LevelMood* mood = MoodAt( level, &harry->m_position.x );
+	const LevelFog& fog = mood ? mood->fog : level.fog;
+	if ( fog.distance > 0.0F ) EaseFog( fog, atOnce );
+	else if ( atOnce ) {
+		if ( level.farPlane > 0.0F ) SetFarPlane( level.farPlane );
+		if ( level.hasSky ) SetSky( level.sky );
+	}
+
+	static const float FADE_SECONDS = 2.0F;
+	const uint32_t music = mood && mood->music ? mood->music : level.music;
+	if ( music && *MUSIC != music ) Music_Transition( MUSIC, music, FADE_SECONDS, 0 );
+}
+
+void EndLevelLook()
+{
+	if ( g_ownFarPlane > 0.0F ) SetFarPlane( g_ownFarPlane );
+	if ( !g_ownSky ) Background_Restore( GetBackground() );
+	if ( !g_ownFog ) Renderer_SetFog( *RENDERER, false, 0.0F, 0.0F, 0.0F );
+	g_ownFarPlane = 0.0F;
+	g_ownSky = g_ownFog = true;
+	memset( &g_fog, 0, sizeof(g_fog) );
+}
+
+
+// --------------------------------------------------------------------------------
+// The sky's model. A level's data has the CRCs of up to three, and of its music : 0x509490 has
+// them made and played as the level begins. For a place of our own there are none for as long as
+// that call takes, and then we add ours (it only takes models that are in the game's files). The
+// sky is drawn in the level's fog, as a frame can only have one (tested) : so ours is so small
+// that it's all in front of it (SKY_SCALE), and the near plane is moved closer for it.
+// --------------------------------------------------------------------------------
+
+static void* const BEGIN_LEVEL = (void*) 0x509490;
+static void* const DRAW_SKY    = (void*) 0x40B560;
+static const uint32_t BEGIN_LEVEL_CALL = 0x5EC03D, DRAW_SKY_CALL = 0x5EC8D5;
+static const uint32_t LEVEL_SKIES = 0x28, LEVEL_MUSIC = 0x34;      // In the level's data.
+static const int      SKIES = 3;
+
+GET_METHOD( 0x40AD10, void, Backgrounds_Add, void*, uint32_t, uint32_t, uint32_t, void* );
+
+static void __fastcall BeginLevelHook( uint8_t* world, void*, void* context, void* backgrounds )
+{
+	typedef void (__thiscall *Func)( uint8_t*, void*, void* );
+	const CustomLevel* level = PlayingLevel();
+	uint8_t* const data = *(uint8_t**) (world + 4);
+	if ( !level || !level->place || !data ) {
+		((Func) BEGIN_LEVEL)( world, context, backgrounds );
+		return;
+	}
+
+	uint32_t* const skies = (uint32_t*) (data + LEVEL_SKIES);
+	uint32_t* const music = (uint32_t*) (data + LEVEL_MUSIC);
+	uint32_t ownSkies[SKIES];
+	const uint32_t ownMusic = *music;
+	memcpy( ownSkies, skies, sizeof(ownSkies) );
+	memset( skies, 0, sizeof(ownSkies) );
+	if ( level->music ) *music = level->music;
+	((Func) BEGIN_LEVEL)( world, context, backgrounds );
+	memcpy( skies, ownSkies, sizeof(ownSkies) );
+	*music = ownMusic;
+	if ( level->dome ) Backgrounds_Add( backgrounds, PlaceModelCRC( level->hash, level->dome ), 0, 0, 0 );
+}
+
+static void __fastcall DrawSkyHook( void* backgrounds, void*, void* context )
+{
+	typedef void (__thiscall *Func)( void*, void* );
+	const CustomLevel* level = PlayingLevel();
+	if ( !level || !level->dome ) {
+		((Func) DRAW_SKY)( backgrounds, context );
+		return;
+	}
+	// The sky's near plane is to its far plane (20000) as the level's are. Its middle isn't the
+	// camera, but always the same place : (0, 0, -221).
+	static const float NEAR_ENOUGH = 2.0e7F;
+	static Vector3f* const SKY_MIDDLE = (Vector3f*) 0x90D28C;
+	float* const farPlane = (float*) (*RENDERER + FAR_PLANE);
+	const float    ownFarPlane = *farPlane;
+	const Vector3f ownMiddle   = *SKY_MIDDLE;
+	*farPlane = NEAR_ENOUGH;
+	*SKY_MIDDLE = *(const Vector3f*) &g_rendCam.data[3][0];
+	((Func) DRAW_SKY)( backgrounds, context );
+	*farPlane   = ownFarPlane;
+	*SKY_MIDDLE = ownMiddle;
+	Renderer_SetProjection( *RENDERER, 0 );
+}
+
+void InstallLookHooks()
+{
+	if ( !IsCallTo( BEGIN_LEVEL_CALL, BEGIN_LEVEL ) || !IsCallTo( DRAW_SKY_CALL, DRAW_SKY ) ) return;
+	injector::MakeCALL( BEGIN_LEVEL_CALL, &BeginLevelHook );
+	injector::MakeCALL( DRAW_SKY_CALL, &DrawSkyHook );
+}

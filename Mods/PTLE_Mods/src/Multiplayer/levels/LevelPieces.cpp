@@ -3,6 +3,7 @@
 #include "LevelClock.h"
 #include "LevelFile.h"
 #include "LevelObjects.h"
+#include "LevelSignals.h"
 #include "Multiplayer.h"
 #include "PuppetAnims.h"
 
@@ -13,7 +14,10 @@
 
 #include "injector/injector.hpp"
 
+#include <Windows.h>
+
 #include <math.h>
+#include <stdio.h>
 #include <string.h>
 
 
@@ -33,6 +37,12 @@ static const uint32_t FLICKER_MS  = 60;
 
 static bool g_gone[MAX_PIECES];              // Blinked away or crumbled.
 static uint32_t g_steppedOn[MAX_PIECES];     // The crumbling ones : when (GetTickCount, 0 : not yet).
+
+static float g_went[MAX_PIECES];             // Those that go once : seconds into their move.
+static bool  g_taken[MAX_PIECES];
+static uint32_t g_lastTick = 0;
+static bool g_mended = false;                // MendPieces was called since the last tick.
+static int  g_treasures = 0;                 // Found.
 
 static EInstance* FindPiece( ERLevel* level, uint32_t id )
 {
@@ -56,7 +66,8 @@ static float Progress( float seconds, float phase, int aheadMs )
 void PiecePosition( const LevelPiece& piece, int aheadMs, float position[3] )
 {
 	// Slower towards both ends.
-	const float along = piece.moveSeconds ? 0.5F - 0.5F * cosf( Progress( piece.moveSeconds, piece.phase, aheadMs ) * 2.0F * MP_PI ) : 0.0F;
+	const bool comesBack = piece.moveSeconds && !piece.Goes();
+	const float along = comesBack ? 0.5F - 0.5F * cosf( Progress( piece.moveSeconds, piece.phase, aheadMs ) * 2.0F * MP_PI ) : 0.0F;
 	for ( int k = 0; k < 3; k++ ) position[k] = piece.position[k] + piece.move[k] * along;
 	if ( !piece.circleSeconds ) return;
 
@@ -135,6 +146,19 @@ void MendPieces()
 {
 	memset( g_gone, 0, sizeof(g_gone) );
 	memset( g_steppedOn, 0, sizeof(g_steppedOn) );
+	g_mended = true;
+}
+
+void ForgetPieces()
+{
+	memset( g_taken, 0, sizeof(g_taken) );
+	memset( g_went, 0, sizeof(g_went) );
+	g_treasures = 0;
+}
+
+int TreasuresFound()
+{
+	return g_treasures;
 }
 
 static bool LineHits( EInstance* piece, uint32_t* filter, Vector3f from, Vector3f to );
@@ -162,6 +186,8 @@ bool PieceUnder( int index, EIHarry* harry, const float position[3] )
 static uint32_t ThereFor( const LevelPiece& p, int index, EInstance* piece, EIHarry* harry )
 {
 	uint32_t left = 0xFFFFFFFF;
+	if ( g_taken[index] || (p.until >= 0 && SignalIsOn( p.until )) ) return 0;
+	if ( p.Waits() && !p.Goes() && !SignalsLetGo( p ) ) return 0;
 	if ( p.goneSeconds ) {
 		const float at = IntoBlink( p, 0 );
 		if ( at >= p.thereSeconds ) return 0;
@@ -191,24 +217,88 @@ static void ShowPiece( const LevelPiece& p, EInstance* piece, int index, uint32_
 }
 
 
+// He steps on it, or takes it.
+static void TouchPiece( const CustomLevel& level, const LevelPiece& p, int index, EInstance* piece, EIHarry* harry )
+{
+	static const float TAKE_REACH = 3.0F, TAKE_HEIGHT = 7.0F;
+
+	if ( g_gone[index] || g_taken[index] || harry->m_healthValue <= 0 ) return;
+	const Vector3f at = harry->m_position;
+	if ( p.taken ) {
+		const AABB& b = piece->m_bounds;
+		if ( at.x + TAKE_REACH < b.m_min.x || at.x - TAKE_REACH > b.m_max.x || at.y + TAKE_REACH < b.m_min.y || at.y - TAKE_REACH > b.m_max.y ) return;
+		if ( at.z + TAKE_HEIGHT < b.m_min.z || at.z - 1.0F > b.m_max.z ) return;
+		g_taken[index] = true;
+	}
+	else if ( !harry->m_onGround || !IsUnder( piece, harry, &harry->m_position.x ) ) return;
+
+	const bool isNew = p.gives < 0 || GiveSignal( p.gives );
+	if ( p.treasure ) {
+		char text[64];
+		sprintf_s( text, "Treasure %d of %d!", ++g_treasures, level.treasures );
+		Toast( text );
+	}
+	if ( !isNew || (p.gives < 0 && !p.taken) ) return;
+	mp_log( "[LV] Piece %d %s (signal %d).\n", index + 1, p.taken ? "taken" : "stepped on", p.gives );
+	if ( !p.says.empty() ) Toast( p.says.c_str() );
+}
+
+// Where a piece is that goes once, when its signals say so.
+static void WentPosition( const LevelPiece& p, int index, float passed, float position[3] )
+{
+	const bool on = SignalsLetGo( p );
+	float& went = g_went[index];
+	went += on ? passed : -passed;
+	if ( went < 0.0F || (!on && g_mended) ) went = 0.0F;
+	if ( went > p.moveSeconds ) went = p.moveSeconds;
+	const float share = went / p.moveSeconds;
+	const float along = p.steady ? share : 0.5F - 0.5F * cosf( share * MP_PI );
+	for ( int k = 0; k < 3; k++ ) position[k] = p.position[k] + p.move[k] * along;
+}
+
+// Turned over as far as it has gone from its place.
+static void RolledRotation( const LevelPiece& p, const float position[3], float out[4] )
+{
+	const float dx = position[0] - p.position[0], dy = position[1] - p.position[1], dz = position[2] - p.position[2];
+	const float flat = sqrtf( p.move[0] * p.move[0] + p.move[1] * p.move[1] ) + 0.0001F;
+	const float half = sqrtf( dx * dx + dy * dy + dz * dz ) / p.rollRadius / 2.0F;
+	out[0] = -p.move[1] / flat * sinf( half );
+	out[1] =  p.move[0] / flat * sinf( half );
+	out[2] = 0.0F;
+	out[3] = cosf( half );
+}
+
 void MovePieces( const CustomLevel& level, EIHarry* harry )
 {
 	ERLevel* world = Gizmod::getLevel();
 	if ( !world ) return;
 
+	static const uint32_t LONGEST_TICK = 100;
+	const uint32_t now = GetTickCount(), since = now - g_lastTick;
+	const float passed = (since < LONGEST_TICK ? since : LONGEST_TICK) / 1000.0F;
+	g_lastTick = now;
+
 	for ( size_t i = 0; i < level.pieces.size(); i++ ) {
 		const LevelPiece& p = level.pieces[i];
-		if ( !p.Moves() && !p.Vanishes() ) continue;
+		const bool vanishes = p.Vanishes() || p.Appears();
+		if ( !p.Moves() && !vanishes && p.gives < 0 ) continue;
 		EInstance* piece = FindPiece( world, PieceID( (int) i ) );
 		if ( !piece ) continue;
 
-		if ( p.Vanishes() ) ShowPiece( p, piece, (int) i, ThereFor( p, (int) i, piece, harry ) );
-		if ( p.Travels() ) PiecePosition( p, 0, (float*) ((uint8_t*) piece + PLATFORM_POSITION) );
-		if ( p.spinSeconds ) {
-			const float turned = Progress( p.spinSeconds, p.phase, 0 ) * (p.spinSeconds > 0.0F ? 360.0F : -360.0F);
-			Quaternion( p.turn + turned, p.pitch, p.roll, (float*) ((uint8_t*) piece + PLATFORM_ROTATION) );
+		if ( p.gives >= 0 || p.taken ) TouchPiece( level, p, (int) i, piece, harry );
+		if ( vanishes ) ShowPiece( p, piece, (int) i, ThereFor( p, (int) i, piece, harry ) );
+		float* const position = (float*) ((uint8_t*) piece + PLATFORM_POSITION);
+		float* const rotation = (float*) ((uint8_t*) piece + PLATFORM_ROTATION);
+		if ( p.Goes() ) WentPosition( p, (int) i, passed, position );
+		else if ( p.Travels() ) PiecePosition( p, 0, position );
+		if ( p.rollRadius ) RolledRotation( p, position, rotation );
+		else if ( p.spinSeconds || p.swingSeconds ) {
+			const float turned = p.spinSeconds ? Progress( p.spinSeconds, p.phase, 0 ) * (p.spinSeconds > 0.0F ? 360.0F : -360.0F) : 0.0F;
+			const float swung  = p.swingSeconds ? p.swingDegrees * sinf( Progress( p.swingSeconds, p.phase, 0 ) * 2.0F * MP_PI ) : 0.0F;
+			Quaternion( p.turn + turned, p.pitch, p.roll + swung, rotation );
 		}
 	}
+	g_mended = false;
 }
 
 // The game's own test of a line against a piece's shape (vtable +0x44).
@@ -284,7 +374,7 @@ bool GroundBelow( const CustomLevel& level, EIHarry* harry, const float position
 	if ( !world ) return false;
 	const Vector3f from = { position[0], position[1], position[2] + ABOVE }, to = { position[0], position[1], position[2] - BELOW };
 	for ( size_t i = 0; i < level.pieces.size(); i++ ) {
-		if ( level.pieces[i].deadly || level.pieces[i].Moves() || level.pieces[i].Vanishes() ) continue;
+		if ( level.pieces[i].deadly || level.pieces[i].Moves() || level.pieces[i].Vanishes() || level.pieces[i].Appears() ) continue;
 		EInstance* piece = FindPiece( world, PieceID( (int) i ) );
 		if ( !piece ) continue;
 		const AABB& b = piece->m_bounds;

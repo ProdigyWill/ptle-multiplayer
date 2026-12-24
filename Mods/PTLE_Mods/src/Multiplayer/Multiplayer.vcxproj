@@ -93,6 +93,8 @@
     <ClCompile Include="levels\LevelRace.cpp" />
     <ClCompile Include="levels\LevelRoom.cpp" />
     <ClCompile Include="levels\LevelShare.cpp" />
+    <ClCompile Include="levels\LevelLook.cpp" />
+    <ClCompile Include="levels\LevelSignals.cpp" />
     <ClCompile Include="levels\LevelsMenu.cpp" />
     <ClCompile Include="levels\PlaceBuild.cpp" />
     <ClCompile Include="levels\PlaceLoad.cpp" />
@@ -171,6 +173,8 @@
     <ClInclude Include="levels\LevelRace.h" />
     <ClInclude Include="levels\LevelRoom.h" />
     <ClInclude Include="levels\LevelShare.h" />
+    <ClInclude Include="levels\LevelLook.h" />
+    <ClInclude Include="levels\LevelSignals.h" />
     <ClInclude Include="levels\LevelsMenu.h" />
     <ClInclude Include="levels\PlaceBuild.h" />
     <ClInclude Include="levels\PlaceLoad.h" />

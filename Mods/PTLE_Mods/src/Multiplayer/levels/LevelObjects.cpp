@@ -3,6 +3,7 @@
 #include "CustomLevels.h"
 #include "GameStream.h"
 #include "LevelFile.h"
+#include "LevelLook.h"
 #include "Multiplayer.h"
 #include "PlaceLoad.h"
 
@@ -334,4 +335,5 @@ void InstallLevelObjectHooks()
 	injector::MakeCALL( RUN_LEVEL_SCRIPT_CALL, &RunLevelScriptHook );
 	injector::MakeCALL( CREATE_HUD_CALL, &CreateHudHook );
 	InstallPlaceHooks();
+	InstallLookHooks();
 }

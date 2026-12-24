@@ -1,5 +1,7 @@
 #include "LevelLibrary.h"
 
+#include "LevelPlace.h"
+
 #include <Windows.h>
 
 #include <stdio.h>
@@ -33,13 +35,27 @@ static std::string DownloadedFolder()
 	return g_folder + "\\Downloaded";
 }
 
-// The game's models, by the table in its index (data\index.ind : a count, their CRCs in
-// order, then where each is in models.arc).
-static bool ReadGameModels( std::vector<uint32_t>& models )
+// What the game has, by the tables in its index (data\index.ind : for each kind a count, their
+// CRCs in order, then where each is in its archive). In "Multiplayer findings.md", Custom levels.
+static const long MODELS_TABLE = 0x14E4, SHADERS_TABLE = 0xCF50, STREAMS_TABLE = 0x246F0;
+
+struct GameHas
 {
-	static const long     MODELS_TABLE = 0x14E4;   // In "Multiplayer findings.md", Custom levels.
+	std::vector<uint32_t> models, shaders, streams;
+};
+
+static bool ReadTable( FILE* index, long at, std::vector<uint32_t>& out )
+{
 	static const uint32_t MOST = 100000;
 
+	uint32_t count = 0;
+	if ( fseek( index, at, SEEK_SET ) != 0 || fread( &count, 4, 1, index ) != 1 || !count || count >= MOST ) return false;
+	out.resize( count );
+	return fread( &out[0], 4, count, index ) == count && std::is_sorted( out.begin(), out.end() );
+}
+
+static bool ReadGameHas( GameHas& out )
+{
 	char path[MAX_PATH];
 	GetModuleFileNameA( 0, path, MAX_PATH );
 	char* slash = strrchr( path, '\\' );
@@ -47,26 +63,32 @@ static bool ReadGameModels( std::vector<uint32_t>& models )
 	strcat_s( path, "\\data\\index.ind" );
 	FILE* f = 0;
 	if ( fopen_s( &f, path, "rb" ) != 0 || !f ) return false;
-	uint32_t count = 0;
-	bool ok = fseek( f, MODELS_TABLE, SEEK_SET ) == 0 && fread( &count, 4, 1, f ) == 1 && count > 0 && count < MOST;
-	if ( ok ) {
-		models.resize( count );
-		ok = fread( &models[0], 4, count, f ) == count && std::is_sorted( models.begin(), models.end() );
-	}
+	const bool ok = ReadTable( f, MODELS_TABLE, out.models ) && ReadTable( f, SHADERS_TABLE, out.shaders ) && ReadTable( f, STREAMS_TABLE, out.streams );
 	fclose( f );
 	return ok;
 }
 
+static bool Has( const std::vector<uint32_t>& list, uint32_t crc )
+{
+	return std::binary_search( list.begin(), list.end(), crc );
+}
+
 bool GameHasModels( const CustomLevel& level )
 {
-	std::vector<uint32_t> models;
-	if ( !ReadGameModels( models ) ) return false;
+	GameHas game;
+	if ( !ReadGameHas( game ) ) return false;
 	for ( const LevelPiece& piece : level.pieces )
-		if ( !std::binary_search( models.begin(), models.end(), piece.model ) ) return false;
+		if ( !piece.own && !Has( game.models, piece.model ) ) return false;
+	if ( level.place )
+		for ( uint32_t shader : level.place->shaders )
+			if ( !Has( game.shaders, shader ) ) return false;
+	if ( level.music && !Has( game.streams, level.music ) ) return false;
+	for ( const LevelMood& mood : level.moods )
+		if ( mood.music && !Has( game.streams, mood.music ) ) return false;
 	return true;
 }
 
-static const char NO_MODEL[] = "it has a model the game doesn't";
+static const char NO_MODEL[] = "it has something the game doesn't";
 
 static void ReadFolder( const std::string& folder, std::vector<FoundLevel>& out )
 {
