@@ -29,24 +29,35 @@ struct LevelPlace;
 //	            blink there gone            there for so many seconds, gone for so many, over and over
 //	            crumble holds gone          gives way that long after Harry steps on it, and comes back
 //	            phase 0..1                  how far into all that it is at first (not crumble)
+//	            loop                        that move starts over instead of coming back, faster and
+//	                                        faster (or steady) : something that falls again and again
 //	            deadly                      touching it is like falling
+//	            hurts                       touching it costs him a heart and throws him back
+//	            crushes                     solid, and like falling only when it comes down on him
+//	            shield                      his shield, held over his head, keeps it off him
 //	            aside                       not part of the route (which is the pieces in their order)
 //	            swing degrees seconds       from side to side round its own middle, like a pendulum
 //	            when <signal>               its move is only once that has happened, one way, and it
 //	                                        stays there (up to 3 of them : all have to). Without a
 //	                                        move it isn't there before
 //	            until <signal>              it isn't there any more once that has happened
-//	            after seconds               that long after the signal
+//	            after seconds               that long after the signal (the when's, or the until's without one)
 //	            steady                      that move at one speed (or it's slower towards both ends)
 //	            rolls radius                turns over as it goes, like a ball that big
 //	            gives <signal>              stepping on it (or taking it) makes that happen
+//	            by <what>                   only being hit by this does : sling, torch, tnt, smash (the
+//	                                        smash strike, on it) or strike (any of his blows)
 //	            take                        touching it takes it away
 //	            treasure                    the same, and they're counted : the level's secrets
+//	            grab                        it's taken with his hand (the right stick), not by a touch
 //	            say <text>                  shown when it's stepped on or taken (the rest of the line)
 //	checkpoint  x y z turn                  a flag : falling brings Harry back to the last one, then maybe :
 //	            fall z                      the fall height from this flag on (a tower : falling
 //	                                        onto the floors below counts too)
 //	            when <signal>               it's only there once that has happened
+//	            room x y z x y z            being anywhere in that box is as good as touching it. A
+//	                                        level that goes down needs it : who misses a flag would
+//	                                        still have the fall height of the one before
 //	finish      x y z turn                  the last flag, then maybe when <signal>
 //	sky         r g b                       the color behind everything (0 to 255 each)
 //	far         distance                    how far one sees
@@ -57,6 +68,9 @@ struct LevelPlace;
 //	            again                       it's over when he's brought back to a flag
 //	fog         r g b distance              everything fades to that color, wholly so far away
 //	music       <CRC>                       what plays (one of the game's streams)
+//	water       x y z wide deep             the game's own water, its middle there : he swims in it, or
+//	                                        crosses it on the raft. Then maybe :
+//	            deadly                      without the raft it's like falling
 //	mood        x y z x y z r g b distance  the fog in a box, then maybe the CRC of its music. The last
 //	                                        one he's in counts
 //	place       <base 64>                   the level's own ground and walls, instead of the base's :
@@ -77,9 +91,13 @@ static const int MAX_SIGNALS     = 100;
 static const int MAX_ZONES       = 200;
 static const int MAX_MOODS       = 100;
 static const int MAX_WHENS       = 3;
+static const int MAX_WATERS      = 16;
 static const int MAX_SAID        = 79;    // Characters.
 static const int MAX_LEVEL_NAME  = 63, MAX_LEVEL_AUTHOR = 31;   // Characters; longer is cut short.
 static const uint32_t MAX_LEVEL_SIZE = 3 * 1024 * 1024;          // Bytes, of the whole file.
+
+	/// What a piece can be hit by to give its signal.
+enum HitBy { HIT_NOTHING, HIT_SLING, HIT_TORCH, HIT_TNT, HIT_SMASH, HIT_STRIKE };
 
 struct LevelPiece
 {
@@ -93,7 +111,9 @@ struct LevelPiece
 	float    thereSeconds, goneSeconds;     // Its blink. 0 : always there.
 	float    holdsSeconds, backSeconds;     // Crumbles. 0 : it holds.
 	float    phase;
-	bool     deadly;
+	bool     loops;                  // Its move starts over.
+	bool     deadly, hurts, crushes;
+	bool     shielded;               // His shield stops it.
 	bool     aside;                  // Not on the way from one flag to the next (for the tools and tests).
 	int      own;                    // Which of the place's models it is (from 1). 0 : the game's.
 	float    swingDegrees, swingSeconds;    // 0 seconds : it doesn't.
@@ -103,6 +123,8 @@ struct LevelPiece
 	bool     steady;
 	float    rollRadius;             // 0 : it doesn't.
 	bool     taken, treasure;        // (A treasure is taken too.)
+	bool     grabbed;                // Taken by hand.
+	HitBy    by;                     // HIT_NOTHING : it's stepped on.
 	std::string says;
 
 	bool Waits() const   { return whens > 0; }
@@ -153,6 +175,13 @@ struct LevelMood
 	uint32_t music;          // 0 : whatever plays.
 };
 
+struct LevelWater
+{
+	float position[3];
+	float size[2];           // Along X and Y.
+	bool  deadly;
+};
+
 struct LevelFlag
 {
 	float position[3];
@@ -173,6 +202,7 @@ struct CustomLevel
 	std::vector<LevelFlag>  checkpoints;
 	std::vector<float>      falls;   // Each checkpoint's fall height, once it's the last one grabbed.
 	std::vector<int>        waits;   // The signal each is only there after (-1 : none).
+	std::vector<LevelBox>   rooms;   // Where he counts as having touched it (nowhere : low above high).
 	bool      hasFinish;
 	LevelFlag finish;
 	int       finishWaits;                     // The same for the finish.
@@ -186,6 +216,7 @@ struct CustomLevel
 	std::vector<LevelSignal> signals;
 	std::vector<LevelZone>   zones;
 	std::vector<LevelMood>   moods;
+	std::vector<LevelWater>  waters;
 	int       treasures;                       // How many there are to find.
 };
 

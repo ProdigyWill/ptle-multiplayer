@@ -2,6 +2,7 @@
 
 #include "CustomLevels.h"
 #include "GameStream.h"
+#include "LevelGear.h"
 #include "LevelFile.h"
 #include "LevelLook.h"
 #include "Multiplayer.h"
@@ -132,6 +133,47 @@ static void AddPieces( const CustomLevel& level, std::vector<Section>& sections 
 	if ( s.count ) sections.push_back( s );
 }
 
+// The game's water, as its levels have it (EIWaterType, version 1) : read by 0x5E6970. Its place
+// is the middle of its surface, and it reaches down for ever : Harry swims where he's under it.
+#pragma pack( push, 1 )
+struct WaterRecord
+{
+	uint32_t id;
+	float    size[3];
+	float    position[3];
+	float    unknown0[3];
+	float    unknown1;            // 1.
+	uint8_t  unknown2;            // 1 in all of them.
+	uint32_t kind;                // 0 to 9 : its look, in the file it names.
+	char     data[53];            // The file that says what each kind looks like.
+};
+#pragma pack( pop )
+
+static const uint32_t FIRST_WATER_ID = 0x4C570000;
+static const uint16_t WATER_VERSION  = 1;
+
+static void AddWaters( const CustomLevel& level, std::vector<Section>& sections )
+{
+	Section s;
+	strcpy_s( s.name, "EIWaterType" );
+	s.version = WATER_VERSION;
+	s.count   = 0;
+	for ( const LevelWater& w : level.waters ) {
+		WaterRecord r;
+		memset( &r, 0, sizeof(r) );
+		r.id = FIRST_WATER_ID + s.count++;
+		memcpy( r.position, w.position, sizeof(r.position) );
+		r.size[0]  = w.size[0];
+		r.size[1]  = w.size[1];
+		r.size[2]  = 1.0F;
+		r.unknown1 = 1.0F;
+		r.unknown2 = 1;
+		strcpy_s( r.data, "\\eor_projects\\pitfall\\qdata\\waterdata\\waterdata.qdp" );
+		s.data.insert( s.data.end(), (uint8_t*) &r, (uint8_t*) (&r + 1) );
+	}
+	if ( s.count ) sections.push_back( s );
+}
+
 // The level's own start (EIPlayerStart : id, position, rotation...), moved.
 static void MoveStart( const CustomLevel& level, Section& s )
 {
@@ -220,6 +262,7 @@ static void ChangeSections( const CustomLevel& level, std::vector<Section>& sect
 		i++;
 	}
 	AddPieces( level, sections );
+	AddWaters( level, sections );
 	mp_log( "[LV] \"%s\" : %u of the level's objects left out, %u pieces added.\n", level.name, removed, (unsigned) level.pieces.size() );
 }
 
@@ -336,4 +379,5 @@ void InstallLevelObjectHooks()
 	injector::MakeCALL( CREATE_HUD_CALL, &CreateHudHook );
 	InstallPlaceHooks();
 	InstallLookHooks();
+	InstallGearHooks();
 }

@@ -147,6 +147,14 @@ static bool ReadWaits( Words& words, CustomLevel& level, int& waits )
 	return waits >= 0;
 }
 
+static HitBy ReadHitBy( const char* word )
+{
+	static const struct { const char* word; HitBy by; } ALL[] = { { "sling", HIT_SLING }, { "torch", HIT_TORCH }, { "tnt", HIT_TNT }, { "smash", HIT_SMASH }, { "strike", HIT_STRIKE } };
+	for ( const auto& a : ALL )
+		if ( _stricmp( a.word, word ) == 0 ) return a.by;
+	return HIT_NOTHING;
+}
+
 static bool ReadPiece( Words& words, const std::vector<ModelName>& models, CustomLevel& level, LevelPiece& piece )
 {
 	const char* name = words.Take();
@@ -188,9 +196,14 @@ static bool ReadPiece( Words& words, const std::vector<ModelName>& models, Custo
 			words.Take();
 			if ( !words.Number( piece.phase ) || piece.phase < 0.0F || piece.phase > 1.0F ) return false;
 		}
-		else if ( words.Is( "deadly" ) ) {
+		else if ( words.Is( "loop" ) )    { words.Take(); piece.loops    = true; }
+		else if ( words.Is( "deadly" ) )  { words.Take(); piece.deadly   = true; }
+		else if ( words.Is( "hurts" ) )   { words.Take(); piece.hurts    = true; }
+		else if ( words.Is( "crushes" ) ) { words.Take(); piece.crushes  = true; }
+		else if ( words.Is( "shield" ) )  { words.Take(); piece.shielded = true; }
+		else if ( words.Is( "by" ) ) {
 			words.Take();
-			piece.deadly = true;
+			if ( (piece.by = ReadHitBy( words.Take() )) == HIT_NOTHING ) return false;
 		}
 		else if ( words.Is( "aside" ) ) {
 			words.Take();
@@ -227,10 +240,13 @@ static bool ReadPiece( Words& words, const std::vector<ModelName>& models, Custo
 			if ( !words.Number( piece.rollRadius ) || piece.rollRadius < 0.5F ) return false;
 		}
 		else if ( words.Is( "take" ) || words.Is( "treasure" ) ) {
-			piece.taken    = true;
-			piece.treasure = words.Is( "treasure" );
+			piece.taken     = true;
+			piece.treasure |= words.Is( "treasure" );
 			words.Take();
-			level.treasures += piece.treasure;
+		}
+		else if ( words.Is( "grab" ) ) {
+			words.Take();
+			piece.taken = piece.grabbed = true;
 		}
 		else if ( words.Is( "say" ) ) {
 			words.Take();
@@ -238,7 +254,18 @@ static bool ReadPiece( Words& words, const std::vector<ModelName>& models, Custo
 		}
 		else return false;
 	}
-	return true;
+	level.treasures += piece.treasure;
+	return !piece.loops || (piece.moveSeconds && !piece.whens);
+}
+
+static bool ReadWater( Words& words, LevelWater& water )
+{
+	static const float SMALLEST = 4.0F;
+
+	if ( !words.Numbers( water.position, 3 ) || !words.Numbers( water.size, 2 ) ) return false;
+	water.deadly = words.Is( "deadly" );
+	if ( water.deadly ) words.Take();
+	return water.size[0] >= SMALLEST && water.size[1] >= SMALLEST;
 }
 
 
@@ -332,6 +359,12 @@ static bool ReadLine( Words& words, const char* what, CustomLevel& out, std::vec
 		out.moods.push_back( mood );
 		return true;
 	}
+	if ( _stricmp( what, "water" ) == 0 ) {
+		LevelWater water;
+		if ( !ReadWater( words, water ) || out.waters.size() >= MAX_WATERS ) return false;
+		out.waters.push_back( water );
+		return true;
+	}
 	if ( _stricmp( what, "fog" ) == 0 )   return ReadFog( words, out.fog );
 	if ( _stricmp( what, "music" ) == 0 ) return words.CRC( out.music );
 	if ( _stricmp( what, "sky" ) == 0 )   return out.hasSky = ReadColor( words, out.sky );
@@ -368,6 +401,12 @@ static bool ReadLine( Words& words, const char* what, CustomLevel& out, std::vec
 			if ( !words.Number( fall ) ) return false;
 		}
 		if ( !ReadWaits( words, out, waits ) ) return false;
+		LevelBox room = { { 1.0F, 1.0F, 1.0F }, { 0.0F, 0.0F, 0.0F } };
+		if ( words.Is( "room" ) ) {
+			words.Take();
+			if ( !ReadBox( words, room ) ) return false;
+		}
+		out.rooms.push_back( room );
 		out.checkpoints.push_back( flag );
 		out.falls.push_back( fall );
 		out.waits.push_back( waits );

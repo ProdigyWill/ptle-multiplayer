@@ -46,6 +46,14 @@ bool SignalIsOn( int signal )
 	return g_signals[signal].on;
 }
 
+bool SignalsEnd( const LevelPiece& piece )
+{
+	if ( piece.until < 0 ) return false;
+	const SignalState& s = g_signals[piece.until];
+	const uint32_t after = piece.whens ? 0 : (uint32_t) (piece.afterSeconds * 1000.0F);
+	return s.on && GetTickCount() - s.since >= after;
+}
+
 bool SignalsLetGo( const LevelPiece& piece )
 {
 	const uint32_t now = GetTickCount(), after = (uint32_t) (piece.afterSeconds * 1000.0F);

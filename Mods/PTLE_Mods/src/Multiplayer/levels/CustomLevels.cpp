@@ -2,6 +2,7 @@
 
 #include "FlagDraw.h"
 #include "LevelFile.h"
+#include "LevelGear.h"
 #include "LevelLibrary.h"
 #include "LevelLook.h"
 #include "LevelObjects.h"
@@ -209,6 +210,7 @@ const CustomLevel* CustomLevelLoading( bool again )
 
 	mp_log( "[LV] Left \"%s\".\n", g_level.name );
 	g_playing = false;
+	TakeGearBack();
 	LeaveRace();
 	LeftLevel();
 	OfferLevel( 0 );
@@ -296,6 +298,12 @@ static bool Reached( const Vector3f& harry, const LevelFlag& flag )
 	return dx * dx + dy * dy < FLAG_REACH * FLAG_REACH && fabsf( dz ) < FLAG_HEIGHT;
 }
 
+// He's at a checkpoint, or in the room it stands for.
+static bool ReachedCheckpoint( const Vector3f& harry, int index )
+{
+	return FlagIsThere( index ) && (Reached( harry, g_level.checkpoints[index] ) || g_level.rooms[index].Has( &harry.x ));
+}
+
 void AskForLevel( LevelRequest request, const char* path )
 {
 	AcquireSRWLockExclusive( &g_requestLock );
@@ -330,7 +338,86 @@ static void BackToFlag( EIHarry* harry, const char* why )
 	const Vector3f at = harry->m_position;
 	mp_log( "[LV] %s at (%.1f, %.1f, %.1f) : back to checkpoint %d.\n", why, at.x, at.y, at.z, g_checkpoint + 1 );
 	PutHarry( harry, LastFlag() );
+	Heal( harry );
 	g_backAt = GetTickCount();
+}
+
+// So that the registers a caller expects kept really are (see CallHarryTick in main.cpp).
+static __declspec(naked) void __stdcall CallOnHit( void* function, EIHarry* harry, float damage, void* source, uint32_t flags, const Vector3f* direction, float force, void* params )
+{
+	__asm {
+		push ebp
+		mov  ebp, esp
+		push ebx
+		push esi
+		push edi
+		push dword ptr [ebp + 36]
+		push dword ptr [ebp + 32]
+		push dword ptr [ebp + 28]
+		push dword ptr [ebp + 24]
+		push dword ptr [ebp + 20]
+		push dword ptr [ebp + 16]
+		mov  ecx, [ebp + 12]
+		call dword ptr [ebp + 8]
+		pop  edi
+		pop  esi
+		pop  ebx
+		pop  ebp
+		ret  32
+	}
+}
+
+// He's hit and thrown back, as the game's porcupines do it.
+static void ThrowBack( EIHarry* harry, Vector3f away )
+{
+	static const int      VTABLE_ON_HIT = 0xC8 / 4;
+	static const uint32_t THROWN = 0x2000;   // The kind of hit : states 138 to 140, hitknockback.
+	static const float    DAMAGE = 1.0F, FORCE = 6.0F;
+	static const uint32_t REST_MS = 1500;    // Not again so soon : he gets up first.
+	static uint32_t thrownAt = 0;
+
+	if ( GetTickCount() - thrownAt < REST_MS ) return;
+	thrownAt = GetTickCount();
+	if ( harry->m_healthValue <= 1 ) {
+		BackToFlag( harry, "Out of hearts" );
+		return;
+	}
+	const float length = sqrtf( away.x * away.x + away.y * away.y );
+	if ( length > 0.01F ) { away.x /= length; away.y /= length; }
+	else { away.x = 1.0F; away.y = 0.0F; }
+	const Vector3f at = harry->m_position;
+	mp_log( "[LV] Thrown back at (%.1f, %.1f, %.1f), %d hearts left.\n", at.x, at.y, at.z, harry->m_healthValue - 1 );
+	uint8_t params[0x40] = { 0, };                      // Where he was hit, at +4.
+	*(Vector3f*) (params + 4) = at;
+	CallOnHit( (*(void***) harry)[VTABLE_ON_HIT], harry, DAMAGE, 0, THROWN, &away, FORCE, params );
+}
+
+static bool IsInDeadlyWater( const EIHarry* harry )
+{
+	static const uint16_t RAFT_FIRST = 107, RAFT_LAST = 110;   // His states with the raft : raftintrofalling to raftland.
+	static const float DEEP = 2.0F;   // (He can wade : that's where he gets on his raft.)
+
+	if ( harry->m_stateID >= RAFT_FIRST && harry->m_stateID <= RAFT_LAST ) return false;
+	const Vector3f at = harry->m_position;
+	for ( const LevelWater& w : g_level.waters ) {
+		if ( !w.deadly || fabsf( at.x - w.position[0] ) > w.size[0] / 2.0F || fabsf( at.y - w.position[1] ) > w.size[1] / 2.0F ) continue;
+		if ( at.z < w.position[2] - DEEP && at.z > w.position[2] - 30.0F ) return true;
+	}
+	return false;
+}
+
+// In water that's deadly, for longer than it takes to get on his raft.
+static bool InDeadlyWater( const EIHarry* harry )
+{
+	static const uint32_t LONG_ENOUGH_MS = 1200, PAUSE_MS = 100;
+	static uint32_t lastTick = 0, inItMs = 0;
+
+	// (The time he's looking in his backpack for the raft doesn't count.)
+	const uint32_t now = GetTickCount(), since = now - lastTick;
+	lastTick = now;
+	if ( !IsInDeadlyWater( harry ) ) inItMs = 0;
+	else if ( since < PAUSE_MS )     inItMs += since;
+	return inItMs > LONG_ENOUGH_MS;
 }
 
 void CustomLevelTick( EIHarry* harry )
@@ -341,6 +428,7 @@ void CustomLevelTick( EIHarry* harry )
 	if ( !g_placed ) {
 		g_placed = true;
 		PutHarry( harry, LastFlag() );
+		GiveGear( harry );
 		LevelLookTick( g_level, harry, true );
 		g_cameraHold = CAMERA_LOAD_HOLD_MS;
 		ShowLevelFlags();
@@ -361,14 +449,20 @@ void CustomLevelTick( EIHarry* harry )
 	}
 
 	const Vector3f at = harry->m_position;
-	if ( GetTickCount() - g_backAt > SAFE_MS && TouchesDeadly( g_level, harry ) ) {
-		BackToFlag( harry, "Hit" );
-		return;
+	if ( GetTickCount() - g_backAt > SAFE_MS ) {
+		Vector3f away;
+		const PieceTouch touch = TouchesDanger( g_level, harry, &away );
+		if ( touch == TOUCH_DEADLY || InDeadlyWater( harry ) ) {
+			BackToFlag( harry, touch == TOUCH_DEADLY ? "Hit" : "In the water" );
+			return;
+		}
+		if ( touch == TOUCH_HURTS ) ThrowBack( harry, away );
 	}
 	if ( FlagsThere() != g_flagsShown ) ShowLevelFlags();
 	// Only onwards : an earlier flag doesn't take him back.
 	for ( int i = g_checkpoint + 1; i < (int) g_level.checkpoints.size(); i++ ) {
-		if ( !FlagIsThere( i ) || !Reached( at, g_level.checkpoints[i] ) ) continue;
+		if ( !ReachedCheckpoint( at, i ) ) continue;
+		Heal( harry );
 		g_checkpoint   = i;
 		g_grabbedAt[i] = GetTickCount() | 1;
 		ShowLevelFlags();

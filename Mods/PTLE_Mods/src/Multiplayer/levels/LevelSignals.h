@@ -24,5 +24,8 @@ bool GiveSignal( int signal );
 
 bool SignalIsOn( int signal );
 
+	/// What takes a piece away has happened, long enough ago.
+bool SignalsEnd( const LevelPiece& piece );
+
 	/// All a piece waits for has happened, long enough ago.
 bool SignalsLetGo( const LevelPiece& piece );

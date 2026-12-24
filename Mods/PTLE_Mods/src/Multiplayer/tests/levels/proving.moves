@@ -1,0 +1,21 @@
+# What proving.level is for : a line for each thing to try, and what must come of it (test_levelmoves.cpp).
+mine         0 10 0.2 0 3500 F@600+900 want:hit want:!back want:state138
+press_under  40 30 0.2 0 5000  want:back
+press_side 40 14 0.2 0 2600 F@600+1900 want:!hit want:past16
+grab 88.4 28.4 0.2 0 4000 u@1000+1500 want:treasure want:state83
+walk_by 88.4 26 0.2 0 2500 F@600+1500 want:!treasure
+sling        120 10 0.2 0 4500 item@600+0 u@2500+300 want:shot
+sling_low    120 10 0.2 0 3500  want:!shot
+torch        160 22 0.2 0 6000 item@600+1 F@1500+4000 want:burnt want:past32
+web          160 22 0.2 0 4000 F@800+3000 want:!burnt want:!past31
+tnt          320 22 0.2 0 8000 item@600+3 u@1800+300 u@3200+300 I@4500+100 want:boom
+shield       200 14 0.2 0 6500 item@600+4 u@1500+4800 F@2600+3000 want:unhurt want:past34
+no_shield    200 14 0.2 0 5500 F@1600+3000 want:hit
+smash 360 30 6.2 0 5000 J@1000+250 J@1400+250 A@1700+150 want:smashed want:state91
+climb 280 33 0.2 0 9500 item@600+2 F@1800+650 u@2600+350 F@3000+350 u@3400+350 F@3800+350 u@4200+350 F@4600+350 u@5000+350 F@5400+350 u@5800+350 F@6200+350 u@6600+350 F@7000+350 u@7400+350 F@7800+350 u@8200+350 F@8600+350 want:state56 want:up23.9
+no_picks     280 33 0.2 0 4500 F@800+3000 want:!state56 want:!past40
+chain        440 5 0.2 0 5500 item@600+0 u@2500+300 want:ready want:done
+chain_far    440 14 0.2 0 5500 item@600+0 u@2500+300 want:!done
+swim 240 -5 0.2 0 7000 F@600+6000 want:back
+wade 240 4 -3.2 0 5000 want:!back
+raft 240 4 -3.2 0 9500 item@600+5 F@3600+500 u@4100+500 F@4600+500 u@5100+500 F@5600+500 u@6100+500 F@6600+500 u@7100+500 F@7600+500 want:!back want:state109 want:past42

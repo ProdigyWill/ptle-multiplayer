@@ -6,6 +6,7 @@
 #include "levels/CustomLevels.h"
 #include "levels/FlagDraw.h"
 #include "levels/LevelFile.h"
+#include "levels/LevelGear.h"
 #include "levels/LevelObjects.h"
 #include "levels/LevelSignals.h"
 #include "Idles.h"
@@ -192,6 +193,7 @@ void StepLevelRun( EIHarry* harry, DWORD now )
 		Check( "he begins at the start", At( harry, level->start ) );
 		Check( "with the camera behind him", CameraBehind( harry, level->start ) );
 		Check( "every piece is there", CountPieces() == (int) level->pieces.size() );
+		Check( "he has the level's items and skills", HasGear() && harry->m_healthValue == 10 && harry->m_heroicDash && harry->m_risingStrike && harry->m_smashStrike );
 		Check( "the ordinary HUD", g_base != KABOOM || LevelHud() == 0xEBE9B2CA );
 		DropHarry( harry, level->fall );
 		Next( now );
@@ -236,6 +238,8 @@ void StepLevelRun( EIHarry* harry, DWORD now )
 		if ( elapsed < 12000 ) return;
 		Check( "alive again", harry->m_healthValue > 0 );
 		Check( "dying takes him back to his flag", At( harry, level->checkpoints[1] ) );
+		Check( "with the level's items and skills", HasGear() && harry->m_healthValue == 10 && harry->m_heroicDash );
+		Check( "which aren't in what the game saved", GearIsHisOwn( harry, true ) );
 		Check( "the pieces are still there", CountPieces() == (int) level->pieces.size() );
 		Check( "and no pillars", CountObjects( "EIPuscaRigidBody" ) == 0 );
 		Check( "the camera is with him", CameraBehind( harry, level->checkpoints[1] ) );
@@ -266,6 +270,8 @@ void StepLevelRun( EIHarry* harry, DWORD now )
 			Check( "in the next level", false );
 		}
 		Check( "leaving ends the custom level", !level );
+		Check( "he has his own things back", GearIsHisOwn( harry, false ) );
+		Check( "and so has the save", GearIsHisOwn( harry, true ) );
 		Check( "no pieces in another level", CountPieces() == 0 );
 		ScheduleWorldLoad( WORLD_LOADER, g_base, false );
 		Next( now );

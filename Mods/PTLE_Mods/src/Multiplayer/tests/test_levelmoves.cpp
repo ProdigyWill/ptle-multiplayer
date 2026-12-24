@@ -5,24 +5,37 @@
 //	name  x y z turn  length  key@at+for key@at+for ...
 //
 // Times in ms from when he's put there. Keys : F forward, B back, L left, R right, J jump,
-// D dash, A attack, C crouch. PTLE_MP_LEVELPART=n/count : only every count-th line.
+// D run (Heroic Dash when it's mashed), A attack, C crouch, I the item key, 0 1 6 7 9 those of the number pad,
+// u d l r his arm (the right stick) or the item in his hand.
+// item@at+n : he has item n in his hand from then on (sling, torch, pickaxes, TNT, shield, raft :
+// 0 to 5; none : 9), shot@at+0 : a picture then.
+// want:<what> : what must have come of it, or the test fails. A signal of the level's; back (he was
+// put back at a flag), hit (thrown back, a heart gone), unhurt, treasure, state<n>, up<z> (that
+// high) or past<y>, each with ! before it for the opposite.
+// PTLE_MP_LEVELPART=n/count : only every count-th line.
 
 #include "tests/test_level.h"
 
 #include "levels/CustomLevels.h"
 #include "levels/LevelFile.h"
+#include "levels/LevelPieces.h"
+#include "levels/LevelSignals.h"
 
 #include "ptle/ERLevel.h"
+
+#include "gizmod/item/InventoryItem.h"
 
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
 
+#include <string>
 #include <vector>
 
 #ifdef PTLE_MP_EMBEDTESTS
 
 struct MoveKey { WORD key; int from, to; };
+struct MoveItem { int at, item; };   // Item -1 : a picture.
 
 struct Move
 {
@@ -30,10 +43,13 @@ struct Move
 	LevelFlag at;
 	int   length;
 	std::vector<MoveKey> keys;
+	std::vector<MoveItem> items;
+	std::vector<std::string> wants;
 };
 
 static WORD KeyFor( char letter )
 {
+	if ( letter >= '0' && letter <= '9' ) return (WORD) (VK_NUMPAD0 + letter - '0');
 	switch ( letter )
 	{
 	case 'F': return 'W';
@@ -41,9 +57,14 @@ static WORD KeyFor( char letter )
 	case 'L': return 'A';
 	case 'R': return 'D';
 	case 'J': return VK_NUMPAD2;
-	case 'D': return VK_NUMPAD3;
+	case 'D': return VK_NUMPAD6;
 	case 'A': return VK_NUMPAD4;
 	case 'C': return VK_NUMPAD8;
+	case 'I': return VK_NUMPAD5;
+	case 'u': return VK_UP;
+	case 'd': return VK_DOWN;
+	case 'l': return VK_LEFT;
+	case 'r': return VK_RIGHT;
 	}
 	return 0;
 }
@@ -66,6 +87,17 @@ static void ReadMoves( std::vector<Move>& moves )
 		char* context = 0;
 		for ( char* word = strtok_s( line + used, " \t\r\n", &context ); word; word = strtok_s( 0, " \t\r\n", &context ) ) {
 			int from = 0, length = 0;
+			if ( strncmp( word, "want:", 5 ) == 0 ) {
+				m.wants.push_back( word + 5 );
+				continue;
+			}
+			const bool shot = strncmp( word, "shot@", 5 ) == 0;
+			if ( shot || strncmp( word, "item@", 5 ) == 0 ) {
+				if ( sscanf_s( word + 5, "%d+%d", &from, &length ) < 1 ) continue;
+				const MoveItem item = { from, shot ? -1 : length };
+				m.items.push_back( item );
+				continue;
+			}
 			if ( word[1] == '@' && sscanf_s( word + 2, "%d+%d", &from, &length ) == 2 ) {
 				const MoveKey key = { KeyFor( word[0] ), from, from + length };
 				m.keys.push_back( key );
@@ -83,9 +115,37 @@ static bool Holds( const Move& m, WORD key, int elapsed )
 	return false;
 }
 
+// What has come of a move.
+struct Outcome
+{
+	bool  states[256];
+	float peak, farthest;   // Z, y.
+	bool  back, hit;
+	int   treasures;        // Before it.
+	bool  followed;
+	Vector3f lastAt;        // Where he was a tick ago.
+};
+
+static bool Came( const Outcome& o, const char* what )
+{
+	const CustomLevel* level = PlayingLevel();
+	if ( what[0] == '!' ) return !Came( o, what + 1 );
+	if ( strcmp( what, "back" ) == 0 ) return o.back;
+	if ( strcmp( what, "hit" ) == 0 ) return o.hit;
+	if ( strcmp( what, "unhurt" ) == 0 ) return !o.hit && !o.back;
+	if ( strcmp( what, "treasure" ) == 0 ) return TreasuresFound() > o.treasures;
+	if ( strncmp( what, "state", 5 ) == 0 ) return o.states[atoi( what + 5 ) & 255];
+	if ( strncmp( what, "up", 2 ) == 0 ) return o.peak >= atof( what + 2 );
+	if ( strncmp( what, "past", 4 ) == 0 ) return o.farthest >= atof( what + 4 );
+	for ( size_t i = 0; level && i < level->signals.size(); i++ )
+		if ( strcmp( level->signals[i].name.c_str(), what ) == 0 ) return SignalIsOn( (int) i );
+	return false;
+}
+
 void StepLevelMoves( EIHarry* harry, DWORD now )
 {
-	static const char LETTERS[] = "FBLRJDAC";
+	static const char LETTERS[] = "FBLRJDACIudlr01679";
+	static size_t itemsDone;
 	static std::vector<Move> moves;
 	static bool started = false;
 	static float peak;
@@ -93,40 +153,77 @@ void StepLevelMoves( EIHarry* harry, DWORD now )
 	static Vector3f leftAt;      // Where he left the ground first...
 	static int leftMs, landMs;   // ...when, and when he was back on it.
 	static Vector3f landAt;
+	static Outcome outcome;
+	static int wrong = 0;
 
 	if ( moves.empty() ) ReadMoves( moves );
 	const int elapsed = (int) (now - g_phaseStart);
 	if ( g_step >= (int) moves.size() ) {
-		if ( elapsed > 300 ) InterlockedExchange( &g_autotestDone, moves.empty() ? 2 : 1 );
+		if ( elapsed > 300 ) InterlockedExchange( &g_autotestDone, moves.empty() || wrong ? 2 : 1 );
 		return;
 	}
 	const Move& m = moves[g_step];
 	if ( !started ) {
 		PutHarry( harry, m.at );
+		harry->m_inventory->m_itemInHandNext = 0;
 		g_phaseStart = now;
 		started   = true;
 		peak      = -1000.0F;
 		lastState = -1;
 		leftMs    = landMs = 0;
+		itemsDone = 0;
+		harry->m_healthValue = harry->m_healthMax;
+		outcome = Outcome();
+		outcome.peak = outcome.farthest = -1e9F;
+		outcome.treasures = TreasuresFound();
 		return;
+	}
+	while ( itemsDone < m.items.size() && elapsed >= m.items[itemsDone].at ) {
+		const MoveItem& item = m.items[itemsDone++];
+		if ( item.item >= 0 && item.item < 6 ) InventoryItem::setItemInHand( (InventoryItem::Item) item.item );
+		else if ( item.item >= 0 ) harry->m_inventory->m_itemInHandNext = 0;
+		else {
+			char name[64];
+			sprintf_s( name, "%s_%d", m.name, elapsed );
+			RequestSnapshot( name );
+		}
 	}
 	for ( const char* letter = LETTERS; *letter; letter++ ) SendKey( KeyFor( *letter ), Holds( m, KeyFor( *letter ), elapsed ) );
 
 	const Vector3f at = harry->m_position;
 	const short state = *(short*) ((uint8_t*) harry + HARRY_STATE);
+	outcome.states[state & 255] = true;
+	outcome.hit |= harry->m_healthValue < harry->m_healthMax;
+	if ( elapsed > 60 ) {
+		const float jump = fabsf( at.x - outcome.lastAt.x ) + fabsf( at.y - outcome.lastAt.y );
+		if ( outcome.followed && jump > 15.0F ) outcome.back = true;
+		outcome.followed = true;
+		outcome.lastAt   = at;
+		if ( at.y > outcome.farthest && !outcome.back ) outcome.farthest = at.y;
+	}
 	if ( elapsed > 550 ) {
-		if ( at.z > peak ) peak = at.z;
+		if ( at.z > peak ) outcome.peak = peak = at.z;
 		if ( !leftMs && !harry->m_onGround ) { leftMs = elapsed; leftAt = at; }
 		if ( leftMs && !landMs && harry->m_onGround && elapsed > leftMs + 60 ) { landMs = elapsed; landAt = at; }
 	}
 	if ( state != lastState ) mp_log( "[AT] MOVE %s %d : (%.2f, %.2f, %.2f) state %d %s\n", m.name, elapsed, at.x, at.y, at.z, state, *(const char**) (0x8EAB38 + state * 0x30 + 4) );
-	else mp_log( "[AT] MOVEAT %s %d %.2f %.2f %.2f %d\n", m.name, elapsed, at.x, at.y, at.z, harry->m_onGround );
+	else {
+		const float* hand = harry->m_matRHandHold.data[3];
+		mp_log( "[AT] MOVEAT %s %d %.2f %.2f %.2f %d hand %.2f %.2f %.2f arm %.2f %.2f dash %d %d\n", m.name, elapsed, at.x, at.y, at.z, harry->m_onGround, hand[0], hand[1], hand[2],
+			*(float*) ((uint8_t*) harry + 0x368), *(float*) ((uint8_t*) harry + 0x36C),
+			*(int*) ((uint8_t*) harry + 0xBE4), *(int*) ((uint8_t*) harry + 0xBE8) );
+	}
 	lastState = state;
 	if ( elapsed < m.length ) return;
 
 	const float dx = landAt.x - leftAt.x, dy = landAt.y - leftAt.y;
 	mp_log( "[AT] MOVED %s : peak %.2f, off at (%.1f, %.1f, %.1f) %d ms, down at (%.1f, %.1f, %.1f) %d ms : %.2f far in %d ms; ended (%.1f, %.1f, %.1f), health %d\n", m.name, peak,
 		leftAt.x, leftAt.y, leftAt.z, leftMs, landAt.x, landAt.y, landAt.z, landMs, sqrtf( dx * dx + dy * dy ), landMs - leftMs, at.x, at.y, at.z, (int) harry->m_healthValue );
+	for ( const std::string& want : m.wants ) {
+		const bool ok = Came( outcome, want.c_str() );
+		mp_log( "[AT] WANT %s : %s : %s\n", m.name, want.c_str(), ok ? "ok" : "WRONG" );
+		if ( !ok ) wrong++;
+	}
 	RequestSnapshot( m.name );
 	for ( const char* letter = LETTERS; *letter; letter++ ) SendKey( KeyFor( *letter ), false );
 	started = false;

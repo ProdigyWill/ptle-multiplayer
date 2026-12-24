@@ -85,6 +85,7 @@
     <ClCompile Include="levels\FlagDraw.cpp" />
     <ClCompile Include="levels\LevelClock.cpp" />
     <ClCompile Include="levels\LevelFile.cpp" />
+    <ClCompile Include="levels\LevelGear.cpp" />
     <ClCompile Include="levels\LevelHud.cpp" />
     <ClCompile Include="levels\LevelLibrary.cpp" />
     <ClCompile Include="levels\LevelObjects.cpp" />
@@ -96,6 +97,8 @@
     <ClCompile Include="levels\LevelLook.cpp" />
     <ClCompile Include="levels\LevelSignals.cpp" />
     <ClCompile Include="levels\LevelsMenu.cpp" />
+    <ClCompile Include="levels\PieceGrab.cpp" />
+    <ClCompile Include="levels\PieceMarks.cpp" />
     <ClCompile Include="levels\PlaceBuild.cpp" />
     <ClCompile Include="levels\PlaceLoad.cpp" />
     <ClCompile Include="main.cpp" />
@@ -167,6 +170,7 @@
     <ClInclude Include="levels\FlagDraw.h" />
     <ClInclude Include="levels\LevelClock.h" />
     <ClInclude Include="levels\LevelFile.h" />
+    <ClInclude Include="levels\LevelGear.h" />
     <ClInclude Include="levels\LevelHud.h" />
     <ClInclude Include="levels\LevelLibrary.h" />
     <ClInclude Include="levels\LevelObjects.h" />
@@ -178,6 +182,8 @@
     <ClInclude Include="levels\LevelLook.h" />
     <ClInclude Include="levels\LevelSignals.h" />
     <ClInclude Include="levels\LevelsMenu.h" />
+    <ClInclude Include="levels\PieceGrab.h" />
+    <ClInclude Include="levels\PieceMarks.h" />
     <ClInclude Include="levels\PlaceBuild.h" />
     <ClInclude Include="levels\PlaceLoad.h" />
     <ClInclude Include="tests.h" />

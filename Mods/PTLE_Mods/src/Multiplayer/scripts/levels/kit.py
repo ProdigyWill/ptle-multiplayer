@@ -21,7 +21,9 @@ import numpy as np
 HERE   = os.path.dirname( os.path.abspath( __file__ ) )
 VCVARS = r'C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat'
 
-COLLISION   = 0x1F0F3D51   # A shader that isn't drawn, for what's only there to be solid. (A model's shape is drawn otherwise.)
+# Shaders that aren't drawn, for what's only there to be solid. (A model's shape is drawn otherwise.)
+COLLISION   = 0xCD80ADF8   # For Harry, and what he throws (0x1F0F3D51 lets a sling's rock through).
+CLIMBING    = 0x7E7B8110   # What pickaxes hold on to. (The ice and crystals one sees don't stop him by themselves.)
 GROUND_CELL = 160.0   # Parts of the ground are this wide at most : each is left out when it isn't in view.
 
 

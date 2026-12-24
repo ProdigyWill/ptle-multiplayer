@@ -4,6 +4,8 @@
 #include "LevelFile.h"
 #include "LevelObjects.h"
 #include "LevelSignals.h"
+#include "PieceGrab.h"
+#include "PieceMarks.h"
 #include "Multiplayer.h"
 #include "PuppetAnims.h"
 
@@ -14,11 +16,15 @@
 
 #include "injector/injector.hpp"
 
+#include "utils/func.h"
+
 #include <Windows.h>
 
 #include <math.h>
 #include <stdio.h>
 #include <string.h>
+
+#include <vector>
 
 
 // An EIGamePlatform's own position and rotation (a quaternion). Its tick (0x48DFB0) builds
@@ -40,6 +46,13 @@ static uint32_t g_steppedOn[MAX_PIECES];     // The crumbling ones : when (GetTi
 
 static float g_went[MAX_PIECES];             // Those that go once : seconds into their move.
 static bool  g_taken[MAX_PIECES];
+static bool  g_inHand[MAX_PIECES];           // He's taking it : it's in his hand, and nothing to bump into.
+static bool  g_passes[MAX_PIECES];           // What falls on him goes through him : he'd be carried up when it starts over.
+static bool  g_stopped[MAX_PIECES];          // His shield stopped it : it's gone until its move starts over.
+static float g_wasAlong[MAX_PIECES];         // How far into that move it was at the last tick.
+static uint8_t g_hitBy[MAX_PIECES];          // What it was hit by since the last tick (a bit for each HitBy).
+static float g_height[MAX_PIECES];           // Those that crush : where they were at the last tick...
+static bool  g_sinks[MAX_PIECES];            // ...and whether they're on their way down.
 static uint32_t g_lastTick = 0;
 static int  g_treasures = 0;                 // Found.
 
@@ -64,9 +77,12 @@ static float Progress( float seconds, float phase, int aheadMs )
 
 void PiecePosition( const LevelPiece& piece, int aheadMs, float position[3] )
 {
-	// Slower towards both ends.
-	const bool comesBack = piece.moveSeconds && !piece.Goes();
-	const float along = comesBack ? 0.5F - 0.5F * cosf( Progress( piece.moveSeconds, piece.phase, aheadMs ) * 2.0F * MP_PI ) : 0.0F;
+	float along = 0.0F;
+	if ( piece.moveSeconds && !piece.Goes() ) {
+		along = Progress( piece.moveSeconds, piece.phase, aheadMs );
+		if ( !piece.loops ) along = 0.5F - 0.5F * cosf( along * 2.0F * MP_PI );   // Slower towards both ends.
+		else if ( !piece.steady ) along *= along;   // It falls.
+	}
 	for ( int k = 0; k < 3; k++ ) position[k] = piece.position[k] + piece.move[k] * along;
 	if ( !piece.circleSeconds ) return;
 
@@ -108,7 +124,7 @@ static const uint32_t PLATFORM_SEGMENT = 0x48E420, PLATFORM_SWEEP = 0x48E450;   
 static bool IsGone( const EInstance* platform )
 {
 	const uint32_t index = platform->m_uniqueID - PieceID( 0 );
-	return index < (uint32_t) MAX_PIECES && g_gone[index];
+	return index < (uint32_t) MAX_PIECES && (g_gone[index] || g_inHand[index] || g_passes[index]);
 }
 
 static bool __fastcall PlatformSegment( EInstance* self, void*, void* filter, void* from, void* to, void* hit )
@@ -123,8 +139,60 @@ static bool __fastcall PlatformSweep( EInstance* self, void*, void* filter, void
 	return !IsGone( self ) && ((Func) PLATFORM_SWEEP)( self, filter, from, to, shape, hit );
 }
 
+// --------------------------------------------------------------------------------
+// What hits the pieces : anything of the game's that hits a thing calls its OnHit (vtable +0xC8).
+// --------------------------------------------------------------------------------
+
+static const uint32_t PLATFORM_ON_HIT = 0x8779C0 + 0xC8;
+static void* g_onHit;
+
+static const uint32_t FLAG_SLING = 0x1, FLAG_TNT = 0x400, FLAG_TORCH = 0x800;
+static const uint32_t FLAG_STRIKES = 0x4 | 0x8 | 0x10 | 0x20 | 0x80000;   // Charge, spin, jump, rising kick, down.
+
+static __declspec(naked) void __stdcall CallOnHit( void* function, void* self, float damage, EInstance* source, uint32_t flags, float* direction, float force, void* params )
+{
+	__asm {
+		push ebp
+		mov  ebp, esp
+		push ebx
+		push esi
+		push edi
+		push dword ptr [ebp + 36]
+		push dword ptr [ebp + 32]
+		push dword ptr [ebp + 28]
+		push dword ptr [ebp + 24]
+		push dword ptr [ebp + 20]
+		push dword ptr [ebp + 16]
+		mov  ecx, [ebp + 12]
+		call dword ptr [ebp + 8]
+		pop  edi
+		pop  esi
+		pop  ebx
+		pop  ebp
+		ret  32
+	}
+}
+
+static void __stdcall _PlatformOnHit( EInstance* self, float damage, EInstance* source, uint32_t flags, float* direction, float force, void* params )
+{
+	const uint32_t index = self->m_uniqueID - PieceID( 0 );
+	if ( index < (uint32_t) MAX_PIECES ) {
+		static const struct { uint32_t flags; HitBy by; } ALL[] = { { FLAG_SLING, HIT_SLING }, { FLAG_TNT, HIT_TNT }, { FLAG_TORCH, HIT_TORCH }, { FLAG_STRIKES, HIT_STRIKE } };
+		for ( const auto& a : ALL )
+			if ( flags & a.flags ) PieceWasHit( self, a.by );
+#ifdef PTLE_MP_EMBEDTESTS
+		if ( !(flags & FLAG_TORCH) ) mp_log( "[AT] Piece %d hit : flags 0x%X, force %.1f.\n", index + 1, flags, force );
+#endif
+	}
+	CallOnHit( g_onHit, self, damage, source, flags, direction, force, params );
+}
+MAKE_THISCALL_WRAPPER( PlatformOnHit, _PlatformOnHit );
+
 void InstallPieceHooks()
 {
+	g_onHit = injector::ReadMemory<void*>( PLATFORM_ON_HIT, true );
+	injector::WriteMemory<void*>( PLATFORM_ON_HIT, (void*) PlatformOnHit, true );
+
 	uint32_t* const segment = (uint32_t*) (PLATFORM_VTABLE + 0x44);
 	uint32_t* const sweep   = (uint32_t*) (PLATFORM_VTABLE + 0x48);
 	if ( *segment != PLATFORM_SEGMENT || *sweep != PLATFORM_SWEEP ) {
@@ -156,6 +224,10 @@ void MendPieces( const CustomLevel& level )
 {
 	memset( g_gone, 0, sizeof(g_gone) );
 	memset( g_steppedOn, 0, sizeof(g_steppedOn) );
+	memset( g_hitBy, 0, sizeof(g_hitBy) );
+	memset( g_inHand, 0, sizeof(g_inHand) );
+	memset( g_stopped, 0, sizeof(g_stopped) );
+	LetGoOfPiece();
 	for ( size_t i = 0; i < level.pieces.size(); i++ ) {
 		const LevelPiece& p = level.pieces[i];
 		if ( p.Goes() && !SignalsLetGo( p ) ) g_went[i] = 0.0F;
@@ -201,7 +273,7 @@ bool PieceUnder( int index, EIHarry* harry, const float position[3] )
 static uint32_t ThereFor( const LevelPiece& p, int index, EInstance* piece, EIHarry* harry )
 {
 	uint32_t left = 0xFFFFFFFF;
-	if ( g_taken[index] || (p.until >= 0 && SignalIsOn( p.until )) ) return 0;
+	if ( g_taken[index] || g_stopped[index] || SignalsEnd( p ) ) return 0;
 	if ( p.Waits() && !p.Goes() && !SignalsLetGo( p ) ) return 0;
 	if ( p.goneSeconds ) {
 		const float at = IntoBlink( p, 0 );
@@ -221,6 +293,22 @@ static uint32_t ThereFor( const LevelPiece& p, int index, EInstance* piece, EIHa
 	return left;
 }
 
+// How much of its time away has passed, 0 to 1. Less than 0 : it's there, or it isn't coming back.
+static float TimeAway( const LevelPiece& p, int index )
+{
+	if ( !g_gone[index] || !p.Vanishes() || g_taken[index] || SignalsEnd( p ) || (p.Waits() && !p.Goes() && !SignalsLetGo( p )) ) return -1.0F;
+	float share = -1.0F;
+	if ( p.goneSeconds ) {
+		const float at = IntoBlink( p, 0 ) - p.thereSeconds;
+		if ( at >= 0.0F ) share = at / p.goneSeconds;
+	}
+	if ( g_steppedOn[index] ) {
+		const float at = (GetTickCount() - g_steppedOn[index]) / 1000.0F - p.holdsSeconds;
+		if ( at >= 0.0F && (share < 0.0F || at / p.backSeconds < share) ) share = at / p.backSeconds;
+	}
+	return share < 1.0F ? share : 1.0F;
+}
+
 static void ShowPiece( const LevelPiece& p, EInstance* piece, int index, uint32_t left )
 {
 	const float lasts = p.holdsSeconds ? p.holdsSeconds : p.thereSeconds;
@@ -232,11 +320,56 @@ static void ShowPiece( const LevelPiece& p, EInstance* piece, int index, uint32_
 }
 
 
+// What comes of a piece he stepped on, took or hit.
+static void Happens( const CustomLevel& level, const LevelPiece& p, int index, const char* how )
+{
+	const bool isNew = p.gives < 0 || GiveSignal( p.gives );
+	if ( p.treasure ) {
+		char text[64];
+		sprintf_s( text, "Treasure %d of %d!", ++g_treasures, level.treasures );
+		Toast( text );
+	}
+	if ( !isNew || (p.gives < 0 && !p.taken) ) return;
+	mp_log( "[LV] Piece %d %s (signal %d).\n", index + 1, how, p.gives );
+	if ( !p.says.empty() ) Toast( "%s", p.says.c_str() );
+}
+
+void PieceWasHit( EInstance* instance, HitBy by )
+{
+	const uint32_t index = instance->m_uniqueID - PieceID( 0 );
+	if ( index < (uint32_t) MAX_PIECES ) g_hitBy[index] |= 1 << by;
+}
+
+// Those taken by hand : the arm finds one, holds it for a moment, and then it's his.
+static void GrabPiece( const CustomLevel& level, const LevelPiece& p, int index, EInstance* piece, EIHarry* harry )
+{
+	if ( g_inHand[index] ) {
+		if ( HoldsPiece( harry ) ) {
+			PutInHand( harry, (float*) ((uint8_t*) piece + PLATFORM_POSITION), (float*) ((uint8_t*) piece + PLATFORM_ROTATION) );
+			return;
+		}
+		g_inHand[index] = false;
+		g_taken[index]  = true;
+		return;
+	}
+	if ( g_gone[index] || g_taken[index] || harry->m_healthValue <= 0 || !HandIsAt( harry, piece->m_bounds ) ) return;
+	TakeInHand( harry );
+	g_inHand[index] = true;
+	Happens( level, p, index, "grabbed" );
+}
+
 // He steps on it, or takes it.
 static void TouchPiece( const CustomLevel& level, const LevelPiece& p, int index, EInstance* piece, EIHarry* harry )
 {
 	static const float TAKE_REACH = 3.0F, TAKE_HEIGHT = 7.0F;
 
+	if ( p.by != HIT_NOTHING ) {
+		static const uint16_t SMASH_LANDS = 91;   // dubjumpstrikeland
+		if ( p.by == HIT_SMASH && harry->m_stateID == SMASH_LANDS && IsUnder( piece, harry, &harry->m_position.x ) ) PieceWasHit( piece, HIT_SMASH );
+		if ( (g_hitBy[index] & (1 << p.by)) && !g_gone[index] ) Happens( level, p, index, "hit" );
+		g_hitBy[index] = 0;
+		return;
+	}
 	if ( g_gone[index] || g_taken[index] || harry->m_healthValue <= 0 ) return;
 	const Vector3f at = harry->m_position;
 	if ( p.taken ) {
@@ -247,15 +380,7 @@ static void TouchPiece( const CustomLevel& level, const LevelPiece& p, int index
 	}
 	else if ( !harry->m_onGround || !IsUnder( piece, harry, &harry->m_position.x ) ) return;
 
-	const bool isNew = p.gives < 0 || GiveSignal( p.gives );
-	if ( p.treasure ) {
-		char text[64];
-		sprintf_s( text, "Treasure %d of %d!", ++g_treasures, level.treasures );
-		Toast( text );
-	}
-	if ( !isNew || (p.gives < 0 && !p.taken) ) return;
-	mp_log( "[LV] Piece %d %s (signal %d).\n", index + 1, p.taken ? "taken" : "stepped on", p.gives );
-	if ( !p.says.empty() ) Toast( "%s", p.says.c_str() );
+	Happens( level, p, index, p.taken ? "taken" : "stepped on" );
 }
 
 // Where a piece is that goes once, when its signals say so.
@@ -292,6 +417,7 @@ void MovePieces( const CustomLevel& level, EIHarry* harry )
 	const uint32_t now = GetTickCount(), since = now - g_lastTick;
 	const float passed = (since < LONGEST_TICK ? since : LONGEST_TICK) / 1000.0F;
 	g_lastTick = now;
+	std::vector<PieceMark> marks;
 
 	for ( size_t i = 0; i < level.pieces.size(); i++ ) {
 		const LevelPiece& p = level.pieces[i];
@@ -301,8 +427,16 @@ void MovePieces( const CustomLevel& level, EIHarry* harry )
 		if ( !piece ) continue;
 
 		if ( vanishes ) ShowPiece( p, piece, (int) i, ThereFor( p, (int) i, piece, harry ) );
-		if ( p.gives >= 0 || p.taken ) TouchPiece( level, p, (int) i, piece, harry );
+		g_passes[i] = p.loops && (p.deadly || p.hurts);
+		if ( p.loops ) {
+			const float along = Progress( p.moveSeconds, p.phase, 0 );
+			if ( along < g_wasAlong[i] ) g_stopped[i] = false;
+			g_wasAlong[i] = along;
+		}
+		if ( p.grabbed ) GrabPiece( level, p, (int) i, piece, harry );
+		else if ( p.gives >= 0 || p.taken ) TouchPiece( level, p, (int) i, piece, harry );
 		if ( g_taken[i] ) ShowPiece( p, piece, (int) i, 0 );
+		if ( g_inHand[i] ) continue;
 		float* const position = (float*) ((uint8_t*) piece + PLATFORM_POSITION);
 		float* const rotation = (float*) ((uint8_t*) piece + PLATFORM_ROTATION);
 		if ( p.Goes() ) WentPosition( p, (int) i, passed, position );
@@ -311,7 +445,12 @@ void MovePieces( const CustomLevel& level, EIHarry* harry )
 		else if ( p.spinSeconds || p.swingSeconds ) {
 			Quaternion( p.turn + Turned( p, 0 ), p.pitch, p.roll + Swung( p, 0 ), rotation );
 		}
+		g_sinks[i]  = position[2] < g_height[i] - 0.001F;
+		g_height[i] = position[2];
+		const float away = p.deadly || p.hurts ? -1.0F : TimeAway( p, (int) i );
+		if ( away >= 0.0F ) marks.push_back( MarkOf( (EIStaticModel*) piece, position, rotation, away ) );
 	}
+	ShowMarks( marks );
 }
 
 // The game's own test of a line against a piece's shape (vtable +0x44).
@@ -365,28 +504,62 @@ static bool ShapeTouches( EInstance* piece, EIHarry* self )
 	return false;
 }
 
-bool TouchesDeadly( const CustomLevel& level, EIHarry* harry )
+static bool Touches( int index, EInstance* piece, EIHarry* harry )
 {
-	ERLevel* world = Gizmod::getLevel();
-	if ( !world ) return false;
+	const Vector3f at = harry->m_position;
+	const AABB& b = piece->m_bounds;
+	if ( at.x + REACH < b.m_min.x || at.x - REACH > b.m_max.x ) return false;
+	if ( at.y + REACH < b.m_min.y || at.y - REACH > b.m_max.y ) return false;
+	if ( at.z + HARRY_HEIGHT + TOUCH_MARGIN < b.m_min.z || at.z - TOUCH_MARGIN > b.m_max.z ) return false;
+
+	// The small ones (a mine, a ball of fire) have no shape to hit, or slip between the lines.
+	const float width = b.m_max.x - b.m_min.x, depth = b.m_max.y - b.m_min.y, height = b.m_max.z - b.m_min.z;
+	const bool tiny  = width < SMALL_PIECE && depth < SMALL_PIECE && height < SMALL_PIECE;
+	return tiny || g_passes[index] || ShapeTouches( piece, harry );
+}
+
+// It comes down on his head. (Beside it, it's a wall.)
+static bool Crushes( int index, EInstance* piece, EIHarry* harry )
+{
+	static const float UNDER = 0.5F, SQUEEZED = 0.4F;
 
 	const Vector3f at = harry->m_position;
+	const AABB& b = piece->m_bounds;
+	if ( !g_sinks[index] || at.x < b.m_min.x - UNDER || at.x > b.m_max.x + UNDER || at.y < b.m_min.y - UNDER || at.y > b.m_max.y + UNDER ) return false;
+	return b.m_min.z < at.z + HARRY_HEIGHT - SQUEEZED && b.m_min.z > at.z - 1.0F;
+}
+
+static bool ShieldIsUp( const EIHarry* harry )
+{
+	static const uint16_t FIRST = 100, LAST = 106;   // His states with the shield over his head : shieldwalk to shieldhit.
+	return harry->m_stateID >= FIRST && harry->m_stateID <= LAST;
+}
+
+PieceTouch TouchesDanger( const CustomLevel& level, EIHarry* harry, Vector3f* away )
+{
+	ERLevel* world = Gizmod::getLevel();
+	if ( !world ) return TOUCH_NOTHING;
+
+	PieceTouch touch = TOUCH_NOTHING;
 	for ( size_t i = 0; i < level.pieces.size(); i++ ) {
-		if ( !level.pieces[i].deadly || g_gone[i] ) continue;
+		const LevelPiece& p = level.pieces[i];
+		if ( !(p.deadly || p.crushes || p.hurts) || g_gone[i] ) continue;
 		EInstance* piece = FindPiece( world, PieceID( (int) i ) );
 		if ( !piece ) continue;
-
+		if ( p.crushes && Crushes( (int) i, piece, harry ) ) return TOUCH_DEADLY;
+		if ( !(p.deadly || p.hurts) || !Touches( (int) i, piece, harry ) ) continue;
+		if ( p.shielded && ShieldIsUp( harry ) ) {
+			g_stopped[i] = p.loops;
+			continue;
+		}
+		if ( p.deadly ) return TOUCH_DEADLY;
 		const AABB& b = piece->m_bounds;
-		if ( at.x + REACH < b.m_min.x || at.x - REACH > b.m_max.x ) continue;
-		if ( at.y + REACH < b.m_min.y || at.y - REACH > b.m_max.y ) continue;
-		if ( at.z + HARRY_HEIGHT + TOUCH_MARGIN < b.m_min.z || at.z - TOUCH_MARGIN > b.m_max.z ) continue;
-
-		// The small ones (a mine, a ball of fire) have no shape to hit, or slip between the lines.
-		const float width = b.m_max.x - b.m_min.x, depth = b.m_max.y - b.m_min.y, height = b.m_max.z - b.m_min.z;
-		const bool tiny  = width < SMALL_PIECE && depth < SMALL_PIECE && height < SMALL_PIECE;
-		if ( tiny || ShapeTouches( piece, harry ) ) return true;
+		touch   = TOUCH_HURTS;
+		away->x = harry->m_position.x - (b.m_min.x + b.m_max.x) / 2.0F;
+		away->y = harry->m_position.y - (b.m_min.y + b.m_max.y) / 2.0F;
+		away->z = 0.0F;
 	}
-	return false;
+	return touch;
 }
 
 bool GroundBelow( const CustomLevel& level, EIHarry* harry, const float position[3] )
@@ -397,7 +570,7 @@ bool GroundBelow( const CustomLevel& level, EIHarry* harry, const float position
 	if ( !world ) return false;
 	const Vector3f from = { position[0], position[1], position[2] + ABOVE }, to = { position[0], position[1], position[2] - BELOW };
 	for ( size_t i = 0; i < level.pieces.size(); i++ ) {
-		if ( level.pieces[i].deadly || level.pieces[i].Moves() || level.pieces[i].Vanishes() || level.pieces[i].Appears() ) continue;
+		if ( level.pieces[i].deadly || level.pieces[i].hurts || level.pieces[i].Moves() || level.pieces[i].Vanishes() || level.pieces[i].Appears() ) continue;
 		EInstance* piece = FindPiece( world, PieceID( (int) i ) );
 		if ( !piece ) continue;
 		const AABB& b = piece->m_bounds;

@@ -1,6 +1,7 @@
 #include "FlagDraw.h"
 
 #include "Multiplayer.h"
+#include "PieceMarks.h"
 #include "PuppetAnims.h"
 #include "Render.h"
 
@@ -102,6 +103,48 @@ static void AddFlag( const LevelFlag& flag, bool finish, uint32_t grabbedAt )
 	}
 }
 
+// A bar from one place to another : two flat ones crossed, so it's seen from everywhere.
+static void AddBar( const Vector3f& a, const Vector3f& b, float from, float to, float width, DWORD color )
+{
+	if ( to <= from ) return;
+	const float along[3] = { b.x - a.x, b.y - a.y, b.z - a.z };
+	const float length = sqrtf( along[0] * along[0] + along[1] * along[1] + along[2] * along[2] );
+	if ( length < 0.01F ) return;
+	// Two directions across it.
+	const float up[3] = { fabsf( along[2] ) > 0.7F * length ? 1.0F : 0.0F, 0.0F, fabsf( along[2] ) > 0.7F * length ? 0.0F : 1.0F };
+	float across[2][3];
+	for ( int k = 0; k < 3; k++ ) across[0][k] = along[(k + 1) % 3] * up[(k + 2) % 3] - along[(k + 2) % 3] * up[(k + 1) % 3];
+	for ( int k = 0; k < 3; k++ ) across[1][k] = (along[(k + 1) % 3] * across[0][(k + 2) % 3] - along[(k + 2) % 3] * across[0][(k + 1) % 3]) / length;
+	const float size = sqrtf( across[0][0] * across[0][0] + across[0][1] * across[0][1] + across[0][2] * across[0][2] );
+	for ( const auto& c : across ) {
+		const float half = width / 2.0F / size;
+		Vector3f p[4];
+		for ( int i = 0; i < 4; i++ ) {
+			const float at = (i == 0 || i == 3) ? from : to, side = i < 2 ? half : -half;
+			p[i].x = a.x + along[0] * at + c[0] * side;
+			p[i].y = a.y + along[1] * at + c[1] * side;
+			p[i].z = a.z + along[2] * at + c[2] * side;
+		}
+		AddQuad( p[0], p[1], p[2], p[3], color );
+	}
+}
+
+static void AddMark( const PieceMark& mark )
+{
+	static const float WIDTH = 0.16F, LIT_WIDTH = 0.34F;
+	static const DWORD DIM = 0xFF7C8CA0, LIT = 0xFFFFD25A;
+
+	for ( int i = 0; i < 8; i++ )
+		for ( int axis = 1; axis < 8; axis <<= 1 ) {
+			if ( i & axis ) continue;
+			const Vector3f& a = mark.corners[i], & b = mark.corners[i | axis];
+			const float lit = mark.away / 2.0F;
+			AddBar( a, b, lit, 1.0F - lit, WIDTH, DIM );
+			AddBar( a, b, 0.0F, lit, LIT_WIDTH, LIT );
+			AddBar( a, b, 1.0F - lit, 1.0F, LIT_WIDTH, LIT );
+		}
+}
+
 
 // --------------------------------------------------------------------------------
 // Drawing them.
@@ -193,6 +236,7 @@ void DrawFlags( IDirect3DDevice9* dev )
 	AcquireSRWLockShared( &g_shownLock );
 	for ( const ShownFlag& shown : g_shown ) AddFlag( shown.flag, shown.finish, shown.grabbedAt );
 	ReleaseSRWLockShared( &g_shownLock );
+	for ( const PieceMark& mark : MarksShown() ) AddMark( mark );
 #ifdef PTLE_MP_EMBEDTESTS
 	static bool before = false;
 	if ( before && !g_vertices.empty() ) g_flagFramesMissed += g_presentCount - drawnFrame - 1;

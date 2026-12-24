@@ -1,9 +1,11 @@
 #pragma once
 
+#include "LevelFile.h"
+
 
 class EIHarry;
-struct CustomLevel;
-struct LevelPiece;
+class EInstance;
+class Vector3f;
 
 
 // What the pieces of a custom level do once the game has made them (LevelObjects.h).
@@ -36,8 +38,15 @@ bool PieceUnder( int index, EIHarry* harry, const float position[3] );
 	/// Once, at the start : pieces that aren't there let everything through.
 void InstallPieceHooks();
 
-	/// Is Harry touching a deadly piece ?
-bool TouchesDeadly( const CustomLevel& level, EIHarry* harry );
+enum PieceTouch { TOUCH_NOTHING, TOUCH_HURTS, TOUCH_DEADLY };
+
+	/// Is Harry touching a deadly piece, under one that comes down on him, or at one that only
+	/// hurts ? (Then away is the way from it to him.)
+PieceTouch TouchesDanger( const CustomLevel& level, EIHarry* harry, Vector3f* away );
+
+	/// One of the game's things was hit by that : counted at the next tick if it's a piece that
+	/// waits for it.
+void PieceWasHit( EInstance* instance, HitBy by );
 
 	/// Is there a safe piece to stand on, just under this place ?
 bool GroundBelow( const CustomLevel& level, EIHarry* harry, const float position[3] );
