@@ -8,9 +8,8 @@
 #include <string.h>
 
 
-static const size_t MAX_FILE_SIZE = 1024 * 1024;
-static const float  MAX_DISTANCE  = 10000.0F;
-static const float  MIN_SECONDS   = 0.5F;   // A move or a spin.
+static const float MAX_DISTANCE = 10000.0F;
+static const float MIN_SECONDS  = 0.5F;   // A move or a spin.
 
 uint32_t NameCRC( const char* name, int length )
 {
@@ -124,57 +123,98 @@ static bool ReadPiece( Words& words, const std::vector<ModelName>& models, Level
 // The file.
 // --------------------------------------------------------------------------------
 
-static bool ReadWhole( const char* path, std::vector<char>& text )
+void CleanLevelName( const char* in, int length, char* out, int size )
 {
-	FILE* f = 0;
-	if ( fopen_s( &f, path, "rb" ) != 0 || !f ) return false;
-
-	fseek( f, 0, SEEK_END );
-	const long size = ftell( f );
-	fseek( f, 0, SEEK_SET );
-	bool ok = size > 0 && (size_t) size <= MAX_FILE_SIZE;
-	if ( ok ) {
-		text.resize( size + 1 );
-		ok = fread( &text[0], 1, size, f ) == (size_t) size;
-		text[size] = 0;
-	}
-	fclose( f );
-	return ok;
+	int n = 0;
+	for ( int i = 0; i < length && n < size - 1; i++ )
+		if ( in[i] >= 32 && in[i] <= 126 && (n > 0 || in[i] != ' ') ) out[n++] = in[i];
+	while ( n > 0 && out[n - 1] == ' ' ) n--;
+	out[n] = 0;
 }
 
-bool ReadLevelFile( const char* path, CustomLevel& out, char* error, int errorSize )
+// The rest of a line that starts with this word, spaces and all (a name). 0 : it doesn't.
+static const char* RestOfLine( const char* line, const char* word )
 {
-	std::vector<char> text;
-	if ( !ReadWhole( path, text ) ) {
-		sprintf_s( error, errorSize, "can't read %s", path );
-		return false;
-	}
+	const size_t length = strlen( word );
+	line += strspn( line, " \t" );
+	if ( _strnicmp( line, word, length ) != 0 || (line[length] != ' ' && line[length] != '\t') ) return 0;
+	return line + length;
+}
 
+// Falling takes Harry back to a flag : one under the fall height would have him fall for ever.
+static bool FlagsAboveFall( const CustomLevel& level )
+{
+	if ( level.start.position[2] <= level.fall ) return false;
+	for ( const LevelFlag& flag : level.checkpoints )
+		if ( flag.position[2] <= level.fall ) return false;
+	return true;
+}
+
+static bool ReadLine( Words& words, const char* what, CustomLevel& out, std::vector<ModelName>& models, bool& hasStart )
+{
+	if ( _stricmp( what, "base" ) == 0 ) return words.CRC( out.base );
+	if ( _stricmp( what, "remove" ) == 0 ) {
+		if ( words.Done() ) return false;
+		while ( !words.Done() ) out.removed.push_back( NameCRC( words.Take() ) );
+		return out.removed.size() <= MAX_REMOVED;
+	}
+	if ( _stricmp( what, "start" ) == 0 ) return hasStart = ReadFlag( words, out.start );
+	if ( _stricmp( what, "fall" ) == 0 ) return words.Number( out.fall );
+	if ( _stricmp( what, "model" ) == 0 ) {
+		ModelName m;
+		m.name = words.Take();
+		if ( !words.CRC( m.crc ) || !m.crc || models.size() >= MAX_MODELS ) return false;
+		models.push_back( m );
+		return true;
+	}
+	if ( _stricmp( what, "piece" ) == 0 ) {
+		LevelPiece piece;
+		if ( !ReadPiece( words, models, piece ) || out.pieces.size() >= MAX_PIECES ) return false;
+		out.pieces.push_back( piece );
+		return true;
+	}
+	if ( _stricmp( what, "checkpoint" ) == 0 ) {
+		LevelFlag flag;
+		if ( !ReadFlag( words, flag ) || out.checkpoints.size() >= MAX_CHECKPOINTS ) return false;
+		out.checkpoints.push_back( flag );
+		return true;
+	}
+	if ( _stricmp( what, "finish" ) == 0 ) return out.hasFinish = ReadFlag( words, out.finish );
+	return false;
+}
+
+bool ReadLevelText( const std::string& text, CustomLevel& out, char* error, int errorSize )
+{
 	out = CustomLevel();
 	out.fall = -MAX_DISTANCE;
-	// Line endings don't count : git may change them.
-	{
-		std::vector<char> same;
-		for ( char c : text ) if ( c && c != '\r' ) same.push_back( c );
-		out.hash = NameCRC( same.empty() ? "" : &same[0], (int) same.size() );
+	if ( text.empty() || text.size() > MAX_LEVEL_SIZE ) {
+		sprintf_s( error, errorSize, text.empty() ? "it's empty" : "it's too big (over %u KB)", MAX_LEVEL_SIZE / 1024 );
+		return false;
 	}
+	// What's read here is all that's in it : a zero would hide the rest.
+	for ( char c : text ) {
+		if ( (unsigned char) c >= 32 || c == '\n' || c == '\t' ) continue;
+		sprintf_s( error, errorSize, "it isn't a text file" );
+		return false;
+	}
+	out.text = text;
+	out.hash = NameCRC( text.c_str(), (int) text.size() );
 
+	std::vector<char> lines( text.c_str(), text.c_str() + text.size() + 1 );   // Cut up as it's read.
 	bool hasStart = false;
 	std::vector<ModelName> models;
 	int number = 0;
-	for ( char* line = &text[0]; line; ) {
+	for ( char* line = &lines[0]; line; ) {
 		number++;
 		char* next = strchr( line, '\n' );
 		if ( next ) *next++ = 0;
 		if ( char* comment = strchr( line, '#' ) ) *comment = 0;
 
-		// The name keeps its spaces.
-		char* first = line + strspn( line, " \t\r" );
-		if ( _strnicmp( first, "name", 4 ) == 0 && (first[4] == ' ' || first[4] == '\t') ) {
-			char* name = first + 4 + strspn( first + 4, " \t" );
-			char* end = name + strlen( name );
-			while ( end > name && strchr( " \t\r", end[-1] ) ) *--end = 0;
-			strncpy_s( out.name, name, _TRUNCATE );
+		const char* name   = RestOfLine( line, "name" );
+		const char* author = RestOfLine( line, "author" );
+		if ( name )   CleanLevelName( name, (int) strlen( name ), out.name, sizeof(out.name) );
+		if ( author ) CleanLevelName( author, (int) strlen( author ), out.author, sizeof(out.author) );
+		if ( name || author ) {
 			line = next;
 			continue;
 		}
@@ -182,40 +222,14 @@ bool ReadLevelFile( const char* path, CustomLevel& out, char* error, int errorSi
 		Words words;
 		words.next = 0;
 		char* context = 0;
-		for ( char* w = strtok_s( line, " \t\r", &context ); w; w = strtok_s( 0, " \t\r", &context ) )
+		for ( char* w = strtok_s( line, " \t", &context ); w; w = strtok_s( 0, " \t", &context ) )
 			words.word.push_back( w );
 		line = next;
 		if ( words.Done() ) continue;
 
 		const char* what = words.Take();
-		bool ok = false;
-		if ( _stricmp( what, "base" ) == 0 ) ok = words.CRC( out.base );
-		else if ( _stricmp( what, "remove" ) == 0 ) {
-			ok = !words.Done();
-			while ( !words.Done() ) out.removed.push_back( NameCRC( words.Take() ) );
-		}
-		else if ( _stricmp( what, "start" ) == 0 ) ok = hasStart = ReadFlag( words, out.start );
-		else if ( _stricmp( what, "fall" ) == 0 ) ok = words.Number( out.fall );
-		else if ( _stricmp( what, "model" ) == 0 ) {
-			ModelName m;
-			m.name = words.Take();
-			ok = words.CRC( m.crc ) && m.crc;
-			if ( ok ) models.push_back( m );
-		}
-		else if ( _stricmp( what, "piece" ) == 0 ) {
-			LevelPiece piece;
-			ok = ReadPiece( words, models, piece ) && out.pieces.size() < MAX_PIECES;
-			if ( ok ) out.pieces.push_back( piece );
-		}
-		else if ( _stricmp( what, "checkpoint" ) == 0 ) {
-			LevelFlag flag;
-			ok = ReadFlag( words, flag );
-			if ( ok ) out.checkpoints.push_back( flag );
-		}
-		else if ( _stricmp( what, "finish" ) == 0 ) ok = out.hasFinish = ReadFlag( words, out.finish );
-
-		if ( !ok || !words.Done() ) {
-			sprintf_s( error, errorSize, "line %d (%s) isn't right", number, what );
+		if ( !ReadLine( words, what, out, models, hasStart ) || !words.Done() ) {
+			sprintf_s( error, errorSize, "line %d (%.40s) isn't right", number, what );
 			return false;
 		}
 	}
@@ -224,5 +238,27 @@ bool ReadLevelFile( const char* path, CustomLevel& out, char* error, int errorSi
 		sprintf_s( error, errorSize, "it needs a %s line", out.base ? "start" : "base" );
 		return false;
 	}
+	if ( !FlagsAboveFall( out ) ) {
+		sprintf_s( error, errorSize, "its start or a checkpoint is under its fall height" );
+		return false;
+	}
+	if ( !out.name[0] ) strcpy_s( out.name, "No name" );
 	return true;
+}
+
+bool ReadLevelFile( const char* path, CustomLevel& out, char* error, int errorSize )
+{
+	FILE* f = 0;
+	if ( fopen_s( &f, path, "rb" ) != 0 || !f ) {
+		sprintf_s( error, errorSize, "can't open the file" );
+		return false;
+	}
+	// Room for more than a level may have : enough to see it's too big.
+	std::vector<char> data( 2 * MAX_LEVEL_SIZE );
+	data.resize( fread( &data[0], 1, data.size(), f ) );
+	fclose( f );
+
+	std::string text;
+	for ( char c : data ) if ( c != '\r' ) text += c;
+	return ReadLevelText( text, out, error, errorSize );
 }

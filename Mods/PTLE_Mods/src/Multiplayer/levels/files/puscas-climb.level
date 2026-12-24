@@ -2,6 +2,7 @@
 # The pieces are in the order of the route.
 
 name    Pusca's climb
+author  ProdigyWill
 base    CFD2FE10
 remove  EIPusca EIPuscaMinion EIPuscaRigidBody EIProjectileGen EICinematic
 remove  EIParticleEmitDanger EICameraBossPenguin EICameraWatch

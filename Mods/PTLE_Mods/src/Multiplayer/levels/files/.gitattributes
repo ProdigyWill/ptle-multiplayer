@@ -1,0 +1,2 @@
+# The same bytes on every computer : a level is told apart by its CRC.
+*.level text eol=lf

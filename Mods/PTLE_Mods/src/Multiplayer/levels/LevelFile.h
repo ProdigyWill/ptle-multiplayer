@@ -2,6 +2,7 @@
 
 #include <stdint.h>
 
+#include <string>
 #include <vector>
 
 
@@ -9,6 +10,7 @@
 // put in. It's a text file, one thing per line, # for comments :
 //
 //	name        Pusca's climb
+//	author      ProdigyWill                 who made it (may be left out)
 //	base        CFD2FE10                    the game's level (its CRC)
 //	remove      EIPusca EIPuscaMinion       these classes' objects aren't made
 //	start       x y z turn                  where Harry starts (turn : degrees, 0 faces +Y)
@@ -27,7 +29,12 @@
 // Distances are the game's units (Harry is about 5.5 tall), Z is up. Pieces keep their
 // model's own size : no platform in the game is scaled, and one that is gets a broken box.
 
-static const int MAX_PIECES = 1000;
+static const int MAX_PIECES      = 1000;
+static const int MAX_MODELS      = 500;
+static const int MAX_CHECKPOINTS = 100;
+static const int MAX_REMOVED     = 200;
+static const int MAX_LEVEL_NAME  = 63, MAX_LEVEL_AUTHOR = 31;   // Characters; longer is cut short.
+static const uint32_t MAX_LEVEL_SIZE = 256 * 1024;              // Bytes, of the whole file.
 
 struct LevelPiece
 {
@@ -51,9 +58,11 @@ struct LevelFlag
 
 struct CustomLevel
 {
-	char     name[64];
+	char     name[MAX_LEVEL_NAME + 1];
+	char     author[MAX_LEVEL_AUTHOR + 1];   // Empty : it doesn't say.
 	uint32_t base;
-	uint32_t hash;       // Of the file : the same level for everyone in the room.
+	std::string text;    // The whole file, as it's read : no '\r' (git may add them).
+	uint32_t hash;       // The text's CRC : the same level for everyone in the room.
 	std::vector<uint32_t> removed;   // Class name CRCs.
 	LevelFlag start;
 	float    fall;
@@ -65,6 +74,13 @@ struct CustomLevel
 
 	/// Reads a level file. False : error says what's wrong and on which line.
 bool ReadLevelFile( const char* path, CustomLevel& out, char* error, int errorSize );
+
+	/// The same for a file's text. It may come from another player : nothing in it is
+	/// believed (LevelLibrary.h has the checks a file we were sent has to pass as well).
+bool ReadLevelText( const std::string& text, CustomLevel& out, char* error, int errorSize );
+
+	/// A name to show : what our fonts have (printable ASCII), at most size - 1 of it.
+void CleanLevelName( const char* in, int length, char* out, int size );
 
 	/// The CRC the game gives a name (its classes, for instance).
 uint32_t NameCRC( const char* name, int length = -1 );
