@@ -6,11 +6,14 @@
 
 #include "injector/injector.hpp"
 
+#include "gizmod/Gizmod.h"
+
 #include "utils/func.h"
 
 #include <math.h>
 #include <string.h>
 
+#include <map>
 #include <vector>
 
 
@@ -308,6 +311,39 @@ static void __fastcall RunLevelScriptHook( void* level )
 }
 
 
+// --------------------------------------------------------------------------------
+// The HUD a level asks for, by the CRC of its class's name. The native games have their own,
+// with a score and a clock that runs out, and pause their own way (0x5EB090 knows them by it).
+// A custom level has the ordinary one. The game keeps the level's data after leaving it, so its
+// own HUD is put back when that level comes again without a custom one.
+// --------------------------------------------------------------------------------
+
+static void* const CREATE_HUD = (void*) 0x5ED450;
+static const uint32_t CREATE_HUD_CALL = 0x5EC0ED;
+static const uint32_t LEVEL_HUD       = 0x88;         // In the level's data (world +4 +4).
+static const uint32_t ORDINARY_HUD    = 0xEBE9B2CA;   // EUIHudMain.
+
+static std::map<uint32_t, uint32_t> g_ownHuds;       // By level : the HUDs a custom level replaced.
+
+static void __fastcall CreateHudHook( uint8_t* world, void*, void* context )
+{
+	uint8_t* const level = *(uint8_t**) (world + 4);
+	uint8_t* const data  = level ? *(uint8_t**) (level + 4) : 0;
+	if ( data ) {
+		uint32_t& hud = *(uint32_t*) (data + LEVEL_HUD);
+		if ( g_level ) {
+			g_ownHuds.emplace( g_level->base, hud );   // (Only the first time : later it's the ordinary one.)
+			hud = ORDINARY_HUD;
+		}
+		else {
+			const auto own = g_ownHuds.find( Gizmod::getCurrentLevelCRC() );
+			if ( own != g_ownHuds.end() ) hud = own->second;
+		}
+	}
+	((void (__thiscall*)( void*, void* )) CREATE_HUD)( world, context );
+}
+
+
 static bool IsCallTo( uint32_t at, const void* function )
 {
 	const uint8_t* code = (const uint8_t*) at;
@@ -320,8 +356,9 @@ void InstallLevelObjectHooks()
 {
 	for ( uint32_t at : CREATE_CALLS )
 		if ( !IsCallTo( at, CREATE_OBJECTS ) ) return;
-	if ( !IsCallTo( RUN_LEVEL_SCRIPT_CALL, RUN_LEVEL_SCRIPT ) ) return;
+	if ( !IsCallTo( RUN_LEVEL_SCRIPT_CALL, RUN_LEVEL_SCRIPT ) || !IsCallTo( CREATE_HUD_CALL, CREATE_HUD ) ) return;
 
 	for ( uint32_t at : CREATE_CALLS ) injector::MakeCALL( at, &CreateObjectsHook );
 	injector::MakeCALL( RUN_LEVEL_SCRIPT_CALL, &RunLevelScriptHook );
+	injector::MakeCALL( CREATE_HUD_CALL, &CreateHudHook );
 }

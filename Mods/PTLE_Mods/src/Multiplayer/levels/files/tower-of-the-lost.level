@@ -1,0 +1,252 @@
+# A tower to climb : twelve floors, a flag after each. Made for speedrunners : double jumps nearly all the way.
+name    Tower of the Lost
+author  ProdigyWill
+
+# Kaboom, one of the native games : a stadium open to the sky. Without its pillars and players.
+base    E411440A
+remove  EIHavokBreakable EIOlympicBomberman EICinematic EITreasureIdol
+
+start   0 -80 1.8 0
+fall    -20
+
+model   wheelstone 63EFA3B7
+model   pillar 56F95BD3
+model   stage C461B0E2
+model   steel FEC4DF04
+model   tnt 95CCCD76
+model   porc FA5FE9AB
+model   tile EB2A9277
+model   carved 7A2368CA
+model   bigsteel 15F36407
+model   sails 622B122F
+model   ice 61963BCA
+model   croc 3CA8A7A0
+model   snowball 860A8D81
+model   gold 01E3C0B9
+model   blue 98EBCFCF
+model   tray 13E4C139
+model   block 7C436D74
+model   mine E6C5D82F
+model   stone C652CFC7
+model   smallstone 3B701260
+model   spine CAA1B241
+model   crystal 8D758C1B
+model   ring A047E14B
+
+
+# ---- 1. The grove
+# Off the ground with a double jump and a grab, then pillar to pillar.
+piece   wheelstone 0.00 -80.00 -8.26 0
+piece   pillar 0.00 -60.00 1.21 0
+piece   stage 32.81 -46.61 4.00 292
+piece   pillar 57.80 -16.09 6.71 321
+piece   pillar 52.16 17.43 15.71 10
+piece   stage 28.72 50.39 12.00 35
+piece   pillar -0.60 53.00 28.21 85
+piece   pillar -0.60 53.00 -0.38 0 aside
+piece   stage -38.97 40.22 28.50 108
+piece   stage -38.97 40.22 3.84 0 aside
+piece   pillar -51.76 5.03 34.21 160
+piece   pillar -51.76 5.03 5.62 0 aside
+piece   wheelstone -36.83 -35.28 39.54 200
+checkpoint -36.83 -35.28 49.60 246 fall 36
+
+# ---- 2. Freight
+# Crates no wider than Harry's stride. TNT and porcupines : don't look down.
+piece   steel -3.92 -49.85 46.50 246
+piece   tnt 26.21 -42.58 49.50 284
+piece   porc 46.66 -17.96 51.50 320
+piece   steel 49.20 8.92 58.50 355
+piece   tnt 33.72 36.92 60.50 29
+piece   porc 3.37 49.89 61.50 67
+piece   steel -20.27 45.71 72.50 100
+piece   tnt -44.33 23.13 74.50 133
+piece   porc -49.27 -8.49 78.50 171
+piece   steel -32.45 -38.04 79.50 210
+piece   wheelstone 3.64 -49.87 78.54 252
+checkpoint 3.64 -49.87 88.60 294 fall 76
+
+# ---- 3. Don't stop
+# The stones give way less than half a second after he lands, and stay away for three.
+piece   tile 34.68 -36.02 91.50 294 crumble 0.48 3
+piece   tile 49.42 -7.62 94.50 333 crumble 0.48 3
+piece   tile 43.40 24.83 97.50 11 crumble 0.48 3
+piece   tile 17.49 46.84 99.50 50 crumble 0.48 3
+piece   tile -12.47 48.42 105.50 87 crumble 0.48 3
+piece   tile -41.17 28.38 107.50 125 crumble 0.48 3
+piece   tile -49.69 -5.57 108.50 166 crumble 0.48 3
+piece   tile -36.14 -34.56 112.50 205 crumble 0.48 3
+piece   tile -3.56 -49.87 113.50 245 crumble 0.48 3
+piece   tile 23.81 -43.97 120.50 282 crumble 0.48 3
+piece   wheelstone 44.68 -22.44 122.54 316
+checkpoint 44.68 -22.44 132.60 348 fall 120
+
+# ---- 4. Pistons
+# Carved stones going up and down. Off one near its top, onto the next near its bottom.
+piece   carved 51.30 8.49 126.48 348 move 0 0 14 3.2 phase 0.0
+piece   carved 40.60 32.49 129.98 24 move 0 0 15 3.08 phase 0.37
+piece   carved 18.57 48.57 133.48 54 move 0 0 16 2.96 phase 0.74
+piece   carved -7.56 51.45 136.98 84 move 0 0 17 2.84 phase 0.10999999999999988
+piece   carved -32.56 40.54 140.48 114 move 0 0 18 2.72 phase 0.48
+piece   carved -48.96 17.51 142.98 145 move 0 0 19 2.6 phase 0.8500000000000001
+piece   carved -51.09 -9.69 146.48 176 move 0 0 20 2.48 phase 0.21999999999999975
+piece   wheelstone -36.03 -37.50 156.54 208
+checkpoint -36.03 -37.50 166.60 246 fall 142
+
+# ---- 5. The mill
+# Wheels of steel crates. On at the side, off at the top.
+piece   bigsteel 1.51 -53.98 159.28 336 wheel 11 -6 phase 0
+piece   bigsteel 1.51 -53.98 159.28 336 wheel 11 -6 phase 0.333 aside
+piece   bigsteel 1.51 -53.98 159.28 336 wheel 11 -6 phase 0.667 aside
+piece   tnt 30.09 -44.84 177.30 288
+piece   bigsteel 51.59 -15.95 175.88 53 wheel 11 -6 phase 0
+piece   bigsteel 51.59 -15.95 175.88 53 wheel 11 -6 phase 0.333 aside
+piece   bigsteel 51.59 -15.95 175.88 53 wheel 11 -6 phase 0.667 aside
+piece   steel 51.86 15.06 193.90 360
+piece   steel 32.58 43.07 196.50 125 wheel 12 -6 phase 0
+piece   steel 32.58 43.07 196.50 125 wheel 12 -6 phase 0.333 aside
+piece   steel 32.58 43.07 196.50 125 wheel 12 -6 phase 0.667 aside
+piece   wheelstone -0.66 54.00 206.54 72
+checkpoint -0.66 54.00 216.60 112 fall 192
+# The windmill's sails, turning round the column. Too far in to be in the way.
+piece   sails 0.00 0.00 197.17 0 deadly spin 14
+
+# ---- 6. Cold storage
+# Crocodiles in ice, turning, and snowballs. Jump when the crocodiles point the right way.
+piece   ice -36.58 39.72 212.94 112
+piece   croc -53.45 7.71 220.05 152 spin 5
+piece   croc -44.09 -31.18 223.05 194 spin -4.5
+piece   snowball -48.77 -11.73 207.00 0 deadly move 0 0 30 2.6
+piece   ice -12.46 -52.54 223.94 236
+piece   croc 25.40 -47.65 231.05 277 spin -4.1
+piece   snowball 6.47 -50.10 215.00 0 deadly move 0 0 30 2.3
+piece   croc 51.55 -16.07 234.05 320 spin 3.7
+piece   croc 47.48 25.73 237.05 6 spin -3.3
+piece   snowball 49.51 4.83 221.00 0 deadly move 0 0 30 2.1
+piece   wheelstone 16.60 50.33 235.54 51
+checkpoint 16.60 50.33 245.60 92 fall 232
+
+# ---- 7. Heartbeat
+# Gold, blue, gold, blue : one is there while the other isn't. Land on the beat, leave on the beat.
+piece   gold -16.24 49.40 245.50 92 blink 0.8 1.85
+piece   blue -39.45 33.87 250.28 124 blink 0.8 1.85 phase 0.5
+piece   gold -51.29 8.58 252.50 155 blink 0.8 1.85
+piece   blue -47.93 -20.16 257.28 187 blink 0.8 1.85 phase 0.5
+piece   gold -30.59 -42.05 259.50 218 blink 0.8 1.85
+piece   blue -5.45 -51.71 266.28 249 blink 0.8 1.85 phase 0.5
+piece   gold 22.09 -47.07 267.50 280 blink 0.8 1.85
+piece   blue 43.83 -27.98 272.28 311 blink 0.8 1.85 phase 0.5
+piece   gold 51.98 -1.27 274.50 343 blink 0.8 1.85
+piece   blue 45.14 25.81 280.28 14 blink 0.8 1.85 phase 0.5
+piece   wheelstone 20.47 47.80 279.54 48
+checkpoint 20.47 47.80 289.60 157 fall 276
+
+# ---- 8. The carousel
+# Rings of trays round the tower, each the other way. Trays pass each other for a moment only.
+piece   tray 0.00 0.00 297.19 0 orbit 32 20 phase 0.000
+piece   tray 0.00 0.00 297.19 0 orbit 32 20 phase 0.333 aside
+piece   tray 0.00 0.00 297.19 0 orbit 32 20 phase 0.667 aside
+piece   tray 0.00 0.00 306.19 0 orbit 56 -22 phase 0.070
+piece   tray 0.00 0.00 306.19 0 orbit 56 -22 phase 0.270 aside
+piece   tray 0.00 0.00 306.19 0 orbit 56 -22 phase 0.470 aside
+piece   tray 0.00 0.00 306.19 0 orbit 56 -22 phase 0.670 aside
+piece   tray 0.00 0.00 306.19 0 orbit 56 -22 phase 0.870 aside
+piece   tray 0.00 0.00 315.19 0 orbit 32 -17 phase 0.140
+piece   tray 0.00 0.00 315.19 0 orbit 32 -17 phase 0.473 aside
+piece   tray 0.00 0.00 315.19 0 orbit 32 -17 phase 0.807 aside
+piece   tray 0.00 0.00 324.19 0 orbit 56 20 phase 0.210
+piece   tray 0.00 0.00 324.19 0 orbit 56 20 phase 0.410 aside
+piece   tray 0.00 0.00 324.19 0 orbit 56 20 phase 0.610 aside
+piece   tray 0.00 0.00 324.19 0 orbit 56 20 phase 0.810 aside
+piece   tray 0.00 0.00 324.19 0 orbit 56 20 phase 0.010 aside
+piece   tray 0.00 0.00 333.19 0 orbit 32 15 phase 0.280
+piece   tray 0.00 0.00 333.19 0 orbit 32 15 phase 0.613 aside
+piece   tray 0.00 0.00 333.19 0 orbit 32 15 phase 0.947 aside
+piece   wheelstone 22.83 53.32 333.04 0
+checkpoint 22.83 53.32 343.10 87 fall 330
+
+# ---- 9. Minefield
+# Two mines round every block, and one in the way.
+piece   block -9.94 55.11 346.19 87
+piece   mine -9.94 55.11 352.60 0 deadly orbit 10.5 -3.6 phase 0
+piece   mine -9.94 55.11 352.60 0 deadly orbit 10.5 -3.6 phase 0.5
+piece   block -37.98 38.38 350.19 121
+piece   mine -37.98 38.38 356.60 0 deadly orbit 10.5 3.5 phase 0
+piece   mine -37.98 38.38 356.60 0 deadly orbit 10.5 3.5 phase 0.5
+piece   mine -23.96 46.75 348.00 0 deadly move 0 0 18 2.5 phase 0.13
+piece   block -51.11 9.57 355.19 156
+piece   mine -51.11 9.57 361.60 0 deadly orbit 10.5 -3.4 phase 0
+piece   mine -51.11 9.57 361.60 0 deadly orbit 10.5 -3.4 phase 0.5
+piece   block -46.27 -23.74 358.19 188
+piece   mine -46.27 -23.74 364.60 0 deadly orbit 10.5 3.3 phase 0
+piece   mine -46.27 -23.74 364.60 0 deadly orbit 10.5 3.3 phase 0.5
+piece   mine -48.69 -7.08 357.00 0 deadly move 0 0 18 2.3 phase 0.39
+piece   block -22.98 -46.64 363.19 225
+piece   mine -22.98 -46.64 369.60 0 deadly orbit 10.5 -3.2 phase 0
+piece   mine -22.98 -46.64 369.60 0 deadly orbit 10.5 -3.2 phase 0.5
+piece   block 11.43 -50.73 366.19 263
+piece   mine 11.43 -50.73 372.60 0 deadly orbit 10.5 3.1 phase 0
+piece   mine 11.43 -50.73 372.60 0 deadly orbit 10.5 3.1 phase 0.5
+piece   mine -5.78 -48.69 365.00 0 deadly move 0 0 18 2.1 phase 0.65
+piece   block 38.73 -34.69 372.19 300
+piece   mine 38.73 -34.69 378.60 0 deadly orbit 10.5 -3.0 phase 0
+piece   mine 38.73 -34.69 378.60 0 deadly orbit 10.5 -3.0 phase 0.5
+piece   wheelstone 52.00 -0.35 372.04 339
+checkpoint 52.00 -0.35 382.10 18 fall 369
+
+# ---- 10. Leaps of faith
+# Down to a stone far below, then up the wall in front of it.
+piece   steel 38.66 40.51 367.00 18
+piece   block 16.38 51.46 380.69 64
+piece   tnt -24.44 50.38 371.50 92
+piece   block -43.10 32.53 385.69 134
+piece   porc -55.51 -7.42 376.50 163
+piece   block -43.81 -31.57 390.69 206
+piece   wheelstone -9.21 -53.21 389.54 238
+checkpoint -9.21 -53.21 399.60 281 fall 374
+
+# ---- 11. All at once
+# Everything so far, a little faster.
+piece   tnt 29.02 -45.54 395.50 281
+piece   tile 48.84 -23.03 404.50 319 crumble 0.5 3 move 0 0 8 4
+piece   gold 53.61 6.45 404.50 351 blink 1.1 1.0
+piece   croc 39.59 36.72 409.05 25 spin 4
+piece   tile 6.13 53.65 415.50 63 crumble 0.48 3
+piece   blue -24.45 48.15 418.28 100 blink 1.0 1.1 phase 0.5
+piece   mine -9.16 50.90 410.50 0 deadly move 0 0 16 2.1 phase 0.52
+piece   carved -45.67 28.81 412.48 132 move 0 0 16 2.8 phase 0.3
+piece   steel -53.97 -1.72 421.90 255 wheel 10 -6 phase 0
+piece   steel -53.97 -1.72 421.90 255 wheel 10 -6 phase 0.333 aside
+piece   steel -53.97 -1.72 421.90 255 wheel 10 -6 phase 0.667 aside
+piece   stone -44.46 -30.65 427.72 198
+piece   tile -21.75 -49.42 442.90 230 crumble 0.5 3
+piece   mine -21.75 -49.42 444.50 0 deadly orbit 11 3 phase 0
+piece   mine -21.75 -49.42 444.50 0 deadly orbit 11 3 phase 0.5
+piece   wheelstone 8.17 -51.35 446.94 266
+checkpoint 8.17 -51.35 457.00 297 fall 433
+
+# ---- 12. The last leaps
+# Stones with room for two feet, further apart each time. The finish is on top of the column.
+piece   stone 41.58 -34.45 446.72 297
+piece   smallstone 53.71 -5.58 451.58 337
+piece   stone 47.28 26.08 450.72 11
+piece   smallstone 23.93 48.41 456.58 46
+piece   stone -9.03 53.24 455.72 82
+piece   smallstone -38.55 37.81 459.58 118
+piece   stone -49.71 5.37 457.72 161
+piece   smallstone -35.58 -25.89 460.58 204
+piece   stone -8.74 -34.92 462.72 251
+piece   spine 0.00 0.00 404.67 0
+finish  0 0 485.90 0
+# A crown over the finish.
+piece   crystal 0.00 0.00 503.80 0 orbit 15 9 phase 0.000 aside
+piece   crystal 0.00 0.00 503.80 0 orbit 15 9 phase 0.167 aside
+piece   crystal 0.00 0.00 503.80 0 orbit 15 9 phase 0.333 aside
+piece   crystal 0.00 0.00 503.80 0 orbit 15 9 phase 0.500 aside
+piece   crystal 0.00 0.00 503.80 0 orbit 15 9 phase 0.667 aside
+piece   crystal 0.00 0.00 503.80 0 orbit 15 9 phase 0.833 aside
+piece   ring 0.00 0.00 517.90 0 spin 7 aside
+# The rest of the column.
+piece   spine 0.00 0.00 259.67 0 aside
+piece   spine 0.00 0.00 114.67 0 aside
+piece   spine 0.00 0.00 -30.33 0 aside

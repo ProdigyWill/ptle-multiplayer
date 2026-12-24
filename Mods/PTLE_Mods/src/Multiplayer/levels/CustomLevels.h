@@ -58,3 +58,6 @@ void CustomLevelTick( EIHarry* harry );
 
 	/// Stands him there, facing that way.
 void PutHarry( EIHarry* harry, const LevelFlag& at );
+
+	/// Puts the camera behind him there, looking his way, at once.
+void PlaceCamera( const LevelFlag& at );

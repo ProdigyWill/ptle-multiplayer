@@ -19,8 +19,8 @@ their own enemies, pickups and story progress.
 - An emote wheel with nearly all of Harry's animations: hold **L1 / LB** (or
   **T** on the keyboard) and pick one.
 - A **hide and seek** mode: seekers catch hiders by touching them.
-- **Custom levels** to race through together, starting with an obstacle course in
-  Pusca's arena.
+- **Custom levels** to race through together: an obstacle course in Pusca's arena
+  and a very hard tower to climb.
 - An in-game menu on **F1** for all the settings.
 
 ## Install
@@ -105,7 +105,8 @@ outfit stays visible.
 ## Custom levels
 
 Open **F1 > Custom levels** and pick one. The first, *Pusca's climb*, is an
-obstacle course in Pusca's arena, without the fight. Touch a flag and falling
+obstacle course in Pusca's arena, without the fight. *Tower of the Lost* is
+twelve floors of double jumps, made for speedrunners. Touch a flag and falling
 or hitting a hazard takes you back to it. **Leave**, on the same page, goes
 back to where you were.
 

@@ -723,6 +723,7 @@ bool TestPollKeyboard( void (*poll)(), uint8_t* keysNow, uint8_t* keysBefore )
 	memcpy( keysBefore, before, sizeof(before) );   // Not cleared : held keys stay held.
 	for ( int i = 0; i < 256; i++ )
 		keysNow[i] = g_fakeKeys[i];
+	StepLevelRunPaused();
 	return true;
 }
 

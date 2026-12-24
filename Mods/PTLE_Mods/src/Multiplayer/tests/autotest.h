@@ -136,10 +136,13 @@ void StepCharacters( int side, DWORD now );
 void StepShots( EIHarry* harry, DWORD now );
 void StepLevel( EIHarry* harry, DWORD now );
 void StepLevelRun( EIHarry* harry, DWORD now );
+void StepLevelRunPaused();   // Every keyboard poll : the native games wait on their first screen, where Harry has no ticks.
 void StepLevelMenu( EIHarry* harry, DWORD now );
 void StepLevelDuo( EIHarry* harry, DWORD now );
 void StepLevelFlags( EIHarry* harry, DWORD now );
 void StepLevelRoom( EIHarry* harry, DWORD now );
+void StepLevelMoves( EIHarry* harry, DWORD now );
+void StepLevelClimb( EIHarry* harry, DWORD now );
 void StepSkinView( EIHarry* harry, DWORD now );
 void StepEmotes( EIHarry* harry, DWORD now );
 void StepPlayback( EIHarry* harry, DWORD now );

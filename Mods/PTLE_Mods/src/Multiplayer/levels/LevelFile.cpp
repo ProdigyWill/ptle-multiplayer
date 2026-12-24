@@ -9,7 +9,9 @@
 
 
 static const float MAX_DISTANCE = 10000.0F;
-static const float MIN_SECONDS  = 0.5F;   // A move or a spin.
+static const float UNSET        = 2.0F * MAX_DISTANCE;   // No number in a file is.
+static const float MIN_SECONDS  = 0.5F;   // A move, a spin or a circle.
+static const float MIN_BLINK    = 0.1F;
 
 uint32_t NameCRC( const char* name, int length )
 {
@@ -85,7 +87,9 @@ static bool ReadPiece( Words& words, const std::vector<ModelName>& models, Level
 	piece.pitch = piece.roll = 0.0F;
 	piece.move[0] = piece.move[1] = piece.move[2] = 0.0F;
 	piece.moveSeconds = piece.spinSeconds = piece.phase = 0.0F;
-	piece.deadly = piece.aside = false;
+	piece.circleRadius = piece.circleSeconds = 0.0F;
+	piece.thereSeconds = piece.goneSeconds = piece.holdsSeconds = piece.backSeconds = 0.0F;
+	piece.upright = piece.deadly = piece.aside = false;
 	if ( !words.Numbers( piece.position, 3 ) || !words.Number( piece.turn ) ) return false;
 
 	while ( !words.Done() ) {
@@ -100,6 +104,19 @@ static bool ReadPiece( Words& words, const std::vector<ModelName>& models, Level
 		else if ( words.Is( "spin" ) ) {
 			words.Take();
 			if ( !words.Number( piece.spinSeconds ) || fabsf( piece.spinSeconds ) < MIN_SECONDS ) return false;
+		}
+		else if ( words.Is( "orbit" ) || words.Is( "wheel" ) ) {
+			piece.upright = words.Is( "wheel" );
+			words.Take();
+			if ( !words.Number( piece.circleRadius ) || !words.Number( piece.circleSeconds ) || fabsf( piece.circleSeconds ) < MIN_SECONDS ) return false;
+		}
+		else if ( words.Is( "blink" ) ) {
+			words.Take();
+			if ( !words.Number( piece.thereSeconds ) || !words.Number( piece.goneSeconds ) || piece.thereSeconds < MIN_BLINK || piece.goneSeconds < MIN_BLINK ) return false;
+		}
+		else if ( words.Is( "crumble" ) ) {
+			words.Take();
+			if ( !words.Number( piece.holdsSeconds ) || !words.Number( piece.backSeconds ) || piece.holdsSeconds < MIN_BLINK || piece.backSeconds < MIN_BLINK ) return false;
 		}
 		else if ( words.Is( "phase" ) ) {
 			words.Take();
@@ -145,8 +162,8 @@ static const char* RestOfLine( const char* line, const char* word )
 static bool FlagsAboveFall( const CustomLevel& level )
 {
 	if ( level.start.position[2] <= level.fall ) return false;
-	for ( const LevelFlag& flag : level.checkpoints )
-		if ( flag.position[2] <= level.fall ) return false;
+	for ( size_t i = 0; i < level.checkpoints.size(); i++ )
+		if ( level.checkpoints[i].position[2] <= level.falls[i] ) return false;
 	return true;
 }
 
@@ -175,8 +192,14 @@ static bool ReadLine( Words& words, const char* what, CustomLevel& out, std::vec
 	}
 	if ( _stricmp( what, "checkpoint" ) == 0 ) {
 		LevelFlag flag;
+		float fall = UNSET;   // The level's, which may be further down in the file.
 		if ( !ReadFlag( words, flag ) || out.checkpoints.size() >= MAX_CHECKPOINTS ) return false;
+		if ( words.Is( "fall" ) ) {
+			words.Take();
+			if ( !words.Number( fall ) ) return false;
+		}
 		out.checkpoints.push_back( flag );
+		out.falls.push_back( fall );
 		return true;
 	}
 	if ( _stricmp( what, "finish" ) == 0 ) return out.hasFinish = ReadFlag( words, out.finish );
@@ -238,6 +261,8 @@ bool ReadLevelText( const std::string& text, CustomLevel& out, char* error, int 
 		sprintf_s( error, errorSize, "it needs a %s line", out.base ? "start" : "base" );
 		return false;
 	}
+	for ( float& fall : out.falls )
+		if ( fall == UNSET ) fall = out.fall;
 	if ( !FlagsAboveFall( out ) ) {
 		sprintf_s( error, errorSize, "its start or a checkpoint is under its fall height" );
 		return false;

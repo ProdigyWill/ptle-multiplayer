@@ -129,13 +129,14 @@ bool FindLevel( uint32_t hash, std::string& path )
 // --------------------------------------------------------------------------------
 
 // The game's levels we've built on : another may need objects we'd take out, or its script.
-static const uint32_t KNOWN_BASES[] = { 0xCFD2FE10 };   // Pusca's arena.
+static const uint32_t KNOWN_BASES[] = { 0xCFD2FE10, 0xE411440A };   // Pusca's arena, Kaboom (a native game).
 
 // What may be taken out : these were, and nothing in the game missed them. Without its
 // player start, for instance, it would crash.
 static const char* const SAFE_TO_REMOVE[] = {
 	"EIPusca", "EIPuscaMinion", "EIPuscaRigidBody", "EIProjectileGen", "EICinematic",
 	"EIParticleEmitDanger", "EICameraBossPenguin", "EICameraWatch",
+	"EIHavokBreakable", "EIOlympicBomberman", "EITreasureIdol",
 };
 
 static const char* WhatsUnsafe( const CustomLevel& level )

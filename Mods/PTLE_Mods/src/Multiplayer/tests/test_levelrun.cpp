@@ -22,7 +22,10 @@ GET_METHOD( 0x5EBA90, void, ScheduleWorldLoad, void*, uint32_t, bool );
 static void* const WORLD_LOADER = (void*) 0x917028;
 
 static const uint32_t OTHER_LEVEL = 0x93F89D45;   // Gates of El Dorado, next to the arena.
+static const uint32_t KABOOM      = 0xE411440A;   // The other base (the arena : 0xCFD2FE10).
+static const uint32_t KABOOM_HUD  = 0xF23DCD7E;   // EGamesUIBomb.
 static const int      PILLARS     = 12;
+static uint32_t g_base = 0;
 
 int g_wrong = 0;
 
@@ -61,11 +64,23 @@ static int CountObjects( const char* className )
 	return count;
 }
 
-// Over the floor, away from the pieces : he falls.
-static void DropHarry( EIHarry* harry )
+// Over the floor, away from the pieces : he falls. (In Kaboom that's by the wall : the middle
+// is where a tower stands.)
+static void DropHarry( EIHarry* harry, float fall )
 {
-	const LevelFlag over = { { 0.0F, 0.0F, PlayingLevel()->fall + 6.0F }, 0.0F };
+	const float x = g_base == KABOOM ? 100.0F : 0.0F;
+	const LevelFlag over = { { x, 0.0F, fall + 6.0F }, 0.0F };
 	PutHarry( harry, over );
+}
+
+// The number the level's data asks for its HUD by.
+static uint32_t LevelHud()
+{
+	const uint8_t* level = *(uint8_t**) ((uint8_t*) WORLD_LOADER + 4);
+	const uint8_t* data  = level ? *(uint8_t**) (level + 4) : 0;
+	const uint32_t hud   = data ? *(uint32_t*) (data + 0x88) : 0;
+	mp_log( "[AT] RUN : the HUD is 0x%08X.\n", hud );
+	return hud;
 }
 
 // The world as it's drawn : the camera near him, looking the flag's way.
@@ -78,13 +93,42 @@ static bool CameraBehind( EIHarry* harry, const LevelFlag& flag )
 	const short state = *(short*) ((uint8_t*) harry + HARRY_STATE);
 	mp_log( "[AT] RUN : the camera is at (%.1f, %.1f, %.1f), %.1f away; Harry's state %d %s.\n", c[0], c[1], c[2], away, state, *(const char**) (0x8EAB38 + state * 0x30 + 4) );
 	const float angle = flag.turn * MP_PI / 180.0F, along = dx * -sinf( angle ) + dy * cosf( angle );   // How far ahead of it he is, his way.
-	return away < 40.0F && along > 25.0F;
+	return away < 40.0F && along > 15.0F;   // (34 as a rule : closer with a wall behind him, as at the tower's start.)
 }
 
 static void Next( DWORD now )
 {
 	g_step++;
 	g_phaseStart = now;
+}
+
+// The level's base as the game has it, once the custom level has been left.
+static void StepOwnLevel( DWORD now )
+{
+	const DWORD elapsed = now - g_phaseStart;
+	if ( g_step > 10 ) {
+		if ( elapsed < 1500 ) return;
+		if ( g_autotestDone ) return;
+		mp_log( "[AT] RUN : %d wrong.\n", g_wrong );
+		InterlockedExchange( &g_autotestDone, g_wrong ? 2 : 1 );
+		return;
+	}
+
+	if ( elapsed < 9000 || Gizmod::getCurrentLevelCRC() != g_base ) {
+		if ( elapsed < 45000 ) return;
+		Check( "back in the game's own level", false );
+	}
+	if ( g_base == KABOOM ) {
+		Check( "the game's own Kaboom has its blocks", CountObjects( "EIHavokBreakable" ) > 100 );
+		Check( "and its own HUD", LevelHud() == KABOOM_HUD );
+	}
+	else {
+		Check( "the game's own arena has its pillars", CountObjects( "EIPuscaRigidBody" ) == PILLARS );
+		Check( "and Pusca", CountObjects( "EIPusca" ) == 1 );
+	}
+	Check( "and no pieces", CountPieces() == 0 );
+	RequestSnapshot( "level_4_own_arena" );
+	Next( now );
 }
 
 void StepLevelRun( EIHarry* harry, DWORD now )
@@ -100,10 +144,12 @@ void StepLevelRun( EIHarry* harry, DWORD now )
 	switch ( g_step )
 	{
 	case 0:
+		g_base = level->base;
 		Check( "he begins at the start", At( harry, level->start ) );
 		Check( "with the camera behind him", CameraBehind( harry, level->start ) );
 		Check( "every piece is there", CountPieces() == (int) level->pieces.size() );
-		DropHarry( harry );
+		Check( "the ordinary HUD", g_base != KABOOM || LevelHud() == 0xEBE9B2CA );
+		DropHarry( harry, level->fall );
 		Next( now );
 		break;
 	case 1:   // Fallen, before any flag.
@@ -115,7 +161,7 @@ void StepLevelRun( EIHarry* harry, DWORD now )
 	case 2:
 		if ( elapsed < 1000 ) return;
 		RequestSnapshot( "level_1_grabbed" );
-		DropHarry( harry );
+		DropHarry( harry, level->falls[0] );
 		Next( now );
 		break;
 	case 3:   // (The fall takes 0.3 s : the camera has to be there at once.)
@@ -132,7 +178,7 @@ void StepLevelRun( EIHarry* harry, DWORD now )
 		break;
 	case 5:
 		if ( elapsed < 1000 ) return;
-		DropHarry( harry );
+		DropHarry( harry, level->falls[1] );
 		Next( now );
 		break;
 	case 6:
@@ -176,25 +222,17 @@ void StepLevelRun( EIHarry* harry, DWORD now )
 		}
 		Check( "leaving ends the custom level", !level );
 		Check( "no pieces in another level", CountPieces() == 0 );
-		ScheduleWorldLoad( WORLD_LOADER, 0xCFD2FE10, false );
-		Next( now );
-		break;
-	case 10:
-		if ( elapsed < 9000 || Gizmod::getCurrentLevelCRC() != 0xCFD2FE10 ) {
-			if ( elapsed < 45000 ) return;
-			Check( "back in the arena", false );
-		}
-		Check( "the game's own arena has its pillars", CountObjects( "EIPuscaRigidBody" ) == PILLARS );
-		Check( "and Pusca", CountObjects( "EIPusca" ) == 1 );
-		Check( "and no pieces", CountPieces() == 0 );
-		RequestSnapshot( "level_4_own_arena" );
+		ScheduleWorldLoad( WORLD_LOADER, g_base, false );
 		Next( now );
 		break;
 	default:
-		if ( elapsed < 1500 ) return;
-		mp_log( "[AT] RUN : %d wrong.\n", g_wrong );
-		InterlockedExchange( &g_autotestDone, g_wrong ? 2 : 1 );
+		StepOwnLevel( now );
 	}
+}
+
+void StepLevelRunPaused()
+{
+	if ( g_levelTest == 6 && g_base == KABOOM && (g_step == 10 || g_step == 11) && Gizmod::getLevel() ) StepOwnLevel( GetTickCount() );
 }
 
 // --------------------------------------------------------------------------------
@@ -409,7 +447,7 @@ void StepLevelMenu( EIHarry* harry, DWORD now )
 	case 7:   // The flag he grabbed is forgotten : a fall goes back to the start too.
 		if ( elapsed < 1000 ) return;
 		Check( "Start again", At( harry, PlayingLevel()->start ) );
-		DropHarry( harry );
+		DropHarry( harry, PlayingLevel()->fall );
 		Next( now );
 		break;
 	case 10:

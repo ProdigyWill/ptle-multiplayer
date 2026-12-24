@@ -20,10 +20,16 @@
 //	            tilt pitch roll             (degrees)
 //	            move dx dy dz seconds       goes that far and back, over and over
 //	            spin seconds                a full turn in that long (negative : clockwise)
-//	            phase 0..1                  how far into its move or spin it is at first
+//	            orbit radius seconds        circles round its place, flat (negative seconds : clockwise)
+//	            wheel radius seconds        the same upright, along its turn, like a Ferris wheel's seat
+//	            blink there gone            there for so many seconds, gone for so many, over and over
+//	            crumble holds gone          gives way that long after Harry steps on it, and comes back
+//	            phase 0..1                  how far into all that it is at first (not crumble)
 //	            deadly                      touching it is like falling
 //	            aside                       not part of the route (which is the pieces in their order)
-//	checkpoint  x y z turn                  a flag : falling brings Harry back to the last one
+//	checkpoint  x y z turn                  a flag : falling brings Harry back to the last one, then maybe :
+//	            fall z                      the fall height from this flag on (a tower : falling
+//	                                        onto the floors below counts too)
 //	finish      x y z turn                  the last flag
 //
 // Distances are the game's units (Harry is about 5.5 tall), Z is up. Pieces keep their
@@ -43,11 +49,17 @@ struct LevelPiece
 	float    turn, pitch, roll;   // Degrees.
 	float    move[3], moveSeconds;   // 0 seconds : it stays put.
 	float    spinSeconds;            // 0 : it doesn't.
+	float    circleRadius, circleSeconds;   // Its orbit or wheel. 0 seconds : none.
+	bool     upright;                // A wheel.
+	float    thereSeconds, goneSeconds;     // Its blink. 0 : always there.
+	float    holdsSeconds, backSeconds;     // Crumbles. 0 : it holds.
 	float    phase;
 	bool     deadly;
 	bool     aside;                  // Not on the way from one flag to the next (for the tools and tests).
 
-	bool Moves() const { return moveSeconds != 0.0F || spinSeconds != 0.0F; }
+	bool Travels() const { return moveSeconds != 0.0F || circleSeconds != 0.0F; }
+	bool Moves() const   { return Travels() || spinSeconds != 0.0F; }
+	bool Vanishes() const { return goneSeconds != 0.0F || holdsSeconds != 0.0F; }
 };
 
 struct LevelFlag
@@ -68,6 +80,7 @@ struct CustomLevel
 	float    fall;
 	std::vector<LevelPiece> pieces;
 	std::vector<LevelFlag>  checkpoints;
+	std::vector<float>      falls;   // Each checkpoint's fall height, once it's the last one grabbed.
 	bool      hasFinish;
 	LevelFlag finish;
 };

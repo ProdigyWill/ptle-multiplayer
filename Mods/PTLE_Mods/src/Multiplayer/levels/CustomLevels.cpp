@@ -198,7 +198,7 @@ static EICameraFollow* FollowCamera()
 
 // Behind him, looking his way, as when it has followed him there. It eases towards him from
 // where it was otherwise, across the whole level, and keeps looking the old way.
-static void PlaceCamera( const LevelFlag& at )
+void PlaceCamera( const LevelFlag& at )
 {
 	// The places it eases : what it looks at, and where it is itself (its matrix too).
 	static const uint32_t LOOKS_AT[] = { 0xC0, 0x158, 0x164, 0x18C, 0x198 }, STANDS_AT[] = { 0xCC, 0x110 };
@@ -226,6 +226,7 @@ void PutHarry( EIHarry* harry, const LevelFlag& at )
 		{ at.position[0], at.position[1], at.position[2], 1.0F } } };
 	EIHarry_Teleport( harry, &m, true, 1.0F );
 
+	MendPieces();
 	PlaceCamera( at );
 	g_cameraAt    = at;
 	g_cameraSince = GetTickCount();
@@ -284,7 +285,7 @@ void CustomLevelTick( EIHarry* harry )
 	}
 	if ( GetTickCount() - g_cameraSince < g_cameraHold ) PlaceCamera( g_cameraAt );
 
-	MovePieces( g_level );
+	MovePieces( g_level, harry );
 	if ( RaceTick( harry ) ) {
 		LevelFlag start = g_level.start;
 		RaceStartPlace( g_level, harry, start.position );
@@ -294,7 +295,7 @@ void CustomLevelTick( EIHarry* harry )
 
 	const Vector3f at = harry->m_position;
 	const bool hit = TouchesDeadly( g_level, harry );
-	if ( hit || at.z < g_level.fall ) {
+	if ( hit || at.z < (g_checkpoint < 0 ? g_level.fall : g_level.falls[g_checkpoint]) ) {
 		mp_log( "[LV] %s at (%.1f, %.1f, %.1f) : back to checkpoint %d.\n", hit ? "Hit" : "Fell", at.x, at.y, at.z, g_checkpoint + 1 );
 		PutHarry( harry, LastFlag() );
 		return;

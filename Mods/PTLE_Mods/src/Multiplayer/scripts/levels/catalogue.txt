@@ -22,17 +22,17 @@ EB2A9277 | K_Breakable_Crumbling_Floor_Tile_A_Unbroken | -5 -5.32 -1 5 5.32 1 | 
 EADC69E0 | Trap_Block | -5.25 -5.33 0 5.25 5.33 9.1 | hidden
 11C87B05 | GP_Tent_Block | -0.83 -3.49 -5.28 1.09 4.05 4.1 | hidden
 AD05DF3B | GP Stairs Block | -11.93 -21.92 0 9.71 10.3 16.58 | hidden
-CAA1B241 | Central_Column | -9.52 -9.71 -63.94 9.76 9.63 81.13 | -
-622B122F | windmill_blades | -32.17 -3.41 -28.34 35.46 7.35 32.33 | - | Windmill blades.
+CAA1B241 | Central_Column | -9.52 -9.71 -63.94 9.76 9.63 81.13 | stand
+622B122F | windmill_blades | -32.17 -3.41 -28.34 35.46 7.35 32.33 | hurt | Windmill blades.
 5B3AA1CB | etblock 01 | -5.1 -12.65 -10.36 5.1 12.65 10.36 | -
 DD20B31B | argetblock 02 | -4.14 -7.23 -10.03 4.14 7.23 10.03 | -
 59692EA3 | KBridgePlankTest | -4 -1 -0.25 4 1 0.25 | -
 46127D4E | Havok_Bridge_Upper_01 | -12.76 -25.36 -0.26 12.76 25.37 0.57 | stand | Wide thin bridge.
-61963BCA | HAVOK_floating_glacial_block_01 | -7.77 -7.3 -5.06 8.43 8.05 7.56 | stand | Floating ice, snow on top.
+61963BCA | HAVOK_floating_glacial_block_01 | -7.77 -7.3 -5.06 8.43 8.05 7.56 | stand | Floating ice, snow on top. Uneven : he slides.
 23F96911 | kable_Icicle_Platform_A_Idle | -2.85 -3.71 -13.95 3 2.72 0.58 | -
 F8F63C44 | kable_Collapsing_Platform_Small_evil_Static | -13.72 -12.51 -14.24 12.22 15.21 7.5 | -
 16265450 | turtle_mouth_static_01 | -0.06 -21.09 -29.02 33.78 21.09 1.48 | -
-3E8B6070 | mouth statue | -3.22 -3.01 -0.47 3.03 3.23 10.08 | -
+3E8B6070 | mouth statue | -3.22 -3.01 -0.47 3.03 3.23 10.08 | - | Statue. He falls through it.
 79582320 | bird_totem | -0.58 -1.25 -2.08 0.58 1.12 3.94 | -
 CEDB0279 | K_Breakable_Totem_Renegade_Native_A_Unbroken | -2.4 -2.69 0 2.3 2.69 18.3 | -
 F86A7405 | K_Floating_Ice_Snow_Bowler_A | -4.08 -2.9 -2.1 3.14 1.87 1.73 | -
@@ -43,8 +43,8 @@ F9614960 | Boulder | -4.1 -4.12 -4.04 4.14 4.12 4.2 | - | Boulder.
 0AB55F39 | scope bottom platform | -11.87 -11.87 -13.77 11.87 11.87 -8.01 | - | A stone ring : a hole 8 across in its middle, he falls in and hangs.
 892F6456 | scope base | -11.29 -11.34 -8.04 11.3 11.31 15.06 | -
 11E62184 | AnimPlat-Gondola 02 | -6.97 -7.14 -44.78 4.98 8.28 1.68 | hidden
-860A8D81 | abSnowball_Large | -5 -5 -5 5 5 5 | - | Snowball.
-C652CFC7 | _stone big | -2.43 -2.42 -0.03 2.71 2.5 13.18 | -
+860A8D81 | abSnowball_Large | -5 -5 -5 5 5 5 | hurt | Snowball.
+C652CFC7 | _stone big | -2.43 -2.42 -0.03 2.71 2.5 13.18 | stand
 0D5EC528 | treasure_head_gameplatform | -3.09 -3.16 -5.28 3.09 3.16 7.77 | -
 90D8D0B3 | K_Breakable_TNT_cage_Unbroken_A | -9.97 -12.43 -5.18 9.97 -11.86 5.16 | -
 CE99A4AF | boss_TNT_crate | -1.66 -1.87 -3.86 1.37 1.52 0.9 | - | TNT crate.
@@ -73,3 +73,20 @@ E6C5D82F | porcupine_floating_mine_01 | -2.7 -2.42 -2.45 2.7 2.42 2.45 | hurt | 
 57EFA48B | y_Fireball | -1 -1 -1 1 1 1 | - | Ball of fire.
 B79DE8BD | TNT | -0.66 -0.26 -0.92 0.57 0.26 0.88 | -
 F2C725A3 | chute | -0.65 -1.59 3.08 0.65 -0.84 4.63 | hidden
+95CCCD76 | k_Breakable_Crate_TNT_Unbroken | -3 -3 0 3 3 6 | stand | TNT crate.
+FA5FE9AB | k_Breakable_Crate_Porc_Unbroken | -3 -3 0 3 3 6 | stand | Porcupine crate.
+FEC4DF04 | k_Breakable_Steel_Crate_A_Unbroken | -3 -3 0 3 3 6 | stand | Steel crate.
+15F36407 | k_Breakable_Steel_Crate_B_Unbroken | -5.01 -5.01 0 5.01 5.01 10.02 | stand | Steel crate, big.
+7C436D74 | K_Breakable_Weak_Pillar_Section_A_Unbroken | -5.83 -5.91 -5.82 5.83 5.83 5.81 | stand | Mossy block.
+3CA8A7A0 | K_Floating_Ice_Croc_A | -12.44 -3.86 -3.77 10.75 3.4 3.45 | stand | Crocodile in a block of ice.
+01E3C0B9 | sure Switch B | -3.86 -4 0 3.86 4 4 | stand | Gold pedestal. Its middle is 1.4 lower than its rim.
+98EBCFCF | sure Switch_Large | -4.07 -4.21 -5.89 4.07 4.21 2.22 | stand | Blue pedestal.
+13E4C139 | k_Breakable_Steel_Crate_B_PieceF | -5.01 -5 0 5 5 1.81 | stand | Wooden tray.
+3B701260 | _stone small | -2.49 -1.89 -0.05 2.35 1.81 10.32 | stand | Standing stone, small.
+89696E39 | k_Soccer_Ball_Cauldron_Renegade_A | -3.03 -3.05 -1.91 2.98 3.03 1.96 | - | Cauldron.
+25DC89C4 | K_Breakable_Vase_Bad_XL_Unbroken | -7.25 -7.22 -11.45 7.25 7.22 6.92 | - | Vase, very big.
+24F72FE6 | havok_breakable_snowman_unbroken | -3.92 -5.8 -3.74 3.92 2.87 3.74 | - | Snowman.
+D0E456AB | ue_BigB_Moss_Unbroken | -2.75 -2.65 0.05 2.75 2.65 18.18 | - | Carved stone, tall. Its top is a point : he slides off.
+7A2368CA | ue_BigB_PieceD | -2.64 -2.64 0.05 2.64 2.65 5.02 | stand | Carved stone, flat on top.
+8D758C1B | c Crystal | -3 -3 0 3 3 6 | - | Ice crystal.
+A047E14B | TimeMachineClock | -3.01 -9.9 -9.9 3.01 9.9 9.9 | - | Golden ring, upright.

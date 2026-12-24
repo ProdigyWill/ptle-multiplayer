@@ -13,6 +13,10 @@
 #include "ptle/containers/HashMap/HashMap.h"
 #include "ptle/types/types.h"
 
+#include <stdio.h>
+
+#include <vector>
+
 #ifdef PTLE_MP_EMBEDTESTS
 
 int g_levelTest = 0;
@@ -99,6 +103,11 @@ static const Probe MOVING_PROBES[] = {
 	{ "corner",   { 38, -26, 0.1F, 0 },   0, 0,   0,    0, 0, 1000, { 37, 39 },   { -27, -25 },   { 0, 1 },   { 0, 2 } },   // ...but not beside it, in its box's corner.
 	{ "east",     { 0, -70, 0.1F, -90 },  0, 900, 1500, 0, 0, 2600, { 20, 45 },   { -73, -67 },   { 0, 1 },   { 0, 2 } },   // Forward is where he was put facing.
 	{ "south",    { 0, 60, 0.1F, 180 },   0, 900, 1500, 0, 0, 2600, { -3, 3 },    { 15, 40 },     { 0, 1 },   { 0, 2 } },
+	{ "orbit",    { 0, 0, 0, 0 },         6, 0,   0,    0, 0, 7000, { -75, -45 }, { -33, -3 },    { 9, 10 },  { 9, 11 } },
+	{ "wheel",    { 0, 0, 0, 0 },         7, 0,   0,    0, 0, 7000, { -75, -45 }, { 38, 42 },     { 10, 32 }, { 30, 33 } },
+	{ "blink",    { 60, 10, 25.1F, 0 },   0, 0,   0,    0, 0, 3600, { 58, 62 },   { 8, 12 },      { 0, 1 },   { 24, 26 } },  // Gone at least once by then.
+	{ "crumble",  { 60, 50, 25.1F, 0 },   0, 0,   0,    0, 0, 2900, { 58, 62 },   { 48, 52 },     { 0, 1 },   { 24, 26 } },  // It gives way...
+	{ "mended",   { 60, 50, 25.1F, 0 },   0, 0,   0,    0, 0, 1000, { 58, 62 },   { 48, 52 },     { 24, 25 }, { 24, 26 } },  // ...and is back as he comes back.
 	{ "drop",     { -70, -40, 45, 0 },    0, 0,   0,    0, 0, 4000, { -72, -68 }, { -42, -38 },   { 0, 1 },   { 40, 46 } },   // A long fall : onto the floor, alive.
 };
 
@@ -108,6 +117,16 @@ static bool Between( float value, const float range[2] )
 }
 
 static EIStaticModel* PieceNumber( int index );
+
+// A piece that circles is its radius away from its place in the file, not at it.
+static bool OnItsCircle( const EIStaticModel* piece, int index )
+{
+	const LevelPiece& p = PlayingLevel()->pieces[index];
+	if ( !p.circleSeconds ) return true;
+	const AABB& b = piece->m_bounds;
+	const float x = (b.m_min.x + b.m_max.x) / 2.0F - p.position[0], y = (b.m_min.y + b.m_max.y) / 2.0F - p.position[1], z = (b.m_min.z + b.m_max.z) / 2.0F - p.position[2];
+	return fabsf( sqrtf( x * x + y * y + z * z ) - p.circleRadius ) < 1.0F;
+}
 
 static void StepProbes( EIHarry* harry, DWORD now )
 {
@@ -148,7 +167,7 @@ static void StepProbes( EIHarry* harry, DWORD now )
 	if ( elapsed < p.length ) return;
 
 	const Vector3f end = harry->m_position;
-	const bool on = !piece || fabsf( end.z - piece->m_bounds.m_max.z ) < 1.0F;
+	const bool on = !piece || (fabsf( end.z - piece->m_bounds.m_max.z ) < 1.0F && OnItsCircle( piece, p.riding - 1 ));
 	const bool ok = Between( end.x, p.x ) && Between( end.y, p.y ) && Between( end.z, p.z ) && Between( peak, p.peak ) && on && harry->m_healthValue > 0;
 	mp_log( "[AT] PROBED %s : ended at (%.1f, %.1f, %.1f), %.1f at the highest : %s\n", p.name, end.x, end.y, end.z, peak, ok ? "ok" : "WRONG" );
 	if ( !ok ) wrong++;
@@ -355,6 +374,14 @@ static void StepRoute( EIHarry* harry, DWORD now )
 
 void StepLevel( EIHarry* harry, DWORD now )
 {
+	if ( g_levelTest == 16 ) {
+		StepLevelClimb( harry, now );
+		return;
+	}
+	if ( g_levelTest == 15 ) {
+		StepLevelMoves( harry, now );
+		return;
+	}
 	if ( g_levelTest > 10 ) {
 		StepLevelRoom( harry, now );
 		return;
@@ -388,14 +415,27 @@ void StepLevel( EIHarry* harry, DWORD now )
 		return;
 	}
 
-	static const struct { const char* name; float eye[3], target[3]; } VIEWS[] = {
+	struct View { char name[24]; float eye[3], target[3]; };
+	static const View ARENA[] = {
 		{ "top",    { 0, -1, 420 },    { 0, 0, 0 } },
 		{ "south",  { 0, -170, 120 },  { 0, 40, 10 } },
 		{ "north",  { 0, 190, 120 },   { 0, -40, 10 } },
 		{ "east",   { 120, 0, 90 },    { -30, 0, 10 } },
 		{ "west",   { -120, 0, 90 },   { 30, 0, 10 } },
 	};
-	const int NUM_VIEWS = sizeof(VIEWS) / sizeof(VIEWS[0]);
+	// PTLE_MP_VIEWSFILE : other places to look from, a line each (name, eye, target).
+	static std::vector<View> VIEWS;
+	if ( VIEWS.empty() ) {
+		char path[MAX_PATH];
+		FILE* f = 0;
+		if ( GetEnvironmentVariableA( "PTLE_MP_VIEWSFILE", path, sizeof(path) ) && fopen_s( &f, path, "r" ) == 0 && f ) {
+			View v;
+			while ( fscanf_s( f, "%23s %f %f %f %f %f %f", v.name, (unsigned) sizeof(v.name), &v.eye[0], &v.eye[1], &v.eye[2], &v.target[0], &v.target[1], &v.target[2] ) == 7 ) VIEWS.push_back( v );
+			fclose( f );
+		}
+		if ( VIEWS.empty() ) VIEWS.assign( ARENA, ARENA + _countof(ARENA) );
+	}
+	const int NUM_VIEWS = (int) VIEWS.size();
 
 	const DWORD elapsed = now - g_phaseStart;
 	if ( g_step == 0 ) {
@@ -406,7 +446,7 @@ void StepLevel( EIHarry* harry, DWORD now )
 	else if ( g_step <= NUM_VIEWS ) {
 		if ( elapsed < 700 ) return;
 		static int looking = 0;
-		const auto& v = VIEWS[g_step - 1];
+		const View& v = VIEWS[g_step - 1];
 		if ( looking != g_step ) {   // First the camera, then its picture.
 			looking = g_step;
 			Look( v.eye[0], v.eye[1], v.eye[2], v.target[0], v.target[1], v.target[2] );

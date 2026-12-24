@@ -8,12 +8,28 @@ struct LevelPiece;
 
 // What the pieces of a custom level do once the game has made them (LevelObjects.h).
 
-	/// Every tick : the moving and spinning pieces, where they are now. The same for everyone
-	/// in the level (LevelClock.h).
-void MovePieces( const CustomLevel& level );
+	/// Every tick : the moving and spinning pieces, where they are now, and which of the
+	/// vanishing ones are there. The same for everyone in the level (LevelClock.h), but for
+	/// those that crumble : they go by our own Harry.
+void MovePieces( const CustomLevel& level, EIHarry* harry );
+
+	/// Those that crumbled are back at once (he's back at a flag).
+void MendPieces();
 
 	/// Where a piece is that many ms from now.
 void PiecePosition( const LevelPiece& piece, int aheadMs, float position[3] );
+
+	/// Is that piece there (not blinked away or crumbled) ?
+bool PieceIsThere( int index );
+
+	/// Will it be, that many ms from now ? (Only its blinking : a crumbling one goes by who steps on it.)
+bool PieceThereIn( const LevelPiece& piece, int aheadMs );
+
+	/// Is that piece there, just under this place ?
+bool PieceUnder( int index, EIHarry* harry, const float position[3] );
+
+	/// Once, at the start : pieces that aren't there let everything through.
+void InstallPieceHooks();
 
 	/// Is Harry touching a deadly piece ?
 bool TouchesDeadly( const CustomLevel& level, EIHarry* harry );

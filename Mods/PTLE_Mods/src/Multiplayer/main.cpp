@@ -70,6 +70,7 @@ Do NOT remove them, I use these to Ctrl+F locations that require my attention.
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
 #include "levels/CustomLevels.h"
 #include "levels/LevelObjects.h"
+#include "levels/LevelPieces.h"
 
 
 
@@ -466,6 +467,7 @@ public:
 		InstallNoIdleVariations();
 		HookCamera();
 		InstallLevelObjectHooks();
+		InstallPieceHooks();
 
 		Gizmod::getInstance()->getEventListener()->registerEvent<LoadLevelEvent>( this );
 		Gizmod::getInstance()->getEventListener()->registerEvent<LevelLoadedEvent>( this );

@@ -11,4 +11,8 @@ piece   cube 20 -90 4.5 0 spin 6
 piece   cube 50 -90 4.5 0 deadly
 model   roller 8CB688F7
 piece   roller 50 -38 22 0 spin 4 deadly
+piece   cube -60 -18 4.5 0 orbit 10 6
+piece   cube -60 40 16 0 wheel 10 6
+piece   cube 60 10 20 0 blink 1.5 1.5
+piece   cube 60 50 20 0 crumble 1.5 3
 fall    -5

@@ -10,6 +10,11 @@ title; players with another version are marked on its Players page.
 - Custom levels : F1, Custom levels lists the .level files in config\Multiplayer\Levels and
   starts one. The first, Pusca's climb, is an obstacle course in Pusca's arena, without him or
   his pillars. Grab a flag and falling, or touching a hazard, takes you back to it.
+- A second custom level, Tower of the Lost, for the fearless : twelve floors up a column of stone
+  and ice in the stadium of Kaboom, with a flag after each. Double jumps all the way, nearly as
+  far as Harry can go, past crumbling stones, pistons, a mill, spinning crocodiles and mines.
+- Custom levels can have pieces that circle, turn like a Ferris wheel, come and go, or crumble
+  under your feet. They can be built on Kaboom too.
 - Pick a custom level and the room gets an invitation to join you; nobody is taken along.
   The list shows who made each level and who's playing it. If you don't have the level, or
   have another version of it, joining gets it from the players in it. Your own files are

@@ -16,6 +16,12 @@ JUMP_RISE = 6.3     # Its height.
 STEP_UP   = 1.2     # He steps onto an edge this much higher than the jump.
 GRAB_RISE = 12.5    # Up to here (the highest tried) he grabs the edge and climbs.
 MARGIN    = 1.5     # Kept in hand : nobody jumps at the very edge.
+
+# The double jump, at its best : jump again as late as can be, and grab the edge at the end.
+# How far for each rise, measured on the flat (test moves) and worked out for the others.
+DOUBLE_RISE = 16.4
+DOUBLE_JUMP = [(-10.0, 35.0), (0.0, 31.0), (4.0, 29.0), (6.0, 28.0), (8.0, 27.0), (10.0, 25.5), (12.0, 23.5), (14.0, 22.0), (DOUBLE_RISE, 14.0)]
+HARD        = 0.8   # Of that : more takes good timing.
 HERE      = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -30,7 +36,7 @@ def catalogue():
 
 
 def read(path):
-    level = {"models": {}, "pieces": [], "checkpoints": [], "name": os.path.basename(path), "fall": -20.0}
+    level = {"models": {}, "pieces": [], "checkpoints": [], "falls": [], "name": os.path.basename(path), "fall": -20.0}
     for number, line in enumerate(open(path, encoding="utf-8"), 1):
         words = line.split("#")[0].split()
         if not words:
@@ -45,25 +51,34 @@ def read(path):
         elif key in ("start", "finish"):
             level[key] = [float(v) for v in rest]
         elif key == "checkpoint":
-            level["checkpoints"].append([float(v) for v in rest])
+            level["checkpoints"].append([float(v) for v in rest[:4]])
+            level["falls"].append(float(rest[5]) if len(rest) > 5 else level["fall"])
         elif key == "piece":
+            words = rest[5:]   # What comes after its place. (A model's short name can be one of these words.)
             piece = {"line": number, "model": rest[0], "at": [float(v) for v in rest[1:4]], "turn": float(rest[4]),
-                     "move": None, "spin": 0.0, "deadly": "deadly" in rest, "aside": "aside" in rest, "tilt": "tilt" in rest}
-            if "move" in rest:
-                piece["move"] = [float(v) for v in rest[rest.index("move") + 1:][:4]]
-            if "spin" in rest:
-                piece["spin"] = float(rest[rest.index("spin") + 1])
+                     "move": None, "circle": None, "upright": "wheel" in words, "spin": 0.0, "deadly": "deadly" in words, "aside": "aside" in words, "tilt": "tilt" in words}
+            if "move" in words:
+                piece["move"] = [float(v) for v in words[words.index("move") + 1:][:4]]
+            for word in ("orbit", "wheel"):
+                if word in words:
+                    piece["circle"] = float(words[words.index(word) + 1])
+            if "spin" in words:
+                piece["spin"] = float(words[words.index("spin") + 1])
             level["pieces"].append(piece)
     return level
 
 
 def places(piece, box):
-    """The box's corners and top where the piece can be : along its way, all round if it spins."""
+    """The box's corners and top where the piece can be : along its way, round its circle, all round if it spins."""
     x0, y0, z0, x1, y1, z1 = box
     turns = range(0, 360, 30) if piece["spin"] else [piece["turn"]]
     move = piece["move"] or [0.0, 0.0, 0.0, 0.0]
-    for step in range(9 if piece["move"] else 1):
+    for step in range(9 if piece["move"] or piece["circle"] else 1):
         x, y, z = [a + d * step / 8.0 for a, d in zip(piece["at"], move)]
+        if piece["circle"]:
+            out, aside = piece["circle"] * math.cos(step * math.pi / 4), piece["circle"] * math.sin(step * math.pi / 4)
+            way = math.radians(piece["turn"])
+            x, y, z = (x + out * math.cos(way), y + out * math.sin(way), z + aside) if piece["upright"] else (x + out, y + aside, z)
         for turn in turns:
             c, s = math.cos(math.radians(turn)), math.sin(math.radians(turn))
             yield [(x + px * c - py * s, y + px * s + py * c) for px, py in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))], z + z1
@@ -85,7 +100,30 @@ def gap(a, b):
     return min(to_edge(p, o, q) for one, two in ((a, b), (b, a)) for p in one for o, q in zip(two, two[1:] + two[:1]))
 
 
+def double_jump(rise):
+    """How far a double jump goes, to something that much higher."""
+    if rise <= DOUBLE_JUMP[0][0]:
+        return DOUBLE_JUMP[0][1]
+    for (low, far), (high, near) in zip(DOUBLE_JUMP, DOUBLE_JUMP[1:]):
+        if rise <= high:
+            return far + (near - far) * (rise - low) / (high - low)
+    return 0.0
+
+
 def verdict(distance, rise):
+    text, bad = one_jump(distance, rise)
+    if bad < 2:
+        return text, bad
+    reach = double_jump(rise)
+    if not reach:
+        return "TOO HIGH", 2
+    if distance > reach:
+        return "TOO FAR (%.1f at most, jumping twice)" % reach, 2
+    share = distance / reach
+    return "double jump, %d%% of the furthest%s" % (share * 100, " : hard" if share > HARD else ""), 1 if share > HARD else 0
+
+
+def one_jump(distance, rise):
     if rise > GRAB_RISE:
         return "TOO HIGH", 2
     reach = FLAT_JUMP if rise <= 0 else FLAT_JUMP * (0.5 + 0.5 * math.sqrt(max(0.0, 1.0 - rise / JUMP_RISE)))
@@ -125,7 +163,8 @@ def check(level, models):
         print("%2d %-8s to %2d %-8s gap %5.1f  rise %5.1f  %s%s" % (i + 1, level["pieces"][i]["model"], j + 1, level["pieces"][j]["model"],
               distance, rise, "WRONG : " if bad == 2 else "", text))
 
-    for label, flag in [("start", level.get("start"))] + [("checkpoint %d" % (n + 1), f) for n, f in enumerate(level["checkpoints"])] + [("finish", level.get("finish"))]:
+    falls = [level["fall"]] + level["falls"] + [(level["falls"] or [level["fall"]])[-1]]
+    for (label, flag), fall in zip([("start", level.get("start"))] + [("checkpoint %d" % (n + 1), f) for n, f in enumerate(level["checkpoints"])] + [("finish", level.get("finish"))], falls):
         if not flag:
             print("no %s" % label)
             wrong += label == "start"
@@ -135,7 +174,7 @@ def check(level, models):
         if not close:
             print("%s : WRONG : no piece right under it" % label)
             wrong += 1
-        if flag[2] <= level["fall"]:
+        if flag[2] <= fall:
             print("%s : WRONG : below the fall height" % label)
             wrong += 1
     return boxes, wrong
@@ -153,7 +192,7 @@ def draw(level, boxes, path):
     out = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="%.1f %.1f %.1f %.1f" width="1100" font-family="Segoe UI" font-size="4">' % (left, -high, right - left, high - low),
            '<rect x="%.1f" y="%.1f" width="100%%" height="100%%" fill="#f6f3ea"/>' % (left, -high)]
     for i, (piece, places_) in enumerate(zip(level["pieces"], boxes)):
-        color = "#c0392b" if piece["deadly"] else "#3b7dd8" if piece["move"] or piece["spin"] else "#8a7a55"
+        color = "#c0392b" if piece["deadly"] else "#3b7dd8" if piece["move"] or piece["circle"] or piece["spin"] else "#8a7a55"
         for n, (outline, _) in enumerate(places_):
             out.append('<polygon points="%s" fill="%s" fill-opacity="%s" stroke="%s" stroke-width="0.4"/>' % (
                 " ".join("%.1f,%.1f" % (x, -y) for x, y in outline), color, 0.55 if n == 0 else 0.06, color))
