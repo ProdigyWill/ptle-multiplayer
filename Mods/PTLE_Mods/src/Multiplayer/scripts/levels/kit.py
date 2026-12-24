@@ -69,6 +69,7 @@ class Kit:
 		self.cell    = 7.0
 		self.floor   = (0.06, 0.06, 0.08)   # The least light anything gets.
 		self.expose  = 1.0
+		self.last    = ()                   # Shaders that are drawn after all others.
 
 	# ---- Where things go
 
@@ -466,16 +467,17 @@ class Kit:
 		"""Lights it all, and writes it into the place."""
 		light = self._bake( rays, tool )
 		parts, at = {}, 0
-		for b in self.batches:
+		# (Drawn in this order : light over what's seen through as well.)
+		for b, first in sorted( zip( self.batches, np.cumsum( [0] + [len( b.points ) for b in self.batches] ) ), key = lambda pair: pair[0].shader in self.last ):
+			at     = first
 			count  = len( b.points )
 			colors = light[at:at + count] if b.glow is None else np.tile( np.asarray( b.glow, float ), (count, 1) )
 			if b.colors is not None: colors = np.asarray( b.colors, float )
-			at    += count
 			colors = np.concatenate( [np.clip( np.round( colors * 255 ), 0, 255 ), np.broadcast_to( np.reshape( b.alpha, (-1, 1) ), (count, 1) )], 1 )
 			middles = b.points[b.triangles].mean( 1 )
 			cells   = np.floor( middles / GROUND_CELL ).astype( int ) if b.shape is self.place else np.zeros( (len( b.triangles ), 3), int )
 			for cell in sorted( set( map( tuple, cells ) ) ):
-				key = (id( b.shape ), b.through, cell)
+				key = (id( b.shape ), b.through, cell, b.shader in self.last)
 				if key not in parts: parts[key] = b.shape.part( b.through )
 				mesh, known = parts[key].mesh( b.shader ), {}
 				def corner( i ):

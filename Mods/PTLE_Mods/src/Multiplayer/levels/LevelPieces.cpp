@@ -85,6 +85,17 @@ void PiecePosition( const LevelPiece& piece, int aheadMs, float position[3] )
 	}
 }
 
+// How far it has spun and swung then, in degrees.
+static float Turned( const LevelPiece& p, int aheadMs )
+{
+	return p.spinSeconds ? Progress( p.spinSeconds, p.phase, aheadMs ) * (p.spinSeconds > 0.0F ? 360.0F : -360.0F) : 0.0F;
+}
+
+static float Swung( const LevelPiece& p, int aheadMs )
+{
+	return p.swingSeconds ? p.swingDegrees * sinf( Progress( p.swingSeconds, p.phase, aheadMs ) * 2.0F * MP_PI ) : 0.0F;
+}
+
 
 // --------------------------------------------------------------------------------
 // Pieces that vanish : not drawn, and not there for the game's lines and sweeps (Harry's
@@ -293,9 +304,7 @@ void MovePieces( const CustomLevel& level, EIHarry* harry )
 		else if ( p.Travels() ) PiecePosition( p, 0, position );
 		if ( p.rollRadius ) RolledRotation( p, position, rotation );
 		else if ( p.spinSeconds || p.swingSeconds ) {
-			const float turned = p.spinSeconds ? Progress( p.spinSeconds, p.phase, 0 ) * (p.spinSeconds > 0.0F ? 360.0F : -360.0F) : 0.0F;
-			const float swung  = p.swingSeconds ? p.swingDegrees * sinf( Progress( p.swingSeconds, p.phase, 0 ) * 2.0F * MP_PI ) : 0.0F;
-			Quaternion( p.turn + turned, p.pitch, p.roll + swung, rotation );
+			Quaternion( p.turn + Turned( p, 0 ), p.pitch, p.roll + Swung( p, 0 ), rotation );
 		}
 	}
 	g_mended = false;
@@ -323,23 +332,33 @@ static bool LineHits( EInstance* piece, uint32_t* filter, Vector3f from, Vector3
 
 // Lines out of Harry's middle : all round at three heights, and down. (Boxes alone would
 // catch him beside a spike, not on it.)
-static bool ShapeTouches( EInstance* piece, EIHarry* self )
+static const int DIRECTIONS = 12, BODY_LINES = 3 * DIRECTIONS + 1;
+
+static void BodyLine( int line, const Vector3f& harry, Vector3f& from, Vector3f& to )
 {
 	static const float HEIGHTS[] = { 0.8F, 2.8F, 4.8F };
-	static const int   DIRECTIONS = 12;
 
-	uint32_t* filter = &self->m_collisionFilter;   // What stops his body.
-	const Vector3f harry = self->m_position;
-	for ( float height : HEIGHTS ) {
-		const Vector3f from = { harry.x, harry.y, harry.z + height };
-		for ( int i = 0; i < DIRECTIONS; i++ ) {
-			const float angle = i * 2.0F * MP_PI / DIRECTIONS;
-			const Vector3f to = { from.x + cosf( angle ) * REACH, from.y + sinf( angle ) * REACH, from.z };
-			if ( LineHits( piece, filter, from, to ) ) return true;
-		}
+	from = to = harry;
+	if ( line == BODY_LINES - 1 ) {
+		from.z += 2.8F;
+		to.z   -= TOUCH_MARGIN;
+		return;
 	}
-	const Vector3f middle = { harry.x, harry.y, harry.z + 2.8F }, below = { harry.x, harry.y, harry.z - TOUCH_MARGIN };
-	return LineHits( piece, filter, middle, below );
+	const float angle = (line % DIRECTIONS) * 2.0F * MP_PI / DIRECTIONS;
+	from.z += HEIGHTS[line / DIRECTIONS];
+	to.x   += cosf( angle ) * REACH;
+	to.y   += sinf( angle ) * REACH;
+	to.z    = from.z;
+}
+
+static bool ShapeTouches( EInstance* piece, EIHarry* self )
+{
+	for ( int i = 0; i < BODY_LINES; i++ ) {
+		Vector3f from, to;
+		BodyLine( i, self->m_position, from, to );
+		if ( LineHits( piece, &self->m_collisionFilter, from, to ) ) return true;   // (The filter : what stops his body.)
+	}
+	return false;
 }
 
 bool TouchesDeadly( const CustomLevel& level, EIHarry* harry )
@@ -383,3 +402,47 @@ bool GroundBelow( const CustomLevel& level, EIHarry* harry, const float position
 	}
 	return false;
 }
+
+#ifdef PTLE_MP_EMBEDTESTS
+
+static Vector3f Rotated( const Vector3f& v, float turn, float roll )
+{
+	const float c = cosf( turn * MP_PI / 180.0F ), s = sinf( turn * MP_PI / 180.0F ), cr = cosf( roll * MP_PI / 180.0F ), sr = sinf( roll * MP_PI / 180.0F );
+	const float x = v.x * cr + v.z * sr;
+	const Vector3f out = { x * c - v.y * s, x * s + v.y * c, v.z * cr - v.x * sr };
+	return out;
+}
+
+static Vector3f RotatedBack( const Vector3f& v, float turn, float roll )
+{
+	const float c = cosf( turn * MP_PI / 180.0F ), s = sinf( turn * MP_PI / 180.0F ), cr = cosf( roll * MP_PI / 180.0F ), sr = sinf( roll * MP_PI / 180.0F );
+	const float x = v.x * c + v.y * s;
+	const Vector3f out = { x * cr - v.z * sr, v.y * c - v.x * s, v.z * cr + x * sr };
+	return out;
+}
+
+bool PieceWouldTouch( const LevelPiece& p, int index, EIHarry* harry, const Vector3f& at, int aheadMs )
+{
+	// The piece can't be put where it will be : so his lines are, as they are from there.
+	ERLevel* world = Gizmod::getLevel();
+	EInstance* piece = world ? FindPiece( world, PieceID( index ) ) : 0;
+	if ( !piece || !PieceThereIn( p, aheadMs ) ) return false;
+	float now[3], then[3];
+	PiecePosition( p, 0, now );
+	PiecePosition( p, aheadMs, then );
+	for ( int i = 0; i < BODY_LINES; i++ ) {
+		Vector3f ends[2];
+		BodyLine( i, at, ends[0], ends[1] );
+		for ( Vector3f& e : ends ) {
+			const Vector3f from = { e.x - then[0], e.y - then[1], e.z - then[2] };
+			const Vector3f seen = Rotated( RotatedBack( from, p.turn + Turned( p, aheadMs ), p.roll + Swung( p, aheadMs ) ), p.turn + Turned( p, 0 ), p.roll + Swung( p, 0 ) );
+			e.x = now[0] + seen.x;
+			e.y = now[1] + seen.y;
+			e.z = now[2] + seen.z;
+		}
+		if ( LineHits( piece, &harry->m_collisionFilter, ends[0], ends[1] ) ) return true;
+	}
+	return false;
+}
+
+#endif // PTLE_MP_EMBEDTESTS

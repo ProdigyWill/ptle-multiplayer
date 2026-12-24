@@ -135,6 +135,7 @@
     <ClCompile Include="tests\test_ice.cpp" />
     <ClCompile Include="tests\test_level.cpp" />
     <ClCompile Include="tests\test_levelclimb.cpp" />
+    <ClCompile Include="tests\test_levelway.cpp" />
     <ClCompile Include="tests\test_levelmoves.cpp" />
     <ClCompile Include="tests\test_levelroom.cpp" />
     <ClCompile Include="tests\test_levelrun.cpp" />

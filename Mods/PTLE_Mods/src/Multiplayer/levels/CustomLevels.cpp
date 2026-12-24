@@ -283,6 +283,18 @@ static bool DoWhatWasAsked()
 	return request != LEVEL_NOTHING;
 }
 
+// Back at a flag, what goes back to its place with him takes a tick or two : it can't touch him yet.
+static uint32_t g_backAt = 0;
+static const uint32_t SAFE_MS = 250;
+
+static void BackToFlag( EIHarry* harry, const char* why )
+{
+	const Vector3f at = harry->m_position;
+	mp_log( "[LV] %s at (%.1f, %.1f, %.1f) : back to checkpoint %d.\n", why, at.x, at.y, at.z, g_checkpoint + 1 );
+	PutHarry( harry, LastFlag() );
+	g_backAt = GetTickCount();
+}
+
 void CustomLevelTick( EIHarry* harry )
 {
 	// Not the rest too : his position is still the old one, he'd grab the flag he stood at.
@@ -311,10 +323,8 @@ void CustomLevelTick( EIHarry* harry )
 	}
 
 	const Vector3f at = harry->m_position;
-	const bool hit = TouchesDeadly( g_level, harry );
-	if ( hit || at.z < (g_checkpoint < 0 ? g_level.fall : g_level.falls[g_checkpoint]) ) {
-		mp_log( "[LV] %s at (%.1f, %.1f, %.1f) : back to checkpoint %d.\n", hit ? "Hit" : "Fell", at.x, at.y, at.z, g_checkpoint + 1 );
-		PutHarry( harry, LastFlag() );
+	if ( GetTickCount() - g_backAt > SAFE_MS && TouchesDeadly( g_level, harry ) ) {
+		BackToFlag( harry, "Hit" );
 		return;
 	}
 	// Only onwards : an earlier flag doesn't take him back.
@@ -325,6 +335,11 @@ void CustomLevelTick( EIHarry* harry )
 		ShowLevelFlags();
 		mp_log( "[LV] Checkpoint %d of %u.\n", i + 1, (unsigned) g_level.checkpoints.size() );
 		Toast( "Checkpoint!" );
+	}
+	// (After the flags : the next one may be lower than the last one's fall height.)
+	if ( at.z < (g_checkpoint < 0 ? g_level.fall : g_level.falls[g_checkpoint]) ) {
+		BackToFlag( harry, "Fell" );
+		return;
 	}
 	if ( g_level.hasFinish && !g_finished && Reached( at, g_level.finish ) ) {
 		g_finished = true;

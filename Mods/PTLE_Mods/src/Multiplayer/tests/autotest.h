@@ -143,6 +143,7 @@ void StepLevelFlags( EIHarry* harry, DWORD now );
 void StepLevelRoom( EIHarry* harry, DWORD now );
 void StepLevelMoves( EIHarry* harry, DWORD now );
 void StepLevelClimb( EIHarry* harry, DWORD now );
+void StepLevelWay( EIHarry* harry, DWORD now );
 void StepSkinView( EIHarry* harry, DWORD now );
 void StepEmotes( EIHarry* harry, DWORD now );
 void StepPlayback( EIHarry* harry, DWORD now );

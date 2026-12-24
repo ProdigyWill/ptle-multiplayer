@@ -41,3 +41,10 @@ bool TouchesDeadly( const CustomLevel& level, EIHarry* harry );
 
 	/// Is there a safe piece to stand on, just under this place ?
 bool GroundBelow( const CustomLevel& level, EIHarry* harry, const float position[3] );
+
+#ifdef PTLE_MP_EMBEDTESTS
+
+	/// Would he touch that piece if he stood there, that many ms from now ?
+bool PieceWouldTouch( const LevelPiece& piece, int index, EIHarry* harry, const Vector3f& at, int aheadMs );
+
+#endif
