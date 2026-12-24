@@ -33,6 +33,7 @@ struct SkinViews { int draws, off, stock; float worst; };
 SkinViews TestSkinViews();   // Since the last call.
 void TestSkinFault( int fault );
 void TestRivalDownload( int requests );
+void TestHoldSkinAction( int frames );
 bool TestDownloadsAllowed();
 bool TestDisclaimerBlocks( int player, bool open );
 bool TestSkinError();

@@ -73,6 +73,13 @@ void TestRivalDownload( int requests )
 {
 	g_rivalRequests = requests;
 }
+
+// The page's next button waits this many frames, as if the game's thread had the network.
+static int g_heldFrames;
+void TestHoldSkinAction( int frames )
+{
+	g_heldFrames = frames;
+}
 #endif
 
 bool SharingCharacter()
@@ -201,6 +208,9 @@ static void Confirm( uint32_t now )
 
 void DoSkinAction()
 {
+#ifdef PTLE_MP_EMBEDTESTS
+	if ( g_action.type != ACTION_NONE && g_heldFrames > 0 ) { g_heldFrames--; return; }
+#endif
 	const SkinAction action = g_action;
 	g_action.type = ACTION_NONE;
 	if ( action.type == ACTION_NONE || action.room != g_roomsJoined ) return;
@@ -220,7 +230,11 @@ void DoSkinAction()
 		g_downloadsAllowed = true;
 		break;
 	case ACTION_ASK:
+		// The highlight moves here, with the page : the list can be drawn again before this,
+		// and took it for itself. The review page then started on Confirm.
 		Ask( action.player );
+		g_returnToOffers = true;
+		g_menu.FocusRow( 0 );
 		break;
 	case ACTION_CONFIRM:
 		Confirm( NetNowMs() );
@@ -489,8 +503,6 @@ void SkinMenu()
 		else if ( !p.sharing ) g_menu.PlayerStatus( i, p.name, "Not shared", UI_TEXT_DIM );
 		else if ( g_menu.PlayerStatus(i, p.name, "Download", UI_ACCENT, "Review this player's skin before saving it.") ) {
 			AskFor( ACTION_ASK, i );
-			g_returnToOffers = true;
-			g_menu.FocusRow( 0 );
 			return;
 		}
 	}
