@@ -2,8 +2,12 @@
 
 #include "FlagDraw.h"
 #include "LevelFile.h"
+#include "LevelLibrary.h"
 #include "LevelObjects.h"
 #include "LevelPieces.h"
+#include "LevelRace.h"
+#include "LevelRoom.h"
+#include "LevelShare.h"
 #include "Multiplayer.h"
 #include "PuppetAnims.h"
 
@@ -47,6 +51,8 @@ static uint32_t g_cameFrom = 0;    // The level he was in before.
 static bool g_asked    = false;    // StartCustomLevel asked the game for the level; it hasn't loaded it yet.
 static bool g_loaded   = false;    // The level shown is ours.
 static bool g_placed   = false;    // Harry was put at the start (or, after dying, at his last flag).
+static bool g_arrived  = false;    // He was, once : dying doesn't take him out of the level.
+static uint32_t g_key  = 0;        // The level's number for the others.
 static LevelFlag g_cameraAt;       // Where he was put last...
 static uint32_t g_cameraSince = 0, g_cameraHold = 0;   // ...when (GetTickCount), and how long the camera is held there.
 static bool g_finished = false;
@@ -57,6 +63,12 @@ static std::vector<uint32_t> g_grabbedAt;   // Each flag, the finish last : when
 const CustomLevel* PlayingLevel()
 {
 	return g_playing ? &g_level : 0;
+}
+
+uint32_t LevelForTheOthers( uint32_t crc )
+{
+	if ( !g_playing ) return crc;
+	return g_arrived && crc == g_level.base ? g_key : 0;
 }
 
 bool LevelFinished()
@@ -85,7 +97,7 @@ static void HideFlags()
 	ShowFlags( std::vector<ShownFlag>() );
 }
 
-bool StartCustomLevel( const char* path )
+bool StartCustomLevel( const char* path, bool invite )
 {
 	EIHarry* harry = Gizmod::getHarry();
 	if ( !harry || harry->m_healthValue <= 0 ) return false;   // At the title, or dying.
@@ -96,9 +108,15 @@ bool StartCustomLevel( const char* path )
 		mp_log( "[LV] %s : %s.\n", path, error );
 		return false;
 	}
+	if ( !GameHasModels( level ) ) {
+		mp_log( "[LV] %s : it has a model the game doesn't.\n", path );
+		return false;
+	}
 
 	HideFlags();
 	if ( !g_playing ) g_cameFrom = Gizmod::getCurrentLevelCRC();
+	g_arrived    = false;
+	g_key        = LevelKey( level.hash );
 	g_level      = level;
 	g_playing    = true;
 	g_asked      = true;
@@ -108,20 +126,27 @@ bool StartCustomLevel( const char* path )
 	g_checkpoint = -1;
 	g_grabbedAt.assign( g_level.checkpoints.size() + 1, 0 );
 	mp_log( "[LV] Going to \"%s\" (in level 0x%.8X, %u pieces, file 0x%.8X).\n", g_level.name, g_level.base, (unsigned) g_level.pieces.size(), g_level.hash );
+	LeaveRace();
+	EnterLevel( g_level, invite && !PlayersInLevel( g_level.hash, 0 ) );
+	OfferLevel( &g_level );
 	ScheduleWorldLoad( WORLD_LOADER, g_level.base, false );
 	return true;
+}
+
+// Back to where he starts, as if he had just come.
+static void StartOver( EIHarry* harry, const LevelFlag& at )
+{
+	g_finished   = false;
+	g_checkpoint = -1;
+	g_grabbedAt.assign( g_level.checkpoints.size() + 1, 0 );
+	ShowLevelFlags();
+	PutHarry( harry, at );
 }
 
 void RestartCustomLevel()
 {
 	EIHarry* harry = Gizmod::getHarry();
-	if ( !g_loaded || !harry || harry->m_healthValue <= 0 ) return;
-
-	g_finished   = false;
-	g_checkpoint = -1;
-	g_grabbedAt.assign( g_level.checkpoints.size() + 1, 0 );
-	ShowLevelFlags();
-	PutHarry( harry, g_level.start );
+	if ( g_loaded && harry && harry->m_healthValue > 0 ) StartOver( harry, g_level.start );
 }
 
 void LeaveCustomLevel()
@@ -149,6 +174,9 @@ const CustomLevel* CustomLevelLoading( bool again )
 
 	mp_log( "[LV] Left \"%s\".\n", g_level.name );
 	g_playing = false;
+	LeaveRace();
+	LeftLevel();
+	OfferLevel( 0 );
 	return 0;
 }
 
@@ -234,7 +262,9 @@ static bool DoWhatWasAsked()
 
 	if ( request == LEVEL_RESTART ) RestartCustomLevel();
 	if ( request == LEVEL_LEAVE )   LeaveCustomLevel();
-	if ( request == LEVEL_START && !StartCustomLevel( path.c_str() ) ) Toast( "That level can't be started now" );
+	if ( request == LEVEL_START || request == LEVEL_JOIN )
+		if ( !StartCustomLevel( path.c_str(), request == LEVEL_START ) ) Toast( "That level can't be started now" );
+	if ( request == LEVEL_RACE && g_placed && !StartRace() ) Toast( "Not everyone is ready : try again in a moment" );
 	return request != LEVEL_NOTHING;
 }
 
@@ -248,11 +278,19 @@ void CustomLevelTick( EIHarry* harry )
 		PutHarry( harry, LastFlag() );
 		g_cameraHold = CAMERA_LOAD_HOLD_MS;
 		ShowLevelFlags();
+		if ( !g_arrived ) ArrivedInLevel();
+		g_arrived = true;
 		return;
 	}
 	if ( GetTickCount() - g_cameraSince < g_cameraHold ) PlaceCamera( g_cameraAt );
 
 	MovePieces( g_level );
+	if ( RaceTick( harry ) ) {
+		LevelFlag start = g_level.start;
+		RaceStartPlace( g_level, harry, start.position );
+		StartOver( harry, start );
+		return;
+	}
 
 	const Vector3f at = harry->m_position;
 	const bool hit = TouchesDeadly( g_level, harry );
@@ -276,5 +314,6 @@ void CustomLevelTick( EIHarry* harry )
 		ShowLevelFlags();
 		mp_log( "[LV] Finished \"%s\".\n", g_level.name );
 		Toast( "Finish!" );
+		FinishRace();
 	}
 }

@@ -13,6 +13,7 @@
 #include "net/transport.h"
 #include "util/MatrixUtils.h"
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
+#include "levels/LevelHud.h"
 #include "tests.h"
 
 #include "injector/injector.hpp"
@@ -578,10 +579,10 @@ static void DrawNameTags( IDirect3DDevice9* dev, float h )
 }
 
 // The player list, top right (F1, Display) : the room, then each player with their
-// avatar, and where they are.
-static void DrawPlayerList( float sw, float h )
+// avatar, and where they are. Returns where it ends (0 : not shown).
+static float DrawPlayerList( float sw, float h )
 {
-	if ( !g_showList || g_menu.IsOpen() ) return;
+	if ( !g_showList || g_menu.IsOpen() ) return 0.0F;
 
 	PlayerRow rows[MAX_LIST_ROWS];
 	const int count = BuildPlayerRows( rows );
@@ -648,6 +649,7 @@ static void DrawPlayerList( float sw, float h )
 	OverlayRect( x + pad * 0.5F, y + ph - footH, w - pad, 1.0F, UI_HAIRLINE );
 	UiKeys( x + pad, mid, "F1 : menu", UI_TEXT_FAINT );
 	OverlaySetFont( FONT_BODY );
+	return y + ph;
 }
 
 // Messages ("joined", "left"...) : bottom middle, the newest lowest; each rises and
@@ -736,7 +738,7 @@ static void DrawOverlay( IDirect3DDevice9* dev )
 
 	uint32_t now = NetNowMs();
 	if ( InterlockedExchange(&g_reqMenu, 0) ) SetMenuOpen( !g_menu.IsOpen() );
-	bool any = g_showList || g_animViewer || g_menu.IsOpen() || PlayingHs() || EmoteWheelShown();
+	bool any = g_showList || g_animViewer || g_menu.IsOpen() || PlayingHs() || EmoteWheelShown() || LevelHudShown();
 	for ( int i = 0; i < MAX_PEERS && !any; i++ ) any = g_peers[i].puppet.beast && g_peers[i].puppet.tagFrame && g_presentCount - g_peers[i].puppet.tagFrame <= TAG_GRACE_FRAMES;
 	for ( int i = 0; i < MAX_TOASTS && !any; i++ ) any = g_toasts[i].text[0] && now - g_toasts[i].time < TOAST_MS;
 	if ( !any ) return;
@@ -749,7 +751,7 @@ static void DrawOverlay( IDirect3DDevice9* dev )
 	float sw, sh;
 	OverlayScreenSize( &sw, &sh );
 	DrawNameTags( dev, h );
-	DrawPlayerList( sw, h );
+	const float listEnd = DrawPlayerList( sw, h );
 	DrawHideAndSeekBox( sw, sh, h );
 	if ( EmoteWheelShown() && !g_menu.IsOpen() )
 		DrawWheel( sw, sh, h );
@@ -759,6 +761,7 @@ static void DrawOverlay( IDirect3DDevice9* dev )
 		DrawMenu( sw, sh, h );
 		SyncMenuOpen();   // Esc closed it.
 	}
+	DrawLevelHud( sw, sh, h, listEnd );
 	DrawToasts( now, sw, sh, h );   // Over the menu : some come from it ("Wheel reset").
 
 	OverlayEnd();

@@ -36,6 +36,7 @@ enum PacketType : uint8_t
 	PACKET_SKIN     = 12,  // Addressed character transfer. See SkinTransfer.cpp.
 	PACKET_SHOT     = 11,  // The sender fired a sling rock or threw TNT : u32 projectile type, 3 floats where,
 	                       // 3 floats direction (Projectiles.cpp). Sequence : the shot's number.
+	PACKET_LEVEL    = 13,  // Custom levels : who's in which, invitations, races, their files (levels/LevelRoom.h).
 };
 
 static const int MAX_NAME = 31;   // Display names, in bytes.

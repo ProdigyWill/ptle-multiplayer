@@ -1,5 +1,6 @@
 #include "LevelPieces.h"
 
+#include "LevelClock.h"
 #include "LevelFile.h"
 #include "LevelObjects.h"
 #include "PuppetAnims.h"
@@ -8,8 +9,6 @@
 #include "ptle/EIHarry.h"
 #include "ptle/ERLevel.h"
 #include "ptle/containers/HashMap/HashMap.h"
-
-#include <Windows.h>
 
 #include <math.h>
 #include <string.h>
@@ -34,13 +33,11 @@ static EInstance* FindPiece( ERLevel* level, uint32_t id )
 	return 0;
 }
 
-// How far into something that takes this many seconds we are, 0 to 1. By the computer's
-// clock (UTC), so the pieces are at the same place for everyone, whenever they came.
+// How far into something that takes this many seconds we are, 0 to 1. By the level's clock,
+// so the pieces are at the same place for everyone, whenever they came.
 static float Progress( float seconds, float phase, int aheadMs )
 {
-	FILETIME now;
-	GetSystemTimeAsFileTime( &now );
-	const uint64_t ms = (((uint64_t) now.dwHighDateTime << 32) | now.dwLowDateTime) / 10000 + aheadMs;
+	const uint64_t ms = LevelClockMs() + aheadMs;
 	const uint64_t period = (uint64_t) (fabsf( seconds ) * 1000.0F);
 	const float at = (float) (ms % period) / period + phase;
 	return at - floorf( at );
@@ -133,6 +130,24 @@ bool TouchesDeadly( const CustomLevel& level, EIHarry* harry )
 		const float width = b.m_max.x - b.m_min.x, depth = b.m_max.y - b.m_min.y, height = b.m_max.z - b.m_min.z;
 		const bool tiny  = width < SMALL_PIECE && depth < SMALL_PIECE && height < SMALL_PIECE;
 		if ( tiny || ShapeTouches( piece, harry ) ) return true;
+	}
+	return false;
+}
+
+bool GroundBelow( const CustomLevel& level, EIHarry* harry, const float position[3] )
+{
+	static const float ABOVE = 2.0F, BELOW = 8.0F;
+
+	ERLevel* world = Gizmod::getLevel();
+	if ( !world ) return false;
+	const Vector3f from = { position[0], position[1], position[2] + ABOVE }, to = { position[0], position[1], position[2] - BELOW };
+	for ( size_t i = 0; i < level.pieces.size(); i++ ) {
+		if ( level.pieces[i].deadly || level.pieces[i].Moves() ) continue;
+		EInstance* piece = FindPiece( world, PieceID( (int) i ) );
+		if ( !piece ) continue;
+		const AABB& b = piece->m_bounds;
+		if ( from.x < b.m_min.x || from.x > b.m_max.x || from.y < b.m_min.y || from.y > b.m_max.y ) continue;
+		if ( LineHits( piece, &harry->m_collisionFilter, from, to ) ) return true;
 	}
 	return false;
 }

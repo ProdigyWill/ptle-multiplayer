@@ -1,10 +1,14 @@
 #include "LevelsMenu.h"
 
 #include "CustomLevels.h"
-#include "LevelFile.h"
+#include "LevelLibrary.h"
+#include "LevelRace.h"
+#include "LevelRoom.h"
+#include "LevelShare.h"
 #include "Multiplayer.h"
 #include "MenuPages.h"
 #include "menu.h"
+#include "overlay.h"
 
 #include <Windows.h>
 
@@ -16,99 +20,262 @@
 #include <vector>
 
 
-struct FoundLevel
+static const DWORD PRESS_AGAIN_MS = 4000;
+
+static std::vector<FoundLevel> g_found;   // Ours.
+static DWORD g_shownAt = 0;               // The page, last (GetTickCount).
+static int g_cursor = 0, g_scroll = 0;    // The list's.
+static DWORD g_raceAskedAt = 0;           // Race pressed once while one is on (GetTickCount).
+
+// A line of the list : a level we have, one others are in, or both.
+struct ListedLevel
 {
-	std::string path;
-	std::string name;     // The level's own, or the file's when it can't be read.
-	std::string detail;   // What's in it, or what's wrong with it.
-	bool        valid;
+	std::string label, tag, hint;
+	std::string name;        // To sort by.
+	std::string path;        // Empty : we don't have it.
+	uint32_t    hash;        // 0 : its file can't be read.
+	int         players;     // Others in it.
+	const char* version;     // Which one it is, next to another of the same name.
 };
 
-static const size_t MAX_LEVELS = 64;
 
-static std::string g_folder;
-static std::vector<FoundLevel> g_found;
-static bool g_read = false;
+// --------------------------------------------------------------------------------
+// The list.
+// --------------------------------------------------------------------------------
 
-
-void SetLevelsFolder( const char* config, bool autotest )
+static std::string Label( const char* name, const char* author )
 {
-	g_folder = std::string( config ) + "\\Levels";
-#ifdef PTLE_MP_EMBEDTESTS
-	char folder[MAX_PATH];
-	const DWORD n = autotest ? GetEnvironmentVariableA( "PTLE_MP_LEVELSDIR", folder, sizeof(folder) ) : 0;
-	if ( n && n < sizeof(folder) ) g_folder = folder;
-#endif
+	return author[0] ? std::string( name ) + "  " OVERLAY_DOT "  " + author : name;
 }
 
-static FoundLevel ReadFound( const char* file )
+// Who else is in it : "Blupee", "Blupee and Kit", "3 players".
+static std::string WhoIsIn( const int* ids, int count )
 {
-	FoundLevel found;
-	found.path  = g_folder + "\\" + file;
-	found.name  = file;
+	char text[96] = "";
+	if ( count == 1 ) sprintf_s( text, "%s", PlayerName( ids[0] ) );
+	if ( count == 2 ) sprintf_s( text, "%s and %s", PlayerName( ids[0] ), PlayerName( ids[1] ) );
+	if ( count > 2 )  sprintf_s( text, "%d players", count );
+	return text;
+}
 
-	CustomLevel level;
-	char error[256], detail[128];
-	found.valid = ReadLevelFile( found.path.c_str(), level, error, sizeof(error) );
-	if ( !found.valid ) {
-		found.detail = error;
-		return found;
+static ListedLevel OneOfOurs( const FoundLevel& found )
+{
+	ListedLevel level;
+	level.name  = found.name;
+	level.label = Label( found.name.c_str(), found.author.c_str() );
+	level.path  = found.path;
+	level.hash  = found.error.empty() ? found.hash : 0;
+	level.players = 0;
+	level.version = found.downloaded ? "downloaded" : "";
+	if ( !found.error.empty() ) {
+		level.tag  = "Can't be read";
+		level.hint = "This file can't be read : " + found.error + ".";
+		return level;
 	}
-	found.name = level.name;
-	sprintf_s( detail, "%u pieces, %u checkpoints.", (unsigned) level.pieces.size(), (unsigned) level.checkpoints.size() );
-	found.detail = detail;
-	return found;
+
+	int ids[MAX_PEERS];
+	level.players = PlayersInLevel( found.hash, ids );
+	char contents[96];
+	sprintf_s( contents, "%d piece%s, %d checkpoint%s. ", found.pieces, found.pieces == 1 ? "" : "s", found.checkpoints, found.checkpoints == 1 ? "" : "s" );
+	level.hint = contents;
+	LevelState mine;
+	if ( MyLevelState( mine ) && mine.hash == found.hash ) {
+		level.tag  = level.players ? "You and " + WhoIsIn( ids, level.players ) : "You're here";
+		level.hint += "You're in it. Choosing it takes you back to its start.";
+	}
+	else if ( level.players ) {
+		level.tag  = WhoIsIn( ids, level.players );
+		level.hint += "Choosing it joins them.";
+	}
+	else level.hint += "Choosing it takes you there, and invites the room.";
+	return level;
 }
 
-static void FindLevels()
+static void AddOneOfTheirs( const LevelState& state, std::vector<ListedLevel>& list )
 {
-	g_found.clear();
-	WIN32_FIND_DATAA entry;
-	HANDLE search = FindFirstFileA( (g_folder + "\\*.level").c_str(), &entry );
-	if ( search == INVALID_HANDLE_VALUE ) return;
-	do {
-		if ( !(entry.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) ) g_found.push_back( ReadFound( entry.cFileName ) );
-	} while ( g_found.size() < MAX_LEVELS && FindNextFileA( search, &entry ) );
-	FindClose( search );
-	std::sort( g_found.begin(), g_found.end(), []( const FoundLevel& a, const FoundLevel& b ) { return _stricmp( a.name.c_str(), b.name.c_str() ) < 0; } );
+	bool sameName = false;
+	for ( const ListedLevel& other : list ) {
+		if ( other.hash == state.hash ) return;   // We have it, or it's listed already.
+		sameName |= other.name == state.name;
+	}
+	int ids[MAX_PEERS];
+	ListedLevel level;
+	level.name    = state.name;
+	level.label   = Label( state.name, state.author );
+	level.hash    = state.hash;
+	level.players = PlayersInLevel( state.hash, ids );
+	level.tag     = WhoIsIn( ids, level.players );
+	level.version = "another version";
+	level.hint    = sameName ? "Another version than yours. Choosing it gets theirs too (yours stays as it is), then joins them."
+	                         : "You don't have this one yet. Choosing it gets it from them, then joins them.";
+	list.push_back( level );
+}
+
+// Levels with the same name can be told apart.
+static void AddVersions( std::vector<ListedLevel>& list )
+{
+	for ( ListedLevel& level : list ) {
+		bool sameName = false;
+		for ( const ListedLevel& other : list ) sameName |= &other != &level && other.name == level.name;
+		if ( sameName && level.version[0] ) level.label = Label( level.name.c_str(), level.version );
+	}
+}
+
+static void ListLevels( std::vector<ListedLevel>& list )
+{
+	for ( const FoundLevel& found : g_found ) list.push_back( OneOfOurs( found ) );
+	for ( int i = 0; i < MAX_PEERS; i++ ) {
+		LevelState theirs;
+		if ( PlayerLevelState( i, theirs ) ) AddOneOfTheirs( theirs, list );
+	}
+	AddVersions( list );
+	std::stable_sort( list.begin(), list.end(), []( const ListedLevel& a, const ListedLevel& b ) { return _stricmp( a.name.c_str(), b.name.c_str() ) < 0; } );
+}
+
+static void Join( uint32_t hash )
+{
+	JoinLevel( hash );
+	LevelDownload download;
+	GetLevelDownload( download );
+	if ( !download.on ) g_menu.Close();   // On our way. (Else it stays open, to show how far it is.)
+}
+
+static void Choose( const ListedLevel& level )
+{
+	if ( !level.hash ) return;
+	ForgetDownloadError();
+	CancelLevelDownload();
+	LevelState mine;
+	if ( MyLevelState( mine ) && mine.hash == level.hash ) {
+		AskForLevel( LEVEL_RESTART );
+		g_menu.Close();
+	}
+	else if ( level.players ) Join( level.hash );
+	else {
+		AskForLevel( LEVEL_START, level.path.c_str() );
+		g_menu.Close();
+	}
+}
+
+static void LevelList( int visible )
+{
+	std::vector<ListedLevel> list;
+	ListLevels( list );
+
+	g_menu.Section( "Levels" );
+	if ( list.empty() ) {
+		g_menu.Info( "None found", "config\\Multiplayer\\Levels", Menu::DIM );
+		return;
+	}
+	std::vector<const char*> labels, tags;
+	for ( const ListedLevel& level : list ) {
+		labels.push_back( level.label.c_str() );
+		tags.push_back( level.tag.c_str() );
+	}
+	if ( g_cursor >= (int) list.size() ) g_cursor = (int) list.size() - 1;
+	if ( visible > (int) list.size() ) visible = (int) list.size();
+	if ( g_menu.List( &labels[0], &tags[0], (int) list.size(), &g_cursor, &g_scroll, visible, list[g_cursor].hint.c_str() ) ) Choose( list[g_cursor] );
+}
+
+
+// --------------------------------------------------------------------------------
+// Over it : what's going on. Each returns the room it took, in rows.
+// --------------------------------------------------------------------------------
+
+static const float SECTION_ROWS = 1.4F;   // A section's title and the room round its card.
+
+static float Download()
+{
+	static bool getting = false;
+	LevelDownload download;
+	GetLevelDownload( download );
+	if ( getting && !download.on && !download.error[0] ) g_menu.Close();   // It's here : we're on our way.
+	getting = download.on;
+	if ( download.on ) {
+		g_menu.Section( "Getting a level" );
+		g_menu.Progress( download.name, download.percent );
+		if ( g_menu.Action( "Cancel", "You go there by itself once it's all here." ) ) {
+			CancelLevelDownload();
+			getting = false;
+		}
+		return SECTION_ROWS + 2.6F;
+	}
+	if ( !download.error[0] ) return 0.0F;
+	g_menu.Section( "Couldn't get it" );
+	g_menu.Info( download.error, "", Menu::DIM );
+	return SECTION_ROWS + 1.0F;
+}
+
+static float InvitationRow()
+{
+	Invitation invitation;
+	if ( !LevelInvitation( invitation ) ) return 0.0F;
+
+	char label[160];
+	sprintf_s( label, "%s : %s", PlayerName( invitation.player ), invitation.level.name );
+	g_menu.Section( "Invitation" );
+	if ( g_menu.Button( label, "Join", "Takes you there. If you don't have the level, you get it from them first." ) ) {
+		ForgetDownloadError();
+		Join( invitation.level.hash );
+	}
+	return SECTION_ROWS + 1.0F;
+}
+
+static void RaceRow( const RaceView& race )
+{
+	const bool busy  = race.on && race.running > 0;
+	const bool asked = busy && g_raceAskedAt && GetTickCount() - g_raceAskedAt < PRESS_AGAIN_MS;
+	const char* hint = asked ? "Not everyone has finished. Press it again to start over all the same."
+	                         : "Everyone in this level goes back to the start. 3, 2, 1, and off you go.";
+	if ( !g_menu.Button( "Race", asked ? "Press again" : "Start", hint, asked ) ) return;
+	if ( busy && !asked ) {
+		g_raceAskedAt = GetTickCount() | 1;
+		return;
+	}
+	g_raceAskedAt = 0;
+	AskForLevel( LEVEL_RACE );
+	g_menu.Close();
+}
+
+static float Now()
+{
+	LevelState mine;
+	if ( !MyLevelState( mine ) || !mine.there ) return 0.0F;
+
+	RaceView race;
+	GetRace( race );
+	g_menu.Section( "Now" );
+	g_menu.Info( "Playing", mine.name, Menu::GREEN );
+	float rows = SECTION_ROWS + 4.0F;
+	if ( race.finished ) {
+		std::string places;
+		for ( int i = 0; i < race.finished && i < 3; i++ ) places += std::string( i ? "    " : "" ) + PlaceName( i + 1 ) + " " + race.order[i];
+		g_menu.Info( "Last race", places.c_str() );
+		rows += 1.0F;
+	}
+	RaceRow( race );
+	if ( g_menu.Action( "Start again", "Only you : back to the start, with no flags grabbed." ) ) {
+		AskForLevel( LEVEL_RESTART );
+		g_menu.Close();
+	}
+	if ( g_menu.Action( "Leave", "Back to the level you came from. Custom levels have no doors." ) ) {
+		AskForLevel( LEVEL_LEAVE );
+		g_menu.Close();
+	}
+	return rows;
 }
 
 void LevelsPage()
 {
-	if ( !g_read ) FindLevels();
-	g_read = true;
+	// Read afresh each time the page is opened : files come and go.
+	if ( GetTickCount() - g_shownAt > 250 ) ReadLibrary( g_found );
+	g_shownAt = GetTickCount();
 
-	const CustomLevel* playing = PlayingLevel();
-	if ( playing ) {
-		g_menu.Section( "Now" );
-		g_menu.Info( "Playing", playing->name, Menu::GREEN );
-		if ( g_menu.Action( "Start again", "Back to the start, with no flags grabbed." ) ) {
-			AskForLevel( LEVEL_RESTART );
-			g_menu.Close();
-		}
-		if ( g_menu.Action( "Leave", "Back to the level you came from. Custom levels have no doors." ) ) {
-			AskForLevel( LEVEL_LEAVE );
-			g_menu.Close();
-		}
-	}
-
-	g_menu.Section( "Levels" );
-	for ( const FoundLevel& level : g_found ) {
-		if ( !level.valid ) {
-			g_menu.Info( level.name.c_str(), "Can't be read", Menu::DIM );
-			g_menu.Notice( level.name.c_str(), level.detail.c_str() );
-			continue;
-		}
-		char hint[256];
-		sprintf_s( hint, "%s Grab a flag and falling takes you back to it. To race, everyone starts the same level.", level.detail.c_str() );
-		if ( !g_menu.Button( level.name.c_str(), "Start", hint ) ) continue;
-		AskForLevel( LEVEL_START, level.path.c_str() );
-		g_menu.Close();
-	}
-	if ( g_found.empty() ) g_menu.Info( "None found", "config\\Multiplayer\\Levels", Menu::DIM );
-}
-
-void LevelsPageClosed()
-{
-	g_read = false;
+	static const float PAGE_ROWS = 13.0F, LIST_ROW = 1.05F;   // (A line of the list next to a row, at most.)
+	static const int FEWEST = 3, MOST = 9;
+	float used = Download();
+	if ( !used ) used = InvitationRow();
+	used += Now();
+	const int visible = (int) ((PAGE_ROWS - used - SECTION_ROWS) / LIST_ROW);
+	LevelList( visible < FEWEST ? FEWEST : visible > MOST ? MOST : visible );
 }
