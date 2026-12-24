@@ -19,6 +19,8 @@ their own enemies, pickups and story progress.
 - An emote wheel with nearly all of Harry's animations: hold **L1 / LB** (or
   **T** on the keyboard) and pick one.
 - A **hide and seek** mode: seekers catch hiders by touching them.
+- **Custom levels** to race through together, starting with an obstacle course in
+  Pusca's arena.
 - An in-game menu on **F1** for all the settings.
 
 ## Install
@@ -106,10 +108,22 @@ outfit stays visible.
 
 Open **F1 > Custom levels** and pick one. The first, *Pusca's climb*, is an
 obstacle course in Pusca's arena, without the fight. Touch a flag and falling
-or hitting a hazard takes you back to it. To race, everyone starts the same
-level. **Leave**, on the same page, goes back to where you were.
+or hitting a hazard takes you back to it. **Leave**, on the same page, goes
+back to where you were.
 
-Levels are `.level` files in `config\Multiplayer\Levels`.
+When you pick a level, the others in your room get an invitation: they press
+**F1** and choose **Join**, or carry on with what they were doing. The list
+shows who's playing what, so you can also join someone later. If you don't have
+their level, or have another version of it, joining gets it from them first.
+In a custom level you see the players in the same one, and nobody else.
+
+**Race** puts everyone in the level at the start and counts down 3, 2, 1. The
+game says who finishes 1st, 2nd and so on. There's no timer.
+
+Levels are `.level` files in `config\Multiplayer\Levels`. The ones you get from
+other players go in its `Downloaded` folder and never replace your own. They're
+small text files that only place the game's own models, and the mod checks each
+one before using it.
 [How to make one](Mods/PTLE_Mods/src/Multiplayer/scripts/levels/README.md).
 
 ## Privacy and the relay server
@@ -117,6 +131,7 @@ Levels are `.level` files in `config\Multiplayer\Levels`.
 - The players don't connect to each other. Everything goes through a relay
   server, which forwards each player's moves to the others in the same room.
   Optional skin packets go only to the addressed player on a compatible relay.
+  A custom level's file goes to the whole room when someone in it asks for it.
 - The `Server=` in the release's `Multiplayer.ini` is a relay I host. Like any
   server it sees the IP address you connect from, and it logs it with your
   player name and room when you join or leave.

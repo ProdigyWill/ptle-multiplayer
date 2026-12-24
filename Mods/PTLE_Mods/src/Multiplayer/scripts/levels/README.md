@@ -3,7 +3,7 @@
 A level is a text file (what goes in it : the comment at the top of `levels/LevelFile.h`; an
 example : `levels/files/puscas-climb.level`). The game reads the ones in
 `config\Multiplayer\Levels` each time F1's Custom levels page is opened, so a file can be
-changed while it runs.
+changed while it runs. Its `name` and `author` lines are what players see there.
 
 1. Pick pieces from `catalogue.txt` : the ones marked `stand` or `hurt` are known to work. Their
    box is given from the piece's position, so a crate (4.8 above it) at z 3.5 has its top at 8.3.
@@ -23,6 +23,12 @@ changed while it runs.
 
 Good to know : a box doesn't show a hole (the catalogue's stone ring has one). When the robot
 fails a jump, the `WAY` lines in its log show where he went. A jump of 9 to 10 units is comfortable, 12 is hard. Leave the start of a moving
-piece in reach of the piece before. Thin or small tops (under 8) are hard to land on. Moving
-pieces go by the computer's clock, so players see them in the same place only as closely as
-their clocks agree.
+piece in reach of the piece before. Thin or small tops (under 8) are hard to land on.
+
+## Playing it with others
+
+Players who join someone in your level get the file from them, so it only has to be on your
+computer. For that it must be at most 256 KB, be built on Pusca's arena, use the game's own
+models, and take out only the classes `puscas-climb.level` does (`WhatsUnsafe` in
+`levels/LevelLibrary.cpp`). Any change to the file makes it another version : the two are
+told apart by the file's CRC, and their players don't see each other.

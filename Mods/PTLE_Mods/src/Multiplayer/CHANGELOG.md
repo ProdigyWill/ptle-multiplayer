@@ -26,8 +26,15 @@ title; players with another version are marked on its Players page.
   they go through characters, as they do on the thrower's screen.
 - Custom levels : F1, Custom levels lists the .level files in config\Multiplayer\Levels and
   starts one. The first, Pusca's climb, is an obstacle course in Pusca's arena, without him or
-  his pillars. Grab a flag and falling, or touching a hazard, takes you back to it. Everyone
-  with the mod sees each other in the arena; to race, each player starts the same level.
+  his pillars. Grab a flag and falling, or touching a hazard, takes you back to it.
+- Pick a custom level and the room gets an invitation to join you; nobody is taken along.
+  The list shows who made each level and who's playing it. If you don't have the level, or
+  have another version of it, joining gets it from the players in it. Your own files are
+  never replaced : theirs go in Levels\Downloaded.
+- Race : press Race on the same page and everyone in the level is put at the start for 3, 2,
+  1, Go! You see who finishes 1st, 2nd... There's no timer.
+- In a custom level you see the players in the same one, not those in the normal fight, and
+  its moving pieces are at the same place for everyone.
 
 ### Fixed
 
