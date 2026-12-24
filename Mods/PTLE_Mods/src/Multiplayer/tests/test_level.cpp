@@ -374,6 +374,10 @@ static void StepRoute( EIHarry* harry, DWORD now )
 
 void StepLevel( EIHarry* harry, DWORD now )
 {
+	if ( g_levelTest == 18 ) {
+		StepLevelSignals( harry, now );
+		return;
+	}
 	if ( g_levelTest == 17 ) {
 		StepLevelWay( harry, now );
 		return;

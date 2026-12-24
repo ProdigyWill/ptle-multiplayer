@@ -1,2 +1,2 @@
-# The same bytes on every computer : a level is told apart by its CRC.
-*.level text eol=lf
+# As they are : players have the same level if its bytes are.
+*.level -text
