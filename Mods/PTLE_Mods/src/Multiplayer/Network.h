@@ -49,9 +49,19 @@ void ResetHistory();
 	/// connects to server as name (server empty : not online, the puppet replays us).
 	/// echo : the server sends our own moves back too (testing alone).
 void JoinRoom( const char* server, const char* room, const char* name, bool echo );
+	/// The same, done by the next network update instead of now (the menu, on the drawing
+	/// thread). Asked again before then : only the last one counts.
+void AskToJoin( const char* server, const char* room, const char* name, bool echo );
+	/// AskToJoin's room isn't joined yet.
+bool JoinAsked();
 	/// The last JoinRoom asked the server for our own moves back too.
 bool JoinedWithEcho();
+	/// Takes in what arrived, picks what the puppets show, and sends what's due. Each Harry
+	/// tick, on the game's thread.
 void NetUpdate();
+	/// The same from the drawing thread, only while Harry doesn't tick (a load, a pause).
+	/// Never waits : if the game's thread is using the network, there's nothing to do.
+void NetUpdateWhileStalled();
 void PushLocalSnapshot( EIHarry* harry );
 const PlayerSnapshot* GetPuppetTarget( const Peer* peer );
 

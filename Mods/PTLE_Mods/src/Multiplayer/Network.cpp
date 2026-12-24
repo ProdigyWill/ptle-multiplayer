@@ -40,6 +40,33 @@ char g_serverName[128] = "";
 uint32_t g_lastInfoSent = 0;
 uint32_t g_lastNetUpdate = 0;
 
+// --------------------------------------------------------------------------------
+// Two threads use the network : the game's (each Harry tick), and the drawing one while
+// Harry doesn't tick (NetUpdateWhileStalled). When he ticks again, the game's thread can
+// come back while the drawing one is still in there. So whatever changes the transport,
+// the peers or the players' info holds this lock. The game's thread waits for it (one
+// update at most); the drawing thread only tries.
+// Note : nothing done while holding it may wait for the other thread.
+// --------------------------------------------------------------------------------
+
+static CRITICAL_SECTION g_netLock;   // A thread that has it can take it again (NetUpdate -> JoinRoom -> ResetHistory).
+
+class NetLock
+{
+public:
+	NetLock()
+	{
+		EnterCriticalSection( &g_netLock );
+		TestEnterNetwork();
+	}
+
+	~NetLock()
+	{
+		TestLeaveNetwork();
+		LeaveCriticalSection( &g_netLock );
+	}
+};
+
 static_assert( sizeof(MP_VERSION) - 1 <= MAX_VERSION, "version too long" );
 
 
@@ -131,6 +158,7 @@ static void MovePuppet( Peer* from, Peer* to )
 
 void InitPeers()
 {
+	InitializeCriticalSection( &g_netLock );
 	for ( int i = 0; i < MAX_PEERS; i++ ) {
 		g_peers[i].puppet.limboTicks = -1;
 	}
@@ -183,6 +211,7 @@ PlayerSnapshot* LatestSnapshot()
 
 void ResetHistory()
 {
+	NetLock lock;
 	g_haveLocal = false;
 	for ( int i = 0; i < MAX_PEERS; i++ ) ResetPeer( &g_peers[i], i );
 	g_mainId = -1;
@@ -194,16 +223,24 @@ void ResetHistory()
 // Joining a room (at the start, and from the menu).
 // --------------------------------------------------------------------------------
 
-// Transports left behind whose address lookup still ran : deleted once it's done.
-static Transport* g_retired[8];
+// Transports left behind : deleted a moment later, once their address lookup is done. Not
+// at once : the other thread reads our id or the ping from g_transport without the lock,
+// and may just have picked up the old one.
+struct RetiredTransport
+{
+	Transport* transport;
+	uint32_t   since;
+};
+static const uint32_t RETIRED_MS = 1000;
+static RetiredTransport g_retired[8];
 static int g_retiredCount = 0;
 static bool g_echo = false;
 
-static void DeleteRetired()
+static void DeleteRetired( uint32_t now )
 {
 	for ( int i = 0; i < g_retiredCount; ) {
-		if ( g_retired[i]->CanDelete() ) {
-			delete g_retired[i];
+		if ( now - g_retired[i].since >= RETIRED_MS && g_retired[i].transport->CanDelete() ) {
+			delete g_retired[i].transport;
 			g_retired[i] = g_retired[--g_retiredCount];
 		}
 		else i++;
@@ -213,19 +250,22 @@ static void DeleteRetired()
 static void Retire( Transport* t )
 {
 	t->Leave();
-	if ( t->CanDelete() ) delete t;
-	else if ( g_retiredCount < (int) countof(g_retired) ) g_retired[g_retiredCount++] = t;
-	// (Else : left as it is. Only a player switching servers again and again, each
-	// one not found, gets there.)
+	if ( g_retiredCount == (int) countof(g_retired) ) return;   // Left as it is. Only a player joining again and again within
+	                                                            // a second, or servers that can't be found, gets there.
+	g_retired[g_retiredCount].transport = t;
+	g_retired[g_retiredCount].since     = NetNowMs();
+	g_retiredCount++;
 }
 
 void JoinRoom( const char* server, const char* room, const char* name, bool echo )
 {
+	NetLock lock;
+
 	// The room we were in : the others there see us leave; we forget them (their
 	// puppets stay, hidden, for whoever has their place in the next room).
 	ResetSharing();
-	if ( g_transport ) Retire( g_transport );
-	g_transport = 0;
+	Transport* left = g_transport;   // Replaced below, never 0 in between : the other thread reads it.
+	if ( left ) Retire( left );
 	for ( int i = 0; i < MAX_PEERS; i++ ) {
 		g_players[i].present = false;
 		g_players[i].name[0] = 0;
@@ -265,10 +305,57 @@ bool JoinedWithEcho()
 	return g_echo;
 }
 
+// The room the menu asked for. Handed over whole, by its pointer : no lock to wait for.
+struct JoinRequest
+{
+	char server[128];
+	char room[64];
+	char name[MAX_NAME + 1];
+	bool echo;
+};
+static JoinRequest* volatile g_joinAsked = 0;
+
+static JoinRequest* SwapJoinRequest( JoinRequest* request )
+{
+	return (JoinRequest*) InterlockedExchangePointer( (void* volatile*) &g_joinAsked, request );
+}
+
+void AskToJoin( const char* server, const char* room, const char* name, bool echo )
+{
+	JoinRequest* request = new JoinRequest;
+	strncpy_s( request->server, server, _TRUNCATE );
+	strncpy_s( request->room, room, _TRUNCATE );
+	strncpy_s( request->name, name, _TRUNCATE );
+	request->echo = echo;
+	delete SwapJoinRequest( request );
+}
+
+static volatile LONG g_joining = 0;   // Taken from g_joinAsked, not joined yet.
+
+bool JoinAsked()
+{
+	return g_joinAsked || g_joining;
+}
+
+static void JoinAskedRoom()
+{
+	if ( !g_joinAsked ) return;
+	InterlockedExchange( &g_joining, 1 );   // Before it's taken : JoinAsked stays true throughout.
+	JoinRequest* request = SwapJoinRequest( 0 );
+	if ( request ) {
+		JoinRoom( request->server, request->room, request->name, request->echo );
+		if ( g_networked ) Toast( "Joining room \"%s\"", g_roomName );
+		else Toast( "Not online : playing alone" );
+		delete request;
+	}
+	InterlockedExchange( &g_joining, 0 );
+}
+
 // Sends the local snapshot once it's complete (the tick after it was recorded :
 // item draws come after the tick).
 static void SendLocalSnapshot()
 {
+	NetLock lock;
 	if ( !g_haveLocal || !g_transport ) return;
 	int me = g_transport->PlayerId();
 	if ( me < 0 ) return;   // Not in a room yet.
@@ -615,8 +702,10 @@ static void UpdatePlayback( uint32_t now, uint32_t level )
 // Takes in what arrived and picks what the puppet shows this tick.
 void NetUpdate()
 {
-	DeleteRetired();
+	NetLock lock;
+	JoinAskedRoom();
 	uint32_t now = NetNowMs();
+	DeleteRetired( now );
 	if ( !g_transport ) return;
 	// A while since we last read (a level loading, the game paused) : what's waiting
 	// piled up, so it doesn't count as having come late (the Auto playback delay).
@@ -642,6 +731,17 @@ void NetUpdate()
 		lastStats = now;
 		LogNetStats();
 	}
+}
+
+static const uint32_t HARRY_STALLED_MS = 250;   // No update for this long : Harry isn't ticking.
+
+void NetUpdateWhileStalled()
+{
+	if ( !TryEnterCriticalSection( &g_netLock ) ) return;   // The game's thread is in there : it's not stalled.
+	// (Compared while holding the lock : the game's thread can't move g_lastNetUpdate past
+	// the time just read, which looked like a very long stall.)
+	if ( NetNowMs() - g_lastNetUpdate > HARRY_STALLED_MS ) NetUpdate();
+	LeaveCriticalSection( &g_netLock );
 }
 
 

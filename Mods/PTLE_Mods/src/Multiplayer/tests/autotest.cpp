@@ -118,6 +118,7 @@ int g_distTest = 0;                        // PTLE_MP_DISTTEST=1 : the autotest 
 static int g_emoteTest = 0;                       // PTLE_MP_EMOTETEST=1 : emotes, one game.
 int g_roomTest = 0;                        // PTLE_MP_ROOMTEST=1 / 2 : joining another room (two games).
 static int g_characterTest = 0;
+int g_stallTest = 0;                       // PTLE_MP_STALLTEST=1 : the game's thread stalls, the drawing one takes over the network.
 int g_shotTest = 0;                        // PTLE_MP_SHOTTEST=1 : fires a sling rock and a TNT; 2 : sees them, unhurt (two games).
 int g_fullPart = 0;                        // PTLE_MP_FULLPART=1 : the full test's moves only; 2 : its items only (two games at once : quicker).
 int g_hsTest = 0;                          // PTLE_MP_HSTEST=1 : hide and seek, one game (role, hide time).
@@ -321,6 +322,7 @@ static void AutotestStep( EIHarry* harry )
 		if ( g_skinTest ) { phase = 700; phaseStart = now; step = 0; break; }
 		if ( g_hsTest ) { phase = g_hsTest >= 2 ? 1210 : 1200; phaseStart = now; step = 0; break; }
 		if ( g_roomTest ) { phase = 1230; phaseStart = now; step = 0; break; }
+		if ( g_stallTest ) { phase = 1240; phaseStart = now; step = 0; break; }
 		if ( g_characterTest ) { phase = 1800; phaseStart = now; step = 0; break; }
 		if ( g_shotTest ) { phase = 1700; phaseStart = now; step = 0; break; }
 		if ( g_emoteTest ) { phase = 1300; phaseStart = now; step = 0; break; }
@@ -389,6 +391,9 @@ static void AutotestStep( EIHarry* harry )
 		break;
 	case 1230:
 		StepRooms( harry, now );
+		break;
+	case 1240:
+		StepStall( harry, now );
 		break;
 	case 1800:
 		StepCharacters( g_characterTest, now );
@@ -744,12 +749,24 @@ bool TestMenuInput( MenuInput* in, char* pasted, size_t size )
 	return true;
 }
 
+// A failed assertion (Debug builds) goes to the log and ends the game : its box would come
+// up over the player's own windows, and the test wait for someone to click it.
+static int __cdecl NoteAssertion( int type, char* message, int* result )
+{
+	if ( type == _CRT_WARN ) return FALSE;
+	mp_log( "[AT] ASSERTION : %s\n", message );
+	mp_log( "[AT] RESULT : FAIL\n" );
+	TerminateProcess( GetCurrentProcess(), 3 );
+	return TRUE;
+}
+
 void EnableTests()
 {
 	char env[8] = { 0, };
 	if ( !GetEnvironmentVariableA("PTLE_MP_AUTOTEST", env, sizeof(env)) || env[0] != '1' ) return;
 
 	g_autotest = true;
+	_CrtSetReportHook2( _CRT_RPTHOOK_INSTALL, &NoteAssertion );
 	g_background = !(GetEnvironmentVariableA( "PTLE_MP_FOREGROUND", env, sizeof(env) ) && env[0] == '1');
 	g_puppetOffset.x = 6.0F;   // Stand beside Harry, so screenshots show whether it follows.
 	g_showList = true;         // Screenshots show the player list.
@@ -809,6 +826,10 @@ void EnableTests()
 	if ( GetEnvironmentVariableA("PTLE_MP_ROOMTEST", env, sizeof(env)) && (env[0] == '1' || env[0] == '2') ) {
 		g_roomTest = env[0] - '0';
 		mp_log( "[AT] Room test %d.\n", g_roomTest );
+	}
+	if ( GetEnvironmentVariableA("PTLE_MP_STALLTEST", env, sizeof(env)) && env[0] == '1' ) {
+		g_stallTest = 1;
+		mp_log( "[AT] Stall test.\n" );
 	}
 	if ( GetEnvironmentVariableA("PTLE_MP_CHARACTERTEST", env, sizeof(env)) && (env[0] == '1' || env[0] == '2') ) {
 		g_characterTest = env[0] - '0';
