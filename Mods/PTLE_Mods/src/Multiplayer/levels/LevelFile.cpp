@@ -1,5 +1,7 @@
 #include "LevelFile.h"
 
+#include "LevelPlace.h"
+
 #include <float.h>
 #include <math.h>
 #include <stdarg.h>
@@ -12,6 +14,7 @@ static const float MAX_DISTANCE = 10000.0F;
 static const float UNSET        = 2.0F * MAX_DISTANCE;   // No number in a file is.
 static const float MIN_SECONDS  = 0.5F;   // A move, a spin or a circle.
 static const float MIN_BLINK    = 0.1F;
+static const float MIN_FAR_PLANE = 50.0F;
 
 uint32_t NameCRC( const char* name, int length )
 {
@@ -167,8 +170,22 @@ static bool FlagsAboveFall( const CustomLevel& level )
 	return true;
 }
 
-static bool ReadLine( Words& words, const char* what, CustomLevel& out, std::vector<ModelName>& models, bool& hasStart )
+static bool ReadLine( Words& words, const char* what, CustomLevel& out, std::vector<ModelName>& models, bool& hasStart, std::string& place )
 {
+	if ( _stricmp( what, "place" ) == 0 ) {
+		if ( words.Done() ) return false;
+		place += words.Take();
+		return true;
+	}
+	if ( _stricmp( what, "sky" ) == 0 ) {
+		if ( !words.Numbers( out.sky, 3 ) ) return false;
+		for ( float& part : out.sky ) {
+			if ( part < 0.0F || part > 255.0F ) return false;
+			part /= 255.0F;
+		}
+		return out.hasSky = true;
+	}
+	if ( _stricmp( what, "far" ) == 0 ) return words.Number( out.farPlane ) && out.farPlane >= MIN_FAR_PLANE;
 	if ( _stricmp( what, "base" ) == 0 ) return words.CRC( out.base );
 	if ( _stricmp( what, "remove" ) == 0 ) {
 		if ( words.Done() ) return false;
@@ -226,6 +243,7 @@ bool ReadLevelText( const std::string& text, CustomLevel& out, char* error, int 
 	std::vector<char> lines( text.c_str(), text.c_str() + text.size() + 1 );   // Cut up as it's read.
 	bool hasStart = false;
 	std::vector<ModelName> models;
+	std::string place;   // Its text.
 	int number = 0;
 	for ( char* line = &lines[0]; line; ) {
 		number++;
@@ -251,7 +269,7 @@ bool ReadLevelText( const std::string& text, CustomLevel& out, char* error, int 
 		if ( words.Done() ) continue;
 
 		const char* what = words.Take();
-		if ( !ReadLine( words, what, out, models, hasStart ) || !words.Done() ) {
+		if ( !ReadLine( words, what, out, models, hasStart, place ) || !words.Done() ) {
 			sprintf_s( error, errorSize, "line %d (%.40s) isn't right", number, what );
 			return false;
 		}
@@ -266,6 +284,11 @@ bool ReadLevelText( const std::string& text, CustomLevel& out, char* error, int 
 	if ( !FlagsAboveFall( out ) ) {
 		sprintf_s( error, errorSize, "its start or a checkpoint is under its fall height" );
 		return false;
+	}
+	if ( !place.empty() ) {
+		const std::shared_ptr<LevelPlace> read = std::make_shared<LevelPlace>();
+		if ( !ReadPlace( place, *read, error, errorSize ) ) return false;
+		out.place = read;
 	}
 	if ( !out.name[0] ) strcpy_s( out.name, "No name" );
 	return true;

@@ -1,5 +1,7 @@
 #pragma once
 
+#include <stdint.h>
+
 
 // A level's objects, as the game reads them while it loads the level. For a custom level
 // the list is changed on the way : objects taken out, ours added. The game then makes them
@@ -15,5 +17,8 @@ void Quaternion( float turn, float pitch, float roll, float out[4] );
 	/// a custom level has the CRC of the level it's built on, and the game puts it at the same
 	/// address as the one before.
 extern volatile long g_levelsLoaded;
+
+	/// Is the game's code still calling that function there ? False : the log says so.
+bool IsCallTo( uint32_t at, const void* function );
 
 void InstallLevelObjectHooks();

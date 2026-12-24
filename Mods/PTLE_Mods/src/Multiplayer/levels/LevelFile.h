@@ -2,8 +2,12 @@
 
 #include <stdint.h>
 
+#include <memory>
 #include <string>
 #include <vector>
+
+
+struct LevelPlace;
 
 
 // A custom level : one of the game's levels with objects taken out and pieces of our own
@@ -31,6 +35,10 @@
 //	            fall z                      the fall height from this flag on (a tower : falling
 //	                                        onto the floors below counts too)
 //	finish      x y z turn                  the last flag
+//	sky         r g b                       the color behind everything (0 to 255 each)
+//	far         distance                    how far one sees
+//	place       <base 64>                   the level's own ground and walls, instead of the base's :
+//	                                        LevelPlace.h, in as many lines as it takes, in order
 //
 // Distances are the game's units (Harry is about 5.5 tall), Z is up. Pieces keep their
 // model's own size : no platform in the game is scaled, and one that is gets a broken box.
@@ -40,7 +48,7 @@ static const int MAX_MODELS      = 500;
 static const int MAX_CHECKPOINTS = 100;
 static const int MAX_REMOVED     = 200;
 static const int MAX_LEVEL_NAME  = 63, MAX_LEVEL_AUTHOR = 31;   // Characters; longer is cut short.
-static const uint32_t MAX_LEVEL_SIZE = 256 * 1024;              // Bytes, of the whole file.
+static const uint32_t MAX_LEVEL_SIZE = 3 * 1024 * 1024;          // Bytes, of the whole file.
 
 struct LevelPiece
 {
@@ -83,6 +91,10 @@ struct CustomLevel
 	std::vector<float>      falls;   // Each checkpoint's fall height, once it's the last one grabbed.
 	bool      hasFinish;
 	LevelFlag finish;
+	std::shared_ptr<const LevelPlace> place;   // None : the base's own.
+	bool      hasSky;
+	float     sky[3];                          // 0 to 1.
+	float     farPlane;                        // 0 : the game's.
 };
 
 	/// Reads a level file. False : error says what's wrong and on which line.

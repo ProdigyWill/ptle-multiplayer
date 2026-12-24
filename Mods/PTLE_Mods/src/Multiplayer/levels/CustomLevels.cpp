@@ -9,6 +9,7 @@
 #include "LevelRoom.h"
 #include "LevelShare.h"
 #include "Multiplayer.h"
+#include "PlaceLoad.h"
 #include "PuppetAnims.h"
 
 #include "gizmod/Gizmod.h"
@@ -159,6 +160,12 @@ void LeaveCustomLevel()
 	ScheduleWorldLoad( WORLD_LOADER, same ? GATES_OF_EL_DORADO : g_cameFrom, false );
 }
 
+const CustomLevel* CustomLevelAboutToLoad()
+{
+	EndLevelLook();
+	return g_playing && g_asked && Gizmod::getCurrentLevelCRC() == g_level.base ? &g_level : 0;
+}
+
 const CustomLevel* CustomLevelLoading( bool again )
 {
 	if ( !g_playing ) return 0;
@@ -276,6 +283,7 @@ void CustomLevelTick( EIHarry* harry )
 
 	if ( !g_placed ) {
 		g_placed = true;
+		ApplyLevelLook( g_level );
 		PutHarry( harry, LastFlag() );
 		g_cameraHold = CAMERA_LOAD_HOLD_MS;
 		ShowLevelFlags();

@@ -53,6 +53,9 @@ bool LevelFinished();
 	/// The custom level to put in it, or 0 : one of the game's own, which ends ours.
 const CustomLevel* CustomLevelLoading( bool again );
 
+	/// The game is about to load a level's file, before its objects : the custom level it's for, or 0.
+const CustomLevel* CustomLevelAboutToLoad();
+
 	/// Every Harry tick : the start, the checkpoints, falls and the finish.
 void CustomLevelTick( EIHarry* harry );
 

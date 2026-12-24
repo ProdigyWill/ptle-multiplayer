@@ -1,8 +1,10 @@
 #include "LevelObjects.h"
 
 #include "CustomLevels.h"
+#include "GameStream.h"
 #include "LevelFile.h"
 #include "Multiplayer.h"
+#include "PlaceLoad.h"
 
 #include "injector/injector.hpp"
 
@@ -36,44 +38,6 @@ static const uint32_t CREATE_CALLS[] = { 0x625883, 0x625949 };
 static const uint32_t SECTION_END = 0x900DBEEF;
 
 static const CustomLevel* g_level = 0;   // The one being loaded, or shown (0 : the game's own).
-
-// The game's stream (vtable 0x89A1E4 and others). Reading into 0 skips.
-class LevelStream
-{
-public:
-	virtual ~LevelStream() { }
-	virtual void Unknown1() { }
-	virtual void Read( void* out, int size ) = 0;
-	virtual void Write( const void*, int ) { }
-	virtual int  Unknown4() { return 0; }
-};
-
-class ListStream : public LevelStream
-{
-public:
-	std::vector<uint8_t> m_data;
-	size_t m_at;
-
-	ListStream() : m_at( 0 ) { }
-
-	virtual void Read( void* out, int size )
-	{
-		const size_t left = m_data.size() - m_at;
-		const size_t n = (size_t) size < left ? size : left;
-		if ( out ) {
-			memset( out, 0, size );
-			if ( n ) memcpy( out, &m_data[m_at], n );
-		}
-		m_at += n;
-	}
-
-	void Add( const void* what, size_t size )
-	{
-		m_data.insert( m_data.end(), (const uint8_t*) what, (const uint8_t*) what + size );
-	}
-
-	template<typename T> void Add( const T& value ) { Add( &value, sizeof(T) ); }
-};
 
 struct Section
 {
@@ -187,7 +151,7 @@ static void MoveStart( const CustomLevel& level, Section& s )
 // Changing the list.
 // --------------------------------------------------------------------------------
 
-static bool ReadSections( LevelStream* stream, std::vector<Section>& sections )
+static bool ReadSections( GameStream* stream, std::vector<Section>& sections )
 {
 	uint32_t left = 0;
 	stream->Read( &left, 4 );
@@ -216,7 +180,7 @@ static bool ReadSections( LevelStream* stream, std::vector<Section>& sections )
 	return true;
 }
 
-static void WriteSections( const std::vector<Section>& sections, ListStream& out )
+static void WriteSections( const std::vector<Section>& sections, MemoryStream& out )
 {
 	uint32_t total = 0;
 	for ( const Section& s : sections ) total += s.count;
@@ -231,11 +195,19 @@ static void WriteSections( const std::vector<Section>& sections, ListStream& out
 	}
 }
 
+// All a level with a place of its own keeps : where Harry starts, and the lists that say what
+// its sounds and dust are. (The rest was put where the base has its ground, and some of it
+// follows paths that are in the half of the file it doesn't have : PlaceLoad.h.)
+static bool KeptInAPlace( const char* name )
+{
+	return strcmp( name, "EIPlayerStart" ) == 0 || strcmp( name, "EIDatasetHelper" ) == 0;
+}
+
 static void ChangeSections( const CustomLevel& level, std::vector<Section>& sections )
 {
 	uint32_t removed = 0;
 	for ( size_t i = 0; i < sections.size(); ) {
-		bool remove = false;
+		bool remove = level.place && !KeptInAPlace( sections[i].name );
 		const uint32_t crc = NameCRC( sections[i].name );
 		for ( uint32_t r : level.removed ) remove |= r == crc;
 		if ( remove ) {
@@ -252,7 +224,7 @@ static void ChangeSections( const CustomLevel& level, std::vector<Section>& sect
 
 // The game's function, called so that the registers a caller expects kept really are (see
 // CallHarryTick in main.cpp : other mods' hooks run inside it).
-static __declspec(naked) void __stdcall CallCreateObjects( void* function, void* level, LevelStream* stream, bool again, void* made )
+static __declspec(naked) void __stdcall CallCreateObjects( void* function, void* level, GameStream* stream, bool again, void* made )
 {
 	__asm {
 		push ebp
@@ -273,7 +245,7 @@ static __declspec(naked) void __stdcall CallCreateObjects( void* function, void*
 	}
 }
 
-static void __stdcall CreateObjects( void* world, LevelStream* stream, bool again, void* made )
+static void __stdcall CreateObjects( void* world, GameStream* stream, bool again, void* made )
 {
 	g_level = CustomLevelLoading( again );
 	if ( !g_level ) {
@@ -284,7 +256,7 @@ static void __stdcall CreateObjects( void* world, LevelStream* stream, bool agai
 	std::vector<Section> sections;
 	if ( !ReadSections( stream, sections ) ) mp_log( "[LV] The level's object list isn't what we expect.\n" );
 	ChangeSections( *g_level, sections );
-	ListStream list;
+	MemoryStream list;
 	WriteSections( sections, list );
 	CallCreateObjects( CREATE_OBJECTS, world, &list, again, made );
 	mp_log( "[LV] The game made the objects (%s, %u of %u bytes read).\n", again ? "again" : "first time", (unsigned) list.m_at, (unsigned) list.m_data.size() );
@@ -344,7 +316,7 @@ static void __fastcall CreateHudHook( uint8_t* world, void*, void* context )
 }
 
 
-static bool IsCallTo( uint32_t at, const void* function )
+bool IsCallTo( uint32_t at, const void* function )
 {
 	const uint8_t* code = (const uint8_t*) at;
 	if ( code[0] == 0xE8 && at + 5 + *(const int32_t*) (code + 1) == (uint32_t) function ) return true;
@@ -361,4 +333,5 @@ void InstallLevelObjectHooks()
 	for ( uint32_t at : CREATE_CALLS ) injector::MakeCALL( at, &CreateObjectsHook );
 	injector::MakeCALL( RUN_LEVEL_SCRIPT_CALL, &RunLevelScriptHook );
 	injector::MakeCALL( CREATE_HUD_CALL, &CreateHudHook );
+	InstallPlaceHooks();
 }
