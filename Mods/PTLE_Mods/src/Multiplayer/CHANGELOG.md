@@ -3,7 +3,63 @@
 What's new in each build given to players. The version shows in the F1 menu's
 title; players with another version are marked on its Players page.
 
-## Unreleased (0.3.11)
+## Unreleased (0.4.0)
+
+### Changed
+
+- Prop hunt now has 408 disguises across 32 levels. Cycle past the original
+  choices to try wells, tents, cages, tiny treasures and more, and now big ones
+  too : a tank, a boat, a stone pavilion, spiked pillars, long logs and giant
+  ice crystals.
+- When your own prop is so big that the camera is inside it, you see Harry
+  instead of the inside of a wall. Everyone else still sees the prop.
+- The role display under the health bar uses binoculars for seeker, a target
+  for hunter, leaves for hider and a crate for prop. The timer stays beside
+  the icon. The panel lines up with the left tip of the health bar, and
+  the bullseye and binoculars line up with the timer. An amber padlock
+  shows when a prop is locked in place.
+- Hunters can walk through leafy plants, grass tufts, red-leaf bushes and leaf
+  mounds and still hit them. Hits follow the size and position of the disguise.
+- Hunters can grab the edge of a solid prop and climb up onto it, as they would
+  a real one, so a ledge grab no longer gives a prop away.
+- The coconut disguise is now called **Coconut** in all seven levels where it
+  was labelled **Rock**.
+- The **emote wheel** opens with **button 9** on a controller now (Select or
+  Share; on an Xbox controller, clicking the left stick), not L1 : L1 is the
+  role swap's. If you had L1 for the wheel (the old default), it moves to button
+  9; a button you chose yourself stays. You can change it in F1, Controls.
+- **Hide and seek** : swap between hider and seeker with L1 (or Left Shift) +
+  **down**, as in prop hunt (it was left or right).
+
+### Added
+
+- **Prop hunt** (F1, Game modes; work in progress) : a third game mode beside
+  hide and seek. Each player is a hunter or a prop : hold L1 (or Left Shift)
+  and press down to switch. Props' hide time adds up and their name tags are
+  hidden, as hiders' are. A prop disguises as one of the level's objects (L1 +
+  left or right goes through them, back to Harry past the end) and can lock
+  itself in place at once, wherever it is, even mid-jump or mid-animation (L1
+  + up; the camera still turns). A disguise follows its prop on vines, ropes
+  and ledges. Props can't emote. 32 levels have disguises (posts, plants,
+  crates, vases, snowmen...); the F1 page says how many the level you're in
+  has. Hunters find props by hitting them with any attack (not torch fire) : a
+  hit prop dies and comes back as a hunter, and everyone hears who found whom.
+  A prop can't be hit for 3 seconds after arriving.
+- Prop hunt : place a locked prop precisely. Left and right (the d-pad or the arrows)
+  turn it, a tap for about a degree, up and down raise and lower it, and L1 + the left
+  stick (or Left Shift + the movement keys) moves it a little. It can go into the ground
+  and through walls. Everyone sees it, and hits and ledges follow it.
+
+### Fixed
+
+- Prop hunt disguises now pick up the light where the player stands, both
+  on their own screen and for other players.
+- Prop hunt : a big disguise no longer disappears when it reaches the edge of
+  the screen, and you can stand on top of a solid disguise without sliding off.
+- Hide and seek (and prop hunt) : L1 + the d-pad no longer brings out an item
+  too when JoyToKey (or the like) maps the d-pad to the keyboard's item keys.
+- Prop hunt : a prop that leaves the level no longer leaves an invisible hitbox behind.
+  You could run into it, and hitting it killed the prop wherever they were.
 
 ## 0.3.10 (2026-12-24)
 

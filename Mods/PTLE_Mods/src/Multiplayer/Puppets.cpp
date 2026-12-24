@@ -9,6 +9,9 @@
 #include "Outfits.h"
 #include "AnimViewer.h"
 #include "tests.h"
+#include "gamemodes/PropHunt/PropHunt.h"
+#include "gamemodes/PropHunt/Hits.h"
+#include "gamemodes/PropHunt/Collision.h"
 
 #include "net/snapshot.h"
 
@@ -321,19 +324,20 @@ static void PrePositionPuppet( EIEvilHarryP* p, Peer* peer )
 // or goes limp) clears the byte at +0x4C4 and its "on" routine (0x418910) sets it
 // back; with it at 0 Harry walks straight through. (The collision layer masks at
 // +0x230/+0x564/+0x574/+0x584 made no difference, cleared or not.)
-// The puppet is only a visual, so it is never solid.
+// The puppet is only a visual, so it isn't solid : but for a prop's, on a hunter's game
+// (prop hunt), so that attacks reach it (gamemodes/PropHunt/Hits.h).
 bool g_puppetSolid = false;                        // Autotest flips it to compare.
 
-static inline void ApplyPuppetCollision( EIEvilHarryP* p )
+static inline void ApplyPuppetCollision( EIEvilHarryP* p, const Peer* peer )
 {
-	p->m_enableCollision = g_puppetSolid;
+	p->m_enableCollision = g_puppetSolid || PhPuppetSolid( peer->id );
 }
 
 
 
 static void DrivePuppet( EIEvilHarryP* p, Peer* peer )
 {
-	ApplyPuppetCollision( p );
+	ApplyPuppetCollision( p, peer );
 
 	Vector3f pos;
 	if ( !GetPuppetTargetPosition(&pos, peer) ) {
@@ -360,6 +364,9 @@ static void DrivePuppet( EIEvilHarryP* p, Peer* peer )
 	p->m_transformMatrix.data[3][1] = world.data[3][1];
 	p->m_transformMatrix.data[3][2] = world.data[3][2];
 	p->m_previousPosition = pos;
+
+	if ( p->m_enableCollision && t && !g_levelLeaving && PhPuppetSolid(peer->id) )
+		PhPlaceHitbox( peer->id, p, t );
 }
 
 
@@ -499,6 +506,7 @@ static void __stdcall _EIEvilHarryP_Render_Hook( EIEvilHarryP* self, void* conte
 	if ( g_networked && !t ) return;
 	if ( g_levelLeaving ) return;   // The old level, still shown (NoteLevelLeaving).
 	bool viewer = IsViewerPeer( peer );   // No pose copy, name tag or items : just the clip.
+	if ( t && !viewer && PhDrawPuppetDisguise(peer->id, self->m_transformMatrix, t, context, arg) ) return;   // Prop hunt : its object instead.
 	if ( t && !ForcedClip(peer) ) ApplyPuppetPose( self, t );
 
 	EIBeast_Render( self, context, arg );

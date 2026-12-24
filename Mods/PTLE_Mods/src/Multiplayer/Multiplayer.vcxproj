@@ -81,6 +81,12 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="gamemodes\HideAndSeek\HideAndSeek.cpp" />
+    <ClCompile Include="gamemodes\PropHunt\PropHunt.cpp" />
+    <ClCompile Include="gamemodes\PropHunt\Disguises.cpp" />
+    <ClCompile Include="gamemodes\PropHunt\Hits.cpp" />
+    <ClCompile Include="gamemodes\PropHunt\Collision.cpp" />
+    <ClCompile Include="gamemodes\PropHunt\Placement.cpp" />
+    <ClCompile Include="gamemodes\PropHunt\DisguiseBrowser.cpp" />
     <ClCompile Include="main.cpp" />
     <ClCompile Include="AnimViewer.cpp" />
     <ClCompile Include="Emotes.cpp" />
@@ -108,6 +114,8 @@
     <ClCompile Include="tests\test_aim.cpp" />
     <ClCompile Include="tests\test_animsurvey.cpp" />
     <ClCompile Include="tests\test_death.cpp" />
+    <ClCompile Include="tests\test_disguise.cpp" />
+    <ClCompile Include="tests\test_hits.cpp" />
     <ClCompile Include="tests\test_distance.cpp" />
     <ClCompile Include="tests\test_emotes.cpp" />
     <ClCompile Include="tests\test_full.cpp" />
@@ -137,6 +145,13 @@
     <ClInclude Include="emotes_data.h" />
     <ClInclude Include="Idles.h" />
     <ClInclude Include="gamemodes\HideAndSeek\HideAndSeek.h" />
+    <ClInclude Include="gamemodes\PropHunt\PropHunt.h" />
+    <ClInclude Include="gamemodes\PropHunt\Disguises.h" />
+    <ClInclude Include="gamemodes\PropHunt\Hits.h" />
+    <ClInclude Include="gamemodes\PropHunt\Collision.h" />
+    <ClInclude Include="gamemodes\PropHunt\Placement.h" />
+    <ClInclude Include="gamemodes\PropHunt\DisguiseBrowser.h" />
+    <ClInclude Include="gamemodes\PropHunt\disguises_data.h" />
     <ClInclude Include="tests.h" />
     <ClInclude Include="tests\autotest.h" />
     <ClInclude Include="Multiplayer.h" />
@@ -166,6 +181,10 @@
     <ClInclude Include="net\remote.h" />
     <ClInclude Include="net\snapshot.h" />
     <ClInclude Include="net\transport.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ResourceCompile Include="Multiplayer.rc" />
+    <Image Include="RoleIcons.bmp" />
   </ItemGroup>
   <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
   <ImportGroup Label="ExtensionTargets">

@@ -34,6 +34,7 @@
 #include "net/snapshot.h"
 #include "net/transport.h"
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
+#include "gamemodes/PropHunt/PropHunt.h"
 #include "emotes_data.h"
 
 
@@ -67,7 +68,7 @@ extern volatile LONG g_tapLaterKey;       // ... and this one at g_tapLaterAt (G
 extern volatile LONG g_tapLaterAt;        // tick (the test script) doesn't run while it's paused.
 
 // Which test (EnableTests, from the PTLE_MP_*TEST variables).
-extern int g_pitTest, g_iceTest, g_pauseTest, g_aimTest, g_distTest, g_hsTest;
+extern int g_pitTest, g_iceTest, g_pauseTest, g_aimTest, g_distTest, g_hsTest, g_disguiseTest, g_hitTest;
 extern int g_roomTest;                     // PTLE_MP_ROOMTEST=1 / 2 : joining another room (two games).
 extern int g_stallTest;                    // PTLE_MP_STALLTEST=1 : the game's thread stalls, the drawing one takes over the network.
 extern int g_shotTest;                     // PTLE_MP_SHOTTEST=1 / 2 : other players' shots (two games).
@@ -120,6 +121,8 @@ void StepAim( EIHarry* harry, DWORD now );
 void StepPit( EIHarry* harry, DWORD now );
 void StepRaft( EIHarry* harry, DWORD now );
 void StepHideAndSeek( EIHarry* harry, DWORD now );
+void StepDisguise( EIHarry* harry, DWORD now );
+void StepHits( EIHarry* harry, DWORD now );
 void StepPause( EIHarry* harry, DWORD now );
 void StepRooms( EIHarry* harry, DWORD now );
 void StepStall( EIHarry* harry, DWORD now );

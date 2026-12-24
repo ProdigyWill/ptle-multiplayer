@@ -18,6 +18,9 @@
 #include "util/MemoryWriter.h"
 #include "util/MemoryReader.h"
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
+#include "gamemodes/PropHunt/PropHunt.h"
+#include "gamemodes/PropHunt/Disguises.h"
+#include "gamemodes/PropHunt/Hits.h"
 #include "tests.h"
 
 #include "gizmod/Gizmod.h"
@@ -28,6 +31,7 @@
 
 #include <Windows.h>
 
+#include <math.h>
 #include <time.h>
 #include <string.h>
 
@@ -117,6 +121,10 @@ Peer* MainPeer()
 static const uint32_t INFO_INTERVAL_MS = 1000;
 static const uint32_t INFO_TIMEOUT_MS = 15000;
 static const uint8_t INFO_PAUSED = 0x01;   // PACKET_INFO's flags.
+static const uint8_t PROP_LOCKED = 0x01;   // PACKET_INFO's prop hunt flags.
+static const uint8_t PROP_TURNED = 0x02;   // The disguise faces its own way (its placement, last in the packet).
+static const float PLACEMENT_YAW_UNITS  = 65536.0F / 6.2831853F;   // The yaw in 16 bits, a full turn.
+static const float PLACEMENT_MOVE_UNITS = 2048.0F;                  // The move in 16 bits (signed : under 16 units).
 static const uint32_t PAUSE_GRACE_MS = 3000;   // Unpaused, but no snapshot yet : still kept this long.
 
 
@@ -447,6 +455,15 @@ static void ReceiveShotPacket( const Arrival& a )
 	if ( !ReceiveShot( a.header.player, a.header.sequence, a.packet, a.length ) ) g_netStats.badPackets++;
 }
 
+// Prop hunt : a hunter says they hit a prop.
+static void ReceiveHit( const Arrival& a )
+{
+	if ( FromOurselves(a) ) return;
+	if ( a.length < PACKET_HEADER_SIZE + 1 || a.packet[PACKET_HEADER_SIZE] >= MAX_PEERS ) { g_netStats.badPackets++; return; }
+
+	PhReceiveHit( a.header.player, a.packet[PACKET_HEADER_SIZE], a.header.sequence, a.me );
+}
+
 // Who a player is and where (see SendInfo for the layout).
 static void ReceiveInfo( const Arrival& a )
 {
@@ -497,20 +514,43 @@ static void ReceiveInfo( const Arrival& a )
 	uint8_t flags = 0; r.read<uint8_t>( flags );
 	info.paused = (flags & INFO_PAUSED);
 
-	// Skip prop hunt's three fields. Old senders and unknown formats clear the skin.
+	// Game mode. Note : versions before prop hunt don't send it, and only had hide and seek.
+	uint8_t mode = info.role != ROLE_NONE ? MODE_HIDE_AND_SEEK : MODE_OFF;
+	r.read<uint8_t>( mode );
+	info.mode = mode < NUM_MODES ? mode : MODE_OFF;   // A mode from a newer version : not one we play.
+
+	// Prop hunt : the disguise and the lock.
+	info.disguise = NO_DISGUISE; r.read<uint8_t>( info.disguise );
+	uint8_t prop = 0; r.read<uint8_t>( prop );
+	info.locked = (prop & PROP_LOCKED) != 0;
+
+	// A custom skin. Old senders and unknown formats clear it.
 	info.hasCharacter = false;
 	info.sharing = false;
 	info.characterPath = 0;
-	if ( r.getPtr() + 3 + 4 + CHARACTER_ID_SIZE <= a.length ) {
-		r.seek( 3 );
-		char tag[4];
-		r.read( tag, sizeof(tag) );
-		if ( !memcmp(tag, "SKN1", 4) ) {
-			info.hasCharacter = true;
-			r.read( info.characterId, CHARACTER_ID_SIZE );
-			info.characterPath = FindCharacter( info.characterId );
-			info.sharing = r.getPtr() < a.length && *r.getDataPtr() == 1;
-		}
+	if ( r.getPtr() + 4 + CHARACTER_ID_SIZE <= a.length && !memcmp(r.getDataPtr(), "SKN1", 4) ) {
+		r.seek( 4 );
+		info.hasCharacter = true;
+		r.read( info.characterId, CHARACTER_ID_SIZE );
+		info.characterPath = FindCharacter( info.characterId );
+		uint8_t share = 0; r.read<uint8_t>( share );
+		info.sharing = share == 1;
+	}
+
+	// Prop hunt : where the disguise is, from its player (none sent : on them).
+	info.placement = PropPlacement();
+	if ( r.getPtr() + 12 <= a.length && !memcmp(r.getDataPtr(), "PLC1", 4) ) {
+		r.seek( 4 );
+		int yaw = 0, x = 0, y = 0, z = 0;
+		r.read<uint16_t>( yaw );
+		r.read<int16_t>( x );
+		r.read<int16_t>( y );
+		r.read<int16_t>( z );
+		info.placement.turned = (prop & PROP_TURNED) != 0;
+		info.placement.yaw    = yaw / PLACEMENT_YAW_UNITS;
+		info.placement.x      = fmaxf( -NUDGE_MAX, fminf( NUDGE_MAX, x / PLACEMENT_MOVE_UNITS ) );
+		info.placement.y      = fmaxf( -NUDGE_MAX, fminf( NUDGE_MAX, y / PLACEMENT_MOVE_UNITS ) );
+		info.placement.z      = fmaxf( -RISE_MAX, fminf( RISE_MAX, z / PLACEMENT_MOVE_UNITS ) );
 	}
 
 	info.lastInfo = a.now;
@@ -580,6 +620,7 @@ static void ReceivePackets( uint32_t now, bool timely, int me )
 			break;
 		case PACKET_LEAVE:    ReceiveLeave( a );    break;
 		case PACKET_CAUGHT:   ReceiveCaught( a );   break;
+		case PACKET_HIT:      ReceiveHit( a );      break;
 		case PACKET_INFO:     ReceiveInfo( a );     break;
 		case PACKET_SNAPSHOT: ReceiveSnapshot( a ); break;
 		case PACKET_SHOT:     ReceiveShotPacket( a ); break;
@@ -604,14 +645,40 @@ static void SendCaught( int me, uint32_t now )
 	g_transport->Send( caught, sizeof(caught) );
 }
 
+// We hit a prop (prop hunt) : said a few times, in case one is lost.
+static void SendHits( int me, uint32_t now )
+{
+	if ( me < 0 ) return;
+	for ( int prop = 0; prop < MAX_PEERS; prop++ ) {
+		PhHitOut& out = g_hitOut[prop];
+		if ( out.left <= 0 || now - out.lastSent < HIT_RESEND_MS ) continue;
+		out.left--;
+		out.lastSent = now;
+		uint8_t hit[PACKET_HEADER_SIZE + 1];
+		EncodeHeader( PACKET_HIT, (uint8_t) me, out.number, hit );
+		hit[PACKET_HEADER_SIZE] = (uint8_t) prop;
+		g_transport->Send( hit, sizeof(hit) );
+	}
+}
+
+static bool g_infoSoon = false;
+
+void SendInfoSoon()
+{
+	g_infoSoon = true;
+}
+
 // Who we are and where, once a second. In order : level, name, outfit, retro colors,
-// version, hide and seek role (and hide time with one), flags, optional character ID. Note : new fields go
-// last, so older versions still read the ones they know.
+// version, role (and hide time with one), flags, game mode, disguise, prop flags, custom
+// skin (with one), the disguise's placement (if it's turned or moved). Note : new fields go
+// last, so older versions still read the ones they know. The last two start with a tag :
+// a version from before the placement takes it for a skin it doesn't know, or skips it.
 static void SendInfo( int me, uint32_t now, uint32_t level )
 {
-	if ( me < 0 || now - g_lastInfoSent < INFO_INTERVAL_MS ) return;
+	if ( me < 0 || (now - g_lastInfoSent < INFO_INTERVAL_MS && !g_infoSoon) ) return;
 	g_lastInfoSent = now;
-	uint8_t info[PACKET_HEADER_SIZE + 5 + MAX_NAME + 1 + sizeof(g_myColors) + 1 + MAX_VERSION + 6 + 3 + 4 + CHARACTER_ID_SIZE + 1];
+	g_infoSoon = false;
+	uint8_t info[PACKET_HEADER_SIZE + 5 + MAX_NAME + 1 + sizeof(g_myColors) + 1 + MAX_VERSION + 9 + 4 + CHARACTER_ID_SIZE + 1 + 4 + 8];
 	MemoryWriter w(info, sizeof(info));
 
 	const uint32_t where = g_haveLocal ? level : 0;
@@ -629,24 +696,31 @@ static void SendInfo( int me, uint32_t now, uint32_t level )
 
 	LoadHideTime();
 
-	w.write<uint8_t>( PlayingHs() ? g_hsMyRole : ROLE_NONE );   // ROLE_NONE : no hide time follows.
-	if ( PlayingHs() ) {
+	w.write<uint8_t>( PlayingRoles() ? g_hsMyRole : ROLE_NONE );   // ROLE_NONE : no hide time follows.
+	if ( PlayingRoles() ) {
 		w.write<uint32_t>( g_hsMyHideMs );
 	}
 
 	const bool paused = g_haveLocal && where && !g_levelLeaving && GetTickCount() - g_harryTickAt > PAUSED_AFTER_MS;
 	w.write<uint8_t>( paused ? INFO_PAUSED : 0 );
+	w.write<uint8_t>( g_gameMode );
+	w.write<uint8_t>( (uint8_t) g_phDisguise );
+	const PropPlacement& placement = PhMyPlacement();
+	w.write<uint8_t>( (g_phLocked ? PROP_LOCKED : 0) | (placement.turned ? PROP_TURNED : 0) );
 
 	const uint8_t* character = CharacterId();
 	if ( character ) {
-		// Keep the mode, no disguise and no lock where prop hunt clients expect them.
-		w.write<uint8_t>( g_gameMode );
-		w.write<uint8_t>( 0xFF );
-		w.write<uint8_t>( 0 );
 		w.write( "SKN1", 4 );
 		w.write( character, CHARACTER_ID_SIZE );
 		uint8_t share = SharingCharacter() ? 1 : 0;
 		w.write( &share, 1 );
+	}
+	if ( placement.turned || placement.x != 0.0F || placement.y != 0.0F || placement.z != 0.0F ) {
+		w.write( "PLC1", 4 );
+		w.write<uint16_t>( (uint16_t) (int) (placement.yaw * PLACEMENT_YAW_UNITS) );
+		w.write<int16_t>( (int16_t) (placement.x * PLACEMENT_MOVE_UNITS) );
+		w.write<int16_t>( (int16_t) (placement.y * PLACEMENT_MOVE_UNITS) );
+		w.write<int16_t>( (int16_t) (placement.z * PLACEMENT_MOVE_UNITS) );
 	}
 
 	g_transport->Send( info, w.getPtr() );
@@ -723,6 +797,7 @@ void NetUpdate()
 	ForgetLostPlayers( now );
 	UpdateTransfers( me, now );
 	SendCaught( me, now );
+	SendHits( me, now );
 	SendShots( me, now );
 	SendInfo( me, now, level );
 	UpdatePlayback( now, level );

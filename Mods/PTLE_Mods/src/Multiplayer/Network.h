@@ -59,6 +59,7 @@ bool JoinedWithEcho();
 	/// Takes in what arrived, picks what the puppets show, and sends what's due. Each Harry
 	/// tick, on the game's thread.
 void NetUpdate();
+void SendInfoSoon();   // Our PACKET_INFO at the next NetUpdate, not in up to a second (a change the others should see now).
 	/// The drawing thread's turn, each frame : does what the skin page asked for, and updates
 	/// while Harry doesn't tick (a load, a pause). Never waits : if the game's thread is using
 	/// the network, this turn is skipped.

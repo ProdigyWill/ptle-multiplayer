@@ -12,6 +12,7 @@ class EIProjectile;
 class Vector3f;
 
 struct DIJOYSTATE2;
+struct Disguise;
 struct MenuInput;
 struct Peer;
 struct PlayerSnapshot;
@@ -77,6 +78,11 @@ bool TestMenuInput( MenuInput* in, char* pasted, size_t size );   // True : the 
 void TestHsTick( EIHarry* harry );
 void TestHsHeardCatch( int hider, int seeker );
 
+// Prop hunt.
+const Disguise* TestDisguise();       // Harry wears this one (the disguise test's survey), or 0 : his own.
+void TestDrewDisguise( int slot );    // A disguise was drawn (slot : a peer's id, or MAX_PEERS : Harry's).
+void TestSawCamera( void* camera, uint32_t flags );   // A puppet's visibility was asked (the camera, its flags).
+
 #else
 
 #	define g_autotest false
@@ -109,5 +115,9 @@ static inline bool TestMenuInput( MenuInput*, char*, size_t ) { return false; }
 
 static inline void TestHsTick( EIHarry* ) { }
 static inline void TestHsHeardCatch( int, int ) { }
+
+static inline const Disguise* TestDisguise() { return 0; }
+static inline void TestDrewDisguise( int ) { }
+static inline void TestSawCamera( void*, uint32_t ) { }
 
 #endif

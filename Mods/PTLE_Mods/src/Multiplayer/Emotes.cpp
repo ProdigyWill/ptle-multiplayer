@@ -10,6 +10,7 @@
 #include "ui.h"
 #include "net/transport.h"
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
+#include "gamemodes/PropHunt/PropHunt.h"
 #include "tests.h"
 
 #include "ptle/EIHarry.h"
@@ -43,7 +44,7 @@ EmoteState g_emoteState;
 
 EmoteWheel g_emoteWheels[MAX_WHEELS];
 int g_wheelCount = 0;
-int g_emoteButton = 4;               // DirectInput button held for the wheel : L1 / LB.
+int g_emoteButton = 8;               // DirectInput button held for the wheel : the ninth, Select / Share (an Xbox pad's left stick click).
 bool g_emoteNeedsR1 = false;         // ... with R1 / RB too.
 int g_emoteKey = 0x14;               // DirectInput key code : T.
 int g_wheelIndex = 0;                // The wheel up in the game (kept between openings).
@@ -280,9 +281,12 @@ static void StopEmote( EIHarry* harry, const char* why, uint32_t fadeMs = EMOTE_
 	mp_log( "[EM] Emote ended (%s) after %u ms, %d play%s.\n", why, NetNowMs() - s.start, s.plays, s.plays == 1 ? "" : "s" );
 }
 
+static const char* const PROPS_NO_EMOTES = "Props can't emote";   // (An object dancing gives it away.)
+
 // Why Harry can't emote now, 0 if he can.
 static const char* WhyNoEmote( EIHarry* harry )
 {
+	if ( PhIsProp() ) return PROPS_NO_EMOTES;
 	if ( harry->m_healthValue <= 0 ) return "You can't emote now";
 	if ( GetHeldItem(harry) >= 0 ) return "Put your item away to emote";
 	if ( !harry->m_onGround ) return "Land first to emote";
@@ -344,6 +348,7 @@ static bool EndEmoteIfOver( EIHarry* harry, EmoteState& s, const EmoteDef& d )
 	if ( !over && dx * dx + dy * dy + dz * dz > EMOTE_MOVE * EMOTE_MOVE ) over = "moved";
 	if ( !over && !harry->m_onGround ) over = "off the ground";
 	if ( !over && GetHeldItem( harry ) >= 0 ) over = "an item";
+	if ( !over && PhIsProp() ) over = "a prop";
 	if ( !over && harry->m_healthValue < s.health ) over = "hurt";
 	if ( over ) {
 		bool held = EmoteHoldsHarry();
@@ -463,7 +468,7 @@ void EmoteTick( EIHarry* harry )
 }
 
 // --------------------------------------------------------------------------------
-// The emote wheel : held open (L1, or T), pointed at with the right stick (the
+// The emote wheel : held open (Select, or T), pointed at with the right stick (the
 // mouse or the arrows), played when let go (1-8 and a click play at once). R1 (Tab) :
 // the next wheel. While it's open the game doesn't get the right stick and R1 (the
 // arrows, Tab, 1-8). While Harry emotes, any other button or key, or the left stick,
@@ -471,13 +476,13 @@ void EmoteTick( EIHarry* harry )
 // --------------------------------------------------------------------------------
 
 // The controller button b is bound to the camera in the game's controls.
-static bool IsCameraButton( int b )
+bool IsCameraButton( int b )
 {
 	const int* bind = (const int*) PAD_BINDINGS;
 	return bind[14] == b + 11 || bind[15] == b + 11;
 }
 
-static const uint32_t WHEEL_SHOW_MS = 150;   // Held this long (or pointed) : the wheel shows (a tap of L1 doesn't).
+static const uint32_t WHEEL_SHOW_MS = 150;   // Held this long (or pointed) : the wheel shows (a tap of its button doesn't).
 static const uint32_t WHEEL_KEEP_MS = 300;   // The stick back in the middle : the choice stays this long.
 
 WheelUi g_wheelUi;
@@ -489,6 +494,11 @@ bool EmoteWheelShown()
 
 void EmoteWheelOpen( const DIJOYSTATE2* pad )
 {
+	if ( PhIsProp() ) {   // No wheel at all (the button is still kept from the game).
+		const bool swap = pad ? g_emoteButton == g_swapButton : g_emoteKey == g_swapKey;   // (Then it's the role swap's too : no message.)
+		if ( !swap ) Toast( "%s", PROPS_NO_EMOTES );
+		return;
+	}
 	memset( &g_wheelUi, 0, sizeof(g_wheelUi) );
 	g_wheelUi.open = true;
 	g_wheelUi.byPad = pad != 0;
@@ -622,8 +632,8 @@ void Emote_Gamepad( DIJOYSTATE2* state )
 				if ( best > 0.5F * 0.5F ) WheelPoint( WedgeAt( bx, by ) );
 				else if ( g_wheelUi.hover >= 0 && NetNowMs() - g_wheelUi.hoverAt > WHEEL_KEEP_MS ) g_wheelUi.hover = -1;
 			}
-			// Hide and seek's role swap is the same button and the d-pad : no wheel then.
-			if ( PlayingHs() && g_emoteButton == g_swapButton && !hatCentred ) g_wheelUi.done = true;
+			// The role swap (hide and seek, prop hunt) is the same button and the d-pad : no wheel then.
+			if ( PlayingRoles() && g_emoteButton == g_swapButton && !hatCentred ) g_wheelUi.done = true;
 			for ( int i = 2; i < 8; i++ ) axes[i] = g_wheelUi.centre[i];   // The right stick : Z .. Rz, or a slider (the game's options).
 			buttons[PAD_R1] = 0;
 		}
@@ -665,7 +675,7 @@ void Emote_Gamepad( DIJOYSTATE2* state )
 
 // Keys that don't end an emote : the wheel's, the camera's, the right stick's (it reaches
 // behind the emote), the function keys, Shift, Ctrl, Alt.
-static bool KeyKeepsEmote( int k )
+bool KeyKeepsEmote( int k )
 {
 	const int* bind = (const int*) KEY_BINDINGS;
 	for ( int i = 4; i <= 7; i++ ) if ( bind[i] == k ) return true;
@@ -815,6 +825,7 @@ void DrawWheel( float sw, float sh, float h )
 	if ( g_wheelUi.byPad ) {
 		char button[24];
 		if ( g_emoteButton == 4 ) strcpy_s( button, "L1" );
+		else if ( g_emoteButton == 8 ) strcpy_s( button, "Select" );
 		else sprintf_s( button, "Button %d", g_emoteButton + 1 );
 		sprintf_s( hint, "Right stick : choose    %s : let go to play%s", button, g_wheelCount > 1 ? (g_emoteNeedsR1 ? "    R1 : again, next wheel" : "    R1 : next wheel") : "" );
 	}

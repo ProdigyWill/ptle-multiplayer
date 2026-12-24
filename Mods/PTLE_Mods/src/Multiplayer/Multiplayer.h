@@ -61,6 +61,7 @@ static inline bool PeerInLimbo( const Peer* p ) { return p->puppet.limboTicks >=
 // Player info.
 
 #include "Outfits.h"
+#include "gamemodes/PropHunt/Placement.h"
 
 struct PlayerInfo
 {
@@ -74,8 +75,12 @@ struct PlayerInfo
 	const char* characterPath;   // A match in our own startup list, or 0 for the regular outfit.
 	uint8_t colors[RETRO_PARTS][3];
 	char version[16];    // Their mod's (MP_VERSION); empty : a build from before versions.
-	uint8_t role;        // Hide and seek : ROLE_SEEKER, ROLE_HIDER.
+	uint8_t mode;        // Their game mode (MODE_OFF, MODE_HIDE_AND_SEEK, ...).
+	uint8_t role;        // Hide and seek and prop hunt : ROLE_SEEKER, ROLE_HIDER.
 	uint32_t hideMs;     // Their total hide time.
+	uint8_t disguise;    // Prop hunt : their disguise, its number in their level's list (NO_DISGUISE : none).
+	bool locked;         // Prop hunt : locked in place.
+	PropPlacement placement;   // Prop hunt : their disguise turned or moved from where they are.
 	bool paused;         // Their game is paused (the Esc menu, F1) : their puppet stays, still.
 };
 extern PlayerInfo g_players[MAX_PEERS];
@@ -109,10 +114,10 @@ static const uint32_t VTABLE_SLOT_RENDER = 0x34;     // EInstance::Render( conte
 extern char g_logDir[MAX_PATH];
 
 // Game modes (F1 -> Gamemodes; Multiplayer.ini, [Gamemodes] Mode). Off : just
-// see each other.
-enum { MODE_OFF, MODE_HIDE_AND_SEEK, NUM_MODES };
+// see each other. Note : the values are sent in PACKET_INFO, so new modes go last.
+enum { MODE_OFF, MODE_HIDE_AND_SEEK, MODE_PROP_HUNT, NUM_MODES };
 
-static const char* const MODE_NAMES[NUM_MODES] = { "Off", "Hide and seek" };
+static const char* const MODE_NAMES[NUM_MODES] = { "Off", "Hide and seek", "Prop hunt" };
 extern int g_gameMode;
 
 void SaveSettings();   // The menu's settings, into the settings file (Settings.cpp).

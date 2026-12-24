@@ -17,6 +17,8 @@
 #include "menu.h"
 #include "net/transport.h"
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
+#include "gamemodes/PropHunt/PropHunt.h"
+#include "gamemodes/PropHunt/Disguises.h"
 #include "tests.h"
 
 #include "ptle/EIHarry.h"
@@ -261,8 +263,9 @@ static bool MayBeNone( const int* target ) { return target == &g_listButton || t
 static void SetGameMode( int mode )
 {
 	if ( mode == g_gameMode ) return;
+	if ( g_gameMode == MODE_HIDE_AND_SEEK ) HsExit();
+	if ( g_gameMode == MODE_PROP_HUNT ) PhExit();
 	g_gameMode = mode;
-	if ( mode != MODE_HIDE_AND_SEEK ) HsExit();
 	mp_log( "[HS] Game mode : %s.\n", MODE_NAMES[mode] );
 	SaveSettings();
 }
@@ -304,6 +307,7 @@ static const char* PadButtonName( int button )
 	if ( button < 0 ) strcpy_s( out, 40, "None" );
 	else if ( button == 4 ) strcpy_s( out, 40, "L1 / LB (button 5)" );
 	else if ( button == 5 ) strcpy_s( out, 40, "R1 / RB (button 6)" );
+	else if ( button == 8 ) strcpy_s( out, 40, "Select / Share (button 9)" );
 	else sprintf_s( out, 40, "button %d", button + 1 );
 	return out;
 }
@@ -573,22 +577,30 @@ static void PlayersPage()
 	}
 }
 
-// Gamemodes : hide and seek. Its settings, then who's playing.
-static void HideAndSeekPage()
+// What differs between the pages of the game modes with roles and hide time (hide
+// and seek, prop hunt).
+struct RolesPageText
+{
+	int mode;
+	const char* enabled;      // The Enabled row's description.
+	const char* roles[2];     // ROLE_SEEKER's name, ROLE_HIDER's.
+	const char* swap;         // The role row's description : %s the button, %s the key.
+	void (*rows)();           // The mode's own rows, under the role (0 : none).
+};
+
+// Gamemodes : hide and seek or prop hunt. Its settings, then who's playing.
+static void RolesPage( const RolesPageText& text )
 {
 	g_menu.Section( "Settings" );
-	bool on = g_gameMode == MODE_HIDE_AND_SEEK;
-	if ( g_menu.Toggle( "Enabled", &on,
-		"On : you're playing. You get a role, your hide time adds up while you're a hider, and seekers can catch you. "
-		"Everyone who plays turns it on. Off : you just see each other." ) ) SetGameMode( on ? MODE_HIDE_AND_SEEK : MODE_OFF );
+	bool on = g_gameMode == text.mode;
+	if ( g_menu.Toggle( "Enabled", &on, text.enabled ) ) SetGameMode( on ? text.mode : MODE_OFF );
 	char hidden[16];
 	if ( on ) {
 		int role = g_hsMyRole;
-		static const char* const ROLES[] = { "Seeker", "Hider" };
-		char swapHint[200];
-		sprintf_s( swapHint, "Also without the menu : hold %s (controller) or %s (keyboard) and press left or right. "
-			"Caught : you're a seeker. Only seekers see name tags.", PadButtonName( g_swapButton ), KeyName( g_swapKey ) );
-		if ( g_menu.Choice("Your role", &role, ROLES, 2, swapHint) ) HsSetRole( role );
+		char swapHint[300];
+		sprintf_s( swapHint, text.swap, PadButtonName( g_swapButton ), KeyName( g_swapKey ) );
+		if ( g_menu.Choice("Your role", &role, text.roles, 2, swapHint) ) HsSetRole( role );
+		if ( text.rows ) text.rows();
 		FormatHideTime( g_hsMyHideMs, hidden, sizeof(hidden) );
 		g_menu.Info( "Your hide time", hidden );
 		static uint32_t resetAsked = 0;
@@ -617,7 +629,7 @@ static void HideAndSeekPage()
 	for ( int i = 0; i < MAX_PEERS; i++ ) {
 		bool mine = i == me;
 		const PlayerInfo& info = g_players[i];
-		if ( mine ? !on : (!info.present || info.role == ROLE_NONE) ) continue;
+		if ( mine ? !on : (!info.present || info.role == ROLE_NONE || info.mode != text.mode) ) continue;
 
 		int r = mine ? g_hsMyRole : info.role;
 		char name[48], where[64];
@@ -627,7 +639,7 @@ static void HideAndSeekPage()
 		if ( HiddenFromMe(i) ) strcpy_s( where, "Hiding" );
 		else if ( !mine && level && level == here ) strcpy_s( where, "Here" );
 		else strcpy_s( where, LevelName(level) );
-		const char* cells[4] = { name, r == ROLE_HIDER ? "Hider" : "Seeker", where, hidden };
+		const char* cells[4] = { name, text.roles[r == ROLE_HIDER], where, hidden };
 		g_menu.TableRow( cells, 4, mine ? Menu::GREEN : (r == ROLE_HIDER ? Menu::GOLD : Menu::WHITE) );
 		listed++;
 	}
@@ -635,6 +647,50 @@ static void HideAndSeekPage()
 		const char* cells[1] = { me < 0 ? "Not in a room" : "Nobody here is playing" };
 		g_menu.TableRow( cells, 1, Menu::DIM );
 	}
+}
+
+static void HideAndSeekPage()
+{
+	static const RolesPageText TEXT = {
+		MODE_HIDE_AND_SEEK,
+		"On : you're playing. You get a role, your hide time adds up while you're a hider, and seekers can catch you. "
+		"Everyone who plays turns it on. Off : you just see each other.",
+		{ "Seeker", "Hider" },
+		"Also without the menu : hold %s (controller) or %s (keyboard) and press down. "
+		"Caught : you're a seeker. Only seekers see name tags.",
+		0,
+	};
+	RolesPage( TEXT );
+}
+
+// Prop hunt's rows : this level's disguises, and ours.
+static void PropHuntRows()
+{
+	char text[64];
+	const int count = NumDisguises( ShownLevel() );
+	if ( count ) sprintf_s( text, "%d", count );
+	else strcpy_s( text, "none : no disguising here yet" );
+	g_menu.Info( "Disguises in this level", text );
+	if ( g_hsMyRole != ROLE_HIDER ) return;
+
+	const Disguise* d = PhMyDisguise();
+	sprintf_s( text, "%s%s", d ? d->name : "none", g_phLocked ? ", locked" : "" );
+	g_menu.Info( "Your disguise", text );
+}
+
+static void PropHuntPage()
+{
+	static const RolesPageText TEXT = {
+		MODE_PROP_HUNT,
+		"On : you're playing. You get a role : props hide and their hide time adds up, hunters find them. "
+		"Everyone who plays turns it on. Off : you just see each other.",
+		{ "Hunter", "Prop" },
+		"Also without the menu : hold %s (controller) or %s (keyboard) and press down. "
+		"A prop : left or right, a disguise; up, locked in place. Locked : the d-pad or arrows alone turn, raise and lower it. "
+		"Only hunters see name tags.",
+		PropHuntRows,
+	};
+	RolesPage( TEXT );
 }
 
 // The outfit, and Retro Harry's colors when he's the one.
@@ -734,19 +790,21 @@ static void ControlsPage()
 #ifdef PTLE_MP_DEVTOOLS
 	g_menu.Shortcut( "Animation viewer ([ ] \\ ' and F11 inside it)", "F10" );
 #endif
-	g_menu.Section( "Hide and seek" );
+	g_menu.Section( "Game modes" );
 	if ( g_menu.Button( "Swap roles : controller, hold", BoundPad( &g_swapButton ),
-		"Hold it and press left or right on the d-pad to switch between hider and seeker. "
+		"Hold it and press down on the d-pad to switch roles. A prop : left or right, a disguise; up, locked in place. "
+		"Locked : the left stick moves it, the d-pad alone turns, raises and lowers it. "
 		"Enter, then press the button to use.", Waiting( &g_swapButton ) ) ) StartBinding( BIND_BUTTON, &g_swapButton );
 	if ( g_menu.Button( "Swap roles : keyboard, hold", BoundKey( &g_swapKey ),
-		"Hold it and press the left or right arrow to switch between hider and seeker. "
+		"Hold it and press the down arrow to switch roles. A prop : left or right, a disguise; up, locked in place. "
+		"Locked : the movement keys move it, the arrows alone turn, raise and lower it. "
 		"Enter, then press the key to use.", Waiting( &g_swapKey ) ) ) StartBinding( BIND_KEY, &g_swapKey );
 	g_menu.Section( "Emote wheel" );
 	if ( g_menu.Button( "Controller : hold", BoundPad( &g_emoteButton ),
 		"Hold it for the emote wheel, point the right stick at an emote and let go to play it. R1 : the next wheel. "
 		"Enter, then press the button to use.", Waiting( &g_emoteButton ) ) ) StartBinding( BIND_BUTTON, &g_emoteButton );
 	if ( g_menu.Toggle( "Controller : needs R1 too", &g_emoteNeedsR1,
-		"On : the wheel opens only with R1 held as well (L1 + R1), so the button alone does nothing new. "
+		"On : the wheel opens only with R1 held as well (the wheel's button + R1), so the button alone does nothing new. "
 		"R1 pressed again while it's open : the next wheel." ) ) SaveSettings();
 	if ( g_menu.Button( "Keyboard : hold", BoundKey( &g_emoteKey ),
 		"Hold it for the emote wheel, point the mouse or the arrows at an emote (or press 1 - 8) and let go to play it. "
@@ -848,6 +906,8 @@ void DrawMenu( float sw, float sh, float h )
 	g_menu.Group( "Game modes", ICON_MODES );
 	if ( g_menu.Page("Hide and seek", "Hiders hide, seekers find them. Your hide time adds up while you're a hider.") )
 		HideAndSeekPage();
+	if ( g_menu.Page("Prop hunt", "Props hide as things in the level, hunters find them. Their hide time adds up meanwhile.") )
+		PropHuntPage();
 	g_menu.EndGroup();
 	g_menu.Group( "Appearance", ICON_APPEARANCE );
 	if ( g_menu.Page("Outfits", CharacterId() ? "Friends without your custom skin see this outfit." : "Choose your outfit and customize Retro Harry's colors.") )
