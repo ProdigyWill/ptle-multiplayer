@@ -144,11 +144,14 @@ static void FixedCodes( Code& lengths, Code& distances )
 	distances.Make( all, DISTANCES );
 }
 
+// A packer starts one every 16 KB or so. Empty ones could go on for very long.
+static const int MOST_BLOCKS = 10000;
+
 bool Inflate( const uint8_t* data, size_t size, size_t most, std::vector<uint8_t>& out )
 {
 	out.clear();
 	Bits bits = { data, size, 0, 0, 0, false };
-	for ( ;; ) {
+	for ( int blocks = 0; blocks < MOST_BLOCKS; blocks++ ) {
 		const bool last = bits.Take( 1 ) != 0;
 		const int  type = bits.Take( 2 );
 		if ( type == 0 ) {   // As it is.
@@ -168,4 +171,5 @@ bool Inflate( const uint8_t* data, size_t size, size_t most, std::vector<uint8_t
 		if ( bits.bad ) return false;
 		if ( last ) return true;
 	}
+	return false;
 }

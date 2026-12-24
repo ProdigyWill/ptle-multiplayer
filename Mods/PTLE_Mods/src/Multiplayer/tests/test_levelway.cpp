@@ -206,7 +206,8 @@ void StepLevelWay( EIHarry* harry, DWORD now )
 	static Doing doing = STANDING;
 	static bool again = false;
 	static DWORD started = 0, legAt = 0, since = 0, putAt = 0, traced = 0, slowSince = 0, sectionAt = 0;
-	static float topZ = 0.0F;
+	static float topZ = 0.0F, nearest = 0.0F;
+	static DWORD standsUntil = 0;
 	static Vector3f before;
 
 	const CustomLevel* level = PlayingLevel();
@@ -248,7 +249,7 @@ void StepLevelWay( EIHarry* harry, DWORD now )
 		Press( KEY_JUMP, false );
 		return;
 	}
-	if ( now - putAt < 500 ) return;
+	if ( now - putAt < 500 || now < standsUntil ) return;
 	if ( now - traced >= 100 ) {
 		traced = now;
 		mp_log( "[AT] WAYAT %u leg %d doing %d%s at (%.1f, %.1f, %.1f) ground %d\n", now - started, leg + 1, doing, again ? "+" : "", at.x, at.y, at.z, harry->m_onGround );
@@ -299,7 +300,7 @@ void StepLevelWay( EIHarry* harry, DWORD now )
 	// There ?
 	const Vector3f goal = PlaceIn( *level, l, piece, 0 );
 	const bool jumps = l.kind != LEG_RUN;
-	const bool there = harry->m_onGround && fabsf( at.z - goal.z ) < (jumps ? 2.0F : 5.0F) && Flat( at, goal ) < (l.pieces.empty() ? jumps ? 3.0F : 1.6F : 5.0F) && (l.pieces.empty() || piece >= 0 && doing != STANDING);
+	const bool there = harry->m_onGround && fabsf( at.z - goal.z ) < (jumps ? 2.0F : 5.0F) && Flat( at, goal ) < (l.pieces.empty() ? jumps ? 3.0F : 2.2F : 5.0F) && (l.pieces.empty() || piece >= 0 && doing != STANDING);
 	if ( there ) {
 		char name[24];
 		sprintf_s( name, "way_%03d", leg + 1 );
@@ -342,12 +343,21 @@ void StepLevelWay( EIHarry* harry, DWORD now )
 		if ( jumps ) mp_log( "[AT] WAY leg %d : goes after %u ms, gap %.1f, rise %.1f.\n", leg + 1, waits, gap, to.z - at.z );
 		doing = RUNNING;
 		since = slowSince = now;
+		nearest = 1.0e9F;
 	}
 
 	const Vector3f to = Meets( *level, l, piece, at, 0.0F );
 	const float flat = Flat( to, at ), dirX = (to.x - at.x) / (flat + 0.001F), dirY = (to.y - at.y) / (flat + 0.001F);
 	Face( harry, dirX, dirY );
 	if ( doing == RUNNING ) {
+		// Running, he turns wide, and could go round it for ever : he stops, and starts again straight at it.
+		if ( flat < nearest ) nearest = flat;
+		if ( !jumps && flat > nearest + 2.0F ) {
+			Press( KEY_FORWARD, false );
+			doing = STANDING;
+			standsUntil = now + 400;
+			return;
+		}
 		Press( KEY_FORWARD, true );
 		if ( moved > 0.12F || !harry->m_onGround ) slowSince = now;
 		const bool blocked = now - slowSince > 200 && now - since > 350;

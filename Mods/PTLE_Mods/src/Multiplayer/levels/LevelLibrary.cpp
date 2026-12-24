@@ -1,6 +1,7 @@
 #include "LevelLibrary.h"
 
 #include "LevelPlace.h"
+#include "PlaceBuild.h"
 
 #include <Windows.h>
 
@@ -79,9 +80,13 @@ bool GameHasModels( const CustomLevel& level )
 	if ( !ReadGameHas( game ) ) return false;
 	for ( const LevelPiece& piece : level.pieces )
 		if ( !piece.own && !Has( game.models, piece.model ) ) return false;
-	if ( level.place )
+	if ( level.place ) {
 		for ( uint32_t shader : level.place->shaders )
 			if ( !Has( game.shaders, shader ) ) return false;
+		// Its own models can't be called as one of the game's : they'd be mistaken for each other.
+		for ( size_t i = 0; i <= level.place->models.size(); i++ )
+			if ( Has( game.models, PlaceModelCRC( level.hash, (int) i ) ) ) return false;
+	}
 	if ( level.music && !Has( game.streams, level.music ) ) return false;
 	for ( const LevelMood& mood : level.moods )
 		if ( mood.music && !Has( game.streams, mood.music ) ) return false;
@@ -173,7 +178,8 @@ static const char* WhatsUnsafe( const CustomLevel& level )
 		if ( !safe ) return "it takes out something the game may need";
 	}
 
-	return GameHasModels( level ) ? 0 : NO_MODEL;
+	if ( !GameHasModels( level ) ) return NO_MODEL;
+	return level.place && !PlaceCanBeMade( *level.place ) ? "its place is too much for the game" : 0;
 }
 
 static bool IsRealFolder( const std::string& folder )   // Not a link to somewhere else.

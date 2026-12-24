@@ -41,7 +41,6 @@ static uint32_t g_steppedOn[MAX_PIECES];     // The crumbling ones : when (GetTi
 static float g_went[MAX_PIECES];             // Those that go once : seconds into their move.
 static bool  g_taken[MAX_PIECES];
 static uint32_t g_lastTick = 0;
-static bool g_mended = false;                // MendPieces was called since the last tick.
 static int  g_treasures = 0;                 // Found.
 
 static EInstance* FindPiece( ERLevel* level, uint32_t id )
@@ -153,11 +152,16 @@ bool PieceThereIn( const LevelPiece& piece, int aheadMs )
 	return !piece.goneSeconds || IntoBlink( piece, aheadMs ) < piece.thereSeconds;
 }
 
-void MendPieces()
+void MendPieces( const CustomLevel& level )
 {
 	memset( g_gone, 0, sizeof(g_gone) );
 	memset( g_steppedOn, 0, sizeof(g_steppedOn) );
-	g_mended = true;
+	for ( size_t i = 0; i < level.pieces.size(); i++ ) {
+		const LevelPiece& p = level.pieces[i];
+		if ( p.Goes() && !SignalsLetGo( p ) ) g_went[i] = 0.0F;
+		// What gave a signal that's forgotten now has to be there to give it again.
+		if ( p.gives >= 0 && level.signals[p.gives].again && !p.treasure ) g_taken[i] = false;
+	}
 }
 
 void ForgetPieces()
@@ -251,7 +255,7 @@ static void TouchPiece( const CustomLevel& level, const LevelPiece& p, int index
 	}
 	if ( !isNew || (p.gives < 0 && !p.taken) ) return;
 	mp_log( "[LV] Piece %d %s (signal %d).\n", index + 1, p.taken ? "taken" : "stepped on", p.gives );
-	if ( !p.says.empty() ) Toast( p.says.c_str() );
+	if ( !p.says.empty() ) Toast( "%s", p.says.c_str() );
 }
 
 // Where a piece is that goes once, when its signals say so.
@@ -260,7 +264,7 @@ static void WentPosition( const LevelPiece& p, int index, float passed, float po
 	const bool on = SignalsLetGo( p );
 	float& went = g_went[index];
 	went += on ? passed : -passed;
-	if ( went < 0.0F || (!on && g_mended) ) went = 0.0F;
+	if ( went < 0.0F ) went = 0.0F;
 	if ( went > p.moveSeconds ) went = p.moveSeconds;
 	const float share = went / p.moveSeconds;
 	const float along = p.steady ? share : 0.5F - 0.5F * cosf( share * MP_PI );
@@ -296,8 +300,9 @@ void MovePieces( const CustomLevel& level, EIHarry* harry )
 		EInstance* piece = FindPiece( world, PieceID( (int) i ) );
 		if ( !piece ) continue;
 
-		if ( p.gives >= 0 || p.taken ) TouchPiece( level, p, (int) i, piece, harry );
 		if ( vanishes ) ShowPiece( p, piece, (int) i, ThereFor( p, (int) i, piece, harry ) );
+		if ( p.gives >= 0 || p.taken ) TouchPiece( level, p, (int) i, piece, harry );
+		if ( g_taken[i] ) ShowPiece( p, piece, (int) i, 0 );
 		float* const position = (float*) ((uint8_t*) piece + PLATFORM_POSITION);
 		float* const rotation = (float*) ((uint8_t*) piece + PLATFORM_ROTATION);
 		if ( p.Goes() ) WentPosition( p, (int) i, passed, position );
@@ -307,7 +312,6 @@ void MovePieces( const CustomLevel& level, EIHarry* harry )
 			Quaternion( p.turn + Turned( p, 0 ), p.pitch, p.roll + Swung( p, 0 ), rotation );
 		}
 	}
-	g_mended = false;
 }
 
 // The game's own test of a line against a piece's shape (vtable +0x44).

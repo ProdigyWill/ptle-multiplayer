@@ -19,8 +19,8 @@ their own enemies, pickups and story progress.
 - An emote wheel with nearly all of Harry's animations: hold **L1 / LB** (or
   **T** on the keyboard) and pick one.
 - A **hide and seek** mode: seekers catch hiders by touching them.
-- **Custom levels** to race through together: an obstacle course in Pusca's arena
-  and a very hard tower to climb.
+- **Custom levels** to race through together: an obstacle course in Pusca's arena,
+  a very hard tower to climb, and a whole new jungle temple.
 - An in-game menu on **F1** for all the settings.
 
 ## Install
@@ -106,7 +106,9 @@ outfit stays visible.
 
 Open **F1 > Custom levels** and pick one. The first, *Pusca's climb*, is an
 obstacle course in Pusca's arena, without the fight. *Tower of the Lost* is
-twelve floors of double jumps, made for speedrunners. Touch a flag and falling
+twelve floors of double jumps, made for speedrunners. *The Drowned Sun* is a
+place of its own: a sunken jungle temple with traps, doors, five hidden idols
+and a flood at the end. Touch a flag and falling
 or hitting a hazard takes you back to it. **Leave**, on the same page, goes
 back to where you were.
 
@@ -121,8 +123,8 @@ game says who finishes 1st, 2nd and so on. There's no timer.
 
 Levels are `.level` files in `config\Multiplayer\Levels`. The ones you get from
 other players go in its `Downloaded` folder and never replace your own. They're
-small text files that only place the game's own models, and the mod checks each
-one before using it.
+text files that only use the game's own models, textures and music, or shapes
+of their own, and the mod checks each one before using it.
 [How to make one](Mods/PTLE_Mods/src/Multiplayer/scripts/levels/README.md).
 
 ## Privacy and the relay server

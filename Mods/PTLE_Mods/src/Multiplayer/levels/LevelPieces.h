@@ -14,7 +14,7 @@ struct LevelPiece;
 void MovePieces( const CustomLevel& level, EIHarry* harry );
 
 	/// Those that crumbled are back at once, and those whose signal is over (he's back at a flag).
-void MendPieces();
+void MendPieces( const CustomLevel& level );
 
 	/// All as at first, what he took too. (He starts over.)
 void ForgetPieces();

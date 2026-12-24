@@ -138,6 +138,15 @@ static bool ReadFlag( Words& words, LevelFlag& flag )
 	return words.Numbers( flag.position, 3 ) && words.Number( flag.turn );
 }
 
+// The signal a flag or a zone waits for, if there is one.
+static bool ReadWaits( Words& words, CustomLevel& level, int& waits )
+{
+	if ( !words.Is( "when" ) ) return true;
+	words.Take();
+	waits = SignalNumber( words.Take(), level );
+	return waits >= 0;
+}
+
 static bool ReadPiece( Words& words, const std::vector<ModelName>& models, CustomLevel& level, LevelPiece& piece )
 {
 	const char* name = words.Take();
@@ -290,7 +299,8 @@ static bool ReadLine( Words& words, const char* what, CustomLevel& out, std::vec
 	if ( _stricmp( what, "zone" ) == 0 ) {
 		LevelZone zone;
 		zone.signal = SignalNumber( words.Take(), out );
-		if ( zone.signal < 0 || !ReadBox( words, zone.box ) || out.zones.size() >= MAX_ZONES ) return false;
+		zone.waits  = -1;
+		if ( zone.signal < 0 || !ReadBox( words, zone.box ) || !ReadWaits( words, out, zone.waits ) || out.zones.size() >= MAX_ZONES ) return false;
 		if ( words.Is( "say" ) ) {
 			words.Take();
 			zone.says = TakeText( words );
@@ -351,23 +361,50 @@ static bool ReadLine( Words& words, const char* what, CustomLevel& out, std::vec
 	if ( _stricmp( what, "checkpoint" ) == 0 ) {
 		LevelFlag flag;
 		float fall = UNSET;   // The level's, which may be further down in the file.
+		int waits  = -1;
 		if ( !ReadFlag( words, flag ) || out.checkpoints.size() >= MAX_CHECKPOINTS ) return false;
 		if ( words.Is( "fall" ) ) {
 			words.Take();
 			if ( !words.Number( fall ) ) return false;
 		}
+		if ( !ReadWaits( words, out, waits ) ) return false;
 		out.checkpoints.push_back( flag );
 		out.falls.push_back( fall );
+		out.waits.push_back( waits );
 		return true;
 	}
-	if ( _stricmp( what, "finish" ) == 0 ) return out.hasFinish = ReadFlag( words, out.finish );
+	if ( _stricmp( what, "finish" ) == 0 ) return out.hasFinish = ReadFlag( words, out.finish ) && ReadWaits( words, out, out.finishWaits );
 	return false;
+}
+
+static bool HasItsModels( const CustomLevel& level )
+{
+	const int models = level.place ? (int) level.place->models.size() : 0;
+	if ( level.dome > models ) return false;
+	for ( const LevelPiece& piece : level.pieces )
+		if ( piece.own > models ) return false;
+	return true;
+}
+
+// Its place, and all its pieces of the place's own models, as if he saw them all at once.
+static bool CanBeDrawn( const CustomLevel& level )
+{
+	std::vector<Drawn> models;
+	for ( const PlaceShape& model : level.place->models ) models.push_back( DrawnIn( model ) );
+	Drawn all = DrawnIn( level.place->ground );
+	for ( const LevelPiece& piece : level.pieces ) {
+		if ( !piece.own ) continue;
+		all.meshes    += models[piece.own - 1].meshes;
+		all.triangles += models[piece.own - 1].triangles;
+	}
+	return all.meshes <= MAX_PLACE_MESHES && all.triangles <= MAX_PLACE_TRIANGLES;
 }
 
 bool ReadLevelText( const std::string& text, CustomLevel& out, char* error, int errorSize )
 {
 	out = CustomLevel();
 	out.fall = -MAX_DISTANCE;
+	out.finishWaits = -1;
 	if ( text.empty() || text.size() > MAX_LEVEL_SIZE ) {
 		sprintf_s( error, errorSize, text.empty() ? "it's empty" : "it's too big (over %u KB)", MAX_LEVEL_SIZE / 1024 );
 		return false;
@@ -431,11 +468,12 @@ bool ReadLevelText( const std::string& text, CustomLevel& out, char* error, int 
 		if ( !ReadPlace( place, *read, error, errorSize ) ) return false;
 		out.place = read;
 	}
-	const int ownModels = out.place ? (int) out.place->models.size() : 0;
-	bool missing = out.dome > ownModels;
-	for ( const LevelPiece& piece : out.pieces ) missing |= piece.own > ownModels;
-	if ( missing ) {
+	if ( !HasItsModels( out ) ) {
 		sprintf_s( error, errorSize, "its place doesn't have a model it uses" );
+		return false;
+	}
+	if ( out.place && !CanBeDrawn( out ) ) {
+		sprintf_s( error, errorSize, "there's too much to draw in it" );
 		return false;
 	}
 	if ( !out.name[0] ) strcpy_s( out.name, "No name" );

@@ -142,12 +142,15 @@ struct Octree
 	std::vector<Node>      nodes;
 	float                  corner[3], size;
 	size_t                 mostInLeaf;
+	size_t                 tests;       // Left.
 };
 
 static const int      DEEPEST     = 9;
 static const float    SMALLEST    = 3.0F;       // A cell is never smaller.
 static const uint16_t LEAF        = 0x8000;     // While it's made : a leaf's number, not a node's.
 static const size_t   MOST_LEAVES = 0x7FF0;
+static const size_t   MOST_PLACES = 1000000;
+static const size_t   MOST_TESTS  = 15000000;   // Of a face against a cell, for a whole level (half a second). The Drowned Sun takes 1.1 million.
 
 // The separating axis test.
 static bool Touches( const SolidFace& face, const float middle[3], float half )
@@ -185,7 +188,7 @@ static bool Touches( const SolidFace& face, const float middle[3], float half )
 static uint16_t MakeCell( Octree& tree, const std::vector<uint32_t>& faces, const float corner[3], float size, int depth, bool& tooMuch )
 {
 	if ( faces.empty() ) return 0;
-	if ( tree.leaves.size() >= MOST_LEAVES || tree.nodes.size() >= MOST_LEAVES ) tooMuch = true;
+	if ( tree.leaves.size() >= MOST_LEAVES || tree.nodes.size() >= MOST_LEAVES || tree.places.size() + faces.size() > MOST_PLACES ) tooMuch = true;
 	if ( tooMuch ) return 0;
 
 	if ( depth > 0 && (faces.size() <= tree.mostInLeaf || depth >= DEEPEST || size / 2.0F < SMALLEST) ) {
@@ -196,6 +199,13 @@ static uint16_t MakeCell( Octree& tree, const std::vector<uint32_t>& faces, cons
 		tree.leaves.push_back( leaf );
 		return (uint16_t) (LEAF | (tree.leaves.size() - 1));
 	}
+
+	if ( tree.tests < faces.size() * 8 ) {
+		tree.tests = 0;
+		tooMuch = true;
+		return 0;
+	}
+	tree.tests -= faces.size() * 8;
 
 	const size_t index = tree.nodes.size();
 	tree.nodes.push_back( Octree::Node() );
@@ -213,8 +223,10 @@ static uint16_t MakeCell( Octree& tree, const std::vector<uint32_t>& faces, cons
 	return (uint16_t) index;
 }
 
-static bool MakeOctree( const PlaceShape& shape, Octree& tree )
+// tests : how many it may still do, for all the shapes of a level.
+static bool MakeOctree( const PlaceShape& shape, size_t& tests, Octree& tree )
 {
+	tree.tests = tests;
 	Box box;
 	uint32_t vertex = 0;
 	for ( size_t s = 0; s < shape.solids.size(); s++ ) {
@@ -252,9 +264,22 @@ static bool MakeOctree( const PlaceShape& shape, Octree& tree )
 		tree.nodes.clear();
 		bool tooMuch = false;
 		MakeCell( tree, all, tree.corner, tree.size, 0, tooMuch );
+		tests = tree.tests;
 		if ( !tooMuch && tree.nodes.size() + tree.leaves.size() < 0xFFFF ) return true;
 	}
 	return false;
+}
+
+bool PlaceCanBeMade( const LevelPlace& place )
+{
+	size_t tests = MOST_TESTS;
+	Octree ground;
+	if ( !MakeOctree( place.ground, tests, ground ) ) return false;
+	for ( const PlaceShape& model : place.models ) {
+		Octree tree;
+		if ( !model.solids.empty() && !MakeOctree( model, tests, tree ) ) return false;
+	}
+	return true;
 }
 
 static void WriteBigEndian24( uint32_t value, MemoryStream& out )
@@ -315,8 +340,9 @@ static void WriteModelPart( const std::vector<PlaceMesh>& meshes, MemoryStream& 
 bool WritePlaceModel( const PlaceShape& shape, float scale, MemoryStream& out )
 {
 	const bool solid = !shape.solids.empty();
+	size_t tests = MOST_TESTS;
 	Octree tree;
-	if ( solid && !MakeOctree( shape, tree ) ) return false;
+	if ( solid && !MakeOctree( shape, tests, tree ) ) return false;
 
 	out.Add( (uint32_t) 0 );
 	out.Add( (uint16_t) 0 );

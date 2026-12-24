@@ -317,8 +317,8 @@ class Kit:
 				t += [(i, k, sides + k), (i, sides + k, sides + i)]
 			self._stop( shader, [tuple( q ) for q in self.world( p )], [(a, c, b) for a, b, c in t] if inside else t )
 
-	def disc( self, shader, x, y, z, r, sides = 10, hole = 0.0, scale = 12.0, down = False, coords = None, a0 = 0.0, a1 = 360.0, rings = None, solid = True, **more ):
-		"""Flat, and round. coords 'round' : u goes round it (times what's given), v outwards."""
+	def disc( self, shader, x, y, z, r, sides = 10, hole = 0.0, scale = 12.0, down = False, coords = None, a0 = 0.0, a1 = 360.0, rings = None, solid = True, whole = False, **more ):
+		"""Flat, and round. coords : u goes round it, that many times, and v outwards. whole : the picture once, in its middle."""
 		rings = rings or max( 1, int( math.ceil( (r - hole) / self.cell ) ) )
 		points, places, lit = [], [], []
 		for j in range( rings + 1 ):
@@ -329,8 +329,9 @@ class Kit:
 				c, s  = math.cos( angle ), math.sin( angle )
 				points.append( (x + d * c, y + d * s, z) )
 				lit.append( (x + e * c, y + e * s, z) )
-				if coords: places.append( (i / sides * coords, 1 - j / rings) )
-				else:      places.append( ((x + d * c) / scale, -(y + d * s) / scale) )
+				if whole:    places.append( (0.5 + 0.5 * c * d / r, 0.5 - 0.5 * s * d / r) )
+				elif coords: places.append( (i / sides * coords, 1 - j / rings) )
+				else:        places.append( ((x + d * c) / scale, -(y + d * s) / scale) )
 		triangles = []
 		for j in range( rings ):
 			for i in range( sides ):
@@ -338,7 +339,7 @@ class Kit:
 				triangles += [(k, k + sides + 1, k + sides + 2), (k, k + sides + 2, k + 1)]
 		if down: triangles = [(a, c, b) for a, b, c in triangles]
 		places = np.array( places )
-		if not coords: places -= np.floor( places.min( 0 ) )
+		if not coords and not whole: places -= np.floor( places.min( 0 ) )
 		self.add( shader, points, places, triangles, normals = [(0, 0, -1 if down else 1)] * len( points ), lit = lit, solid = False, **more )
 		if solid:
 			p, t = [], []

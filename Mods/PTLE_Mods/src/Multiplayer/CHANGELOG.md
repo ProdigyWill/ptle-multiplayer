@@ -13,6 +13,12 @@ title; players with another version are marked on its Players page.
 - A second custom level, Tower of the Lost, for the fearless : twelve floors up a column of stone
   and ice in the stadium of Kaboom, with a flag after each. Double jumps all the way, nearly as
   far as Harry can go, past crumbling stones, pistons, a mill, spinning crocodiles and mines.
+- A third custom level, The Drowned Sun, and the first that isn't built inside one of the game's :
+  a jungle canyon, a rope of falling water and a temple sunk around a well, with its own sky and
+  light. Find both eyes of the door, get past blades, presses and a boulder, take the golden sun
+  and climb out before the water does. Nine flags, five hidden idols.
+- Custom levels can bring their own ground, walls, sky, fog and music, doors and traps that wait for
+  something to happen, and treasures to find.
 - Custom levels can have pieces that circle, turn like a Ferris wheel, come and go, or crumble
   under your feet. They can be built on Kaboom too.
 - Pick a custom level and the room gets an invitation to join you; nobody is taken along.

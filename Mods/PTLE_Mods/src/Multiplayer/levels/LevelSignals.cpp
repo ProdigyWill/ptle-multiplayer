@@ -64,8 +64,9 @@ void SignalsTick( const CustomLevel& level, EIHarry* harry )
 		if ( lasts && now - g_signals[i].last > lasts ) g_signals[i].on = false;
 	}
 	for ( const LevelZone& zone : level.zones ) {
+		if ( zone.waits >= 0 && !SignalIsOn( zone.waits ) ) continue;
 		if ( !zone.box.Has( &harry->m_position.x ) || !GiveSignal( zone.signal ) ) continue;
 		mp_log( "[LV] Signal \"%s\" : he's in its box.\n", level.signals[zone.signal].name.c_str() );
-		if ( !zone.says.empty() ) Toast( zone.says.c_str() );
+		if ( !zone.says.empty() ) Toast( "%s", zone.says.c_str() );
 	}
 }

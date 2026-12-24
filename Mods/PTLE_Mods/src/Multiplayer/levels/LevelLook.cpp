@@ -38,6 +38,7 @@ static bool     g_ownSky = true;
 static bool     g_ownFog = true;
 static LevelFog g_fog;                  // As it is now.
 static uint32_t g_lastTick = 0;
+static uint32_t g_ownMusic = 0;         // The level's, once a mood's plays (0 : it's still that).
 
 
 static void SetFarPlane( float distance )
@@ -79,24 +80,7 @@ static void EaseFog( const LevelFog& to, bool atOnce )
 	SetSky( g_fog.color );
 }
 
-void LevelLookTick( const CustomLevel& level, EIHarry* harry, bool atOnce )
-{
-	Vector3f at = harry->m_position, target;
-	TestCamera( &at, &target );   // (A test's pictures of other places.)
-	const LevelMood* mood = MoodAt( level, &at.x );
-	const LevelFog& fog = mood ? mood->fog : level.fog;
-	if ( fog.distance > 0.0F ) EaseFog( fog, atOnce );
-	else if ( atOnce ) {
-		if ( level.farPlane > 0.0F ) SetFarPlane( level.farPlane );
-		if ( level.hasSky ) SetSky( level.sky );
-	}
-
-	static const float FADE_SECONDS = 2.0F;
-	const uint32_t music = mood && mood->music ? mood->music : level.music;
-	if ( music && *MUSIC != music ) Music_Transition( MUSIC, music, FADE_SECONDS, 0 );
-}
-
-void EndLevelLook()
+static void PutOwnLookBack()
 {
 	if ( g_ownFarPlane > 0.0F ) SetFarPlane( g_ownFarPlane );
 	if ( !g_ownSky ) Background_Restore( GetBackground() );
@@ -104,6 +88,37 @@ void EndLevelLook()
 	g_ownFarPlane = 0.0F;
 	g_ownSky = g_ownFog = true;
 	memset( &g_fog, 0, sizeof(g_fog) );
+}
+
+static void PlayMusic( uint32_t music )
+{
+	static const float FADE_SECONDS = 2.0F;
+	if ( music && *MUSIC != music ) Music_Transition( MUSIC, music, FADE_SECONDS, 0 );
+}
+
+void LevelLookTick( const CustomLevel& level, EIHarry* harry, bool atOnce )
+{
+	Vector3f at = harry->m_position, target;
+	TestCamera( &at, &target );   // (A test's pictures of other places.)
+	const LevelMood* mood = MoodAt( level, &at.x );
+	const LevelFog& fog = mood ? mood->fog : level.fog;
+	if ( fog.distance > 0.0F ) EaseFog( fog, atOnce );
+	else if ( atOnce || !g_ownFog ) {
+		if ( !g_ownFog ) PutOwnLookBack();   // Out of a mood, in a level without fog.
+		if ( level.farPlane > 0.0F ) SetFarPlane( level.farPlane );
+		if ( level.hasSky ) SetSky( level.sky );
+	}
+
+	const uint32_t music = mood && mood->music ? mood->music : level.music;
+	if ( music && !g_ownMusic ) g_ownMusic = *MUSIC;
+	PlayMusic( music ? music : g_ownMusic );
+	if ( !music ) g_ownMusic = 0;
+}
+
+void EndLevelLook()
+{
+	PutOwnLookBack();
+	g_ownMusic = 0;    // (The next level plays its own.)
 }
 
 

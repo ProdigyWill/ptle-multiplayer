@@ -11,6 +11,10 @@
 // level itself, which says where the parts are, what they're lit by, and in what order to look
 // through them.
 
+	/// Can all its solid shapes be made ? (WritePlaceModel says no to one that's too much, but by then
+	/// the game is loading.) Asked before going there, and before keeping one from another player.
+bool PlaceCanBeMade( const LevelPlace& place );
+
 	/// A model (an ERModel) : the ground, or one of its own. (Only the sky goes by its scale.) False :
 	/// it's too much for the game.
 bool WritePlaceModel( const PlaceShape& shape, float scale, MemoryStream& out );

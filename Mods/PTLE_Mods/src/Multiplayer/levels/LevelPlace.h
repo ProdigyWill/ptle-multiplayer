@@ -37,7 +37,8 @@ static const int      MAX_PLACE_PARTS     = 2000;
 static const int      MAX_PLACE_SOLIDS    = 500;
 static const int      MAX_PLACE_MODELS    = 100;
 static const uint32_t MAX_PLACE_VERTICES  = 250000;             // In all, the solids' too.
-static const uint32_t MAX_PLACE_TRIANGLES = 300000;
+static const uint32_t MAX_PLACE_TRIANGLES = 300000;             // Drawn : in all, and by all its pieces of its own models.
+static const uint32_t MAX_PLACE_MESHES    = 5000;               // The same.
 static const uint32_t MAX_SOLID_TRIANGLES = 60000;
 
 struct PlaceMesh
@@ -67,6 +68,8 @@ struct PlaceShape
 	std::vector<PlaceMesh> solids;
 };
 
+struct Drawn { uint32_t meshes, triangles; };   // How much there is to draw.
+
 struct LevelPlace
 {
 	std::vector<uint32_t>   shaders;
@@ -79,6 +82,9 @@ struct LevelPlace
 	/// Reads a level's place lines (all their base 64 put together). It may come from another
 	/// player : nothing in it is believed. False : error says what's wrong.
 bool ReadPlace( const std::string& text, LevelPlace& out, char* error, int errorSize );
+
+	/// How much a model of its own has the game draw.
+Drawn DrawnIn( const PlaceShape& shape );
 
 	/// Is there ground to stand on right under this place (this far down at most) ?
 bool PlaceGroundBelow( const LevelPlace& place, const float position[3], float down );

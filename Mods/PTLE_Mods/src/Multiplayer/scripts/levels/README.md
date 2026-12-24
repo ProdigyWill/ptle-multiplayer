@@ -35,11 +35,33 @@ fails a jump, the `WAY` lines in its log show where he went. A single jump of 9 
 piece in reach of the piece before. In a tower, give each flag its own fall height, and make sure nothing
 one turn higher is within 16.4 : that's as high as he can jump and grab. Thin or small tops (under 8) are hard to land on.
 
+## A place of its own
+
+A level can bring its own ground, walls, sky and light instead of the ones of the level it's built on
+(`levels/files/the-drowned-sun.level`). Nobody writes that by hand : a Python program does, with
+numpy and Visual Studio's compiler (for the light).
+
+- `drowned_sun.py out.level [rays]` makes The Drowned Sun, and its robot's route beside it. It's the example :
+  copy what you need from it. 32 rays are enough while working on it (a few seconds), 128 for the last one.
+- `kit.py` has the walls, floors, rooms, tunnels, columns, cliffs, trees, water and torches, and models for
+  moving pieces. `place.py` writes them into the file (`levels/LevelPlace.h` has the format). `bake.cpp` works out
+  the light at every corner, shadows and all : the game only draws what it's given.
+- Everything is drawn with the game's own shaders, by their CRC : textures can't be added.
+- Sides are only seen from their front. A quad's corners go counterclockwise as seen from there. When a
+  wall isn't there in the game, it's the wrong way round.
+- A door, a trap or a treasure is a `piece` with a model of the place's own (`own`, then `piece`), and the words
+  `when`, `until`, `gives`, `take`, `treasure`, `deadly`... `zone` boxes make things happen too, and `mood` boxes
+  change the fog and the music. All of them are in `levels/LevelFile.h`.
+- A flag he can pass on his way somewhere else takes him on from there : have it wait (`when <signal>`).
+- `TESTS="way1-<name> way2-<name> ..."` : a robot goes from place to place as `<name>.way`, beside the
+  level, tells it (`tests/test_levelway.cpp` : the format), from one flag to the next.
+  `way0-<name>` : the whole level in one go. `<name>.views` beside a level is its `VIEWS`.
+
 ## Playing it with others
 
 Players who join someone in your level get the file from them, so it only has to be on your
-computer. For that it must be at most 256 KB, be built on Pusca's arena (`CFD2FE10`) or Kaboom
+computer. For that it must be at most 3 MB, be built on Pusca's arena (`CFD2FE10`) or Kaboom
 (`E411440A`, brighter and open to the sky : good for something tall), use the game's own
-models, and take out only the classes the two levels here do (`WhatsUnsafe` in
-`levels/LevelLibrary.cpp`). Any change to the file makes it another version : the two are
+models, shaders and music, and take out only the classes the two levels here do (`WhatsUnsafe` in
+`levels/LevelLibrary.cpp`). About 40 KB a second go to them : The Drowned Sun takes some 20 seconds. Any change to the file makes it another version : the two are
 told apart by the file's CRC, and their players don't see each other.

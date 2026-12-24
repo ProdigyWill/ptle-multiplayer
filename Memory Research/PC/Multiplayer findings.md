@@ -211,7 +211,36 @@ Read in the exe and the game's files, and used by `Multiplayer/levels/`. Unless 
   - A robot (tests `climb`) made jumps of 31 on the flat every time and 33 sometimes. The furthest ones it made in the tower (the gap `check.py` gives) : 31 across to 9 lower, 29 to 1 up, 27 to 3 up, 25 to 4 up, 22 to 10 up, 17 to 14 up.
   - **Models he can't stand on** : the statue `3E8B6070` (he falls through it) and the tall carved stone `D0E456AB` (a pointed top, he slides off). The ice `61963BCA` is uneven. The gold pedestal `01E3C0B9` is hollow in the middle : his feet are 1.4 below its box's top.
   - Not measured : the dash, the dive and the rising strike. Holding run (numpad 3) made him slower, and attack while running didn't lift him.
+- **A level's own files, and a place of our own** : see the next section.
 - Not tried : Pickaxe, Raft, Tuco and Whack as bases (read only : all but Pickaxe are too narrow or low for a tower), dying to an enemy in a custom level, classes other than EIGamePlatform added to a list.
+
+## A level's own files : ground, walls, sky, fog and music
+
+How the mod gives a custom level a place of its own (`Multiplayer/levels/` : `PlaceBuild.cpp`, `PlaceLoad.cpp`, `LevelLook.cpp`). Read in the exe and checked by having the game load, draw and walk on files made from scratch (Debug tests, on Kaboom, 2026-12-24).
+
+**Loading**
+
+- `0x6257A0` (cdecl, a stream; called at `0x68847B`) reads a level from `levels.arc` : u32 the size of the first half, the first half, then its physics and its objects. When Harry comes back to life the file is read again, but the first half is skipped. The mod hands it a stream with its own first half, then the rest of the file.
+- The first half is a store of objects : a table of classes (name CRC, u16 version, u32 count), then the objects, each ending with the byte `0xB7`. They point at each other by number, counted from 1. Ours has `EBoundTreeNode` (the parts' boxes, halved again and again; the game leaves out what isn't in view by them), `ERLevel`, `EIStaticSubModel` (one per part of the model), `EIAmbLight`, `EIPointLight` and `ELightOctreeSmall` (which lights reach where : at most 4 in one place). Then what's seen from where (`JBSP`) : one room of six planes does.
+- The level's model is asked for by its CRC twice, by `0x62737F` (for itself) and `0x6B3F8C` (in `0x6B3F70`, for what's solid). Both go to `0x621120`, and the mod changes the CRC in both. The physics asks by name instead (`0x67CEA0`), so the model has to be under the CRC of the level's name. `0x6F8EC0` makes a CRC of a name (in capitals).
+- `0x620D50` (thiscall on the models' manager `0x91A9B8` : crc, file, 0, true) loads a resource from a file we give it, if there isn't one by that CRC. `0x6180B0` lets go of one. `0x621950` : is there one ? So a model never has to be in the game's archives : the mod's are only in memory.
+- The end of an `EIStaticSubModel`'s record says which of the model's solids (first, last) are that part's; -1 : none. The mod gives the first part all of them.
+
+**A model (ERModel)**
+
+- Version, name, scale, then its parts : each a bone (-1), and meshes : shader CRC, flags (2 texture coordinates, 4 colors, 0x20 indices), one chunk. The indices are one triangle strip, counterclockwise from the front; the back isn't drawn. Colors are doubled : 128 is the texture as it is.
+- Then a sphere and a box round it, what may bump into it (`+0x6C` : `0x2000010F` is everything), and what's solid : an octree of faces (`EColOctree`, its count at `+0x74`; `0x622D30` asks both before looking for a hit). A leaf with one face keeps the face's place in the stream itself, one with more keeps where their list begins.
+- **A model's solids are drawn too**, with their own shader. The level's aren't (no part of the level shows them), but a piece's model showed its solid box over itself. Shader `0x1F0F3D51` ("collision") isn't drawn : the mod's models use it for what's solid.
+- Seen-through things are drawn in the order of a number in their shader (byte 6 of its record) : the waterfall's is 8, the light beam `0x3698D725` has 1 and vanished behind any water, `lightbeam` `0xE10A0B72` has 200 and is drawn over all of it.
+
+**Sky, fog, music**
+
+- `0x509490` (called at `0x5EC03D`) starts a level's look from its data (world `+4`) : up to three skies, model CRCs at `+0x28`, `+0x2C` and `+0x30`, and the music at `+0x34`. The mod takes the skies out for that call and puts its music in, and adds its own sky with `0x40AD10` (thiscall : crc, 0, 0, no transform). The data is put back after : the game keeps it.
+- `0x40B560` (called at `0x5EC8D5`) draws the skies, each 1500 times its size (`0x90D280`) times its model's own scale (`+0x64`), round `0x90D28C`, with the far plane at 20000. The fog is on by then, so with fog nearer than that the sky was all fog. The mod's sky is 5 units in radius round the camera, and the far plane is put a thousand times further while it's drawn.
+- The renderer `[0x90F0AC]` : far plane `+0x5D64`, near `+0x5D60`; `0x647280( 0 )` makes the projection again. The fog (`0x648B20`, set at `0x5EC8BD`) begins at the near plane and is whole at a quarter of the far one, so the mod sets how far one sees by the far plane. `0x648C00( on, r, g, b )` is the scripts' fog. The color behind everything : `0x5E2ED0()`, then `0x50A7F0` to set and `0x50A820` to put back.
+- `0x522A60` (thiscall on `0x910850` : crc, seconds, 0) fades to another music; `*0x910850` is what plays. Streams' CRCs are in `index.ind` at `0x246F0`, shaders' at `0xCF50`. Used : `6AA55FE2` (Chameleon Temple), `B968A56C` (Crash Site), `E9B6DA62` (Native Village), `0739EF59` (Mouth of Inti), `921DC91E` (Ruins of El Dorado), `37B1AE46` and `486AD460` (Gates of El Dorado). Nobody has listened to them in the new level yet : the log says they play.
+
+**Not tried** : the game's own water, ladders, vines or wall holds in a place of our own, more than one room (all of it is looked at at once), another base than Kaboom.
 
 ## Mod loader 0.4.0
 

@@ -46,10 +46,12 @@ struct LevelPlace;
 //	checkpoint  x y z turn                  a flag : falling brings Harry back to the last one, then maybe :
 //	            fall z                      the fall height from this flag on (a tower : falling
 //	                                        onto the floors below counts too)
-//	finish      x y z turn                  the last flag
+//	            when <signal>               it's only there once that has happened
+//	finish      x y z turn                  the last flag, then maybe when <signal>
 //	sky         r g b                       the color behind everything (0 to 255 each)
 //	far         distance                    how far one sees
-//	zone        <signal> x y z x y z        a box : being in it makes that happen, then maybe say <text>
+//	zone        <signal> x y z x y z        a box : being in it makes that happen, then maybe
+//	                                        when <signal> (only from then on), say <text>
 //	signal      <signal>                    more about one, then :
 //	            lasts seconds               it's over that long after he left the plate or the box
 //	            again                       it's over when he's brought back to a flag
@@ -135,6 +137,7 @@ struct LevelZone
 	LevelBox    box;
 	int         signal;
 	std::string says;
+	int         waits;   // It only counts once this has happened (-1 : always).
 };
 
 struct LevelFog
@@ -169,8 +172,10 @@ struct CustomLevel
 	std::vector<LevelPiece> pieces;
 	std::vector<LevelFlag>  checkpoints;
 	std::vector<float>      falls;   // Each checkpoint's fall height, once it's the last one grabbed.
+	std::vector<int>        waits;   // The signal each is only there after (-1 : none).
 	bool      hasFinish;
 	LevelFlag finish;
+	int       finishWaits;                     // The same for the finish.
 	std::shared_ptr<const LevelPlace> place;   // None : the base's own.
 	bool      hasSky;
 	float     sky[3];                          // 0 to 1.

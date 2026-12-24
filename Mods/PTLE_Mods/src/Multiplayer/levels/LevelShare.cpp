@@ -148,7 +148,7 @@ static void Fail( const char* name, const char* why )
 	mp_log( "[LV] Didn't get \"%s\" : %s.\n", name, why );
 	AcquireSRWLockExclusive( &g_lock );
 	g_getting = Getting();
-	sprintf_s( g_error, "%s : %s.", name, why );
+	_snprintf_s( g_error, _TRUNCATE, "%s : %s.", name, why );
 	ReleaseSRWLockExclusive( &g_lock );
 	Toast( "Couldn't get \"%.40s\"", name );
 }

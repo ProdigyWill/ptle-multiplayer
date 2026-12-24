@@ -11,6 +11,7 @@
 #include "LevelShare.h"
 #include "LevelSignals.h"
 #include "Multiplayer.h"
+#include "PlaceBuild.h"
 #include "PuppetAnims.h"
 
 #include "gizmod/Gizmod.h"
@@ -79,19 +80,36 @@ bool LevelFinished()
 	return g_playing && g_finished;
 }
 
-// Hands the flags, as they are now, to the thread that draws them.
+// Some flags are only there once something has happened. (The finish comes after the last checkpoint.)
+static bool FlagIsThere( size_t index )
+{
+	const bool finish = index == g_level.checkpoints.size();
+	const int waits   = finish ? g_level.finishWaits : g_level.waits[index];
+	return (!finish || g_level.hasFinish) && (waits < 0 || SignalIsOn( waits ));
+}
+
+static int FlagsThere()
+{
+	int there = 0;
+	for ( size_t i = 0; i <= g_level.checkpoints.size(); i++ ) there += FlagIsThere( i );
+	return there;
+}
+
+static int g_flagsShown = 0;       // How many were there when they were last handed over.
+
+// Hands the flags, as they are now, to the thread that draws them. A level with rooms of its own
+// shows the last one and the next : they're seen through its walls.
 static void ShowLevelFlags()
 {
 	std::vector<ShownFlag> flags;
 	const size_t count = g_level.checkpoints.size();
-	for ( size_t i = 0; i < count; i++ ) {
-		const ShownFlag shown = { g_level.checkpoints[i], false, g_grabbedAt[i] };
+	for ( size_t i = 0; i <= count; i++ ) {
+		const bool isNear = (int) i == g_checkpoint || (int) i == g_checkpoint + 1;
+		if ( !FlagIsThere( i ) || (g_level.place && !isNear) ) continue;
+		const ShownFlag shown = { i < count ? g_level.checkpoints[i] : g_level.finish, i == count, g_grabbedAt[i] };
 		flags.push_back( shown );
 	}
-	if ( g_level.hasFinish ) {
-		const ShownFlag shown = { g_level.finish, true, g_grabbedAt[count] };
-		flags.push_back( shown );
-	}
+	g_flagsShown = FlagsThere();
 	ShowFlags( flags );
 }
 
@@ -113,6 +131,10 @@ bool StartCustomLevel( const char* path, bool invite )
 	}
 	if ( !GameHasModels( level ) ) {
 		mp_log( "[LV] %s : it has something the game doesn't.\n", path );
+		return false;
+	}
+	if ( level.place && !PlaceCanBeMade( *level.place ) ) {
+		mp_log( "[LV] %s : its place is too much for the game.\n", path );
 		return false;
 	}
 
@@ -144,9 +166,9 @@ static void StartOver( EIHarry* harry, const LevelFlag& at )
 	g_finished   = false;
 	g_checkpoint = -1;
 	g_grabbedAt.assign( g_level.checkpoints.size() + 1, 0 );
-	ShowLevelFlags();
 	ForgetSignals();
 	ForgetPieces();
+	ShowLevelFlags();
 	PutHarry( harry, at );
 }
 
@@ -240,7 +262,7 @@ void PutHarry( EIHarry* harry, const LevelFlag& at )
 	EIHarry_Teleport( harry, &m, true, 1.0F );
 
 	ForgetRepeatedSignals( g_level );
-	MendPieces();
+	MendPieces( g_level );
 	PlaceCamera( at );
 	g_cameraAt    = at;
 	g_cameraSince = GetTickCount();
@@ -327,9 +349,10 @@ void CustomLevelTick( EIHarry* harry )
 		BackToFlag( harry, "Hit" );
 		return;
 	}
+	if ( FlagsThere() != g_flagsShown ) ShowLevelFlags();
 	// Only onwards : an earlier flag doesn't take him back.
 	for ( int i = g_checkpoint + 1; i < (int) g_level.checkpoints.size(); i++ ) {
-		if ( !Reached( at, g_level.checkpoints[i] ) ) continue;
+		if ( !FlagIsThere( i ) || !Reached( at, g_level.checkpoints[i] ) ) continue;
 		g_checkpoint   = i;
 		g_grabbedAt[i] = GetTickCount() | 1;
 		ShowLevelFlags();
@@ -341,7 +364,7 @@ void CustomLevelTick( EIHarry* harry )
 		BackToFlag( harry, "Fell" );
 		return;
 	}
-	if ( g_level.hasFinish && !g_finished && Reached( at, g_level.finish ) ) {
+	if ( FlagIsThere( g_level.checkpoints.size() ) && !g_finished && Reached( at, g_level.finish ) ) {
 		g_finished = true;
 		g_grabbedAt.back() = GetTickCount() | 1;
 		ShowLevelFlags();

@@ -13,6 +13,8 @@ import os
 import random
 import sys
 
+import numpy as np
+
 sys.path.insert( 0, os.path.dirname( os.path.abspath( __file__ ) ) )
 from kit import Kit, noise, rough, smooth
 from place import Place
@@ -42,7 +44,7 @@ VINES, HANGVINES, MOSSVINE, FLOWER = 0x67124CF4, 0x94A1DA11, 0x5E09916A, 0x59489
 BARK, BARK2, ROOT       = 0x21FB340D, 0x7A338683, 0x6087A714
 WATERFALL, FOAM, WATER, WATER2 = 0x26DFA557, 0xD2AAF892, 0x97B84973, 0x53D74E1C
 CAUSTICS, CHARCOAL      = 0xC7BC71DA, 0xCC847109
-BEAM, GLOW, WHITE, MOON = 0x3698D725, 0xDCE95CA1, 0xA5B5FFD9, 0x20E70857
+BEAM, GLOW, WHITE, MOON = 0xE10A0B72, 0xDCE95CA1, 0xA5B5FFD9, 0x20E70857
 FLAME, FLAME2, LAVA     = 0x9822B0D1, 0x287F2889, 0xCFB808E5
 
 ALBEDO = {}
@@ -99,8 +101,8 @@ def box_of( a, b ):
 	return numbers( [*(min( p, q ) for p, q in zip( a, b )), *(max( p, q ) for p, q in zip( a, b ))] )
 
 
-def zone( signal, a, b, says = '' ):
-	lines.append( 'zone    %s %s%s' % (signal, box_of( a, b ), says and ' say ' + says) )
+def zone( signal, a, b, says = '', when = '' ):
+	lines.append( 'zone    %s %s%s%s' % (signal, box_of( a, b ), when and ' when ' + when, says and ' say ' + says) )
 
 
 def mood( a, b, color, distance, music = None ):
@@ -175,6 +177,17 @@ def curtain( x0, x1, y, z0, z1, wide = 14.0 ):
 	kit.quad( WATERFALL, (x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1), scale = wide, solid = False, through = True, both = True, tint = (0.95, 1.05, 1.15), stops = 0 )
 	kit.quad( FOAM, (x0, y - 0.3, z0), (x1, y - 0.3, z0), (x1, y - 0.3, z1), (x0, y - 0.3, z1), scale = wide * 0.8, solid = False, through = True, both = True, stops = 0, alpha = 90 )
 	kit.quad( FOAM, (x0 - 1, y - 0.8, z0), (x1 + 1, y - 0.8, z0), (x1, y - 0.3, z0 + 6), (x0, y - 0.3, z0 + 6), coords = (0, 0, (x1 - x0) / 8, 1), solid = False, through = True, both = True, stops = 0 )
+
+
+def beam( low, high, wide_low, wide_high, glow, turns ):
+	"""Light that falls from high to low : sheets of it, at these turns, that fade out at their sides."""
+	for turn in turns:
+		side, rows = np.array( (math.cos( turn ), math.sin( turn ), 0.0) ), []
+		for middle, wide in ((low, wide_low), (high, wide_high)): rows.append( [np.asarray( middle, float ) + side * wide * (i / 4 - 1) for i in range( 9 )] )
+		fades     = [math.cos( math.pi / 2 * (i / 4 - 1) ) ** 2 for i in range( 9 )]
+		triangles = [t for i in range( 8 ) for t in ((i, i + 1, i + 10), (i, i + 10, i + 9))]
+		kit.add( BEAM, rows[0] + rows[1], [(i / 8 + turn, v) for v in (0.95, 0.55) for i in range( 9 )], triangles, glow = glow, through = True, solid = False, both = True, stops = 0 )
+		kit.batches[-1].colors = [[c * fade for c in glow] for _ in range( 2 ) for fade in fades]
 
 
 def idol( x, y, z ):
@@ -541,10 +554,15 @@ def well():
 	piece( 'slab', x, y, z + 0.2, 333.5 - 90, 'crumble 1.2 3' )
 	x, y, z = round_well( 55, 60, LOWER )
 	piece( 'slab', x, y, z + 0.2, 60 - 90, 'move 0 0 5 5' )
+	# The way north opens once he has been under the hall of blades : or he could just drop to it from the ledge above.
+	piece( 'shutter', 0, 68.4, LOWER, 0, 'when crossed move 0 0 -24.9 3 aside' )
+	zone( 'crossed', (148, -14, LOWER - 2), (176, 22, LOWER + 9), 'Stone grinds in the north' )
 	# Vines and water down its side.
 	for i in range( 30 ):
 		a, z, long = chance.uniform( 0, 360 ), chance.choice( (RIM, RIM, RIM, 10, UPPER - 4, LOWER - 4) ), chance.uniform( 18, 42 )
 		if z != RIM and not (258 < a or a < 100): z = RIM
+		if z == UPPER - 4 or z == LOWER - 4 or z == 10:   # (Not in front of the doors.)
+			if min( abs( (a - door + 180) % 360 - 180 ) for door in (0, 90, 180, 270) ) < 22: continue
 		r = 47.8 if z < 0 else WELL - 0.8
 		if z == RIM: r = WELL - 0.8
 		with kit.turned( 0, 0, 0, a - 90 ):
@@ -573,11 +591,9 @@ def sun_chamber():
 	for a in (0, 72, 144, 288): brazier( *round_well( 30, a + 20, DEEP ), 1.0, 80 )
 	kit.lamp( (0, 0, DEEP + 13), (4.2, 2.8, 0.9), 2.5, 120 )
 	# The light that falls on it from above.
-	for i in range( 3 ):
-		a = math.pi * i / 3
-		c, s = math.cos( a ), math.sin( a )
-		kit.card( BEAM, ((-13 * c, -13 * s, RIM), (13 * c, 13 * s, RIM), (24 * c, 24 * s, RIM + 260), (-24 * c, -24 * s, RIM + 260)), (0, 0.5, 1, 1.0), glow = (0.06, 0.055, 0.035), stops = 0 )
-		kit.card( BEAM, ((-15 * c, -15 * s, DEEP + 2), (15 * c, 15 * s, DEEP + 2), (13 * c, 13 * s, RIM), (-13 * c, -13 * s, RIM)), (0, 0.42, 1, 0.58), glow = (0.085, 0.085, 0.07), stops = 0 )
+	turns = [math.pi * i / 3 for i in range( 3 )]
+	beam( (0, 0, RIM), (0, 0, RIM + 260), 13, 24, (0.12, 0.11, 0.07), turns )
+	beam( (0, 0, DEEP + 2), (0, 0, RIM), 15, 13, (0.17, 0.17, 0.14), turns )
 	piece( 'sun', 0, 0, DEEP + 12.4, 0, 'spin 6 take gives sun say The sun is yours. Now climb!' )
 
 
@@ -655,9 +671,7 @@ def cistern():
 		x, y = (x0 + x1) / 2, (y0 + y1) / 2
 		kit.quad( WHITE, (x0, y1, top + 14), (x1, y1, top + 14), (x1, y0, top + 14), (x0, y0, top + 14), glow = (0.55, 0.72, 0.95), solid = False, stops = 1, cell = 60 )
 		kit.lamp( (x, y, top + 8), (1.5, 2.1, 2.9), 7, 130 )
-		for turn in (0.4, 1.45, 2.5):
-			c, s = math.cos( turn ) * 9, math.sin( turn ) * 9
-			kit.card( BEAM, ((x - c * 1.6, y - s * 1.6, CISTERN_WATER), (x + c * 1.6, y + s * 1.6, CISTERN_WATER), (x + c, y + s, top + 12), (x - c, y - s, top + 12)), glow = (0.05, 0.07, 0.09), stops = 0 )
+		beam( (x, y, CISTERN_WATER), (x, y, top + 12), 14.4, 9, (0.10, 0.14, 0.18), (0.4, 1.45, 2.5) )
 		for i in range( 7 ):
 			vx, vy, w = chance.choice( (x0 + 0.6, x1 - 0.6) ), chance.uniform( y0 + 3, y1 - 3 ), chance.uniform( 2.5, 5 )
 			kit.card( chance.choice( (HANGVINES, VINES) ), ((vx, vy - w, top - 24), (vx, vy + w, top - 24), (vx, vy + w, top + 10), (vx, vy - w, top + 10)), normal = (0, 0, 1) )
@@ -727,7 +741,7 @@ def wheel():
 	kit.box( BLOCK3, (-113, 98, z - 5), (-98, 122, z), top = FLOOR, faces = 'tbnsew', scale = 11 )
 	# The pillar it all goes round, broken off at the top.
 	kit.tube( BRICKS4, x, y, low, z + 4, 8, sides = 12, scale = 14 )
-	kit.disc( SUNSTONE, x, y, z + 4, 8, 12, scale = 16 )
+	kit.disc( SUNSTONE, x, y, z + 4, 8, 12, whole = True )
 	for h in (z - 48, z - 32, z - 16): kit.tube( GOLDTRIM, x, y, h - 1.5, h + 1.5, 8.5, sides = 12, scale = 6, solid = False )
 	idol( x, y, z + 4 )
 	for i, h in enumerate( (z - 2.5, z - 14, z - 26, z - 37) ):
@@ -854,10 +868,10 @@ def flood():
 	own( 'flood', number )
 	piece( 'flood', 0, 0, DEEP - 3, 0, 'when sun when flood move 0 0 77 46 steady deadly aside' )
 	piece( 'flood', 0, 0, DEEP - 4, 0, 'when sun when flood2 move 0 0 197 100 steady deadly aside' )
-	zone( 'flood', (-62, 18, DEEP + 5), (-18, 62, DEEP + 24), 'The water is rising!' )      # On the first slabs.
+	zone( 'flood', (-62, 18, DEEP + 5), (-18, 62, DEEP + 24), 'The water is rising!', 'sun' )      # On the first slabs.
 	lines.append( 'signal  flood again' )
-	zone( 'flood2', (-62, -5, LOWER + 3.5), (62, 62, LOWER + 22) )
-	zone( 'flood2', (-62, -62, LOWER + 3.5), (-20, 62, LOWER + 22) )
+	zone( 'flood2', (-62, -5, LOWER + 3.5), (62, 62, LOWER + 22), when = 'sun' )      # (He has been here before.)
+	zone( 'flood2', (-62, -62, LOWER + 3.5), (-20, 62, LOWER + 22), when = 'sun' )
 	lines.append( 'signal  flood2 again' )
 
 
@@ -1089,8 +1103,8 @@ def flags():
 	flag( 'checkpoint', -105, 110, LOWER + 0.2, 90, 'fall %g' % (LOWER - 70) )
 	flag( 'checkpoint', -115, 70, slope_z( 70 ) + 0.2, 180, 'fall %g' % (DEEP - 10) )
 	with kit.turned( 0, 0, 0, SOUTHWEST + 90 ): flag( 'checkpoint', 0, -56, DEEP + 0.2, 0, 'fall %g' % (DEEP - 10) )
-	flag( 'checkpoint', *round_well( 55, 8, LOWER + 0.2 ), 98, 'fall %g' % (DEEP - 10) )
-	flag( 'finish', 73, 0, RIM + 3.4, 270 )
+	flag( 'checkpoint', *round_well( 55, 8, LOWER + 0.2 ), 98, 'fall %g when sun' % (DEEP - 10) )   # (He passes it on his way down.)
+	flag( 'finish', 73, 0, RIM + 3.4, 270, 'when sun' )
 
 
 def the_way( steps ):
@@ -1144,6 +1158,7 @@ def the_way( steps ):
 		way.append( 'take    3' )
 		go( 'run', (-8, 168, low), (0, 160, low), (0, 147, low), (0, 122, low), (0, 98, low), (0, 76, low) )
 	section( 5 )
+	way.append( 'give    crossed' )
 	round_to( 'run', 3, LOWER )
 	round_to( 'run', 22, LOWER )
 	round_to( 'double', 41, LOWER )
@@ -1167,7 +1182,7 @@ def the_way( steps ):
 	section( 7 )
 	x, y = WHEEL
 	go( 'jump', (x, y, z - 2.5) )
-	go( 'double', (x + 4.5, y, z + 4) )
+	go( 'double', (x + 2.8, y, z + 4) )
 	way.append( 'take    5' )
 	go( 'jump', (x, y, z - 2.5), (x, y, z - 14), (x, y, z - 26), (x, y, z - 37), (-115, 87, SHELF) )
 	go( 'run', (-115, 70, slope_z( 70 )) )

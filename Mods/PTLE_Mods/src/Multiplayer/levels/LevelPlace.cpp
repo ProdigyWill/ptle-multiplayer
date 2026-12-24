@@ -105,12 +105,16 @@ static bool ReadMesh( MemoryReader& r, const LevelPlace& place, bool solid, Plac
 		for ( size_t i = 0; i < bytes.size(); i++ ) out.colors[(i % vertices) * 4 + i / vertices] = bytes[i];
 	}
 	if ( !ReadLists( r, 3, triangles, out.triangles ) ) return false;
-	for ( uint16_t vertex : out.triangles )
-		if ( vertex >= vertices ) return false;
-	return true;
+	bool any = false;    // One that isn't just a line : the game never draws nothing.
+	for ( size_t i = 0; i < out.triangles.size(); i += 3 ) {
+		const uint16_t* t = &out.triangles[i];
+		if ( t[0] >= vertices || t[1] >= vertices || t[2] >= vertices ) return false;
+		any |= t[0] != t[1] && t[1] != t[2] && t[2] != t[0];
+	}
+	return any;
 }
 
-struct Counted { uint32_t vertices, triangles, solidTriangles; };   // In all of it so far.
+struct Counted { uint32_t vertices, meshes, triangles, solidTriangles; };   // In all of it so far.
 
 static bool ReadShape( MemoryReader& r, const LevelPlace& place, bool ground, Counted& counted, PlaceShape& out )
 {
@@ -126,7 +130,8 @@ static bool ReadShape( MemoryReader& r, const LevelPlace& place, bool ground, Co
 			if ( !ReadMesh( r, place, false, mesh ) ) return false;
 			counted.vertices  += (uint32_t) mesh.positions.size() / 3;
 			counted.triangles += (uint32_t) mesh.triangles.size() / 3;
-			if ( counted.vertices > MAX_PLACE_VERTICES || counted.triangles > MAX_PLACE_TRIANGLES ) return false;
+			counted.meshes++;
+			if ( counted.vertices > MAX_PLACE_VERTICES || counted.meshes > MAX_PLACE_MESHES || counted.triangles > MAX_PLACE_TRIANGLES ) return false;
 		}
 	}
 	if ( !r.read<uint16_t>( count ) || (ground && !count) || count > MAX_PLACE_SOLIDS ) return false;
@@ -158,7 +163,7 @@ static bool ReadData( MemoryReader& r, LevelPlace& out )
 		if ( light.full < 0.0F || light.none <= light.full ) return false;
 	}
 
-	Counted counted = { 0, 0, 0 };
+	Counted counted = { 0, 0, 0, 0 };
 	if ( !ReadShape( r, out, true, counted, out.ground ) ) return false;
 	if ( !r.read<uint16_t>( count ) || count > MAX_PLACE_MODELS ) return false;
 	out.models.resize( count );
@@ -181,6 +186,16 @@ bool ReadPlace( const std::string& text, LevelPlace& out, char* error, int error
 		return false;
 	}
 	return true;
+}
+
+Drawn DrawnIn( const PlaceShape& shape )
+{
+	Drawn drawn = { 0, 0 };
+	for ( const PlacePart& part : shape.parts ) {
+		drawn.meshes += (uint32_t) part.meshes.size();
+		for ( const PlaceMesh& mesh : part.meshes ) drawn.triangles += (uint32_t) mesh.triangles.size() / 3;
+	}
+	return drawn;
 }
 
 // (Slow : it looks at every triangle.)
