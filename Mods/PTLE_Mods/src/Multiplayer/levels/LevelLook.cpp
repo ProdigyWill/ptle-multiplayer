@@ -5,6 +5,7 @@
 #include "LevelObjects.h"
 #include "Multiplayer.h"
 #include "Render.h"
+#include "tests.h"
 
 #include "injector/injector.hpp"
 
@@ -80,7 +81,9 @@ static void EaseFog( const LevelFog& to, bool atOnce )
 
 void LevelLookTick( const CustomLevel& level, EIHarry* harry, bool atOnce )
 {
-	const LevelMood* mood = MoodAt( level, &harry->m_position.x );
+	Vector3f at = harry->m_position, target;
+	TestCamera( &at, &target );   // (A test's pictures of other places.)
+	const LevelMood* mood = MoodAt( level, &at.x );
 	const LevelFog& fog = mood ? mood->fog : level.fog;
 	if ( fog.distance > 0.0F ) EaseFog( fog, atOnce );
 	else if ( atOnce ) {
