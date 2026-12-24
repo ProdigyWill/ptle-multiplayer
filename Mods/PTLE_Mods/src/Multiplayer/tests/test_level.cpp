@@ -354,6 +354,10 @@ static void StepRoute( EIHarry* harry, DWORD now )
 
 void StepLevel( EIHarry* harry, DWORD now )
 {
+	if ( g_levelTest > 10 ) {
+		StepLevelRoom( harry, now );
+		return;
+	}
 	if ( g_levelTest == 10 ) {
 		StepLevelFlags( harry, now );
 		return;

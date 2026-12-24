@@ -1,6 +1,7 @@
 #include "tests/autotest.h"
 
 #include "levels/CustomLevels.h"
+#include "levels/LevelClock.h"
 #include "levels/LevelFile.h"
 
 
@@ -646,7 +647,7 @@ void TestAfterHarryTick( EIHarry* harry )
 bool TestSpawnsPuppet( const Peer* peer )
 {
 	// The two-game tests leave it to the game, as in play.
-	return g_autotest && peer == MainPeer() && g_pitTest < 4 && g_distTest < 2 && g_hsTest < 2 && !g_shotTest && !g_characterTest;
+	return g_autotest && peer == MainPeer() && g_pitTest < 4 && g_distTest < 2 && g_hsTest < 2 && !g_shotTest && !g_characterTest && g_levelTest < 11;
 }
 
 void TestMovePuppetTarget( Vector3f* position )
@@ -754,12 +755,24 @@ bool TestMenuInput( MenuInput* in, char* pasted, size_t size )
 	return true;
 }
 
+// A failed assertion (Debug builds) goes to the log and ends the game : its box would come
+// up over the player's own windows, and the test wait for someone to click it.
+static int __cdecl NoteAssertion( int type, char* message, int* result )
+{
+	if ( type == _CRT_WARN ) return FALSE;
+	mp_log( "[AT] ASSERTION : %s\n", message );
+	mp_log( "[AT] RESULT : FAIL\n" );
+	TerminateProcess( GetCurrentProcess(), 3 );
+	return TRUE;
+}
+
 void EnableTests()
 {
 	char env[8] = { 0, };
 	if ( !GetEnvironmentVariableA("PTLE_MP_AUTOTEST", env, sizeof(env)) || env[0] != '1' ) return;
 
 	g_autotest = true;
+	_CrtSetReportHook2( _CRT_RPTHOOK_INSTALL, &NoteAssertion );
 	g_background = !(GetEnvironmentVariableA( "PTLE_MP_FOREGROUND", env, sizeof(env) ) && env[0] == '1');
 	g_puppetOffset.x = 6.0F;   // Stand beside Harry, so screenshots show whether it follows.
 	g_showList = true;         // Screenshots show the player list.
@@ -828,6 +841,7 @@ void EnableTests()
 		g_levelTest = atoi( env );
 		AUTOTEST_LEVEL = g_levelTest == 7 ? 0x93F89D45 : 0xCFD2FE10;   // Gates of El Dorado (it starts from the menu), or Pusca's arena.
 		GetEnvironmentVariableA( g_levelTest == 8 || g_levelTest == 9 ? "PTLE_MP_COURSE" : "PTLE_MP_LEVELFILE", g_levelFile, sizeof(g_levelFile) );
+		if ( GetEnvironmentVariableA( "PTLE_MP_CLOCKSHIFT", env, sizeof(env) ) ) g_testClockShift = atoi( env );   // As if this computer's clock were that far off (ms).
 		mp_log( "[AT] Custom level test %d (%s).\n", g_levelTest, g_levelFile[0] ? g_levelFile : "the game's own level" );
 	}
 	if ( GetEnvironmentVariableA("PTLE_MP_SHOTTEST", env, sizeof(env)) && (env[0] == '1' || env[0] == '2') ) {

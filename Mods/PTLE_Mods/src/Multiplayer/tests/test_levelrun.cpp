@@ -1,7 +1,7 @@
 // A run through a custom level (PTLE_MP_LEVELTEST=6) : its flags, falls, finish and dying in
 // it, then leaving, and the game's own level as it was.
 
-#include "tests/autotest.h"
+#include "tests/test_level.h"
 
 #include "levels/CustomLevels.h"
 #include "levels/FlagDraw.h"
@@ -24,15 +24,15 @@ static void* const WORLD_LOADER = (void*) 0x917028;
 static const uint32_t OTHER_LEVEL = 0x93F89D45;   // Gates of El Dorado, next to the arena.
 static const int      PILLARS     = 12;
 
-static int g_wrong = 0;
+int g_wrong = 0;
 
-static void Check( const char* what, bool ok )
+void Check( const char* what, bool ok )
 {
 	mp_log( "[AT] RUN : %s : %s\n", what, ok ? "ok" : "WRONG" );
 	if ( !ok ) g_wrong++;
 }
 
-static bool At( EIHarry* harry, const LevelFlag& flag )
+bool At( EIHarry* harry, const LevelFlag& flag )
 {
 	const Vector3f p = harry->m_position;
 	const float dx = p.x - flag.position[0], dy = p.y - flag.position[1], dz = p.z - flag.position[2];
@@ -40,7 +40,7 @@ static bool At( EIHarry* harry, const LevelFlag& flag )
 	return dx * dx + dy * dy < 4.0F && fabsf( dz ) < 3.0F;
 }
 
-static int CountPieces()
+int CountPieces()
 {
 	int count = 0;
 	for ( HashMapEntry* e = Gizmod::getLevel()->m_entitiesByID.m_iterateFirst; e; e = e->m_iterateNext ) {
@@ -329,24 +329,37 @@ void StepLevelFlags( EIHarry* harry, DWORD now )
 // good level and one broken one), with the mouse.
 // --------------------------------------------------------------------------------
 
-static const int LEVELS_PAGE = 8;
+static DWORD g_clickedAt = 0;
 
 static void Click( float x, float y )
 {
+	g_clickedAt        = GetTickCount();
 	g_testMouse.x      = x;
 	g_testMouse.y      = y;
 	g_testMouse.active = true;
 	g_testMouse.down   = true;
 }
 
-static void ClickRow( int row )
+void LetGo()
+{
+	if ( GetTickCount() - g_clickedAt > 300 ) g_testMouse.down = false;
+}
+
+void ClickRow( int row )
 {
 	float x = 0.0F, y = 0.0F;
 	Check( "the row is there", g_menu.RowCenter( row, &x, &y ) );
 	Click( x, y );
 }
 
-static void OpenPage()
+void ClickItem( int item )
+{
+	float x = 0.0F, y = 0.0F;
+	Check( "the item is there", g_menu.ListItem( item, &x, &y ) );
+	Click( x, y );
+}
+
+void OpenPage()
 {
 	float x = 0.0F, y = 0.0F;
 	Check( "the tab is there", g_menu.TabCenter( LEVELS_PAGE, &x, &y ) );
@@ -375,7 +388,7 @@ void StepLevelMenu( EIHarry* harry, DWORD now )
 		if ( elapsed > 500 && !pictured ) RequestSnapshot( "level_1_page" );
 		pictured |= elapsed > 500;
 		if ( elapsed < 1100 ) return;
-		ClickRow( 0 );
+		ClickItem( 1 );   // (The broken one is first.)
 		Next( now );
 		break;
 	}
@@ -390,7 +403,7 @@ void StepLevelMenu( EIHarry* harry, DWORD now )
 	case 6:
 		if ( elapsed < 900 ) return;
 		RequestSnapshot( "level_2_playing" );
-		ClickRow( 0 );
+		ClickRow( 1 );   // Race, Start again, Leave.
 		Next( now );
 		break;
 	case 7:   // The flag he grabbed is forgotten : a fall goes back to the start too.
@@ -402,7 +415,7 @@ void StepLevelMenu( EIHarry* harry, DWORD now )
 	case 10:
 		if ( elapsed < 2000 ) return;
 		Check( "with no flags", At( harry, PlayingLevel()->start ) );
-		ClickRow( 1 );
+		ClickRow( 2 );
 		Next( now );
 		break;
 	case 11:

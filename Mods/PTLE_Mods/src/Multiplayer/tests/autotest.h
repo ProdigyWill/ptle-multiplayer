@@ -129,6 +129,7 @@ void StepLevelRun( EIHarry* harry, DWORD now );
 void StepLevelMenu( EIHarry* harry, DWORD now );
 void StepLevelDuo( EIHarry* harry, DWORD now );
 void StepLevelFlags( EIHarry* harry, DWORD now );
+void StepLevelRoom( EIHarry* harry, DWORD now );
 void StepEmotes( EIHarry* harry, DWORD now );
 void StepPlayback( EIHarry* harry, DWORD now );
 
