@@ -88,3 +88,6 @@ Drawn DrawnIn( const PlaceShape& shape );
 
 	/// Is there ground to stand on right under this place (this far down at most) ?
 bool PlaceGroundBelow( const LevelPlace& place, const float position[3], float down );
+
+	/// How far along this line its walls are, 0 to 1 (1 : none in the way).
+float PlaceWallAlong( const LevelPlace& place, const float from[3], const float to[3] );

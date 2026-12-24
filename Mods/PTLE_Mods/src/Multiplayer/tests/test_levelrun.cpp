@@ -87,6 +87,7 @@ static uint32_t LevelHud()
 // The world as it's drawn : the camera near him, looking the flag's way.
 static bool CameraBehind( EIHarry* harry, const LevelFlag& flag )
 {
+	const float least = PlayingLevel() && PlayingLevel()->place ? 4.0F : 15.0F;   // (Walls all round, in one of those.)
 	const Vector3f p = harry->m_position;
 	const float* c = g_rendCam.data[3];
 	const float dx = p.x - c[0], dy = p.y - c[1], dz = p.z - c[2];
@@ -94,7 +95,7 @@ static bool CameraBehind( EIHarry* harry, const LevelFlag& flag )
 	const short state = *(short*) ((uint8_t*) harry + HARRY_STATE);
 	mp_log( "[AT] RUN : the camera is at (%.1f, %.1f, %.1f), %.1f away; Harry's state %d %s.\n", c[0], c[1], c[2], away, state, *(const char**) (0x8EAB38 + state * 0x30 + 4) );
 	const float angle = flag.turn * MP_PI / 180.0F, along = dx * -sinf( angle ) + dy * cosf( angle );   // How far ahead of it he is, his way.
-	return away < 40.0F && along > 15.0F;   // (34 as a rule : closer with a wall behind him, as at the tower's start.)
+	return away < 40.0F && along > least;   // (34 as a rule : closer with a wall behind him, as at the tower's start.)
 }
 
 static void Next( DWORD now )
@@ -130,6 +131,48 @@ static void StepOwnLevel( DWORD now )
 	Check( "and no pieces", CountPieces() == 0 );
 	RequestSnapshot( "level_4_own_arena" );
 	Next( now );
+}
+
+// Every flag but the finish in turn (PTLE_MP_LEVELTEST=19) : brought back there, the camera is
+// behind him, at once and after a while.
+void StepLevelBack( EIHarry* harry, DWORD now )
+{
+	const DWORD elapsed = now - g_phaseStart;
+	const CustomLevel* level = PlayingLevel();
+	if ( !level || g_step > (int) level->checkpoints.size() ) {
+		Check( "a level", level != 0 );
+		mp_log( "[AT] RUN : %d wrong.\n", g_wrong );
+		InterlockedExchange( &g_autotestDone, g_wrong ? 2 : 1 );
+		return;
+	}
+	const int flag = g_step - 1;   // -1 : the start.
+	const LevelFlag& at = flag < 0 ? level->start : level->checkpoints[flag];
+	static const DWORD LOOKS_AT[] = { 400, 1500, 4000 };
+	static const char* const LOOKS[] = { "back", "later", "still" };
+	static bool put = false;
+	static int looked = 0;
+	if ( !put ) {
+		PutHarry( harry, at );
+		put    = true;
+		looked = 0;
+		g_phaseStart = now;
+		return;
+	}
+	if ( looked == _countof(LOOKS) && elapsed > LOOKS_AT[looked - 1] + 300 ) {   // (The picture has been taken.)
+		put = false;
+		g_step++;
+		return;
+	}
+	if ( looked == _countof(LOOKS) || elapsed < LOOKS_AT[looked] ) return;
+	const Vector3f p = harry->m_position;
+	const float* c = g_rendCam.data[3];
+	const float angle = at.turn * MP_PI / 180.0F, along = (p.x - c[0]) * -sinf( angle ) + (p.y - c[1]) * cosf( angle );
+	mp_log( "[AT] RUN : flag %d : the camera is %.1f behind him, at (%.1f, %.1f, %.1f).\n", flag + 1, along, c[0], c[1], c[2] );
+	Check( "the camera is behind him", along > 4.0F );
+	char name[32];
+	sprintf_s( name, "level_%02d_%s", flag + 1, LOOKS[looked] );
+	RequestSnapshot( name );
+	looked++;
 }
 
 void StepLevelRun( EIHarry* harry, DWORD now )

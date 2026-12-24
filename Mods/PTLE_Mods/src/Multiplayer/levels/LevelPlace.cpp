@@ -219,3 +219,43 @@ bool PlaceGroundBelow( const LevelPlace& place, const float position[3], float d
 	}
 	return false;
 }
+
+static float Dot( const float a[3], const float b[3] )
+{
+	return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+static void Cross( const float a[3], const float b[3], float out[3] )
+{
+	for ( int i = 0; i < 3; i++ ) out[i] = a[(i + 1) % 3] * b[(i + 2) % 3] - a[(i + 2) % 3] * b[(i + 1) % 3];
+}
+
+// (As slow.)
+float PlaceWallAlong( const LevelPlace& place, const float from[3], const float to[3] )
+{
+	static const float FLAT = 1.0e-6F;
+
+	const float way[3] = { to[0] - from[0], to[1] - from[1], to[2] - from[2] };
+	float nearest = 1.0F;
+	for ( const PlaceMesh& solid : place.ground.solids ) {
+		for ( size_t t = 0; t < solid.triangles.size(); t += 3 ) {
+			const float* a = &solid.positions[solid.triangles[t] * 3];
+			const float* b = &solid.positions[solid.triangles[t + 1] * 3];
+			const float* c = &solid.positions[solid.triangles[t + 2] * 3];
+			const float ab[3] = { b[0] - a[0], b[1] - a[1], b[2] - a[2] }, ac[3] = { c[0] - a[0], c[1] - a[1], c[2] - a[2] };
+			const float start[3] = { from[0] - a[0], from[1] - a[1], from[2] - a[2] };
+			float p[3], q[3];
+			Cross( way, ac, p );
+			const float size = Dot( ab, p );
+			if ( fabsf( size ) < FLAT ) continue;
+			const float u = Dot( start, p ) / size;
+			if ( u < 0.0F || u > 1.0F ) continue;
+			Cross( start, ab, q );
+			const float v = Dot( way, q ) / size;
+			if ( v < 0.0F || u + v > 1.0F ) continue;
+			const float along = Dot( ac, q ) / size;
+			if ( along >= 0.0F && along < nearest ) nearest = along;
+		}
+	}
+	return nearest;
+}

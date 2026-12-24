@@ -27,6 +27,7 @@
 #include <math.h>
 #include <stdio.h>
 
+#include <algorithm>
 #include <string>
 
 
@@ -235,8 +236,9 @@ static EICameraFollow* FollowCamera()
 // where it was otherwise, across the whole level, and keeps looking the old way.
 void PlaceCamera( const LevelFlag& at )
 {
-	// The places it eases : what it looks at, and where it is itself (its matrix too).
-	static const uint32_t LOOKS_AT[] = { 0xC0, 0x158, 0x164, 0x18C, 0x198 }, STANDS_AT[] = { 0xCC, 0x110 };
+	// The places it eases : what it looks at (now, and in the end), and where it is itself (its matrix too).
+	static const uint32_t LOOKS_AT[] = { 0xB4, 0xC0, 0x158, 0x164, 0x18C, 0x198 }, STANDS_AT[] = { 0xCC, 0x110 };
+	static const uint32_t FLOOR_HEIGHT = 0x170, FLOOR = 0x174;   // Where he stood last.
 	static const float LOOK_HEIGHT = 4.1F, DISTANCE = 34.8F, RISE = 3.5F;
 
 	EICameraFollow* camera = FollowCamera();
@@ -244,9 +246,24 @@ void PlaceCamera( const LevelFlag& at )
 
 	const float angle = at.turn * MP_PI / 180.0F;
 	const Vector3f look  = { at.position[0], at.position[1], at.position[2] + LOOK_HEIGHT };
-	const Vector3f stand = { look.x + sinf( angle ) * DISTANCE, look.y - cosf( angle ) * DISTANCE, look.z + RISE };
+	float distance = sqrtf( DISTANCE * DISTANCE + RISE * RISE );
+	Vector3f stand = { look.x + sinf( angle ) * DISTANCE, look.y - cosf( angle ) * DISTANCE, look.z + RISE };
+	if ( g_level.place ) {
+		// In front of the wall behind him, if there is one : the game would put it anywhere.
+		static const float BEFORE_WALL = 2.0F / DISTANCE;
+		const float wall = PlaceWallAlong( *g_level.place, &look.x, &stand.x );
+		const float share = wall < 1.0F ? (wall - BEFORE_WALL > 0.1F ? wall - BEFORE_WALL : 0.1F) : 1.0F;
+		distance *= share;
+		stand.x = look.x + (stand.x - look.x) * share;
+		stand.y = look.y + (stand.y - look.y) * share;
+		stand.z = look.z + (stand.z - look.z) * share;
+	}
 	for ( uint32_t offset : LOOKS_AT )  *(Vector3f*) ((uint8_t*) camera + offset) = look;
 	for ( uint32_t offset : STANDS_AT ) *(Vector3f*) ((uint8_t*) camera + offset) = stand;
+	*(float*) ((uint8_t*) camera + FLOOR_HEIGHT) = at.position[2];
+	memcpy( (uint8_t*) camera + FLOOR, at.position, 3 * sizeof(float) );
+	camera->m_distance = camera->m_targetDistance = distance;
+	camera->m_pitch    = camera->m_targetPitch    = atan2f( RISE, DISTANCE );
 	// (Its yaw is 0 when it looks along -Y, and turns the other way.)
 	camera->m_yaw = camera->m_targetYaw = remainderf( MP_PI - angle, 2.0F * MP_PI );
 }

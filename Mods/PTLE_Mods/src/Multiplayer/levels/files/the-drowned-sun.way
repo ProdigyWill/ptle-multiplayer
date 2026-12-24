@@ -70,6 +70,7 @@ run     147 0 -70
 run     122 0 -70
 run     98 0 -70
 run     76 0 -70
+run     55 0 -70
 section 5
 give    crossed
 run     54.92 2.88 -70

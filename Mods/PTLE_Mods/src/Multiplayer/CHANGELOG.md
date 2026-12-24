@@ -17,6 +17,7 @@ title; players with another version are marked on its Players page.
   a jungle canyon, a gorge between waterfalls and a temple sunk around a well, with its own sky and
   light. Find both eyes of the door, get past blades, presses and a boulder, take the golden sun
   and climb out before the water does. Nine flags, five hidden idols.
+- The camera is where it should be when you're brought back to a flag, even from far below.
 - Custom levels can bring their own ground, walls, sky, fog and music, doors and traps that wait for
   something to happen, and treasures to find.
 - Custom levels can have pieces that circle, turn like a Ferris wheel, come and go, or crumble

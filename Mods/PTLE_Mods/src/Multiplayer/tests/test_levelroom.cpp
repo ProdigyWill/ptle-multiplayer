@@ -817,7 +817,7 @@ static void StepGuest( EIHarry* harry, DWORD now, DWORD elapsed )
 		break;
 	}
 	case 11:
-		if ( elapsed > 1300 && Once() ) {
+		if ( elapsed > 4000 && Once() ) {
 			mp_log( "[AT] ROOM : %d%% of it.\n", download.percent );
 			Check( "it's on its way", download.on && download.percent > 0 && download.percent < 100 );
 			RequestSnapshot( "room_8_getting" );

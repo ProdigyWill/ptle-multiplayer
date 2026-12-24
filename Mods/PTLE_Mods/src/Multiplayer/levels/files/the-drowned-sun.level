@@ -37,12 +37,12 @@ fall    -30
 checkpoint 2 -327 8.1 0 fall -40
 checkpoint 0 -204 0.2 0 fall -40
 checkpoint 75 0 -29.8 270 fall -100
-checkpoint 76 0 -69.8 90 fall -100
+checkpoint 55 0 -69.8 0 fall -100
 checkpoint 0 75 -69.8 0 fall -100
 checkpoint -105 110 -69.8 90 fall -140
 checkpoint -115 70 -117.47 180 fall -160
 checkpoint -39.6 -39.6 -149.8 315 fall -160
-checkpoint 54.46 7.65 -69.8 98 fall -160 when sun
+checkpoint 53.37 13.31 -69.8 14 fall -160 when sun
 finish     73 0 53.4 270 when sun
 fog     20 32 46 330
 music   B968A56C
