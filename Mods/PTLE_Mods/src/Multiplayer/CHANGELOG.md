@@ -3,7 +3,7 @@
 What's new in each build given to players. The version shows in the F1 menu's
 title; players with another version are marked on its Players page.
 
-## Unreleased (0.3.10)
+## 0.3.10 (2026-12-24)
 
 ### Changed
 
@@ -27,11 +27,8 @@ title; players with another version are marked on its Players page.
 
 ### Fixed
 
-- Keep your custom skin visible as you walk into a load zone.
-- Skin downloads suggest a different name when an unfinished download already uses it.
-- In long folder paths, you can load and save skins with short filenames that fit.
 - The game could in rare cases crash when it came back from a load or a pause, or when you
-  joined another room or shared a skin from F1 while playing.
+  joined another room from F1 while playing.
 
 ## 0.3.9 (2026-12-18)
 
