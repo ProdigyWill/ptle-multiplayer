@@ -364,6 +364,11 @@ def ravine():
 	for x, way_out in ((-228, 1), (228, -1)):   # Its ends, far in the mist.
 		rows = [[(x + 5 * rough( y / 15, z / 15, seed = 8 ), y, z) for y in (range( -330, -199, 13 ) if way_out < 0 else range( -200, -331, -13 ))] for z in range( -65, 61, 14 )]
 		kit.grid( CLIFF, rows, scale = 30 )
+		# The river comes down one and leaves under the other : great falls, and the jungle over them.
+		wild = random.Random( 5 )
+		with kit.turned( x, -266, 0, 90 * way_out ):
+			for x0, x1, forward, top in ((-24, 20, 9, 47), (-48, -31, 7.5, 46), (32, 42, 7.5, 47)): curtain( x0, x1, -forward, RIVER, top, 18 )
+			for i in range( 7 ): kit.tree( -60 + 20 * i, wild.uniform( 6, 18 ), 38, wild.uniform( 16, 30 ), 1.8, BARK, wild.choice( (TREELEAVES, TREELEAVES2) ), wild, crown = wild.uniform( 20, 28 ), count = 6, solid = False )
 	for x, wide in ((-150, 26), (118, 20), (176, 14)):
 		kit.quad( WATERFALL, (x - wide / 2, RAVINE_FAR - 11, RIVER), (x + wide / 2, RAVINE_FAR - 11, RIVER), (x + wide / 2, RAVINE_FAR - 1, 1), (x - wide / 2, RAVINE_FAR - 1, 1), scale = 18, solid = False, through = True, both = True, stops = 0, tint = (0.95, 1.05, 1.15) )
 	with kit.model( [(0, -266, RIVER, 0)] ) as number:

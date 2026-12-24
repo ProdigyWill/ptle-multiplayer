@@ -7,6 +7,7 @@
 #include "levels/FlagDraw.h"
 #include "levels/LevelFile.h"
 #include "levels/LevelObjects.h"
+#include "levels/LevelSignals.h"
 #include "Idles.h"
 #include "Render.h"
 #include "menu.h"
@@ -204,6 +205,7 @@ void StepLevelRun( EIHarry* harry, DWORD now )
 	case 20:
 		if ( elapsed < 700 ) return;
 		Check( "he walks again", !At( harry, level->checkpoints[1] ) );
+		if ( level->finishWaits >= 0 ) GiveSignal( level->finishWaits );
 		PutHarry( harry, level->finish );
 		g_phaseStart = now;
 		g_step = 8;
