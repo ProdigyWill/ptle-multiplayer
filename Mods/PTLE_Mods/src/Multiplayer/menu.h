@@ -51,6 +51,7 @@ public:
 
 	bool IsOpen() const { return m_open; }
 	int CurrentPage() const { return m_page; }
+	int CurrentRow() const { return m_row; }   // Among the page's selectable rows.
 	// Where a page's tab (or a group's heading) was drawn last frame, for the tests to
 	// click; false : not shown (in a closed group).
 	bool TabCenter( int page, float* x, float* y ) const { return Center( page >= 0 && page < MAX_PAGES ? m_tabY[page] : -1.0F, x, y ); }

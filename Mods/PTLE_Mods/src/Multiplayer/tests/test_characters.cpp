@@ -107,6 +107,10 @@ static bool TestSharing( int side, int other, uint32_t elapsed )
 		RequestSnapshot( "offer" );
 		break;
 	case 3:
+		// The game's thread has the network for a few frames : the list is drawn again meanwhile.
+		TestHoldSkinAction( 3 );
+		InterlockedIncrement( &g_menuKeys[MK_ACCEPT] );
+		break;
 	case 6:
 	case 8:
 	case 10:
@@ -119,6 +123,11 @@ static bool TestSharing( int side, int other, uint32_t elapsed )
 	case 11:
 		if ( !TestAwaitingConsent() ) return false;
 		mp_log( "[AT] Characters : no requests before consent.\n" );
+		if ( g_menu.CurrentRow() != 0 ) {
+			mp_log( "[AT] Characters : the review page starts on row %d, not on Save as : WRONG.\n", g_menu.CurrentRow() );
+			InterlockedExchange( &g_autotestDone, 2 );
+			return false;
+		}
 		InterlockedExchange( &g_menuKeys[MK_DOWN], 2 );
 		break;
 	case 5:
