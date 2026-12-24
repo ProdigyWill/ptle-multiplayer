@@ -298,8 +298,11 @@ MAKE_THISCALL_WRAPPER( CreateObjectsHook, CreateObjects );
 static void* const RUN_LEVEL_SCRIPT = (void*) 0x509760;
 static const uint32_t RUN_LEVEL_SCRIPT_CALL = 0x5EC105;
 
+volatile long g_levelsLoaded = 0;
+
 static void __fastcall RunLevelScriptHook( void* level )
 {
+	InterlockedIncrement( &g_levelsLoaded );
 	if ( g_level ) mp_log( "[LV] The level's own script is left out.\n" );
 	else ((void (__thiscall*)( void* )) RUN_LEVEL_SCRIPT)( level );
 }

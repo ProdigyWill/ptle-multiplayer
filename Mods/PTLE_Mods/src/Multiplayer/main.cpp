@@ -317,9 +317,11 @@ static void __stdcall _EIHarry_Tick_Hook( EIHarry* self )
 	// TODO: Gizmod 0.4 gotta get on top of this.
 	static ERLevel* currentWorld = 0;
 	static uint32_t currentCRC = 0;
-	if ( currentWorld != world || currentCRC != Gizmod::getCurrentLevelCRC() ) {
+	static long loads = 0;   // From the arena to a custom level built on it, the other two stay the same.
+	if ( currentWorld != world || currentCRC != Gizmod::getCurrentLevelCRC() || loads != g_levelsLoaded ) {
 		currentWorld = world;   // So this change isn't seen again.
 		currentCRC = Gizmod::getCurrentLevelCRC();
+		loads = g_levelsLoaded;
 
 		ForgetPuppets();
 		CheckMyOutfit();

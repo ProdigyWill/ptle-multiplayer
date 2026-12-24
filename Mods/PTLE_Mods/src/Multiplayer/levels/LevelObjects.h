@@ -11,4 +11,9 @@ unsigned int PieceID( int index );
 	/// A rotation as the game's objects keep it : about X (pitch), Y (roll), then Z (turn), degrees.
 void Quaternion( float turn, float pitch, float roll, float out[4] );
 
+	/// How many levels were loaded so far, the game's own too. The only sure sign of a new one :
+	/// a custom level has the CRC of the level it's built on, and the game puts it at the same
+	/// address as the one before.
+extern volatile long g_levelsLoaded;
+
 void InstallLevelObjectHooks();
