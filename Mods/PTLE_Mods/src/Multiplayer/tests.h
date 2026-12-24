@@ -30,6 +30,7 @@ void TestZoneFrame();
 bool TestLocalSkinDrawn();
 void TestSkinFault( int fault );
 void TestRivalDownload( int requests );
+void TestHoldSkinAction( int frames );
 bool TestDownloadsAllowed();
 bool TestDisclaimerBlocks( int player, bool open );
 bool TestSkinError();
