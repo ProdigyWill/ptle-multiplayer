@@ -59,9 +59,10 @@ bool JoinedWithEcho();
 	/// Takes in what arrived, picks what the puppets show, and sends what's due. Each Harry
 	/// tick, on the game's thread.
 void NetUpdate();
-	/// The same from the drawing thread, only while Harry doesn't tick (a load, a pause).
-	/// Never waits : if the game's thread is using the network, there's nothing to do.
-void NetUpdateWhileStalled();
+	/// The drawing thread's turn, each frame : does what the skin page asked for, and updates
+	/// while Harry doesn't tick (a load, a pause). Never waits : if the game's thread is using
+	/// the network, this turn is skipped.
+void NetUpdateFromDrawing();
 void PushLocalSnapshot( EIHarry* harry );
 const PlayerSnapshot* GetPuppetTarget( const Peer* peer );
 

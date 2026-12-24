@@ -7,6 +7,7 @@
 #include "menu.h"
 #include "ui.h"
 #include "net/transport.h"
+#include "tests.h"
 
 
 // Each request asks for one chunk. Stopping requests cancels the download, even if
@@ -106,6 +107,28 @@ struct Download
 };
 
 static Download g_download;
+
+// What a button of the page asked for. The page is on the drawing thread, and may not
+// change any of this while the game's thread is updating the network : it's only noted
+// here, and done on the first frame that gets the network's lock (DoSkinAction), the next
+// one nearly always. Only the drawing thread uses it.
+enum SkinActionType { ACTION_NONE, ACTION_SHARE, ACTION_STOP_SHARING, ACTION_ALLOW_DOWNLOADS, ACTION_ASK, ACTION_CONFIRM, ACTION_CANCEL };
+struct SkinAction
+{
+	SkinActionType type;
+	int player;       // ACTION_ASK's.
+	LONG room;        // g_roomsJoined then : an answer given in one room doesn't count in the next.
+};
+static SkinAction g_action;
+static volatile LONG g_roomsJoined = 0;
+
+static void AskFor( SkinActionType type, int player = -1 )
+{
+	g_action.type   = type;
+	g_action.player = player;
+	g_action.room   = g_roomsJoined;
+}
+
 static uint8_t g_result[SkinFile::MAX_BYTES];
 static const char* g_status;
 
@@ -124,6 +147,7 @@ static void Finish( const char* status )
 
 void ResetSharing()
 {
+	InterlockedIncrement( &g_roomsJoined );
 	g_share = false;
 	memset( g_waiting, 0, sizeof(g_waiting) );
 	g_downloadsAllowed = false;
@@ -173,6 +197,39 @@ static void Confirm( uint32_t now )
 	g_download.serial = ++serial;
 	g_download.state = RECEIVING;
 	g_download.progress = now;
+}
+
+void DoSkinAction()
+{
+	const SkinAction action = g_action;
+	g_action.type = ACTION_NONE;
+	if ( action.type == ACTION_NONE || action.room != g_roomsJoined ) return;
+
+	TestEnterNetwork();
+	switch ( action.type )
+	{
+	case ACTION_SHARE:
+		SetSharing( true );
+		g_status = g_share ? 0 : "Cannot share this file";
+		break;
+	case ACTION_STOP_SHARING:
+		SetSharing( false );
+		g_status = 0;
+		break;
+	case ACTION_ALLOW_DOWNLOADS:
+		g_downloadsAllowed = true;
+		break;
+	case ACTION_ASK:
+		Ask( action.player );
+		break;
+	case ACTION_CONFIRM:
+		Confirm( NetNowMs() );
+		break;
+	case ACTION_CANCEL:
+		if ( g_download.state != IDLE ) Finish( "Cancelled" );   // (Else it ended meanwhile, and says how.)
+		break;
+	}
+	TestLeaveNetwork();
 }
 
 static void Send( int me, uint32_t serial, const SkinMessage& message, const uint8_t* data, int bytes )
@@ -322,7 +379,7 @@ static void DownloadNotice()
 	if ( g_menu.Action("Keep downloads off", "You can review this notice again later.") )
 		g_reviewing = false;
 	else if ( g_menu.Action("I accept the risks", "Enable downloads for this room. You still choose and confirm each file.") ) {
-		g_downloadsAllowed = true;
+		AskFor( ACTION_ALLOW_DOWNLOADS );
 		g_reviewing = false;
 	}
 }
@@ -352,9 +409,9 @@ static void TransferMenu()
 	}
 	else g_menu.Info( "Waiting for the first packet", 0, Menu::DIM );
 	if ( g_menu.Action("Cancel", "Return to your skins without saving the file.") )
-		Finish( "Cancelled" );
+		AskFor( ACTION_CANCEL );
 	else if ( d.state == CONFIRM && g_menu.Action("Confirm download", "Save this skin on your PC. Only accept skins from people you trust.") ) {
-		if ( !d.nameError ) Confirm( NetNowMs() );
+		if ( !d.nameError ) AskFor( ACTION_CONFIRM );
 		g_menu.FocusRow( 0 );
 	}
 }
@@ -371,11 +428,8 @@ static void MySkin( bool online )
 		g_menu.Info( "Friends without this skin see", OUTFITS[g_myWornOutfit].name );
 	if ( !online ) return;
 	bool on = SharingCharacter();
-	if ( g_menu.Toggle("Share with room", &on, "Anyone in this room can save the skin you wear. Only share files you can distribute.") ) {
-		g_status = 0;
-		SetSharing( on );
-		if ( on && !g_share ) g_status = "Cannot share this file";
-	}
+	if ( g_menu.Toggle("Share with room", &on, "Anyone in this room can save the skin you wear. Only share files you can distribute.") )
+		AskFor( on ? ACTION_SHARE : ACTION_STOP_SHARING );
 }
 
 void SkinMenu()
@@ -434,7 +488,7 @@ void SkinMenu()
 		if ( p.characterPath ) g_menu.PlayerStatus( i, p.name, "Installed", UI_GOOD );
 		else if ( !p.sharing ) g_menu.PlayerStatus( i, p.name, "Not shared", UI_TEXT_DIM );
 		else if ( g_menu.PlayerStatus(i, p.name, "Download", UI_ACCENT, "Review this player's skin before saving it.") ) {
-			Ask( i );
+			AskFor( ACTION_ASK, i );
 			g_returnToOffers = true;
 			g_menu.FocusRow( 0 );
 			return;

@@ -13,27 +13,43 @@ static const DWORD SLOW_MS    = 40;    // What the drawing thread's updates are 
                                        // thread comes back during most of them, not once in a while.
 static const int   JOIN_EVERY = 8;     // Stalls between two joins (as from the menu).
 
-static volatile LONG g_stallOn       = 0;
-static volatile LONG g_gameThread    = 0;
-static volatile LONG g_netUser       = 0;   // The thread using the network...
-static int           g_netDepth      = 0;   // ...and how many times over (only that thread touches it).
-static volatile LONG g_drawingInside = 0;   // Times the drawing thread used it.
-static volatile LONG g_clashes       = 0;   // Times a thread came in while the other was there.
+static volatile LONG g_gameThread = 0;      // Watching, when set.
+static DWORD         g_slowDrawing = 0, g_slowGame = 0;
+static volatile LONG g_netUser    = 0;      // The thread using the network...
+static int           g_netDepth   = 0;      // ...and how many times over (only that thread touches it).
+static volatile DWORD g_enterAt   = 0;      // When Enter was last pressed in the menu (GetTickCount).
+static const DWORD AFTER_ENTER_MS = 200;    // What it asks for is done by then.
+volatile LONG g_netClashes     = 0;
+volatile LONG g_netDrawingUses = 0;
+
+void WatchNetwork( DWORD slowDrawing, DWORD slowGame )
+{
+	g_slowDrawing = slowDrawing;
+	g_slowGame    = slowGame;
+	InterlockedExchange( &g_gameThread, (LONG) GetCurrentThreadId() );
+}
+
+void NoteMenuEnter()
+{
+	g_enterAt = GetTickCount();
+}
 
 void TestEnterNetwork()
 {
-	if ( !g_stallOn ) return;
+	if ( !g_gameThread ) return;
 
 	const LONG me   = (LONG) GetCurrentThreadId();
 	const LONG user = InterlockedCompareExchange( &g_netUser, me, 0 );
 	if ( user && user != me ) {
-		InterlockedIncrement( &g_clashes );
+		InterlockedIncrement( &g_netClashes );
 		return;
 	}
-	if ( g_netDepth++ == 0 && me != g_gameThread ) {
-		InterlockedIncrement( &g_drawingInside );
-		Sleep( SLOW_MS );
+	if ( g_netDepth++ > 0 ) return;
+	if ( me != g_gameThread ) {
+		InterlockedIncrement( &g_netDrawingUses );
+		if ( g_slowDrawing ) Sleep( g_slowDrawing );
 	}
+	else if ( g_slowGame && GetTickCount() - g_enterAt < AFTER_ENTER_MS ) Sleep( g_slowGame );
 }
 
 void TestLeaveNetwork()
@@ -57,8 +73,7 @@ void StepStall( EIHarry* harry, DWORD now )
 	switch ( step )
 	{
 	case 0:
-		InterlockedExchange( &g_gameThread, (LONG) GetCurrentThreadId() );
-		InterlockedExchange( &g_stallOn, 1 );
+		WatchNetwork( SLOW_MS, 0 );
 		sentBefore = g_netStats.sent;
 		step = 1;
 		break;
@@ -76,12 +91,11 @@ void StepStall( EIHarry* harry, DWORD now )
 	case 2:   // A second of play, to see it all still works.
 		if ( t < 1000 ) break;
 		mp_log( "[AT] Stall : %d stalls, %d joins, the drawing thread used the network %d time(s), %d clash(es), %u snapshots sent.\n",
-			stalls, joins, g_drawingInside, g_clashes, g_netStats.sent - sentBefore );
-		Local::Check( "the drawing thread took over during the stalls", g_drawingInside >= STALLS / 2 );
-		Local::Check( "never two threads in the network at once", g_clashes == 0 );
+			stalls, joins, g_netDrawingUses, g_netClashes, g_netStats.sent - sentBefore );
+		Local::Check( "the drawing thread took over during the stalls", g_netDrawingUses >= STALLS / 2 );
+		Local::Check( "never two threads in the network at once", g_netClashes == 0 );
 		Local::Check( "the last room asked for was joined", strcmp( g_roomName, asked ) == 0 && !JoinAsked() );
 		Local::Check( "the puppet still follows its player", GetPuppetTarget( MainPeer() ) != 0 );
-		InterlockedExchange( &g_stallOn, 0 );
 		InterlockedExchange( &g_autotestDone, failures ? 2 : 1 );
 		step = 3;
 		break;

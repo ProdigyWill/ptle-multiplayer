@@ -735,6 +735,7 @@ void TestSawGamepad( const DIJOYSTATE2* state )
 
 bool TestMenuInput( MenuInput* in, char* pasted, size_t size )
 {
+	if ( in->accept ) NoteMenuEnter();
 	if ( g_testPaste[0] ) {
 		strcpy_s( pasted, size, g_testPaste );
 		g_testPaste[0] = 0;

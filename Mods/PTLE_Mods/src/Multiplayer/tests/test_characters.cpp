@@ -312,11 +312,17 @@ void StepCharacters( int side, DWORD now )
 		{ "back", { "Explorer", "Robot" }, { 3880, 6640 }, { 6640, 3880 } },
 	};
 	static bool failed = false;
+	static bool watching = false;
+	if ( !watching ) WatchNetwork( 0, 15 );   // After each button, the game's thread is in the network most of the time : they meet.
+	watching = true;
 	DWORD elapsed = now - g_phaseStart;
 	if ( g_step > _countof(stages) ) {
 		if ( elapsed > 5000 ) {
 			ResetSharing();
 			if ( TestDownloadsAllowed() ) failed = true;
+			mp_log( "[AT] Characters : the skin page used the network %d time(s), %d clash(es) with the game's thread : %s\n",
+				g_netDrawingUses, g_netClashes, g_netDrawingUses && !g_netClashes ? "ok" : "WRONG" );
+			if ( !g_netDrawingUses || g_netClashes ) failed = true;
 			InterlockedExchange( &g_autotestDone, failed ? 2 : 1 );
 		}
 		return;

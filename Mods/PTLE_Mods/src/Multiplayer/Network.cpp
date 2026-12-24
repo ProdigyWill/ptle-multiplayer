@@ -41,11 +41,12 @@ uint32_t g_lastInfoSent = 0;
 uint32_t g_lastNetUpdate = 0;
 
 // --------------------------------------------------------------------------------
-// Two threads use the network : the game's (each Harry tick), and the drawing one while
-// Harry doesn't tick (NetUpdateWhileStalled). When he ticks again, the game's thread can
-// come back while the drawing one is still in there. So whatever changes the transport,
-// the peers or the players' info holds this lock. The game's thread waits for it (one
-// update at most); the drawing thread only tries.
+// Two threads use the network : the game's (each Harry tick), and the drawing one
+// (NetUpdateFromDrawing) while Harry doesn't tick, and for the skin page's buttons. When
+// he ticks again, the game's thread can come back while the drawing one is still in
+// there. So whatever changes the transport, the peers, the players' info or the skin
+// transfers holds this lock. The game's thread waits for it (one update at most); the
+// drawing thread only tries.
 // Note : nothing done while holding it may wait for the other thread.
 // --------------------------------------------------------------------------------
 
@@ -735,9 +736,10 @@ void NetUpdate()
 
 static const uint32_t HARRY_STALLED_MS = 250;   // No update for this long : Harry isn't ticking.
 
-void NetUpdateWhileStalled()
+void NetUpdateFromDrawing()
 {
-	if ( !TryEnterCriticalSection( &g_netLock ) ) return;   // The game's thread is in there : it's not stalled.
+	if ( !TryEnterCriticalSection( &g_netLock ) ) return;   // The game's thread is in there : next frame.
+	DoSkinAction();
 	// (Compared while holding the lock : the game's thread can't move g_lastNetUpdate past
 	// the time just read, which looked like a very long stall.)
 	if ( NetNowMs() - g_lastNetUpdate > HARRY_STALLED_MS ) NetUpdate();

@@ -34,7 +34,8 @@ The game uses several threads. A reset request (a lost fullscreen device) parks 
 - How the mod uses it: Harry's tick updates the network. The `Present` hook does it instead once nobody has for 250 ms (a load, a pause). `NetLock` in `Network.cpp` keeps the two apart: the logic thread waits, the draw thread only tries. Nothing done while holding it may wait for the other thread.
 - Without the lock both threads were in the network code at once, and with a pause added between choosing a loopback packet and taking it out, the packet list's own check failed ("vector subscript out of range"). The assertion first seen in a test ("vector erase iterator outside range") fits the same overlap, but its call stack was never recorded. No player has reported a crash from it.
 - F1's Join used to replace the connection on the draw thread, and delete the old one while the logic thread could be using it. It's now done by the next network update, and the old connection is deleted a second later. (read, never seen to crash)
-- Still without a lock: the Custom skins page changes the sharing and download state on the draw thread (`SkinTransfer.cpp`) while the network update reads it. The worst case is `AnswerRequests` sending a chunk while Share is switched to a smaller file. (read)
+- The Custom skins page used to change the sharing and download state on the draw thread while the network update used it. The worst case was a chunk being sent while Share switched to a smaller file. (read, never seen to crash) Its buttons are now only noted, and done on the draw thread's first frame that gets the lock (`DoSkinAction`). Done without the lock, they met the game's thread 3 times in each game of the character test, whose updates are slowed just after a button; with it, never. (verified, Debug)
+- The draw thread still reads names, pings and download progress without the lock, to show them. (read)
 
 ## Direct3D 9
 

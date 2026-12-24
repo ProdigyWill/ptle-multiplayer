@@ -14,6 +14,7 @@ const char* SkinNameError( const char* name );
 const char* LibraryError();
 const char* InstallSkin( const uint8_t* data, int size, const uint8_t* id, const char* name );
 void SkinMenu();
+void DoSkinAction();   // What SkinMenu's last button asked for. Called holding the network's lock.
 bool SharingCharacter();
 void ResetSharing();
 void ForgetTransfer( int player );

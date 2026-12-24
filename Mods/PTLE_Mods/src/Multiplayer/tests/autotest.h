@@ -123,6 +123,14 @@ void StepHideAndSeek( EIHarry* harry, DWORD now );
 void StepPause( EIHarry* harry, DWORD now );
 void StepRooms( EIHarry* harry, DWORD now );
 void StepStall( EIHarry* harry, DWORD now );
+
+// Watches for two threads in the network at once (tests/test_stall.cpp), from the game's
+// thread. slowDrawing, slowGame : how long that thread's uses are made to last (ms; the
+// game's only just after Enter in the menu), so they'd meet often.
+void WatchNetwork( DWORD slowDrawing, DWORD slowGame );
+void NoteMenuEnter();                      // Enter was pressed in the menu.
+extern volatile LONG g_netClashes;         // Times a thread came in while the other was there.
+extern volatile LONG g_netDrawingUses;     // Times the drawing thread used it.
 void StepCharacters( int side, DWORD now );
 void StepShots( EIHarry* harry, DWORD now );
 void StepEmotes( EIHarry* harry, DWORD now );
