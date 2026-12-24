@@ -201,6 +201,43 @@ static void CheckBadChunks()
 	CancelLevelDownload();
 }
 
+// Whoever comes into a room while in a level waits to hear who else is in it, before
+// counting as the first there. (Whether the first update's time is even or odd.)
+static void CheckFirstInLevel()
+{
+	CustomLevel level;
+	char error[256];
+	Check( "the level can be read", ReadLevelText( GOOD, level, error, sizeof(error) ) );
+	for ( uint32_t odd = 0; odd < 2; odd++ ) {
+		const uint32_t came = ((NetNowMs() - 10000) & ~1U) | odd;
+		LevelState mine;
+		ResetLevelRoom();
+		EnterLevel( level, false );
+		UpdateLevelRoom( 0, came );
+		Check( "just come into the room, he isn't the first in the level yet", MyLevelState( mine ) && !mine.clockRank );
+		UpdateLevelRoom( 0, came + 2000 );
+		Check( "nor a moment later", MyLevelState( mine ) && !mine.clockRank );
+		UpdateLevelRoom( 0, came + 3000 );
+		Check( "then, with nobody else in it, he is", MyLevelState( mine ) && mine.clockRank == 1 );
+	}
+	LeftLevel();
+	ResetLevelRoom();
+}
+
+// The menu asks for a level while the network's update is under way : its time is before
+// the question's.
+static void CheckAskedDuringUpdate()
+{
+	const uint32_t began = NetNowMs();
+	Sleep( 3 );
+	TestDownload( "During an update", 0x12345678, 100 );
+	UpdateLevelRoom( 0, began );
+	LevelDownload download;
+	GetLevelDownload( download );
+	Check( "a level asked for during an update isn't given up at once", download.on && !download.error[0] );
+	CancelLevelDownload();
+}
+
 // Any bytes at all, as each kind of packet : the game has to stay up. Some each tick : when
 // the game's thread is busy for 250 ms, the one that draws reads the network instead. True : done.
 static bool SendNoise()
@@ -235,6 +272,8 @@ static void StepRefuse( DWORD now )
 			MakeLibrary();
 			CheckBadLevels();
 			CheckBadChunks();
+			CheckFirstInLevel();
+			CheckAskedDuringUpdate();
 		}
 		checked = true;
 		if ( !SendNoise() ) return;

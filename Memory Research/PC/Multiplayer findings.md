@@ -36,6 +36,8 @@ The game uses several threads. A reset request (a lost fullscreen device) parks 
 - F1's Join used to replace the connection on the draw thread, and delete the old one while the logic thread could be using it. It's now done by the next network update, and the old connection is deleted a second later. (read, never seen to crash)
 - The Custom skins page used to change the sharing and download state on the draw thread while the network update used it. The worst case was a chunk being sent while Share switched to a smaller file. (read, never seen to crash) Its buttons are now only noted, and done on the draw thread's first frame that gets the lock (`DoSkinAction`). Done without the lock, they met the game's thread 3 times in each game of the character test, whose updates are slowed just after a button; with it, never. (verified, Debug)
 - The draw thread still reads names, pings and download progress without the lock, to show them. (read)
+- The Custom levels page needs no button of its own done later: what it shares with the network's thread is copied in and out under the locks in `levels/`, and `AskForLevel` hands the rest to the logic thread. (read)
+- A time the draw thread notes can be later than the `now` a network update began with, so an unsigned difference wraps to a huge one. A level asked for in that moment was given up at once ("no answer"). Read the clock after taking the lock that guards the noted time. (verified, Debug)
 
 ## Direct3D 9
 
@@ -243,6 +245,8 @@ The same draw checks, D3D9 state and 76-bone pose above are used for the local S
 Release repro.sh showed Orbit standing and running in the opening arena with hand effects. One solo run with Orbit hit a null read at 0x006D03DF in the game during the opening sequence. The same inputs succeeded with the picker off and then with Orbit again. Cause unknown.
 
 Follow-up (2026-12-21, retail PC). The return address 0x00679A5F follows a call to 0x006D0350. That routine checks a pointer at 0x0093BD70 + 0x18 * index, calls vtable offset 0x48, then reloads the pointer. At 0x006D03DF it reads the vtable through that reloaded pointer before calling offset 0x08. The null read was here. The earlier check does not protect this second read.
+
+Seen again (2026-12-23, retail PC, Release), 12 s after leaving a custom level for the opening arena, with an echoed player. This stack is the game's sound thread: its loop at 0x006944C0 runs the sound update (0x00694480, then 0x00679390), which lets go of each sound that has ended (0x006799A0, then 0x006D0350). So the pointer was cleared between that routine's two reads, most likely by another thread stopping the same sound. (stack and code read; the other thread not seen) Nothing of the mod's is in the stack.
 
 This looks like DirectSound buffer cleanup. At 0x006CFFDB the game passes the slot as the output of a call through the object at 0x009216B0 (vtable offset 0x0C). The call signatures and slots match IDirectSound::CreateSoundBuffer, IDirectSoundBuffer::Stop and IUnknown::Release in the Win32 SDK. Multiplayer's skin renderer does not use this table. We don't know what cleared the pointer or whether timing contributed. No game patch.
 

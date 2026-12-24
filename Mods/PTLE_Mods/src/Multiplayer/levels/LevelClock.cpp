@@ -36,7 +36,8 @@ static int      g_follows = -1;         // Whose clock we go by (-1 : our own).
 static Answer   g_answers[KEPT];
 static int      g_answerCount = 0;      // In all, from that player.
 static uint32_t g_lastAsk = 0;
-static uint32_t g_inRoomSince = 0;      // 0 : not in one.
+static bool     g_inRoom = false;
+static uint32_t g_inRoomSince = 0;
 static uint32_t g_level = 0;            // The one the rank is for (its hash).
 
 #ifdef PTLE_MP_EMBEDTESTS
@@ -94,7 +95,7 @@ void ResetLevelClock()
 	AcquireSRWLockExclusive( &g_lock );
 	g_follows     = -1;
 	g_answerCount = 0;
-	g_inRoomSince = 0;
+	g_inRoom      = false;
 	g_level       = 0;
 	ReleaseSRWLockExclusive( &g_lock );
 }
@@ -155,7 +156,10 @@ void UpdateLevelClock( int me, uint32_t now )
 	const bool in = MyLevelState( mine );
 
 	AcquireSRWLockExclusive( &g_lock );
-	if ( !g_inRoomSince ) g_inRoomSince = now | 1;
+	if ( !g_inRoom ) {
+		g_inRoom      = true;
+		g_inRoomSince = now;
+	}
 	const uint32_t inRoomFor = now - g_inRoomSince;
 	const bool newLevel = g_level != mine.hash;
 	g_level = mine.hash;

@@ -203,9 +203,11 @@ static int NextSource( uint32_t hash, int after )
 	return count ? ids[0] : -1;
 }
 
-static void AskForChunks( uint32_t now )
+static void AskForChunks()
 {
 	AcquireSRWLockShared( &g_lock );
+	// (Read with the lock : the menu may have just started this one, after the update began.)
+	const uint32_t now      = NetNowMs();
 	const bool     on       = g_getting.on;
 	const uint32_t hash     = g_getting.hash;
 	const int      from     = g_getting.from;
@@ -336,7 +338,7 @@ static void GiveChunk( uint32_t now )
 
 void UpdateLevelShare( uint32_t now )
 {
-	AskForChunks( now );
+	AskForChunks();
 	GiveChunk( now );
 }
 

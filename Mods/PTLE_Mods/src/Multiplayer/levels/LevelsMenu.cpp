@@ -20,7 +20,7 @@
 #include <vector>
 
 
-static const DWORD PRESS_AGAIN_MS = 4000;
+static const int PRESS_AGAIN_MS = 4000;
 
 static std::vector<FoundLevel> g_found;   // Ours.
 static DWORD g_shownAt = 0;               // The page, last (GetTickCount).
@@ -224,7 +224,7 @@ static float InvitationRow()
 static void RaceRow( const RaceView& race )
 {
 	const bool busy  = race.on && race.running > 0;
-	const bool asked = busy && g_raceAskedAt && GetTickCount() - g_raceAskedAt < PRESS_AGAIN_MS;
+	const bool asked = busy && g_raceAskedAt && (int) (GetTickCount() - g_raceAskedAt) < PRESS_AGAIN_MS;   // (Signed : it may be set 1 ms ahead.)
 	const char* hint = asked ? "Not everyone has finished. Press it again to start over all the same."
 	                         : "Everyone in this level goes back to the start. 3, 2, 1, and off you go.";
 	if ( !g_menu.Button( "Race", asked ? "Press again" : "Start", hint, asked ) ) return;

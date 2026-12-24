@@ -79,7 +79,7 @@ static void AddFlag( const LevelFlag& flag, bool finish, uint32_t grabbedAt )
 	const uint32_t now = GetTickCount();
 	const float seconds = (now % 1000000) / 1000.0F;
 	float up = 0.0F;
-	if ( grabbedAt ) up = min( 1.0F, (now - grabbedAt) / (RISE_SECONDS * 1000.0F) );
+	if ( grabbedAt ) up = min( 1.0F, (int) (now - grabbedAt) / (RISE_SECONDS * 1000.0F) );   // (Signed : it may be set 1 ms ahead.)
 	if ( finish ) up = 1.0F;
 
 	const float x = flag.position[0], y = flag.position[1], z = flag.position[2];
