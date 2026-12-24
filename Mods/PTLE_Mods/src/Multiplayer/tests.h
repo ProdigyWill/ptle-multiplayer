@@ -62,6 +62,8 @@ bool TestAnimSurveyOn();                            // The animation survey : th
 
 // Network.
 void TestCheckPacking( const PlayerSnapshot& sent );   // How much packing a snapshot loses.
+void TestEnterNetwork();                               // A thread starts using the network...
+void TestLeaveNetwork();                               // ...and is done with it (two at once : a bug).
 
 // Input : in background tests, the keys and the controller come from the test.
 bool TestInBackground();
@@ -100,6 +102,8 @@ static inline bool TestHidesHarryItem( EItemBase* ) { return false; }
 static inline bool TestAnimSurveyOn() { return false; }
 
 static inline void TestCheckPacking( const PlayerSnapshot& ) { }
+static inline void TestEnterNetwork() { }
+static inline void TestLeaveNetwork() { }
 
 static inline bool TestInBackground() { return false; }
 static inline bool TestPollKeyboard( void (*)(), uint8_t*, uint8_t* ) { return false; }

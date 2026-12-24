@@ -26,6 +26,17 @@ The game uses several threads. A reset request (a lost fullscreen device) parks 
   - Queue push: `0x706340`. It blocks when the queue is full.
 - Conclusion: triggering this reset while the game is running isn't safe.
 
+### Which thread the mod's code runs on
+
+- Game logic thread: Harry's and the puppets' ticks, and the level loaded event. (verified, by thread id)
+- Draw command thread: `Present()`, so everything the mod does in its `Present` hook, including the F1 menu and what its buttons do. (verified, by thread id)
+- When the logic thread is blocked for a while in Harry's tick, `Present()` comes again as it goes on with its frame. The draw thread's work then overlaps the next Harry tick: 40 times out of 40, with 300 ms stalls and the draw thread's update made to last 40 ms. (verified, Debug)
+- How the mod uses it: Harry's tick updates the network. The `Present` hook does it instead once nobody has for 250 ms (a load, a pause). `NetLock` in `Network.cpp` keeps the two apart: the logic thread waits, the draw thread only tries. Nothing done while holding it may wait for the other thread.
+- Without the lock both threads were in the network code at once, and with a pause added between choosing a loopback packet and taking it out, the packet list's own check failed ("vector subscript out of range"). The assertion first seen in a test ("vector erase iterator outside range") fits the same overlap, but its call stack was never recorded. No player has reported a crash from it.
+- F1's Join used to replace the connection on the draw thread, and delete the old one while the logic thread could be using it. It's now done by the next network update, and the old connection is deleted a second later. (read, never seen to crash)
+- The Custom skins page used to change the sharing and download state on the draw thread while the network update used it. The worst case was a chunk being sent while Share switched to a smaller file. (read, never seen to crash) Its buttons are now only noted, and done on the draw thread's first frame that gets the lock (`DoSkinAction`). Done without the lock, they met the game's thread 3 times in each game of the character test, whose updates are slowed just after a button; with it, never. (verified, Debug)
+- The draw thread still reads names, pings and download progress without the lock, to show them. (read)
+
 ## Direct3D 9
 
 - Device pointer: `0x941080`. Also at `0x926790 + 0x74` (`0x926804`). (read)
