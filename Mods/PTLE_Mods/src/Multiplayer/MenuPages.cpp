@@ -760,10 +760,11 @@ static void ControlsPage()
 		"Enter, then press the key to use (Backspace : none).", Waiting( &g_listKey ) ) ) StartBinding( BIND_KEY, &g_listKey );
 }
 
-// Our name, the room and the server : typed in, then joined (JoinRoom). The fields
+// Our name, the room and the server : typed in, then joined (AskToJoin). The fields
 // hold what we joined with whenever the page opens.
 static char g_editName[MAX_NAME + 1], g_editRoom[64], g_editServer[128];
 static bool g_editLoaded = false;
+static bool g_editJoining = false;   // Join was pressed : the fields are read again once we're in.
 
 static void LoadConnectionFields()
 {
@@ -785,6 +786,10 @@ static void Trim( char* s )
 
 static void ConnectionPage()
 {
+	if ( g_editJoining && !JoinAsked() ) {   // As joined (the name cleaned up, no room : "default").
+		g_editJoining = false;
+		g_editLoaded  = false;
+	}
 	if ( !g_editLoaded ) LoadConnectionFields();
 	g_menu.Section( "You" );
 	g_menu.TextField( "Name", g_editName, sizeof(g_editName), "Harry",
@@ -804,10 +809,8 @@ static void ConnectionPage()
 		Trim( g_editRoom );
 		Trim( g_editServer );
 		SaveConnection( g_editServer, g_editRoom, g_editName );
-		JoinRoom( g_editServer, g_editRoom, g_editName, JoinedWithEcho() );
-		LoadConnectionFields();   // As joined (the name cleaned up, no room : "default").
-		if ( g_networked ) Toast( "Joining room \"%s\"", g_roomName );
-		else Toast( "Not online : playing alone" );
+		AskToJoin( g_editServer, g_editRoom, g_editName, JoinedWithEcho() );
+		g_editJoining = true;
 	}
 	g_menu.Section( "Now" );
 	uint32_t color;

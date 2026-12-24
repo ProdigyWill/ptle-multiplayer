@@ -30,6 +30,8 @@ title; players with another version are marked on its Players page.
 - Keep your custom skin visible as you walk into a load zone.
 - Skin downloads suggest a different name when an unfinished download already uses it.
 - In long folder paths, you can load and save skins with short filenames that fit.
+- The game could in rare cases crash when it came back from a load or a pause, or when you
+  joined another room or shared a skin from F1 while playing.
 
 ## 0.3.9 (2026-12-18)
 

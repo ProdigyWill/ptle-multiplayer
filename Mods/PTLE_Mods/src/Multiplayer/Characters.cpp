@@ -195,9 +195,10 @@ const char* InstallSkin( const uint8_t* data, int size, const uint8_t* id, const
 	}
 	memcpy( item.id, id, CHARACTER_ID_SIZE );
 	item.hashed = true;
-	g_count++;
-	g_labels[g_count] = item.name;
-	g_paths[g_count] = item.path;
+	// Counted last : the menu may be listing them on the other thread.
+	g_labels[g_count + 1] = item.name;
+	g_paths[g_count + 1]  = item.path;
+	InterlockedIncrement( (volatile LONG*) &g_count );
 	return 0;
 }
 

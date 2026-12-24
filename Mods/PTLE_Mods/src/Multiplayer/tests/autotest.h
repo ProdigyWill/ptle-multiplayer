@@ -69,6 +69,7 @@ extern volatile LONG g_tapLaterAt;        // tick (the test script) doesn't run 
 // Which test (EnableTests, from the PTLE_MP_*TEST variables).
 extern int g_pitTest, g_iceTest, g_pauseTest, g_aimTest, g_distTest, g_hsTest;
 extern int g_roomTest;                     // PTLE_MP_ROOMTEST=1 / 2 : joining another room (two games).
+extern int g_stallTest;                    // PTLE_MP_STALLTEST=1 : the game's thread stalls, the drawing one takes over the network.
 extern int g_shotTest;                     // PTLE_MP_SHOTTEST=1 / 2 : other players' shots (two games).
 extern int g_fullPart;                     // PTLE_MP_FULLPART=1 / 2 : only the full test's moves, or only its items.
 
@@ -121,6 +122,15 @@ void StepRaft( EIHarry* harry, DWORD now );
 void StepHideAndSeek( EIHarry* harry, DWORD now );
 void StepPause( EIHarry* harry, DWORD now );
 void StepRooms( EIHarry* harry, DWORD now );
+void StepStall( EIHarry* harry, DWORD now );
+
+// Watches for two threads in the network at once (tests/test_stall.cpp), from the game's
+// thread. slowDrawing, slowGame : how long that thread's uses are made to last (ms; the
+// game's only just after Enter in the menu), so they'd meet often.
+void WatchNetwork( DWORD slowDrawing, DWORD slowGame );
+void NoteMenuEnter();                      // Enter was pressed in the menu.
+extern volatile LONG g_netClashes;         // Times a thread came in while the other was there.
+extern volatile LONG g_netDrawingUses;     // Times the drawing thread used it.
 void StepCharacters( int side, DWORD now );
 void StepShots( EIHarry* harry, DWORD now );
 void StepEmotes( EIHarry* harry, DWORD now );

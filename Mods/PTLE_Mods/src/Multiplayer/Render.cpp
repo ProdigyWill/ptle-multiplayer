@@ -421,7 +421,7 @@ static HRESULT __stdcall Present_Hook( IDirect3DDevice9* dev, const RECT* src, c
 {
 	// Loading, menus, pause : Harry doesn't tick, but the room still hears from us
 	// (and we from it).
-	if ( NetNowMs() - g_lastNetUpdate > 250 ) NetUpdate();
+	NetUpdateFromDrawing();
 #ifdef PTLE_MP_EMBEDTESTS
 	if ( g_zoneTest ) TestZoneFrame();
 #endif
