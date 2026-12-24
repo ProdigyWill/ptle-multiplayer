@@ -66,6 +66,12 @@ public:
 		return true;
 	}
 	// Where the last List was drawn, for the tests to point at; false : none yet.
+	bool ListItem( int item, float* x, float* y ) const   // (Counted from the first one showing.)
+	{
+		*x = m_list.x + m_list.w * 0.4F;
+		*y = m_list.y + m_h * 1.5F * (item + 0.5F);
+		return *y < m_list.y + m_list.h;
+	}
 	bool ListCenter( float* x, float* y ) const
 	{
 		*x = m_list.x + m_list.w * 0.5F;
@@ -74,6 +80,8 @@ public:
 	}
 	void Open();
 	void Close();
+	// Shows this page from the next frame on (its name, as given to Page).
+	void GoTo( const char* page ) { m_goTo = page; }
 
 	// Narrow : the menu keeps to the left of the screen (the game shows at the right). Before Begin.
 	void SetNarrow( bool narrow ) { m_narrow = narrow; }
@@ -183,6 +191,7 @@ private:
 	void DrawFooter();
 
 	bool m_open = false;
+	const char* m_goTo = 0;               // GoTo's page, until it's declared.
 	int m_page = 0, m_row = 0;            // Current page; selected row among its selectable ones.
 	int m_pageCount = 0, m_rowCount = 0;  // As declared last frame.
 

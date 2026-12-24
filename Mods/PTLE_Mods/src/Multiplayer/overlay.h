@@ -18,6 +18,7 @@ enum OverlayFont
 	FONT_BOLD,    // Labels that stand out.
 	FONT_SMALL,   // Descriptions, captions (0.8 of the text height).
 	FONT_TITLE,   // A page's title (1.4).
+	FONT_HUGE,    // A race's countdown and places (4). Only HUGE_CHARS (overlay.cpp).
 	FONT_COUNT,
 };
 

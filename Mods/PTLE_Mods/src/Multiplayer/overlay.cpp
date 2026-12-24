@@ -27,12 +27,16 @@ static const int ATLAS_W = 1024;
 static const int GLYPH_PAD = 2;      // Clear pixels round each glyph.
 static const int WHITE_SIZE = 4;     // The plain white corner.
 
-struct FontSpec { const char* face; int weight; const char* fallback; int fallbackWeight; float scale; };
+static const char HUGE_CHARS[] = "0123456789Go!stndrh";   // All a font this big has : the texture has no room for the rest.
+
+// only : the characters it has (0 : all).
+struct FontSpec { const char* face; int weight; const char* fallback; int fallbackWeight; float scale; const char* only; };
 static const FontSpec FONT_SPECS[FONT_COUNT] = {
 	{ "Segoe UI Semibold", FW_NORMAL, "Arial", FW_BOLD,   1.0F  },   // FONT_BODY
 	{ "Segoe UI",          FW_BOLD,   "Arial", FW_BOLD,   1.0F  },   // FONT_BOLD
 	{ "Segoe UI Semibold", FW_NORMAL, "Arial", FW_NORMAL, 0.8F  },   // FONT_SMALL
 	{ "Segoe UI",          FW_BOLD,   "Arial", FW_BOLD,   1.4F  },   // FONT_TITLE
+	{ "Segoe UI",          FW_BOLD,   "Arial", FW_BOLD,   4.0F, HUGE_CHARS },   // FONT_HUGE
 };
 
 struct Glyph
@@ -88,6 +92,11 @@ static wchar_t GlyphChar( int i )
 	return i < NUM_ASCII ? (wchar_t) (FIRST_CHAR + i) : SYMBOLS[i - NUM_ASCII];
 }
 
+static bool HasGlyph( const FontSpec& spec, int i )
+{
+	return !spec.only || (i < NUM_ASCII && strchr( spec.only, FIRST_CHAR + i ));
+}
+
 // The face, at this size, or its fallback (Wine may not have Segoe UI).
 static HFONT MakeFont( const FontSpec& spec, int px, HDC dc )
 {
@@ -138,6 +147,8 @@ static bool CreateFonts( IDirect3DDevice9* dev, int textHeight )
 
 		x = 0; y += rowH; rowH = tm.tmHeight + 2 * GLYPH_PAD;   // Each font on rows of its own.
 		for ( int i = 0; i < NUM_GLYPHS; i++ ) {
+			face.glyph[i] = Glyph();
+			if ( !HasGlyph( FONT_SPECS[f], i ) ) continue;
 			wchar_t c = GlyphChar( i );
 			SIZE size;
 			GetTextExtentPoint32W( dc, &c, 1, &size );
@@ -190,6 +201,7 @@ static bool CreateFonts( IDirect3DDevice9* dev, int textHeight )
 	for ( int f = 0; f < FONT_COUNT; f++ ) {
 		HGDIOBJ old = SelectObject( dc, fonts[f] );
 		for ( int i = 0; i < NUM_GLYPHS; i++ ) {
+			if ( !HasGlyph( FONT_SPECS[f], i ) ) continue;
 			wchar_t c = GlyphChar( i );
 			const Placed& p = placed[f][i];
 			TextOutW( dc, p.x + GLYPH_PAD - p.left, p.y + GLYPH_PAD, &c, 1 );
@@ -207,8 +219,9 @@ static bool CreateFonts( IDirect3DDevice9* dev, int textHeight )
 	// Where the capitals are, measured on the 'H' as drawn : the metrics GDI gives put
 	// them a few pixels off (text sat above the middle of the shapes beside it).
 	for ( int f = 0; f < FONT_COUNT; f++ ) {
-		const Placed& p = placed[f]['H' - FIRST_CHAR];
-		const Glyph& g = g_faces[f].glyph['H' - FIRST_CHAR];
+		const int tall = (FONT_SPECS[f].only ? FONT_SPECS[f].only[0] : 'H') - FIRST_CHAR;   // (A digit is as tall.)
+		const Placed& p = placed[f][tall];
+		const Glyph& g = g_faces[f].glyph[tall];
 		int top = -1, bottom = -1;
 		for ( int row = p.y; row < p.y + (int) g.h && row < atlasH; row++ ) {
 			const uint32_t* src = (const uint32_t*) bits + row * ATLAS_W;
