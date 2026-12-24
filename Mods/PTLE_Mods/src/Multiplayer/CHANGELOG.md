@@ -24,15 +24,12 @@ title; players with another version are marked on its Players page.
   a real one, so a ledge grab no longer gives a prop away.
 - The coconut disguise is now called **Coconut** in all seven levels where it
   was labelled **Rock**.
-
 - The **emote wheel** opens with **button 9** on a controller now (Select or
   Share; on an Xbox controller, clicking the left stick), not L1 : L1 is the
   role swap's. If you had L1 for the wheel (the old default), it moves to button
   9; a button you chose yourself stays. You can change it in F1, Controls.
 - **Hide and seek** : swap between hider and seeker with L1 (or Left Shift) +
   **down**, as in prop hunt (it was left or right).
-- Appearance now has two tabs : Outfits, with the outfits and Retro Harry's colors, and
-  Custom skins.
 
 ### Added
 
@@ -52,6 +49,27 @@ title; players with another version are marked on its Players page.
   turn it, a tap for about a degree, up and down raise and lower it, and L1 + the left
   stick (or Left Shift + the movement keys) moves it a little. It can go into the ground
   and through walls. Everyone sees it, and hits and ledges follow it.
+
+### Fixed
+
+- Prop hunt disguises now pick up the light where the player stands, both
+  on their own screen and for other players.
+- Prop hunt : a big disguise no longer disappears when it reaches the edge of
+  the screen, and you can stand on top of a solid disguise without sliding off.
+- Hide and seek (and prop hunt) : L1 + the d-pad no longer brings out an item
+  too when JoyToKey (or the like) maps the d-pad to the keyboard's item keys.
+- Prop hunt : a prop that leaves the level no longer leaves an invisible hitbox behind.
+  You could run into it, and hitting it killed the prop wherever they were.
+
+## 0.3.10 (2026-12-24)
+
+### Changed
+
+- Appearance now has two tabs : Outfits, with the outfits and Retro Harry's colors, and
+  Custom skins.
+
+### Added
+
 - Custom skins : put a .skin file in config\Multiplayer\Characters before starting the game
   and choose it in F1, Appearance, Custom skins. Players with the same file see it on you,
   whatever its name; everyone else sees your outfit.
@@ -67,22 +85,8 @@ title; players with another version are marked on its Players page.
 
 ### Fixed
 
-- Prop hunt disguises now pick up the light where the player stands, both
-  on their own screen and for other players.
-- Prop hunt : a big disguise no longer disappears when it reaches the edge of
-  the screen, and you can stand on top of a solid disguise without sliding off.
-- Hide and seek (and prop hunt) : L1 + the d-pad no longer brings out an item
-  too when JoyToKey (or the like) maps the d-pad to the keyboard's item keys.
-- Prop hunt : a prop that leaves the level no longer leaves an invisible hitbox behind.
-  You could run into it, and hitting it killed the prop wherever they were.
-- Custom skins stay in place while you aim and in cutscenes. They followed the
-  wrong camera, as in the Great Tree's opening.
-- Your outfit no longer flickers through your custom skin while you move.
-- Keep your custom skin visible as you walk into a load zone.
-- Skin downloads suggest a different name when an unfinished download already uses it.
-- In long folder paths, you can load and save skins with short filenames that fit.
 - The game could in rare cases crash when it came back from a load or a pause, or when you
-  joined another room or shared a skin from F1 while playing.
+  joined another room from F1 while playing.
 
 ## 0.3.9 (2026-12-18)
 
