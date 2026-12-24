@@ -14,7 +14,7 @@ title; players with another version are marked on its Players page.
   and ice in the stadium of Kaboom, with a flag after each. Double jumps all the way, nearly as
   far as Harry can go, past crumbling stones, pistons, a mill, spinning crocodiles and mines.
 - A third custom level, The Drowned Sun, and the first that isn't built inside one of the game's :
-  a jungle canyon, a rope of falling water and a temple sunk around a well, with its own sky and
+  a jungle canyon, a gorge between waterfalls and a temple sunk around a well, with its own sky and
   light. Find both eyes of the door, get past blades, presses and a boulder, take the golden sun
   and climb out before the water does. Nine flags, five hidden idols.
 - Custom levels can bring their own ground, walls, sky, fog and music, doors and traps that wait for

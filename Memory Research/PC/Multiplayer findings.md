@@ -240,6 +240,12 @@ How the mod gives a custom level a place of its own (`Multiplayer/levels/` : `Pl
 - The renderer `[0x90F0AC]` : far plane `+0x5D64`, near `+0x5D60`; `0x647280( 0 )` makes the projection again. The fog (`0x648B20`, set at `0x5EC8BD`) begins at the near plane and is whole at a quarter of the far one, so the mod sets how far one sees by the far plane. `0x648C00( on, r, g, b )` is the scripts' fog. The color behind everything : `0x5E2ED0()`, then `0x50A7F0` to set and `0x50A820` to put back.
 - `0x522A60` (thiscall on `0x910850` : crc, seconds, 0) fades to another music; `*0x910850` is what plays. Streams' CRCs are in `index.ind` at `0x246F0`, shaders' at `0xCF50`. Used : `6AA55FE2` (Chameleon Temple), `B968A56C` (Crash Site), `E9B6DA62` (Native Village), `0739EF59` (Mouth of Inti), `921DC91E` (Ruins of El Dorado), `37B1AE46` and `486AD460` (Gates of El Dorado). Nobody has listened to them in the new level yet : the log says they play.
 
+**How much it takes** (tested in the game)
+
+- A mesh of 64,800 triangles in no order at all (a strip of over 65,535 indices) is drawn right. So is a place whose ground is one single part : the room then points at the part, with no tree over it.
+- The Drowned Sun (90,431 triangles, 151 parts, 101 lamps, 82 pieces) loads in under a second more than the base alone. The mod's limits are higher (300,000 triangles, counting its own models once for each piece of them, and 5,000 meshes), and nobody has tried those.
+- `0x620D50` returns whatever is loaded under a CRC already. So a level whose own models would share a CRC with one of the game's is refused, or the game could be given ours when it asks for its own.
+
 **Not tried** : the game's own water, ladders, vines or wall holds in a place of our own, more than one room (all of it is looked at at once), another base than Kaboom.
 
 ## Mod loader 0.4.0
