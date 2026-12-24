@@ -3,7 +3,23 @@
 What's new in each build given to players. The version shows in the F1 menu's
 title; players with another version are marked on its Players page.
 
-## Unreleased (0.3.10)
+## Unreleased (0.3.11)
+
+### Added
+
+- Custom levels : F1, Custom levels lists the .level files in config\Multiplayer\Levels and
+  starts one. The first, Pusca's climb, is an obstacle course in Pusca's arena, without him or
+  his pillars. Grab a flag and falling, or touching a hazard, takes you back to it.
+- Pick a custom level and the room gets an invitation to join you; nobody is taken along.
+  The list shows who made each level and who's playing it. If you don't have the level, or
+  have another version of it, joining gets it from the players in it. Your own files are
+  never replaced : theirs go in Levels\Downloaded.
+- Race : press Race on the same page and everyone in the level is put at the start for 3, 2,
+  1, Go! You see who finishes 1st, 2nd... There's no timer.
+- In a custom level you see the players in the same one, not those in the normal fight, and
+  its moving pieces are at the same place for everyone.
+
+## 0.3.10 (2026-12-24)
 
 ### Changed
 
@@ -24,25 +40,11 @@ title; players with another version are marked on its Players page.
 - Other players' sling rocks and TNT : you see them fly from their character and the TNT
   go off. They're only for show : they don't hurt you or break anything in your game, and
   they go through characters, as they do on the thrower's screen.
-- Custom levels : F1, Custom levels lists the .level files in config\Multiplayer\Levels and
-  starts one. The first, Pusca's climb, is an obstacle course in Pusca's arena, without him or
-  his pillars. Grab a flag and falling, or touching a hazard, takes you back to it.
-- Pick a custom level and the room gets an invitation to join you; nobody is taken along.
-  The list shows who made each level and who's playing it. If you don't have the level, or
-  have another version of it, joining gets it from the players in it. Your own files are
-  never replaced : theirs go in Levels\Downloaded.
-- Race : press Race on the same page and everyone in the level is put at the start for 3, 2,
-  1, Go! You see who finishes 1st, 2nd... There's no timer.
-- In a custom level you see the players in the same one, not those in the normal fight, and
-  its moving pieces are at the same place for everyone.
 
 ### Fixed
 
-- Keep your custom skin visible as you walk into a load zone.
-- Skin downloads suggest a different name when an unfinished download already uses it.
-- In long folder paths, you can load and save skins with short filenames that fit.
 - The game could in rare cases crash when it came back from a load or a pause, or when you
-  joined another room or shared a skin from F1 while playing.
+  joined another room from F1 while playing.
 
 ## 0.3.9 (2026-12-18)
 

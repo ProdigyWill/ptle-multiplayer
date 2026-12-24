@@ -42,8 +42,6 @@ version is in [CHANGELOG.md](Mods/PTLE_Mods/src/Multiplayer/CHANGELOG.md).
 
 ## Custom skins
 
-**Coming in 0.3.10.**
-
 <img src="docs/screenshots/lineup.png" width="100%" alt="Eight players at the Gates of El Dorado wearing a mix of regular outfits and custom skins">
 
 Copy a trusted PTLE `.skin` file into `Game\config\Multiplayer\Characters`

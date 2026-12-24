@@ -123,6 +123,7 @@ int g_distTest = 0;                        // PTLE_MP_DISTTEST=1 : the autotest 
 static int g_emoteTest = 0;                       // PTLE_MP_EMOTETEST=1 : emotes, one game.
 int g_roomTest = 0;                        // PTLE_MP_ROOMTEST=1 / 2 : joining another room (two games).
 static int g_characterTest = 0;
+static bool g_skinViewTest = false;               // PTLE_MP_SKINVIEWTEST=1 : a custom skin, running, aiming and in the Great Tree's opening.
 int g_stallTest = 0;                       // PTLE_MP_STALLTEST=1 : the game's thread stalls, the drawing one takes over the network.
 int g_shotTest = 0;                        // PTLE_MP_SHOTTEST=1 : fires a sling rock and a TNT; 2 : sees them, unhurt (two games).
 int g_fullPart = 0;                        // PTLE_MP_FULLPART=1 : the full test's moves only; 2 : its items only (two games at once : quicker).
@@ -323,7 +324,7 @@ static void AutotestStep( EIHarry* harry )
 			InterlockedExchange( &g_autotestDone, 2 );
 			return;
 		}
-		if ( g_levelTest ) { phase = 1900; phaseStart = now; step = 0; break; }
+		if ( g_levelTest ) { phase = 2000; phaseStart = now; step = 0; break; }
 		if ( g_animSurvey ) { phase = 200; phaseStart = now; step = 0; break; }
 		if ( g_viewerTest ) { phase = 300; phaseStart = now; step = 0; break; }
 		if ( g_menuTest ) { phase = 600; phaseStart = now; step = 0; break; }
@@ -332,6 +333,7 @@ static void AutotestStep( EIHarry* harry )
 		if ( g_roomTest ) { phase = 1230; phaseStart = now; step = 0; break; }
 		if ( g_stallTest ) { phase = 1240; phaseStart = now; step = 0; break; }
 		if ( g_characterTest ) { phase = 1800; phaseStart = now; step = 0; break; }
+		if ( g_skinViewTest ) { phase = 1900; phaseStart = now; step = 0; break; }
 		if ( g_shotTest ) { phase = 1700; phaseStart = now; step = 0; break; }
 		if ( g_emoteTest ) { phase = 1300; phaseStart = now; step = 0; break; }
 		if ( g_distTest ) { phase = 500; phaseStart = now; step = 0; break; }
@@ -410,6 +412,9 @@ static void AutotestStep( EIHarry* harry )
 		StepShots( harry, now );
 		break;
 	case 1900:
+		StepSkinView( harry, now );
+		break;
+	case 2000:
 		StepLevel( harry, now );
 		break;
 	case 1300:
@@ -783,6 +788,10 @@ void EnableTests()
 	g_puppetOffset.x = 6.0F;   // Stand beside Harry, so screenshots show whether it follows.
 	g_showList = true;         // Screenshots show the player list.
 	EnableAutoSkipCutscenes();
+	if ( GetEnvironmentVariableA("PTLE_MP_TESTOUTFIT", env, sizeof(env)) ) {   // The outfit Harry starts with.
+		g_myOutfit = atoi( env );
+		ApplyMyOutfit();
+	}
 	if ( GetEnvironmentVariableA( "PTLE_MP_CRASHTEST", env, sizeof(env) ) ) {
 		g_crashTest = strcmp( env, "div" ) == 0 ? 2 : strcmp( env, "stack" ) == 0 ? 3 : 1;
 		mp_log( "[AT] Crash test (%s).\n", env );
@@ -853,6 +862,11 @@ void EnableTests()
 		GetEnvironmentVariableA( g_levelTest == 8 || g_levelTest == 9 ? "PTLE_MP_COURSE" : "PTLE_MP_LEVELFILE", g_levelFile, sizeof(g_levelFile) );
 		if ( GetEnvironmentVariableA( "PTLE_MP_CLOCKSHIFT", env, sizeof(env) ) ) g_testClockShift = atoi( env );   // As if this computer's clock were that far off (ms).
 		mp_log( "[AT] Custom level test %d (%s).\n", g_levelTest, g_levelFile[0] ? g_levelFile : "the game's own level" );
+	}
+	if ( GetEnvironmentVariableA("PTLE_MP_SKINVIEWTEST", env, sizeof(env)) && env[0] == '1' ) {
+		g_skinViewTest = true;
+		g_showList = false;
+		mp_log( "[AT] Skin view test.\n" );
 	}
 	if ( GetEnvironmentVariableA("PTLE_MP_SHOTTEST", env, sizeof(env)) && (env[0] == '1' || env[0] == '2') ) {
 		g_shotTest = env[0] - '0';
