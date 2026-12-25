@@ -295,7 +295,15 @@ void PutHarry( EIHarry* harry, const LevelFlag& at )
 
 static const LevelFlag& LastFlag()
 {
+	if ( g_finished ) return g_level.finish;
 	return g_checkpoint < 0 ? g_level.start : g_level.checkpoints[g_checkpoint];
+}
+
+// Below this, he's back there.
+static float FallHeight()
+{
+	if ( g_finished ) return g_level.finishFall;
+	return g_checkpoint < 0 ? g_level.fall : g_level.falls[g_checkpoint];
 }
 
 static bool Reached( const Vector3f& harry, const LevelFlag& flag )
@@ -348,7 +356,8 @@ static const uint32_t SAFE_MS = 250;
 static void BackToFlag( EIHarry* harry, const char* why )
 {
 	const Vector3f at = harry->m_position;
-	mp_log( "[LV] %s at (%.1f, %.1f, %.1f) : back to checkpoint %d.\n", why, at.x, at.y, at.z, g_checkpoint + 1 );
+	if ( g_finished ) mp_log( "[LV] %s at (%.1f, %.1f, %.1f) : back to the finish.\n", why, at.x, at.y, at.z );
+	else mp_log( "[LV] %s at (%.1f, %.1f, %.1f) : back to checkpoint %d.\n", why, at.x, at.y, at.z, g_checkpoint + 1 );
 	PutHarry( harry, LastFlag() );
 	Heal( harry );
 	g_backAt = GetTickCount();
@@ -459,7 +468,7 @@ void CustomLevelTick( EIHarry* harry )
 	}
 	if ( FlagsThere() != g_flagsShown ) ShowLevelFlags();
 	// Only onwards : an earlier flag doesn't take him back.
-	for ( int i = g_checkpoint + 1; i < (int) g_level.checkpoints.size(); i++ ) {
+	for ( int i = g_checkpoint + 1; i < (int) g_level.checkpoints.size() && !g_finished; i++ ) {
 		if ( !ReachedCheckpoint( at, i ) ) continue;
 		Heal( harry );
 		g_checkpoint   = i;
@@ -470,7 +479,7 @@ void CustomLevelTick( EIHarry* harry )
 		Toast( "Checkpoint!" );
 	}
 	// (After the flags : the next one may be lower than the last one's fall height.)
-	if ( at.z < (g_checkpoint < 0 ? g_level.fall : g_level.falls[g_checkpoint]) ) {
+	if ( at.z < FallHeight() ) {
 		BackToFlag( harry, "Fell" );
 		return;
 	}

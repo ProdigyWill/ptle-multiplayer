@@ -38,11 +38,12 @@ class Mesh:
 		self.triangles = []
 		self.known     = {}
 
-	def vertex( self, position, coord = (0, 0), color = (128, 128, 128, 128) ):
+	def vertex( self, position, coord = (0, 0), color = (128, 128, 128, 128), side = None ):
+		"""side : two corners in one place that only differ in this are kept apart (a sharp edge that shines)."""
 		at    = tuple( int( round( p * POSITION_UNIT ) ) for p in position )
 		uv    = tuple( int( round( c * COORD_UNIT ) ) for c in coord )
 		color = tuple( int( min( 255, max( 0, round( c ) ) ) ) for c in color )
-		key   = (at, uv, color)
+		key   = (at, uv, color, side)
 		if key not in self.known:
 			if max( map( abs, uv ) ) > 32767: raise ValueError( 'texture coordinate too big : %r' % (coord,) )
 			self.known[key] = len( self.positions )

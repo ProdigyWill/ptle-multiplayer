@@ -1,9 +1,8 @@
 """The way out of The Drowned Sun : the water rises in the well, and what one climbs.
 
-Up from its bottom in four stretches, each with two ways to do it or something in the way :
-the steps to the hanging ledge; its face of crystal, or slabs that give way round the wall; over
-the lower ledges, where a stone from the sling across the well brings the next steps out; and by
-the upper ones, rocks (TNT, or a slab round their outside) and falling stones, to the rim.
+Up from its bottom in four stretches, one way only, by his items : the steps to the hanging ledge, and
+its face of crystal (pickaxes); over the lower ledges, where a stone from the sling across the well
+brings the next steps out; and by the upper ones, where rocks shut a doorway (TNT), to the rim.
 """
 import math
 
@@ -21,21 +20,18 @@ def rises():
 	"""Every step that comes out of the wall : angle, height, seconds after what, what, what else."""
 	first  = [(118 + 23 * i, DEEP + 7.2 * (i + 1), 0.3 + 0.12 * i, 'sun', '') for i in range( 4 )]
 	inside = [(256 + 22 * i, PERCH + 3.5 * (i + 1), 0.6 + 0.12 * i, 'sun', '') for i in range( 5 )]                       # From the perch : they stay.
-	round_ = [(263 + 17 * i, HANG + 6.6 * (i + 1), 0.6 + 0.12 * i, 'sun', 'crumble 0.8 4') for i in range( 6 )]           # The other way.
 	second = [(113.7 + 18.94 * i, LOWER + 4.4 * (i + 1), 0.2 + 0.18 * i, 'bridge', '') for i in range( 8 )]                # To the upper ledges.
 	last   = [(384 + 18.6 * i, UPPER + 6.9 * (i + 1), 0.3 + 0.12 * i, 'sun', 'crumble 1.4 4' if i % 3 == 1 else '') for i in range( 11 )]
-	return first, inside, round_, second, last
+	return first, inside, second, last
 
 
 def climb():
-	stretches = rises()
-	for stretch in stretches:
+	for stretch in rises():
 		for angle, z, after, signal, rest in stretch:
-			radius = 41 if stretch is stretches[2] else 55
-			x, y, _   = round_well( radius + 16, angle )
+			x, y, _   = round_well( OUT, angle )
 			dx, dy, _ = round_well( -16, angle )
 			if rest:   # (One that gives way can't come out of the wall : it's just there, from then on.)
-				x, y, _ = round_well( radius, angle )
+				x, y, _ = round_well( 55, angle )
 				pieces.append( 'piece   slab %s from %s %s aside' % (numbers( (x, y, z, (angle - 90) % 360) ), signal, rest) )
 			else: pieces.append( 'piece   step %s when %s after %.2f move %s 0.9 aside' % (numbers( (x, y, z, (angle - 90) % 360) ), signal, after, numbers( (dx, dy, 0) )) )
 	# The hanging ledge, and the crystal over it with a perch on top.
@@ -59,16 +55,21 @@ def climb():
 		kit.box( GLYPH, (-6, 59.8, LOWER - 3), (6, 62, LOWER + 13), faces = 'tbsew', scale = 7, solid = False )
 		for side in (-1, 1): torch( side * 8.6, 61.4, LOWER + 6, (0, -1), 0.8, 40 )
 
-	# On the upper ledge : rocks that came down with the water, or a slab round their outside.
-	x, y, _ = round_well( 55, 287 )
-	piece( 'rocks', x, y, UPPER, 287 - 90, 'by tnt from sun gives blasted until blasted aside' )
-	x, y, _ = round_well( 40.5, 288 )
-	piece( 'slab', x, y, UPPER, 288 - 90, 'from sun crumble 1.0 4 aside' )
-	# And stones, where the last steps begin.
-	for i, angle in enumerate( (348, 354.5, 361) ):
-		for j, r in enumerate( (51, 57) ):
-			x, y, _ = round_well( r, angle )
-			piece( 'stone', x, y, UPPER + 34, 0, 'from bridge move 0 0 -37 2.2 phase %.2f loop hurts shield aside' % ((i * 0.29 + j * 0.47) % 1) )
+	# On the upper ledge a wall stands out over the well, with a doorway : rocks came down in it with the water.
+	x, y, _ = round_well( 55.2, SPUR )
+	piece( 'rocks', x, y, UPPER, SPUR - 90, 'by tnt from sun gives blasted until blasted aside' )
+	with kit.turned( 0, 0, 0, SPUR - 90 ):
+		z, back = UPPER, WELL - 0.1
+		kit.box( BLOCK3, (-2.6, 40.5, z - 12), (2.6, 49.5, z + 24), faces = 'tbnsew', scale = 11 )                    # What's outside the ledge...
+		kit.box( BLOCK3, (-2.6, 49.5, z + 13), (2.6, back, z + 24), faces = 'tbew', scale = 11 )                      # ...over the door...
+		kit.box( BLOCK3, (-2.6, 60.9, z), (2.6, back, z + 13), faces = 'sew', scale = 11 )                             # ...beside it...
+		kit.box( BLOCK3, (-2.6, 49.5, z - 12), (2.6, back, z - 4), faces = 'bew', scale = 11 )                        # ...and under it.
+		kit.box( BLOCK2, (-2.0, 45.0, z - 18), (2.0, back, z - 12), faces = 'bsew', scale = 9, solid = False )
+		kit.box( GLYPH, (-3.2, 39.9, z + 20), (3.2, back, z + 25.5), faces = 'tbsew', scale = 8, solid = False )
+		kit.box( EDGE, (-3.1, 40.0, z - 13), (3.1, 50.0, z - 9), faces = 'tbnsew', scale = 5, solid = False )
+		for side in (-1, 1):
+			kit.box( FACEBLOCK, (side * 2.9 - 0.5, 41.0, z + 3), (side * 2.9 + 0.5, 49.0, z + 12), faces = 'tbnsew', fit = True, solid = False )
+			kit.box( GOLDTRIM, (side * 2.9 - 0.5, 49.0, z + 13), (side * 2.9 + 0.5, 61.4, z + 14.6), faces = 'tbnsew', scale = 4, solid = False )
 
 
 # The water : from where, how far, in how many seconds. The first comes with his first step up; the others

@@ -22,9 +22,13 @@ HERE   = os.path.dirname( os.path.abspath( __file__ ) )
 VCVARS = r'C:\Program Files\Microsoft Visual Studio\2022\Enterprise\VC\Auxiliary\Build\vcvars64.bat'
 
 # Shaders that aren't drawn, for what's only there to be solid. (A model's shape is drawn otherwise.)
-COLLISION   = 0xCD80ADF8   # For Harry, and what he throws (0x1F0F3D51 lets a sling's rock through).
+COLLISION   = 0xCD80ADF8   # For Harry, and what he throws (0x1F0F3D51 lets a sling's rock through). The camera goes through it.
 CLIMBING    = 0x7E7B8110   # What pickaxes hold on to. (The ice and crystals one sees don't stop him by themselves.)
+HARRY_ONLY  = 0xB21EBD02   # Stops him, and nothing else : not the camera, nor what he throws.
 GROUND_CELL = 160.0   # Parts of the ground are this wide at most : each is left out when it isn't in view.
+
+# Shaders with a reflection on them (PlaceBuild.cpp gives them normals). The idols' gold is the first.
+SHINY = {0x1B2C423C, 0x88EA4E84, 0x723ED044, 0x2798368D, 0x3D4DA720, 0x9CA330A2}
 
 
 def noise( x, y, z = 0.0, seed = 0 ):
@@ -79,6 +83,10 @@ class Kit:
 		"""with kit.turned(...) : what's made is moved there, and turned round Z."""
 		return _Frame( self, x, y, z, degrees )
 
+	def scaled( self, size ):
+		"""with kit.scaled(...) : what's made is that much bigger or smaller, round 0, 0, 0."""
+		return _Frame( self, 0, 0, 0, 0, size )
+
 	def model( self, poses ):
 		"""with kit.model( [(x, y, z, degrees)...] ) as number : what's made is a model of the place's own."""
 		return _Model( self, poses )
@@ -115,20 +123,21 @@ class Kit:
 		self.batches.append( b )
 
 	def _stop( self, shader, points, triangles ):
-		self.shape.solid( shader if self.shape is self.place else COLLISION, points, triangles )
+		# (A model's solids are drawn : only the shaders one doesn't see will do.)
+		self.shape.solid( shader if self.shape is self.place or shader == HARRY_ONLY else COLLISION, points, triangles )
 
 	def solid( self, points, triangles, shader = None ):
 		"""Something that isn't seen, but there."""
 		self._stop( shader or COLLISION, [tuple( p ) for p in self.world( points )], triangles )
 
-	def solid_quad( self, a, b, c, d ):
-		self.solid( [a, b, c, d], [(0, 1, 2), (0, 2, 3)] )
+	def solid_quad( self, a, b, c, d, shader = None ):
+		self.solid( [a, b, c, d], [(0, 1, 2), (0, 2, 3)], shader )
 
-	def solid_box( self, low, high ):
+	def solid_box( self, low, high, shader = None ):
 		(x0, y0, z0), (x1, y1, z1) = low, high
 		p = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0), (x0, y0, z1), (x1, y0, z1), (x1, y1, z1), (x0, y1, z1)]
 		q = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
-		self.solid( p, [t for a, b, c, d in q for t in ((a, b, c), (a, c, d))] )
+		self.solid( p, [t for a, b, c, d in q for t in ((a, b, c), (a, c, d))], shader )
 
 	def quad( self, shader, a, b, c, d, scale = 12.0, coords = None, cell = None, solid = True, shift = 0.0, falls = False, **more ):
 		"""coords : None, the texture lies as on the world, scale units wide; or (u0, v0, u1, v1) of
@@ -210,8 +219,9 @@ class Kit:
 
 	# ---- Blocks
 
-	def box( self, shader, low, high, top = None, sides = None, faces = 'tnsew', scale = 12.0, solid = True, fit = False, **more ):
-		"""faces : top, bottom, north (+Y), south, east (+X), west. fit : each side is the whole picture."""
+	def box( self, shader, low, high, top = None, sides = None, faces = 'tnsew', scale = 12.0, solid = True, fit = False, camera = False, **more ):
+		"""faces : top, bottom, north (+Y), south, east (+X), west. fit : each side is the whole picture.
+		camera : a big one, that the camera has to stay out of."""
 		(x0, y0, z0), (x1, y1, z1) = low, high
 		quads = {
 			's' : ((x0, y0, z0), (x1, y0, z0), (x1, y0, z1), (x0, y0, z1)),
@@ -223,7 +233,7 @@ class Kit:
 		for face in faces:
 			picture = (top or shader) if face in 'tb' else (sides or shader)
 			self.quad( picture, *quads[face], scale = scale, solid = False, coords = (0, 0, 1, 1) if fit and face not in 'tb' else None, **more )
-		if solid: self.solid_box( low, high )
+		if solid: self.solid_box( low, high, shader if camera else None )
 
 	def wall( self, a, b, z0, z1, shader, openings = (), bands = (), scale = 12.0, **more ):
 		"""From a to b (x, y), seen with a on the left. openings : (from, to, low, high), along it from a.
@@ -275,8 +285,9 @@ class Kit:
 				self.quad( picture, (x0, y0, z0 + v0), (x0, y1, z0 + v0 - drop), (x0, y1, z0 + v1 - drop), (x0, y0, z0 + v1), scale = scale, **more )
 				self.quad( picture, (x1, y1, z0 + v0 - drop), (x1, y0, z0 + v0), (x1, y0, z0 + v1), (x1, y1, z0 + v1 - drop), scale = scale, **more )
 
-	def stairs( self, x0, x1, y0, y1, z0, z1, shader, steps, scale = 6.0 ):
-		"""Along Y. What's solid is a slope."""
+	def stairs( self, x0, x1, y0, y1, z0, z1, shader, steps, scale = 6.0, cheeks = None, foot = None, wide = 1.3 ):
+		"""Along Y. What's solid is a slope, for the camera too : he sees them from below otherwise.
+		cheeks : low walls on both sides, of that shader, a step higher than the stairs (which go up), down to foot."""
 		high, deep = (z1 - z0) / steps, (y1 - y0) / steps
 		for i in range( steps ):
 			y, z = y0 + deep * i, z0 + high * i
@@ -286,7 +297,15 @@ class Kit:
 			else:
 				self.quad( shader, (x0, y, z), (x1, y, z), (x1, y + deep, z), (x0, y + deep, z), scale = scale, solid = False )
 				self.quad( shader, (x1, y + deep, z + high), (x0, y + deep, z + high), (x0, y + deep, z), (x1, y + deep, z), scale = scale, solid = False )
-		self.solid_quad( (x0, y0, z0), (x1, y0, z0), (x1, y1, z1), (x0, y1, z1) )
+		self.solid_quad( (x0, y0, z0), (x1, y0, z0), (x1, y1, z1), (x0, y1, z1), shader )
+		if not cheeks: return
+		foot, over = z0 if foot is None else foot, high * 1.25
+		for low, far in ((x0 - wide, x0), (x1, x1 + wide)):
+			self.quad( cheeks, (far, y0, foot), (far, y1, foot), (far, y1, z1 + over), (far, y0, z0 + over), scale = scale * 1.7 )
+			self.quad( cheeks, (low, y1, foot), (low, y0, foot), (low, y0, z0 + over), (low, y1, z1 + over), scale = scale * 1.7 )
+			self.quad( cheeks, (low, y0, z0 + over), (far, y0, z0 + over), (far, y1, z1 + over), (low, y1, z1 + over), scale = scale * 1.7 )
+			self.quad( cheeks, (low, y0, foot), (far, y0, foot), (far, y0, z0 + over), (low, y0, z0 + over), scale = scale * 1.7 )
+			self.quad( cheeks, (far, y1, z1), (low, y1, z1), (low, y1, z1 + over), (far, y1, z1 + over), scale = scale * 1.7 )
 
 	# ---- Round things
 
@@ -403,9 +422,9 @@ class Kit:
 
 	def frame_door( self, x0, x1, z0, z1, y, shader, wide = 3.0, deep = 1.6, top = 4.0 ):
 		"""Round an opening in a wall that faces -Y, at y."""
-		self.box( shader, (x0 - wide, y - deep, z0), (x0, y + 0.1, z1), faces = 'tsew', scale = wide * 2 )
-		self.box( shader, (x1, y - deep, z0), (x1 + wide, y + 0.1, z1), faces = 'tsew', scale = wide * 2 )
-		self.box( shader, (x0 - wide - 1, y - deep - 0.6, z1), (x1 + wide + 1, y + 0.1, z1 + top), faces = 'tbsew', scale = top * 2 )
+		self.box( shader, (x0 - wide, y - deep, z0), (x0, y, z1), faces = 'tsew', scale = wide * 2 )
+		self.box( shader, (x1, y - deep, z0), (x1 + wide, y, z1), faces = 'tsew', scale = wide * 2 )
+		self.box( shader, (x0 - wide - 1, y - deep - 0.6, z1), (x1 + wide + 1, y, z1 + top), faces = 'tbsew', scale = top * 2 )
 
 	def card( self, shader, points, coords = (0, 0, 1, 1), stops = 0.5, tint = (1, 1, 1), normal = None, cell = 50.0, both = True, **more ):
 		"""A picture with holes : a leaf. normal : how it takes the light (a bush is lit from above)."""
@@ -485,13 +504,16 @@ class Kit:
 				key = (id( b.shape ), b.through, cell, b.shader in self.last)
 				if key not in parts: parts[key] = b.shape.part( b.through )
 				mesh, known = parts[key].mesh( b.shader ), {}
-				def corner( i ):
-					if i not in known: known[i] = mesh.vertex( b.points[i], b.coords[i], colors[i] )
-					return known[i]
+				def corner( i, way = 1 ):
+					# (What shines goes by where it faces : its two sides, and both sides of an edge, are kept apart.)
+					way = way if b.shader in SHINY else 1
+					if (i, way) not in known:
+						side = tuple( np.round( b.normals[i] * way * 20 ) ) if b.shader in SHINY else None
+						known[i, way] = mesh.vertex( b.points[i], b.coords[i], colors[i], side )
+					return known[i, way]
 				for t in b.triangles[(cells == cell).all( 1 )]:
-					i, j, k = (corner( v ) for v in t)
-					mesh.triangle( i, j, k )
-					if b.both: mesh.triangle( i, k, j )
+					mesh.triangle( *(corner( v ) for v in t) )
+					if b.both: mesh.triangle( *(corner( v, -1 ) for v in (t[0], t[2], t[1])) )
 
 	def _bake( self, rays, tool ):
 		tool = tool or _tool()
@@ -544,9 +566,9 @@ class Kit:
 
 
 class _Frame:
-	def __init__( self, kit, x, y, z, degrees ):
-		c, s = math.cos( math.radians( degrees ) ), math.sin( math.radians( degrees ) )
-		self.kit, self.move = kit, np.array( ((c, -s, 0, x), (s, c, 0, y), (0, 0, 1, z), (0, 0, 0, 1)), float )
+	def __init__( self, kit, x, y, z, degrees, size = 1.0 ):
+		c, s = math.cos( math.radians( degrees ) ) * size, math.sin( math.radians( degrees ) ) * size
+		self.kit, self.move = kit, np.array( ((c, -s, 0, x), (s, c, 0, y), (0, 0, size, z), (0, 0, 0, 1)), float )
 
 	def __enter__( self ):
 		self.was = self.kit.frame

@@ -73,9 +73,9 @@ def canyon_things():
 		if -458 < y < -428 or -403 < y < -390 or -506 < y < -494: continue
 		for side in (-1, 0, 1):
 			if chance.random() < 0.35: continue
-			x, z = canyon_middle( y ) + side * 5.6 + chance.uniform( -0.6, 0.6 ), canyon_floor( y )
-			with kit.turned( x, y + chance.uniform( -1, 1 ), z, chance.uniform( -9, 9 ) ):
-				kit.box( PAVING, (-2.5, -3.0, -0.5), (2.5, 3.0, 0.75 + chance.uniform( 0, 0.25 )), faces = 'tnsew', scale = 7, solid = False )
+			x, z = canyon_middle( y ) + side * 5.6 + chance.uniform( -0.2, 0.2 ), canyon_floor( y )
+			with kit.turned( x, y + chance.uniform( -0.4, 0.4 ), z, chance.uniform( -5, 5 ) ):
+				kit.box( PAVING, (-2.45, -2.9, -0.5), (2.45, 2.9, 0.75 + chance.uniform( 0, 0.25 )), faces = 'tnsew', scale = 7, solid = False )
 	# The first wall, fallen in the middle.
 	y, m = -500.0, canyon_middle( -500 )
 	kit.box( MOSS, (m - 34, y - 3, -2), (m - 8, y + 3, 13), scale = 13 )
@@ -106,7 +106,7 @@ def canyon_things():
 	# Up to the ravine : two steps of old blocks.
 	m = canyon_middle( -398 )
 	kit.box( MOSS, (m - 13, -404, -1), (m + 11, -396, 4.2), top = PAVING, scale = 11 )
-	kit.box( MOSS2, (m - 15, -396, -1), (m + 13, -388, 8.3), top = PAVING, scale = 11 )
+	kit.box( MOSS2, (m - 15, -396, -1), (m + 13, -388, 8.7), top = PAVING, scale = 11 )
 	rubble( m + 15, -402, 0, 5 )
 	rubble( m - 18, -405, 0, 6 )
 	# A gate without its door, where the canyon opens.
@@ -157,7 +157,8 @@ def cliff_face( y0, side, height, back ):
 			out = side * (7.0 * (1 - t) + 7.0 * rough( x / 19, z / 17, seed = 30 + side ) * (1 - t ** 6))
 			row.append( (x, y0 + out, z) )
 		rows.append( row )
-	rows.append( [(x, y0 - side * back, height( x ) + 2 * noise( x / 14, 3.0, seed = 4 ) * min( 1, abs( height( x ) - height( 0 ) ) / 9 )) for x in xs] )
+	# (Its top goes down behind its edge, under the ground there.)
+	rows.append( [(x, y0 - side * back, height( x ) - 2.5 + 2 * noise( x / 14, 3.0, seed = 4 ) * min( 1, abs( height( x ) - height( 0 ) ) / 9 )) for x in xs] )
 	if side > 0: rows = [row[::-1] for row in rows]
 	kit.grid( CLIFF, rows, scale = 30 )
 
@@ -167,7 +168,7 @@ STONES = ((-296, 7.0), (-282, 6.2), (-268, 5.4))      # The slabs that give way.
 
 def near_top( x ):
 	left, right = canyon_middle( RAVINE_NEAR ) - canyon_half( RAVINE_NEAR, -1 ), canyon_middle( RAVINE_NEAR ) + canyon_half( RAVINE_NEAR, 1 )
-	return 7.6 + 56 * max( 1 - smooth( left - 11, left - 1, x ), smooth( right + 1, right + 11, x ) )
+	return 7.3 + 56 * max( 1 - smooth( left - 11, left - 1, x ), smooth( right + 1, right + 11, x ) )
 
 
 def near_cliff_things():
@@ -201,7 +202,8 @@ def near_cliff_things():
 			for i in range( 5 ):   # Its crown : five feathers of stone.
 				a = (i - 2) * 0.33
 				c, side = math.sin( a ), math.cos( a )
-				foot, tip = np.array( (c * 9, front + 0.5, 20.5) ), np.array( (c * 21, front + 1.5, 20.5 + side * 15) )
+				behind    = 0.35 * (i % 2)            # (Every other one stands behind its neighbours.)
+				foot, tip = np.array( (c * 9, front + 0.5 + behind, 20.5) ), np.array( (c * 21, front + 1.5 + behind, 20.5 + side * 15) )
 				w = np.array( (side * 3.4, 0, -c * 3.4) )
 				kit.quad( GLYPH2, foot - w, foot + w, tip + w * 0.75, tip - w * 0.75, coords = (0, 0, 1, 2), solid = False, both = True )
 			for side_ in (-1, 1):
@@ -234,7 +236,7 @@ def near_cliff_things():
 def ravine():
 	cliff_face( RAVINE_NEAR, 1, near_top, 34 )
 	near_cliff_things()
-	cliff_face( RAVINE_FAR, -1, lambda x: -0.4, 9 )
+	cliff_face( RAVINE_FAR, -1, lambda x: -0.6, 9 )
 	for x, way_out in ((-228, 1), (228, -1)):   # Its ends, far in the mist.
 		rows = [[(x + 5 * rough( y / 15, z / 15, seed = 8 ), y, z) for y in (range( -330, -199, 13 ) if way_out < 0 else range( -200, -331, -13 ))] for z in range( -65, 61, 14 )]
 		kit.grid( CLIFF, rows, scale = 30 )
@@ -347,7 +349,7 @@ def gatehouse():
 	kit.box( BLOCK_OUT2, (-36, front - 2, high), (36, front + 1.5, high + 3.5), faces = 'tbnsew', scale = 11 )
 	kit.solid_box( (-36, front - 2, high), (36, front + 1.5, 90) )
 	# Stairs that nobody uses any more, from its roof to the summit.
-	kit.stairs( -15, 15, -110, -86, high - 6, RIM, STEPS, 12, 9 )
+	kit.stairs( -15, 15, -110, -86, high - 6, RIM, STEPS, 12, 9, cheeks = BLOCK_OUT2 )
 
 	# The face : its mouth is the door. It's asleep : a stone from the sling at each of the gold discs
 	# beside it, and an eye takes fire. With both it opens its mouth.
@@ -409,7 +411,6 @@ def gatehouse():
 		for j, x in enumerate( (-5.4, 0, 5.4) ):
 			kit.quad( WHITE, (x - 2.2, y + 2.2, z + 16.7 - 1.3), (x + 2.2, y + 2.2, z + 16.7 - 1.3), (x + 2.2, y - 2.2, z + 16.7 + 1.3), (x - 2.2, y - 2.2, z + 16.7 + 1.3), glow = (0.012, 0.01, 0.01), solid = False, stops = 0 )   # Where it comes out.
 			piece( 'stone', x, y, z + 18, 0, 'move 0 0 -21 1.5 phase %.2f loop hurts shield aside' % ((i * 0.31 + j * 0.37) % 1) )
-			rubble( x + chance.uniform( -2, 2 ), y + 3, z - 2.0, 1.3, ROCK )
 	kit.lamp( (0, -98, stairs_z( -98 ) + 9), (1.6, 0.9, 0.35), 1.0, 45 )
 
 
@@ -446,12 +447,19 @@ def summit():
 		a = i * 7.5
 		if 195 < a < 235: continue
 		with kit.turned( 0, 0, 0, a - 90 ):
-			kit.box( BLOCK_OUT2, (-4.4, WELL + 0.3, z), (4.4, WELL + 3.0, z + 2.6), scale = 9 )
+			near, far, slope = WELL + 0.3, WELL + 3.0, math.tan( math.radians( 3.75 ) )      # (As wide as its neighbours leave it.)
+			p, q, high = near * slope, far * slope, z + 2.6
+			kit.quad( BLOCK_OUT2, (-p, near, z), (p, near, z), (p, near, high), (-p, near, high), scale = 9, solid = False )
+			kit.quad( BLOCK_OUT2, (q, far, z), (-q, far, z), (-q, far, high), (q, far, high), scale = 9, solid = False )
+			kit.quad( BLOCK_OUT2, (-p, near, high), (p, near, high), (q, far, high), (-q, far, high), scale = 9, solid = False )
+			kit.quad( BLOCK_OUT2, (p, near, z), (q, far, z), (q, far, high), (p, near, high), scale = 9, solid = False )
+			kit.quad( BLOCK_OUT2, (-q, far, z), (-p, near, z), (-p, near, high), (-q, far, high), scale = 9, solid = False )
+			kit.solid_box( (-4.2, near, z), (4.2, far, high) )
 	for degrees in (0, 90, 180, 270):
 		with kit.turned( 0, 0, 0, degrees ):
 			half = 86
 			kit.box( BLOCK_OUT2, (-half, -half, z), (-18, -half + 3, z + 3.4), scale = 10 )
-			kit.box( BLOCK_OUT2, (18, -half, z), (half, -half + 3, z + 3.4), scale = 10 )
+			kit.box( BLOCK_OUT2, (18, -half, z), (half - 3, -half + 3, z + 3.4), scale = 10 )       # (The corner is the next side's.)
 			if degrees: kit.box( BLOCK_OUT2, (-18, -half, z), (18, -half + 3, z + 3.4), scale = 10 )
 			kit.solid_box( (-half, -half - 1, z), (half, -half + 0.5, z + 40) )
 			kit.column( -77, -77, z, z + 24, 3.4, GLYPH, BLOCK_OUT2, band = GOLDTRIM )
@@ -459,21 +467,24 @@ def summit():
 	# The altar, where the sun comes up.
 	with kit.turned( 0, 0, 0, EAST - 90 ):
 		kit.box( BLOCK_OUT2, (-15, 66.5, z), (15, 83, z + 1.6), top = FLOOR2, scale = 11 )
-		kit.box( BLOCK_OUT2, (-11, 69, z + 1.6), (11, 82.5, z + 3.2), top = SUNBLOCK, scale = 11 )
+		kit.box( BLOCK_OUT2, (-10.1, 69, z + 1.6), (10.1, 82.5, z + 3.2), top = SUNBLOCK, scale = 11 )
 		for x in (-12.5, 12.5):
 			for y in (68.7, 80.7): kit.column( x, y, z + 1.6, z + 21, 1.7, GOLDWALL2, GOLDTRIM, sides = 8 )
 		kit.box( GOLDWALL, (-15.5, 66.2, z + 21), (15.5, 83.4, z + 24), faces = 'tbnsew', scale = 10 )
 		kit.box( GOLDTRIM, (-12.5, 69, z + 24), (12.5, 80.6, z + 26), faces = 'tnsew', scale = 7 )
-		kit.box( GOLDWALL, (-3.4, 80.4, z + 3.2), (3.4, 82.4, z + 10.4), scale = 6, top = GOLD )
-		piece( 'great_sun', 0, 81.0, z + 15.4, 0, 'when home spin 12 aside' )
+		# The sun he brought comes home, on a pillar.
+		kit.box( GOLDWALL, (-2.2, 80.0, z + 3.2), (2.2, 82.4, z + 7.6), scale = 5 )
+		kit.box( GOLDTRIM, (-2.6, 79.6, z + 7.6), (2.6, 82.4, z + 8.4), faces = 'tbnsew', scale = 4 )
+		piece( 'sun', 0, 81.0, z + 10.0, 0, 'when home spin 12 aside' )
+		kit.lamp( (0, 76, z + 12), (1.4, 1.05, 0.5), 0.8, 26 )
 		# Before it a place for each of the five idols : empty, if he didn't find it.
 		for i in range( 5 ):
-			x, y = (i - 2) * 4.7, 78.0 - 0.45 * (i - 2) ** 2
-			kit.tube( GOLDWALL2, x, y, z + 3.2, z + 5.6, 1.5, 1.15, sides = 8, scale = 4 )
-			kit.tube( GOLDTRIM, x, y, z + 5.6, z + 6.1, 1.6, sides = 8, scale = 4, solid = False )
-			kit.disc( EDGE, x, y, z + 6.1, 1.6, 8, solid = False, scale = 4 )
-			kit.disc( EDGE, x, y, z + 5.6, 1.6, 8, 1.1, solid = False, down = True, scale = 4 )
-			piece( 'idol', x, y, z + 5.8, 0, 'when idol%d aside' % (i + 1) )
+			x, y = (i - 2) * 3.5, 77.8 - 0.35 * (i - 2) ** 2
+			kit.tube( GOLDWALL2, x, y, z + 3.2, z + 5.2, 1.0, 0.75, sides = 8, scale = 4 )
+			kit.tube( GOLDTRIM, x, y, z + 5.2, z + 5.6, 1.1, sides = 8, scale = 4, solid = False )
+			kit.disc( EDGE, x, y, z + 5.6, 1.1, 8, solid = False, scale = 4 )
+			kit.disc( EDGE, x, y, z + 5.2, 1.1, 8, 0.7, solid = False, down = True, scale = 4 )
+			piece( 'idol', x, y, z + 5.5, 0, 'when idol%d aside' % (i + 1) )
 			kit.lamp( (x, y - 3, z + 9), (0.7, 0.5, 0.2), 0.6, 14, harry = False )
 	zone( 'home', (56, -32, z - 1), (88, 32, z + 20) )
 	sun_ring( 77, z )
@@ -489,13 +500,23 @@ def summit():
 # --------------------------------------------------------------------------------
 
 def jungle_all_round():
-	"""The canopy, as far as the mist : only seen, from the ravine and the summit."""
+	"""The canopy, as far as the mist : only seen, from the ravine and the summit. It comes down to the
+	pyramid's foot : from the top one looks right down there."""
 	kit.cell = 40.0
+	foot = -GATE + 1.0
+	def is_bare( x, y ):
+		if abs( x ) < foot - 11 and abs( y ) < foot - 11: return True      # The pyramid.
+		if -190 < y < -foot + 11 and abs( x ) < 160: return True            # The plaza, and the trees beside it.
+		if -345 < y < -190 and abs( x ) < 250: return True                  # The ravine.
+		return y < -300 and abs( x ) < 77                                   # The canyon.
 	step, reach = 23.0, 640
 	count = int( reach * 2 / step )
 	def high( x, y ):
 		far = max( abs( x ), abs( y ) )
-		return 26 + 13 * rough( x / 60, y / 60, seed = 40 ) + 7 * noise( x / 19, y / 19, seed = 44 ) + 60 * smooth( 380, 640, far ) * (0.6 + 0.6 * noise( x / 150, y / 150, seed = 46 ))
+		canopy = 26 + 13 * rough( x / 60, y / 60, seed = 40 ) + 7 * noise( x / 19, y / 19, seed = 44 ) + 60 * smooth( 380, 640, far ) * (0.6 + 0.6 * noise( x / 150, y / 150, seed = 46 ))
+		# (Low beside the plaza as well.)
+		beside = math.hypot( max( 0.0, abs( x ) - 160 ), max( 0.0, y + foot - 11, -190 - y ) )
+		return -0.8 + (canopy + 0.8) * smooth( foot + 4, foot + 70, far ) * smooth( 5, 60, beside )
 	points, places, triangles, index = [], [], [], {}
 	def corner( i, j ):
 		if (i, j) not in index:
@@ -507,9 +528,7 @@ def jungle_all_round():
 	for j in range( count ):
 		for i in range( count ):
 			x, y = -reach + (i + 0.5) * step, -reach + (j + 0.5) * step
-			if abs( x ) < 160 and abs( y ) < 175: continue              # The pyramid.
-			if -345 < y < -190 and abs( x ) < 250: continue            # The ravine.
-			if y < -300 and abs( x ) < 74: continue                     # The canyon.
+			if is_bare( x, y ): continue
 			a, b, c, d = corner( i, j ), corner( i + 1, j ), corner( i + 1, j + 1 ), corner( i, j + 1 )
 			triangles += [(a, b, c), (a, c, d)]
 	places = [(u, v + 40) for u, v in places]
@@ -523,11 +542,16 @@ def jungle_all_round():
 		p, q = points[a], points[b]
 		if max( abs( p[0] ), abs( p[1] ) ) > reach - 40: continue
 		kit.quad( GRASSGROUND, (*p[:2], -4), (*q[:2], -4), q, p, scale = 30, solid = False, tint = (0.4, 0.55, 0.4) )
-	for i in range( 150 ):
-		a, r = chance.uniform( 0, 2 * math.pi ), chance.uniform( 175, 420 )
+	for i in range( 260 ):
+		a, r = chance.uniform( 0, 2 * math.pi ), chance.uniform( 145, 270 ) if i < 130 else chance.uniform( 270, 420 )
 		x, y = r * math.cos( a ), r * math.sin( a )
-		if (abs( x ) < 160 and abs( y ) < 175) or (-345 < y < -190 and abs( x ) < 250) or (y < -300 and abs( x ) < 80): continue
+		if is_bare( x, y ) or max( abs( x ), abs( y ) ) < foot + 14: continue
 		kit.tree( x, y, high( x, y ) - 14, chance.uniform( 14, 28 ), 2, BARK, chance.choice( (TREELEAVES, TREELEAVES2) ), chance, crown = chance.uniform( 24, 38 ), count = 6, solid = False )
+	# What grows at the pyramid's foot.
+	for i in range( 150 ):
+		side, along, out = chance.randrange( 3 ), chance.uniform( -foot, foot ), foot + chance.uniform( 1, 14 )
+		x, y = ((out, along), (along, out), (-out, along))[side]
+		bush( x, y, high( x, y ) - 0.5, chance.uniform( 7, 13 ) )
 	kit.cell = 7.0
 
 

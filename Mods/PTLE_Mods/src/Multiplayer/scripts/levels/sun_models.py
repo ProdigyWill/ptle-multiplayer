@@ -4,42 +4,22 @@ import random
 
 import numpy as np
 
+from kit import HARRY_ONLY
 from temple import *
 
 
-SHEEN = np.array( (-0.35, -0.72, 0.60) )            # Where the light on a relic comes from : its own, wherever it is.
 TURQUOISE, RUBY = (0.10, 0.85, 0.80), (0.95, 0.12, 0.08)
 
 
-# Polished metal is dark next to bright : brown in its folds, deep yellow, and nearly white where it shines.
-# How much light, and its color. (WHITE shows a color twice as bright.)
-GILT = ((0.0, (0.15, 0.065, 0.005)), (0.35, (0.36, 0.19, 0.01)), (0.70, (0.50, 0.35, 0.04)), (0.88, (0.52, 0.43, 0.13)), (1.0, (0.54, 0.51, 0.36)))
-
-
-def gild( since, bright = 1.0 ):
-	"""What was made since then is polished gold : the more a face looks at the light, the brighter, both ways.
-	(No picture of the game's shines like that : what's plain GOLD loses its own, GOLDTRIM keeps its glyphs.)"""
-	for b in kit.batches[since:]:
-		if b.shader == GOLD: b.shader = WHITE
-		points, triangles, places, colors = [], [], [], []
-		for t in b.triangles:
-			p = b.points[t]
-			n = np.cross( p[1] - p[0], p[2] - p[0] )
-			long = np.linalg.norm( n )
-			if long < 1e-9: continue
-			n    = kit.frame[:3, :3].T @ (n / long)
-			lit  = abs( float( n @ SHEEN ) )
-			for corner in t:
-				# (A little of the smooth light too, or it's all facets.)
-				m     = b.normals[corner]
-				share = min( 1.0, 0.85 * lit + 0.45 * abs( float( m @ SHEEN ) ) ** 8 )
-				colors.append( np.array( [np.interp( share, [at for at, _ in GILT], [color[i] for _, color in GILT] ) for i in range( 3 )] ) * bright )
-				points.append( b.points[corner] )
-				places.append( b.coords[corner] )
-			triangles.append( (len( points ) - 3, len( points ) - 2, len( points ) - 1) )
-		b.points, b.coords, b.triangles = np.array( points ), np.array( places ), np.array( triangles )
-		b.normals, b.lit = np.tile( (0.0, 0.0, 1.0), (len( points ), 1) ), b.points
-		b.glow, b.colors, b.stops = (1, 1, 1), colors, 0
+def gild( since ):
+	"""What was made since then is gold, that of the game's idols : the plain part of its picture."""
+	made   = [b for b in kit.batches[since:] if b.shader in (GOLD, GOLDTRIM)]
+	points = np.concatenate( [b.points for b in made] )
+	low, wide = points.min( 0 ), np.ptp( points, 0 ).max()
+	for b in made:
+		at       = (b.points - low) / wide
+		b.shader = IDOLGOLD
+		b.coords = np.stack( [0.72 + 0.23 * (at[:, 0] + at[:, 1]) / 2, 0.44 + 0.32 * at[:, 2]], 1 )
 
 
 def gem( x, y, z, r, color, face ):
@@ -107,8 +87,7 @@ def relic( r ):
 		for i in range( 8 ):
 			a = 2 * math.pi * (i + 0.5) / 8
 			gem( 0.75 * r * math.cos( a ), 0.13 * r * face, 0.75 * r * math.sin( a ), 0.085 * r, TURQUOISE if i % 2 else RUBY, face )
-	w = 2.9 * r   # (One card only : another across it would cut its face in two.)
-	kit.card( GLOW, ((-w, 0, -w), (w, 0, -w), (w, 0, w), (-w, 0, w)), glow = (0.52, 0.25, 0.06), stops = 0, alpha = 60 )
+	halo( 3.4 * r, (0.6, 0.32, 0.08) )
 
 
 def figure():
@@ -147,7 +126,7 @@ def disc_target( lit ):
 		a = 2 * math.pi * i / 12
 		c, s = math.cos( a ), math.sin( a )
 		kit.add( GOLD, [(c * 3.9 - s * 0.7, 0, s * 3.9 + c * 0.7), (c * 3.9 + s * 0.7, 0, s * 3.9 - c * 0.7), (c * 5.2, 0, s * 5.2), (c * 4.2, -0.5, s * 4.2)], [(0, 1), (1, 1), (0.5, 0), (0.5, 0.5)], [(0, 3, 2), (3, 1, 2), (0, 1, 3)], both = True, solid = False )
-	gild( since, 1.0 if lit else 0.6 )
+	gild( since )
 	points = [(0, -1.0, 0)] + [(2.6 * math.cos( math.pi * i / 10 ), -0.75, 2.6 * math.sin( math.pi * i / 10 )) for i in range( 20 )]
 	places = [(0.5, 0.5)] + [(0.5 + 0.5 * math.cos( math.pi * i / 10 ), 0.5 - 0.5 * math.sin( math.pi * i / 10 )) for i in range( 20 )]
 	kit.add( SUNSTONE, points, places, [(0, 1 + i, 1 + (i + 1) % 20) for i in range( 20 )], glow = (1.0, 0.75, 0.35) if lit else (0.62, 0.5, 0.36), both = True, solid = False, stops = 0 )
@@ -185,7 +164,8 @@ def shared_models():
 			kit.add( GOLD, p, [(x / 8 + 1, -z / 8) for x, _, z in p], t if face < 0 else [(a, c, b) for a, b, c in t], tint = (1.1, 1.05, 1.0) )
 	own( 'blade', number )
 	with kit.model( [(110, 0, LOWER + 20, 90), (110, 0, LOWER + 6, 90)] ) as number:
-		kit.box( BLOCK3, (-10.6, -5.5, -4.5), (10.6, 5.5, 6), sides = TOONGLYPHS, faces = 'bnsew', scale = 10 )
+		# (Higher than it goes down : its top never comes out of the ceiling, so there's no edge to grab.)
+		kit.box( BLOCK3, (-10.6, -5.5, -0.8), (10.6, 5.5, 13.6), sides = TOONGLYPHS, faces = 'bnsew', scale = 10 )
 	own( 'press', number )
 	with kit.model( [(0, far, 0, 0) for far in (GATE - 43, GATE)] + [(-115, 78.6, LOWER - 46, 0)] ) as number:
 		kit.box( SUNBLOCK, (-9.2, -1.2, 0), (9.2, 1.2, 17.2), scale = 9.2, fit = True )
@@ -193,13 +173,12 @@ def shared_models():
 	for name, lit in (('target', False), ('target_hit', True)):
 		with kit.model( [(27, GATE - 47, 6, 0)] ) as number: disc_target( lit )
 		own( name, number )
-	with kit.model( [(17, -248, 0, 0), (0, 191, LOWER + 2, 0)] ) as number: figure()
+	with kit.model( [(17, -248, 0, 0), (0, 191, LOWER + 2, 0)] ) as number:
+		with kit.scaled( 0.37 ): figure()        # (The game's idols are 2.2 high.)
 	own( 'idol', number )
-	with kit.model( [(0, 0, DEEP + 12, 0)] ) as number: relic( 1.75 )
+	with kit.model( [(0, 0, DEEP + 12, 0)] ) as number: relic( 0.62 )
 	own( 'sun', number )
-	with kit.model( [(0, 0, DEEP + 12, 0)] ) as number: relic( 4.0 )
-	own( 'great_sun', number )
-	with kit.model( [(-170, 120, LOWER - 10, 0)] ) as number:      # One of the two suns that open the wheel's door.
+	with kit.model( [(-170, 120, LOWER - 10, 0)] ) as number, kit.scaled( 0.6 ):      # One of the two suns that open the wheel's door.
 		since = len( kit.batches )
 		lathe( GOLD, [(0.55, -0.2), (0.7, -0.32), (1.0, -0.32), (1.15, 0.0), (1.0, 0.32), (0.7, 0.32), (0.55, 0.2), (0.55, -0.2)], sides = 16 )
 		for i in range( 8 ):
@@ -208,7 +187,7 @@ def shared_models():
 			for face in (-1, 1): kit.add( GOLD, [(c * 1.05 - s * 0.32, 0, s * 1.05 + c * 0.32), (c * 1.05 + s * 0.32, 0, s * 1.05 - c * 0.32), (c * 1.9, 0, s * 1.9), (c * 1.25, 0.25 * face, s * 1.25)], [(0, 1), (1, 1), (0.5, 0), (0.5, 0.5)], [(0, 3, 2), (3, 1, 2), (0, 1, 3)], both = True, solid = False )
 		gild( since )
 		for face in (-1, 1): gem( 0, 0.05 * face, 0, 0.55, RUBY, face )
-		kit.card( GLOW, ((-3.4, 0, -3.4), (3.4, 0, -3.4), (3.4, 0, 3.4), (-3.4, 0, 3.4)), glow = (0.52, 0.25, 0.06), stops = 0, alpha = 45 )
+		halo( 3.4, (0.5, 0.26, 0.06) )
 	own( 'key', number )
 
 	# Fires that take.
@@ -247,8 +226,11 @@ def shared_models():
 	own( 'stone', number )
 	with kit.model( [(GALLERY, -190, DEEP, 0)] ) as number: heap( 22, 9, 20, 3, 5.0 )
 	own( 'rubble', number )
-	with kit.model( [(*round_well( 55, 287 )[:2], UPPER, 197)] ) as number:
-		with kit.turned( 0, 0, 0, 90 ): heap( 15, 8, 13, 5, 4.0 )
+	with kit.model( [(*round_well( 55.2, SPUR )[:2], UPPER, SPUR - 90)] ) as number:
+		with kit.turned( 0, 0, 0, 90 ): heap( 11.4, 6, 13, 5, 3.8 )
+		# (And nobody jumps round it over the well, or over its top.)
+		kit.solid_box( (-1, -49, -16), (1, -13, 44), HARRY_ONLY )
+		kit.solid_box( (-1, -13, 24), (1, 7, 44), HARRY_ONLY )
 	own( 'rocks', number )
 	with kit.model( [(-60, 172, LOWER - 6, 90)] ) as number:      # Seen from +X.
 		for j in range( 3 ):
@@ -260,10 +242,7 @@ def shared_models():
 			fall( FOAM, (1.7, y + 0.5, -6.6 - 4), (1.7, y - 0.5, -6.6 - 4), (1.5, y - 0.3, z), (1.5, y + 0.3, z), scale = 3 )
 		kit.solid_box( (-1.6, -6.6, -6.8), (1.5, 6.6, 7.0) )
 	own( 'plug', number )
-	with kit.model( [(-13.5, 174.5, LOWER, 0)] ) as number:       # The cracked slab.
-		kit.box( BLOCK3, (-5.45, -5.45, -1.4), (5.45, 5.45, 0.02), top = CRACKED, faces = 'tbnsew', scale = 11, tint = (2.1, 1.9, 1.7) )
-		for a, b in (((-5, 1), (-0.5, -0.4)), ((-0.5, -0.4), (1.2, 4.8)), ((-0.5, -0.4), (3.0, -1.8)), ((3.0, -1.8), (5.1, -0.6)), ((3.0, -1.8), (2.2, -5.0)), ((-0.5, -0.4), (-2.6, -4.9))):   # Gold shines through the cracks.
-			a, b = np.array( a, float ), np.array( b, float )
-			n = np.array( (-(b - a)[1], (b - a)[0]) ) / np.linalg.norm( b - a ) * 0.17
-			kit.quad( WHITE, (*(a - n), 0.06), (*(b - n), 0.06), (*(b + n), 0.06), (*(a + n), 0.06), glow = (0.95, 0.62, 0.16), solid = False, stops = 0 )
+	with kit.model( [(174.5, 13.5, LOWER, 270)] ) as number:       # The cracked slab.
+		kit.box( BLOCK3, (-5.5, -5.5, -1.4), (5.5, 5.5, 0), top = FLOOR, faces = 'tbnsew', scale = 12 )
+		kit.card( CRACKS, ((-5.4, -5.4, 0.15), (5.4, -5.4, 0.15), (5.4, 5.4, 0.15), (-5.4, 5.4, 0.15)), stops = 0, tint = (1.5, 1.5, 1.5), cell = 5 )
 	own( 'cracked', number )

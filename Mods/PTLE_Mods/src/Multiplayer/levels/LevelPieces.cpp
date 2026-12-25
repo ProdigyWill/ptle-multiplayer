@@ -24,6 +24,7 @@
 #include <stdio.h>
 #include <string.h>
 
+#include <string>
 #include <vector>
 
 
@@ -330,6 +331,17 @@ static void ShowPiece( const LevelPiece& p, EInstance* piece, int index, uint32_
 }
 
 
+// What a piece says : an @ is how many with the same text have given their signal by now.
+static std::string SaidBy( const CustomLevel& level, const LevelPiece& p )
+{
+	std::string said = p.says;
+	const size_t at  = said.find( '@' );
+	if ( at == std::string::npos ) return said;
+	int count = 0;
+	for ( const LevelPiece& other : level.pieces ) count += other.says == p.says && other.gives >= 0 && SignalIsOn( other.gives );
+	return said.replace( at, 1, std::to_string( count ) );
+}
+
 // What comes of a piece he stepped on, took or hit.
 static void Happens( const CustomLevel& level, const LevelPiece& p, int index, const char* how )
 {
@@ -341,7 +353,7 @@ static void Happens( const CustomLevel& level, const LevelPiece& p, int index, c
 	}
 	if ( !isNew || (p.gives < 0 && !p.taken) ) return;
 	mp_log( "[LV] Piece %d %s (signal %d).\n", index + 1, how, p.gives );
-	if ( !p.says.empty() ) Toast( "%s", p.says.c_str() );
+	if ( !p.says.empty() ) Toast( "%s", SaidBy( level, p ).c_str() );
 }
 
 void PieceWasHit( EInstance* instance, HitBy by )

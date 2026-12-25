@@ -266,7 +266,15 @@ void StepLevelRun( EIHarry* harry, DWORD now )
 		if ( elapsed < 1500 ) return;
 		Check( "the finish is seen", LevelFinished() );
 		RequestSnapshot( "level_3_finish" );
+		DropHarry( harry, level->finishFall );
+		g_phaseStart = now;
+		g_step = 21;
+		break;
+	case 21:
+		if ( elapsed < 1500 ) return;
+		Check( "a fall after it takes him back to the finish", At( harry, level->finish ) );
 		ScheduleWorldLoad( WORLD_LOADER, OTHER_LEVEL, false );
+		g_step = 8;
 		Next( now );
 		break;
 	case 9:

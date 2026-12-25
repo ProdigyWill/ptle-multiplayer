@@ -46,7 +46,7 @@ def flags():
 	checkpoint( x, y, z, 315, DEEP - 10, (-66, -66, DEEP - 2), (-28, -28, DEEP + 20) )
 	checkpoint( *round_well( 55, 14, LOWER + 0.2 ), 14, DEEP - 10, (44, -13, LOWER - 2), (72, 32, LOWER + 20), 'sun' )      # (He passes it on his way down.)
 	checkpoint( *round_well( 55, 266, UPPER + 0.2 ), 270 - 4, DEEP - 10, (-16, -64, UPPER - 2), (30, -44, UPPER + 16), 'bridge' )
-	flag( 'finish', 73, 0, RIM + 3.4, 270, 'when sun' )
+	flag( 'finish', 73, 0, RIM + 3.4, 270, 'fall %g when sun' % (RIM - 15) )
 
 
 # --------------------------------------------------------------------------------
@@ -136,14 +136,14 @@ def way_inside():
 	w = CISTERN_WATER - 1.4
 	dry = CISTERN_WATER + 4
 	go( 'run', (0, 74, LOWER), (2, 101, w) )
-	go( 'raft', (29, 112, w) )
-	go( 'run', (43, 112, dry) )
+	go( 'raft', (24, 112, w) )
+	go( 'run', (41, 112, dry) )
 	go( 'sling', (62, 112, dry + 6) )
-	go( 'run', (23, 112, w) )         # (Some way off the steps, or the raft runs aground on them as it turns.)
-	go( 'raft', (0, 138, w), (0, 157, w), (-30, 172, w) )
-	go( 'run', (-49.5, 172, dry) )
-	go( 'tnt', (-63, 172, dry) )
-	go( 'run', (-25, 172, w) )
+	go( 'run', (20, 112, w) )         # (Some way off the steps, or the raft runs aground on them as it turns.)
+	go( 'raft', (0, 138, w), (0, 157, w), (-24, 172, w) )
+	go( 'run', (-46, 172, dry) )
+	go( 'tnt', (-62, 172, dry) )
+	go( 'run', (-20, 172, w) )
 	go( 'raft', (0, 181, w) )
 	go( 'jump', (0, 189, dry) )
 	go( 'grab', (0, 193, dry) )
@@ -191,7 +191,7 @@ def way_inside():
 
 
 def way_out():
-	first, inside, round_, second, last = rises()
+	first, inside, second, last = rises()
 	section( 10 )
 	go( 'run', round_well( 20, SOUTHWEST, DEEP ) )
 	go( 'jump', round_well( 14.5, SOUTHWEST, DEEP + 1.5 ), round_well( 8, SOUTHWEST, DEEP + 3 ) )
@@ -221,13 +221,13 @@ def way_out():
 	note( 'give', 'sun' )
 	note( 'give', 'bridge' )
 	round_to( 'run', 272.5, UPPER )
-	go( 'tnt', round_well( 55, 287, UPPER ) )
-	round_to( 'run', 292, UPPER )
+	go( 'tnt', round_well( 55, SPUR, UPPER ) )
+	round_to( 'run', 294, UPPER )
 	round_to( 'double', 313, UPPER )
 	round_to( 'run', 321, UPPER )
 	round_to( 'jump', 333.5, UPPER + 0.2 )
 	round_to( 'jump', 343.5, UPPER )
-	go( 'shield', round_well( 55, 367.5, UPPER ) )
+	round_to( 'run', 367.5, UPPER )
 	for step in last: round_to( 'double', *step[:2] )
 	round_to( 'double', 215, RIM, 67 )
 	for angle in (240, 270, 300, 330): round_to( 'run', angle, RIM, 75 )

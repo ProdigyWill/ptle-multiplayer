@@ -297,13 +297,21 @@ static const char* RestOfLine( const char* line, const char* word )
 	return line + length;
 }
 
+// The fall height a flag brings with it, if it does.
+static bool ReadFall( Words& words, float& fall )
+{
+	if ( !words.Is( "fall" ) ) return true;
+	words.Take();
+	return words.Number( fall );
+}
+
 // Falling takes Harry back to a flag : one under the fall height would have him fall for ever.
 static bool FlagsAboveFall( const CustomLevel& level )
 {
 	if ( level.start.position[2] <= level.fall ) return false;
 	for ( size_t i = 0; i < level.checkpoints.size(); i++ )
 		if ( level.checkpoints[i].position[2] <= level.falls[i] ) return false;
-	return true;
+	return !level.hasFinish || level.finish.position[2] > level.finishFall;
 }
 
 static bool ReadLine( Words& words, const char* what, CustomLevel& out, std::vector<ModelName>& models, bool& hasStart, std::string& place )
@@ -402,11 +410,7 @@ static bool ReadLine( Words& words, const char* what, CustomLevel& out, std::vec
 		float fall = UNSET;   // The level's, which may be further down in the file.
 		int waits  = -1;
 		if ( !ReadFlag( words, flag ) || out.checkpoints.size() >= MAX_CHECKPOINTS ) return false;
-		if ( words.Is( "fall" ) ) {
-			words.Take();
-			if ( !words.Number( fall ) ) return false;
-		}
-		if ( !ReadWaits( words, out, waits ) ) return false;
+		if ( !ReadFall( words, fall ) || !ReadWaits( words, out, waits ) ) return false;
 		LevelBox room = { { 1.0F, 1.0F, 1.0F }, { 0.0F, 0.0F, 0.0F } };
 		if ( words.Is( "room" ) ) {
 			words.Take();
@@ -418,7 +422,7 @@ static bool ReadLine( Words& words, const char* what, CustomLevel& out, std::vec
 		out.waits.push_back( waits );
 		return true;
 	}
-	if ( _stricmp( what, "finish" ) == 0 ) return out.hasFinish = ReadFlag( words, out.finish ) && ReadWaits( words, out, out.finishWaits );
+	if ( _stricmp( what, "finish" ) == 0 ) return out.hasFinish = ReadFlag( words, out.finish ) && ReadFall( words, out.finishFall ) && ReadWaits( words, out, out.finishWaits );
 	return false;
 }
 
@@ -450,6 +454,7 @@ bool ReadLevelText( const std::string& text, CustomLevel& out, char* error, int 
 	out = CustomLevel();
 	out.fall = -MAX_DISTANCE;
 	out.finishWaits = -1;
+	out.finishFall  = UNSET;
 	if ( text.empty() || text.size() > MAX_LEVEL_SIZE ) {
 		sprintf_s( error, errorSize, text.empty() ? "it's empty" : "it's too big (over %u KB)", MAX_LEVEL_SIZE / 1024 );
 		return false;
@@ -504,8 +509,9 @@ bool ReadLevelText( const std::string& text, CustomLevel& out, char* error, int 
 	}
 	for ( float& fall : out.falls )
 		if ( fall == UNSET ) fall = out.fall;
+	if ( out.finishFall == UNSET ) out.finishFall = out.falls.empty() ? out.fall : out.falls.back();   // Still the last checkpoint's.
 	if ( !FlagsAboveFall( out ) ) {
-		sprintf_s( error, errorSize, "its start or a checkpoint is under its fall height" );
+		sprintf_s( error, errorSize, "its start or a flag is under its fall height" );
 		return false;
 	}
 	if ( !place.empty() ) {

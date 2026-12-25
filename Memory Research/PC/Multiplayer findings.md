@@ -232,7 +232,15 @@ How the mod gives a custom level a place of its own (`Multiplayer/levels/` : `Pl
 - Version, name, scale, then its parts : each a bone (-1), and meshes : shader CRC, flags (2 texture coordinates, 4 colors, 0x20 indices), one chunk. The indices are one triangle strip, counterclockwise from the front; the back isn't drawn. Colors are doubled : 128 is the texture as it is.
 - Then a sphere and a box round it, what may bump into it (`+0x6C` : `0x2000010F` is everything), and what's solid : an octree of faces (`EColOctree`, its count at `+0x74`; `0x622D30` asks both before looking for a hit). A leaf with one face keeps the face's place in the stream itself, one with more keeps where their list begins.
 - **A model's solids are drawn too**, with their own shader. The level's aren't (no part of the level shows them), but a piece's model showed its solid box over itself. Shader `0x1F0F3D51` ("collision") isn't drawn : the mod's models use it for what's solid.
+- **What bumps into a face** is in its shader's record, byte 10 : 1 Harry, 2 the camera, 4 and 8 others, 0x10 Havok; and byte 11, bit 1 : weapons. Read from the records. `CD80ADF8` ("collision") is `0D 01` : no camera, which is how it went under the stairs. The game's stone is `0F 01`, `B21EBD02` gp_collision_only_harry is `01`. The mod uses those three; the camera on the new stairs and the Harry-only walls haven't been played yet. 0x20 may be no climbing (`39781851`, `94D75DAB`) : not tried.
+- **Normals** : mesh flag 8, a u32 each, signed, 11 bits x (lowest), 11 y, 10 z (compared with the game's idol). Every mesh of the game's with normals has 0x20000000 as well. Shaders with a second, reflecting layer need them : idols are `2000002A` (no colors), others with baked light `2000002E`. The mod works them out from the triangles (`WriteNormals`).
 - Seen-through things are drawn in the order of a number in their shader (byte 6 of its record) : the waterfall's is 8, the light beam `0x3698D725` has 1 and vanished behind any water, `lightbeam` `0xE10A0B72` has 200 and is drawn over all of it.
+
+**Lamps, for what's lit as it's drawn** (Harry, and shaders like the idols' gold `1B2C423C`)
+
+- Each instance keeps its light at `+0x160` : the ambient color, then two lamps (color, direction). `0x61FC40` (vtable `+0x3C`, sets its transform) reads it again when the transform has changed, through `0x639820` : the first time as it is, later a sixth of the new light at a time. `0x620020` reads it at once. `+0x140` : whether it takes light at all (`0x620070` draws it with it).
+- `0x614590` works it out : `0x62B720` asks the level's light tree (`+0x604`) for the lamps at a point, `0x614170` adds each up.
+- **In `ELightOctreeSmall` a child's number has x as its lowest bit, then y, then z** (`0x6B7490`) : the other way round from the solids' tree. The mod had it as the solids', so lamps were found in the wrong places : an idol 5.5 from a lamp got only the ambient light, with it right the lamp's 0.85 0.60 0.20 too (logged, 2026-12-24).
 
 **Sky, fog, music**
 

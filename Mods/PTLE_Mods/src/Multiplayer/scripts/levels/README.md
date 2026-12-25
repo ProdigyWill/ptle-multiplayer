@@ -50,6 +50,12 @@ numpy and Visual Studio's compiler (for the light).
   moving pieces. `place.py` writes them into the file (`levels/LevelPlace.h` has the format). `bake.cpp` works out
   the light at every corner, shadows and all : the game only draws what it's given.
 - Everything is drawn with the game's own shaders, by their CRC : textures can't be added.
+- What's solid goes by its shader : `COLLISION` (the default) stops Harry but not the camera, `HARRY_ONLY` is a wall that only
+  he bumps into, and what's drawn with the game's own stone stops both. Under stairs and thin floors the camera needs
+  something that stops it (`stairs` does it by itself, `box` with `camera = True`).
+- Two faces in one plane flicker : end one floor where the next begins.
+- The shaders in `SHINY` (gold, silver, ice) reflect, and the mod gives them normals. The idols' own gold, `IDOLGOLD`, isn't in the baked
+  light : lamps with `harry = True` light it, as they do him. Away from those it's flat.
 - Sides are only seen from their front. A quad's corners go counterclockwise as seen from there. When a
   wall isn't there in the game, it's the wrong way round.
 - A door, a trap or a treasure is a `piece` with a model of the place's own (`own`, then `piece`), and the words
@@ -58,6 +64,8 @@ numpy and Visual Studio's compiler (for the light).
 - A flag he can pass on his way somewhere else takes him on from there : have it wait (`when <signal>`).
 - Give each flag the room it stands in (`room`, a box) : being anywhere in it counts, so nobody who runs past
   the flag is put back a room too far. On a small piece, the box is all of its top (Pusca's climb). `PTLE_MP_NOFLAGS=1` has the robot play with only the boxes.
+- `finish ... fall <z>` : once he's finished, falling below that takes him back to the finish. Without it, it's the last flag's.
+- An `@` in what a piece says is how many with the same words have given their signal ("@ of 2 suns").
 - `from <signal>` : a piece that isn't there before that, and then does whatever else its line says (crumbles, falls).
 
 ## Harry's items, skills and hands

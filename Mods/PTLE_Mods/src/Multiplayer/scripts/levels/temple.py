@@ -28,6 +28,7 @@ PAVING, SCORPION        = 0xD2D50FB7, 0x14C37673
 GOLD, GOLDWALL, GOLDWALL2, GOLDTRIM = 0x08F99654, 0x421A7FA8, 0xDB132E12, 0x62331D1C
 SUNSTONE, GOLDFACE      = 0x4491D64D, 0xFEC52033
 TOONGLYPHS, DECOR, FACEBLOCK, FACEPAINT, MURAL, MURAL2 = 0x98590A3B, 0x8B3C5881, 0x969F5979, 0x00F3F317, 0xC8B11F20, 0x21732FDA
+IDOLGOLD                = 0x1B2C423C       # What the game's own idols are made of : it shines as one goes round it.
 STATUEFACE, FACE        = 0x0465F448, 0x1AE10F16
 ROCK, GREYROCK, CLIFF, CAVEROCK, CAVEFLOOR = 0x778530AD, 0x753FF291, 0xF0786EBE, 0x47D338A1, 0x67D0B5B4
 DIRT, GRASSGROUND, GROUNDCOVER, CLIFFTOP, DIRTPATH = 0xE37333BA, 0x7F076AAD, 0x45A36DD4, 0xA9FEDB1B, 0x51CD26FF
@@ -39,7 +40,7 @@ WATERFALL, FOAM, WATER, WATER2 = 0x26DFA557, 0xD2AAF892, 0x97B84973, 0x53D74E1C
 CAUSTICS, CHARCOAL      = 0xC7BC71DA, 0xCC847109
 BEAM, GLOW, WHITE, MOON = 0xE10A0B72, 0xAC9D3355, 0xA5B5FFD9, 0x20E70857
 FIRE, LAVA              = 0x7B1A4C85, 0xCFB808E5
-ICE, WEB, CRACKED       = 0x3D4DA720, 0xB94ECFBA, 0x114E982E
+ICE, WEB, CRACKS        = 0x3D4DA720, 0xB94ECFBA, 0x4B97FA02       # (The cracks are seen through between them : they go over a floor.)
 
 ALBEDO = {}
 for s in (GOLD, GOLDWALL, GOLDWALL2, GOLDTRIM, SUNSTONE, GOLDFACE, TRIM): ALBEDO[s] = (0.75, 0.52, 0.2)
@@ -54,6 +55,7 @@ DOOR             = 12.1             # Half as wide as the well's doors.
 GATE             = -130.0           # The pyramid's front.
 RAVINE_NEAR, RAVINE_FAR, RIVER = -318.0, -215.0, -62.0
 CANYON_END       = -578.0
+SPUR             = 289.0            # Where on the well's wall (degrees) one stands out over the upper ledge, with a doorway in it.
 GALLERY          = -114.5           # The way back from the crystal cavern : its middle, along Y, 11 to both sides.
 
 chance = random.Random( 1 )
@@ -149,8 +151,8 @@ def torch( x, y, z, out, light = 1.0, reach = 58.0 ):
 	"""On a wall : out is where the wall faces (x, y)."""
 	ox, oy = out
 	kit.box( EDGE, (x + ox * 1.0 - 0.5, y + oy * 1.0 - 0.5, z - 2.4), (x + ox * 1.0 + 0.5, y + oy * 1.0 + 0.5, z - 0.4), faces = 'nsewb', solid = False, scale = 3 )
-	kit.box( GOLDTRIM, (x + ox * 1.6 - 1.1, y + oy * 1.6 - 1.1, z - 0.5), (x + ox * 1.6 + 1.1, y + oy * 1.6 + 1.1, z + 0.4), faces = 'nsewbt', solid = False, scale = 3 )
-	flames( x + ox * 1.6, y + oy * 1.6, z + 0.3, 1.9 )
+	kit.box( GOLDTRIM, (x + ox * 1.75 - 1.1, y + oy * 1.75 - 1.1, z - 0.5), (x + ox * 1.75 + 1.1, y + oy * 1.75 + 1.1, z + 0.4), faces = 'nsewbt', solid = False, scale = 3 )
+	flames( x + ox * 1.75, y + oy * 1.75, z + 0.3, 1.9 )
 	kit.lamp( (x + ox * 2.6, y + oy * 2.6, z + 2.0), tuple( c * light for c in FIRELIGHT ), 0.7, reach )
 
 
@@ -200,19 +202,48 @@ def curtain( x0, x1, y, z0, z1, wide = 14.0 ):
 	fall( FOAM, (x0 - 1, y - 0.8, z0), (x1 + 1, y - 0.8, z0), (x1, y - 0.3, z0 + 6), (x0, y - 0.3, z0 + 6), coords = (0, 0, (x1 - x0) / 8, 1) )
 
 
-def beam( low, high, wide_low, wide_high, glow, turns ):
-	"""Light that falls from high to low : sheets of it, at these turns, that fade out at their sides."""
+def beam( low, high, wide_low, wide_high, glow, turns, soft = 16.0 ):
+	"""Light that falls from high to low : sheets of it, at these turns, that fade out at their sides. Over
+	what they fall on they fade too, soft high : one saw them end there in straight lines. (pool : the light on it.)"""
+	low, high = np.asarray( low, float ), np.asarray( high, float )
+	levels    = [(up * soft / (high[2] - low[2]), bright) for up, bright in ((0.0, 0.0), (0.3, 0.2), (0.65, 0.75), (1.0, 1.0))] + [(1.0, 1.0)]      # How far up, how bright.
 	for turn in turns:
-		side, rows = np.array( (math.cos( turn ), math.sin( turn ), 0.0) ), []
-		for middle, wide in ((low, wide_low), (high, wide_high)): rows.append( [np.asarray( middle, float ) + side * wide * (i / 4 - 1) for i in range( 9 )] )
-		fades     = [math.cos( math.pi / 2 * (i / 4 - 1) ) ** 2 for i in range( 9 )]
-		triangles = [t for i in range( 8 ) for t in ((i, i + 1, i + 10), (i, i + 10, i + 9))]
-		kit.add( BEAM, rows[0] + rows[1], [(i / 8 + turn, v) for v in (0.95, 0.55) for i in range( 9 )], triangles, glow = glow, through = True, solid = False, both = True, stops = 0 )
-		kit.batches[-1].colors = [[c * fade for c in glow] for _ in range( 2 ) for fade in fades]
+		side, points, places, colors = np.array( (math.cos( turn ), math.sin( turn ), 0.0) ), [], [], []
+		for up, bright in levels:
+			for i in range( 9 ):
+				points.append( low + (high - low) * up + side * (wide_low + (wide_high - wide_low) * up) * (i / 4 - 1) )
+				places.append( (i / 8 + turn, 0.95 - 0.4 * up) )
+				colors.append( [c * bright * math.cos( math.pi / 2 * (i / 4 - 1) ) ** 2 for c in glow] )
+		triangles = [t for j in range( len( levels ) - 1 ) for i in range( 9 * j, 9 * j + 8 ) for t in ((i, i + 1, i + 10), (i, i + 10, i + 9))]
+		kit.add( BEAM, points, places, triangles, glow = glow, through = True, solid = False, both = True, stops = 0 )
+		kit.batches[-1].colors = colors
+
+
+def pool( x, y, z, r, glow ):
+	"""Where light falls on water or a floor : round, and soft at its edge."""
+	kit.card( GLOW, ((x - r, y - r, z), (x + r, y - r, z), (x + r, y + r, z), (x - r, y + r, z)), glow = glow, stops = 0 )
+
+
+def halo( r, glow, alpha = 60 ):
+	"""A glow round something that stands along X, wide r : none left at its edge."""
+	ring   = [(math.cos( math.pi * i / 10 ), math.sin( math.pi * i / 10 )) for i in range( 20 )]
+	points = [(0, 0, 0)] + [(r * c, 0, r * s) for c, s in ring]
+	kit.add( GLOW, points, [(0.5, 0.5)] + [(0.5 + 0.35 * c, 0.5 + 0.35 * s) for c, s in ring], [(0, 1 + i, 1 + (i + 1) % 20) for i in range( 20 )], glow = glow, stops = 0, through = True, both = True, solid = False, alpha = [alpha] + [0] * 20 )
+	kit.batches[-1].colors = [glow] + [(0, 0, 0)] * 20
+
+
+def flat( shader, a, b, c, d = None ):
+	"""A piece of floor (three corners, or four) whose picture lies as on the world, however the frame is turned :
+	floors that meet at an angle are one floor."""
+	corners = kit.world( [a, b, c, d or c] )
+	was, kit.frame = kit.frame, np.eye( 4 )
+	kit.quad( shader, *corners )
+	kit.frame = was
 
 
 def idol( number, x, y, z ):
-	"""One of the five treasures, over a small stand (z : what that's on) : in the reach of his arm."""
-	kit.box( EDGE, (x - 1.4, y - 1.4, z), (x + 1.4, y + 1.4, z + 1.4), scale = 3 )
-	kit.lamp( (x, y, z + 5.0), (1.5, 1.05, 0.35), 0.8, 24.0, harry = False )
-	piece( 'idol', x, y, z + 1.5, 0, 'spin 5 treasure grab gives idol%d aside' % number )
+	"""One of the five treasures, as big as the game's own, on a stand (z : what that's on) : in the reach of his arm."""
+	kit.box( EDGE, (x - 0.9, y - 0.9, z), (x + 0.9, y + 0.9, z + 2.1), scale = 3 )
+	kit.box( GOLDTRIM, (x - 1.1, y - 1.1, z + 2.1), (x + 1.1, y + 1.1, z + 2.5), faces = 'tbnsew', scale = 3 )
+	kit.lamp( (x, y, z + 6.5), (1.5, 1.05, 0.35), 0.8, 24.0 )
+	piece( 'idol', x, y, z + 2.55, 0, 'spin 5 treasure grab gives idol%d aside' % number )

@@ -88,9 +88,55 @@ static void MakeStrip( const std::vector<uint16_t>& triangles, std::vector<uint1
 	}
 }
 
+// Shaders with a second picture, a reflection : the game lays it by the way each corner faces, so
+// these need normals. The idols' gold and silver take the light of the lamps with them as well
+// (no colors) : that's how the game's own idols are made.
+struct ShinyShader { uint32_t crc; bool ownLight; };
+static const ShinyShader SHINY[] = {
+	{ 0x1B2C423C, true  },    // kh_idol
+	{ 0x88EA4E84, true  },    // kh_idol_silver
+	{ 0x723ED044, false },    // jungle_rt_gold_01
+	{ 0x2798368D, false },    // s_aj_ice crystal
+	{ 0x3D4DA720, false },    // s_aj_ice crystal_climbing
+	{ 0x9CA330A2, false },    // a_ls_saphire_crystal_climbing
+};
+
+static const ShinyShader* FindShiny( uint32_t shader )
+{
+	for ( const ShinyShader& s : SHINY )
+		if ( s.crc == shader ) return &s;
+	return 0;
+}
+
+// 11, 11 and 10 bits.
+static uint32_t PackNormal( const float normal[3] )
+{
+	const float length = sqrtf( normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2] );
+	if ( length < 1e-9F ) return 511U << 22;    // Up.
+	const int x = (int) roundf( normal[0] / length * 1023.0F ), y = (int) roundf( normal[1] / length * 1023.0F ), z = (int) roundf( normal[2] / length * 511.0F );
+	return ((uint32_t) x & 0x7FF) | ((uint32_t) y & 0x7FF) << 11 | ((uint32_t) z & 0x3FF) << 22;
+}
+
+// Where each corner faces : what its triangles do, the big ones more. (An edge is sharp where the
+// triangles on both sides of it don't share their corners.)
+static void WriteNormals( const PlaceMesh& mesh, MemoryStream& out )
+{
+	std::vector<float> normals( mesh.positions.size(), 0.0F );
+	for ( size_t t = 0; t < mesh.triangles.size(); t += 3 ) {
+		const float* p[3];
+		for ( int i = 0; i < 3; i++ ) p[i] = &mesh.positions[mesh.triangles[t + i] * 3];
+		for ( int k = 0; k < 3; k++ ) {
+			const int a = (k + 1) % 3, b = (k + 2) % 3;
+			const float n = (p[1][a] - p[0][a]) * (p[2][b] - p[0][b]) - (p[1][b] - p[0][b]) * (p[2][a] - p[0][a]);
+			for ( int i = 0; i < 3; i++ ) normals[mesh.triangles[t + i] * 3 + k] += n;
+		}
+	}
+	for ( size_t i = 0; i < normals.size(); i += 3 ) out.Add( PackNormal( &normals[i] ) );
+}
+
 static void WriteMesh( const PlaceMesh& mesh, MemoryStream& out )
 {
-	static const uint32_t COORDS = 0x2, COLORS = 0x4, INDICES = 0x20;
+	static const uint32_t COORDS = 0x2, COLORS = 0x4, NORMALS = 0x8, INDICES = 0x20, LIT = 0x20000000;    // (LIT : all of the game's with normals have it.)
 	static const uint8_t  VERTICES = 0, END = 6;      // What the bytes before each chunk mean.
 	static const uint8_t  GREY[4] = { 128, 128, 128, 128 };
 
@@ -99,7 +145,9 @@ static void WriteMesh( const PlaceMesh& mesh, MemoryStream& out )
 	MakeStrip( mesh.triangles, strip );
 
 	out.Add( mesh.shader );
-	out.Add( COORDS | COLORS | INDICES );
+	const ShinyShader* shiny = mesh.coords.empty() ? 0 : FindShiny( mesh.shader );    // (Not a solid.)
+	const bool colored = !shiny || !shiny->ownLight;
+	out.Add( COORDS | (colored ? COLORS : 0) | (shiny ? NORMALS | LIT : 0) | INDICES );
 	out.Add( (uint32_t) 1 );
 	out.Add( VERTICES );
 	out.Add( count );
@@ -111,7 +159,8 @@ static void WriteMesh( const PlaceMesh& mesh, MemoryStream& out )
 		const float none[2] = { 0.0F, 0.0F };
 		out.Add( mesh.coords.empty() ? none : &mesh.coords[i * 2], 8 );
 	}
-	for ( uint32_t i = 0; i < count; i++ ) out.Add( mesh.colors.empty() ? GREY : &mesh.colors[i * 4], 4 );
+	for ( uint32_t i = 0; i < count && colored; i++ ) out.Add( mesh.colors.empty() ? GREY : &mesh.colors[i * 4], 4 );
+	if ( shiny ) WriteNormals( mesh, out );
 	out.Add( (uint32_t) strip.size() );
 	if ( !strip.empty() ) out.Add( &strip[0], strip.size() * 2 );
 	out.Add( END );
@@ -509,7 +558,8 @@ static uint16_t MakeLightCell( LightTree& tree, const LevelPlace& place, const f
 	tree.nodes.push_back( Octree::Node() );
 	const float half = size / 2.0F;
 	for ( int child = 0; child < 8; child++ ) {
-		const float low[3] = { corner[0] + ((child & 4) ? half : 0.0F), corner[1] + ((child & 2) ? half : 0.0F), corner[2] + ((child & 1) ? half : 0.0F) };
+		// Note : x is the lowest bit here (0x6B7490), not the highest as in the solids' tree.
+		const float low[3] = { corner[0] + ((child & 1) ? half : 0.0F), corner[1] + ((child & 2) ? half : 0.0F), corner[2] + ((child & 4) ? half : 0.0F) };
 		const uint16_t made = MakeLightCell( tree, place, low, half );
 		tree.nodes[index].children[child] = made;
 	}

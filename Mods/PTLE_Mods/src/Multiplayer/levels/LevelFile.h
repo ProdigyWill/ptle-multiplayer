@@ -53,7 +53,8 @@ struct LevelPlace;
 //	            take                        touching it takes it away
 //	            treasure                    the same, and they're counted : the level's secrets
 //	            grab                        it's taken with his hand (the right stick), not by a touch
-//	            say <text>                  shown when it's stepped on or taken (the rest of the line)
+//	            say <text>                  shown when it's stepped on or taken (the rest of the line). An @
+//	                                        in it is how many with that same text he has by now
 //	checkpoint  x y z turn                  a flag : falling brings Harry back to the last one, then maybe :
 //	            fall z                      the fall height from this flag on (a tower : falling
 //	                                        onto the floors below counts too)
@@ -61,7 +62,8 @@ struct LevelPlace;
 //	            room x y z x y z            being anywhere in that box is as good as touching it. A
 //	                                        level that goes down needs it : who misses a flag would
 //	                                        still have the fall height of the one before
-//	finish      x y z turn                  the last flag, then maybe when <signal>
+//	finish      x y z turn                  the last flag, then maybe fall z and when <signal>, as above.
+//	                                        Once he has reached it, that's where falling brings him back
 //	sky         r g b                       the color behind everything (0 to 255 each)
 //	far         distance                    how far one sees
 //	zone        <signal> x y z x y z        a box : being in it makes that happen, then maybe
@@ -209,7 +211,8 @@ struct CustomLevel
 	std::vector<LevelBox>   rooms;   // Where he counts as having touched it (nowhere : low above high).
 	bool      hasFinish;
 	LevelFlag finish;
-	int       finishWaits;                     // The same for the finish.
+	int       finishWaits;                     // The same for the finish...
+	float     finishFall;                      // ...and its fall height.
 	std::shared_ptr<const LevelPlace> place;   // None : the base's own.
 	bool      hasSky;
 	float     sky[3];                          // 0 to 1.

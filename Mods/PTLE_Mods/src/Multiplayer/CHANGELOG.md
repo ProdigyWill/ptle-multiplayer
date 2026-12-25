@@ -27,6 +27,8 @@ title; players with another version are marked on its Players page.
 - Where a piece crumbled or vanished, a mark on the spot shows where and when it comes back.
 - Flags make a sound when you grab them in a custom level, idols too, and the finish has a tune.
 - The camera is where it should be when you're brought back to a flag, even from far below.
+- Once you've reached the finish of a custom level, a fall takes you back to it, not to the last flag.
+- Torches and fires light Harry and the things around them in custom levels, and gold shines there.
 - Custom levels can bring their own ground, walls, sky, fog and music, doors and traps that wait for
   something to happen, and treasures to find.
 - Custom levels can have pieces that circle, turn like a Ferris wheel, come and go, or crumble
