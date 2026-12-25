@@ -301,6 +301,11 @@ static bool Reached( const Vector3f& harry, const LevelFlag& flag )
 // He's at a checkpoint, or in the room it stands for.
 static bool ReachedCheckpoint( const Vector3f& harry, int index )
 {
+#ifdef PTLE_MP_EMBEDTESTS
+	// (A test runs past all of them : only their rooms count.)
+	static const bool pastFlags = GetEnvironmentVariableA( "PTLE_MP_NOFLAGS", 0, 0 ) > 1;
+	if ( pastFlags && g_level.place ) return FlagIsThere( index ) && g_level.rooms[index].Has( &harry.x );
+#endif
 	return FlagIsThere( index ) && (Reached( harry, g_level.checkpoints[index] ) || g_level.rooms[index].Has( &harry.x ));
 }
 

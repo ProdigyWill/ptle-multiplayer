@@ -159,7 +159,7 @@ static bool ReadPiece( Words& words, const std::vector<ModelName>& models, Custo
 {
 	const char* name = words.Take();
 	piece = LevelPiece();
-	piece.until = piece.gives = -1;
+	piece.from = piece.until = piece.gives = -1;
 	for ( const ModelName& m : models )
 		if ( _stricmp( m.name, name ) == 0 ) { piece.model = m.crc; piece.own = m.own; }
 	if ( !piece.model ) return false;
@@ -218,6 +218,10 @@ static bool ReadPiece( Words& words, const std::vector<ModelName>& models, Custo
 			const int signal = SignalNumber( words.Take(), level );
 			if ( signal < 0 || piece.whens >= MAX_WHENS ) return false;
 			piece.when[piece.whens++] = signal;
+		}
+		else if ( words.Is( "from" ) ) {
+			words.Take();
+			if ( (piece.from = SignalNumber( words.Take(), level )) < 0 ) return false;
 		}
 		else if ( words.Is( "until" ) ) {
 			words.Take();

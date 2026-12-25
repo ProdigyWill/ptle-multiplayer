@@ -40,6 +40,7 @@ struct LevelPlace;
 //	            when <signal>               its move is only once that has happened, one way, and it
 //	                                        stays there (up to 3 of them : all have to). Without a
 //	                                        move it isn't there before
+//	            from <signal>               it isn't there before that has happened, whatever else it does
 //	            until <signal>              it isn't there any more once that has happened
 //	            after seconds               that long after the signal (the when's, or the until's without one)
 //	            steady                      that move at one speed (or it's slower towards both ends)
@@ -118,7 +119,7 @@ struct LevelPiece
 	int      own;                    // Which of the place's models it is (from 1). 0 : the game's.
 	float    swingDegrees, swingSeconds;    // 0 seconds : it doesn't.
 	int      when[MAX_WHENS], whens;        // Signals, by number.
-	int      until, gives;                  // -1 : none.
+	int      from, until, gives;            // -1 : none.
 	float    afterSeconds;
 	bool     steady;
 	float    rollRadius;             // 0 : it doesn't.
@@ -132,7 +133,7 @@ struct LevelPiece
 	bool Travels() const { return (moveSeconds != 0.0F && !Waits()) || circleSeconds != 0.0F; }
 	bool Moves() const   { return Travels() || Goes() || spinSeconds != 0.0F || swingSeconds != 0.0F; }
 	bool Vanishes() const { return goneSeconds != 0.0F || holdsSeconds != 0.0F; }
-	bool Appears() const { return (Waits() && moveSeconds == 0.0F) || until >= 0 || taken; }   // Or goes away, by the signals.
+	bool Appears() const { return (Waits() && moveSeconds == 0.0F) || from >= 0 || until >= 0 || taken; }   // Or goes away, by the signals.
 };
 
 struct LevelBox

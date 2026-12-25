@@ -6,6 +6,7 @@
 #include "levels/LevelFile.h"
 #include "levels/LevelObjects.h"
 #include "levels/LevelPieces.h"
+#include "levels/LevelSignals.h"
 
 #include "ptle/EIStaticModel.h"
 #include "ptle/ERLevel.h"
@@ -435,7 +436,8 @@ void StepLevel( EIHarry* harry, DWORD now )
 		{ "east",   { 120, 0, 90 },    { -30, 0, 10 } },
 		{ "west",   { -120, 0, 90 },   { 30, 0, 10 } },
 	};
-	// PTLE_MP_VIEWSFILE : other places to look from, a line each (name, eye, target).
+	// PTLE_MP_VIEWSFILE : other places to look from, a line each (name, eye, target). "give=<signal>"
+	// for a name makes that happen first, "soon..." is taken a moment after the one before (what runs, and which way ?).
 	static std::vector<View> VIEWS;
 	if ( VIEWS.empty() ) {
 		char path[MAX_PATH];
@@ -456,11 +458,14 @@ void StepLevel( EIHarry* harry, DWORD now )
 		RequestSnapshot( "level_0_harry" );
 	}
 	else if ( g_step <= NUM_VIEWS ) {
-		if ( elapsed < 700 ) return;
 		static int looking = 0;
 		const View& v = VIEWS[g_step - 1];
+		if ( elapsed < (strncmp( v.name, "soon", 4 ) == 0 ? 100U : 700U) ) return;
 		if ( looking != g_step ) {   // First the camera, then its picture.
 			looking = g_step;
+			const CustomLevel* level = PlayingLevel();
+			for ( size_t i = 0; level && strncmp( v.name, "give=", 5 ) == 0 && i < level->signals.size(); i++ )
+				if ( level->signals[i].name == v.name + 5 ) GiveSignal( (int) i );
 			Look( v.eye[0], v.eye[1], v.eye[2], v.target[0], v.target[1], v.target[2] );
 			g_phaseStart = now;
 			return;

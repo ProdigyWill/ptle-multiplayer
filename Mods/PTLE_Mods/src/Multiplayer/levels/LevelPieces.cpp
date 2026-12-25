@@ -269,12 +269,17 @@ bool PieceUnder( int index, EIHarry* harry, const float position[3] )
 	return piece && !g_gone[index] && IsUnder( piece, harry, position );
 }
 
+static bool NotYetThere( const LevelPiece& p )
+{
+	return (p.from >= 0 && !SignalIsOn( p.from )) || (p.Waits() && !p.Goes() && !SignalsLetGo( p ));
+}
+
 // How long it's still there (0 : gone), in ms.
 static uint32_t ThereFor( const LevelPiece& p, int index, EInstance* piece, EIHarry* harry )
 {
 	uint32_t left = 0xFFFFFFFF;
 	if ( g_taken[index] || g_stopped[index] || SignalsEnd( p ) ) return 0;
-	if ( p.Waits() && !p.Goes() && !SignalsLetGo( p ) ) return 0;
+	if ( NotYetThere( p ) ) return 0;
 	if ( p.goneSeconds ) {
 		const float at = IntoBlink( p, 0 );
 		if ( at >= p.thereSeconds ) return 0;
@@ -283,7 +288,12 @@ static uint32_t ThereFor( const LevelPiece& p, int index, EInstance* piece, EIHa
 	if ( p.holdsSeconds ) {
 		const uint32_t now = GetTickCount(), holds = (uint32_t) (p.holdsSeconds * 1000.0F);
 		if ( g_steppedOn[index] && now - g_steppedOn[index] >= holds + (uint32_t) (p.backSeconds * 1000.0F) ) g_steppedOn[index] = 0;
-		if ( !g_steppedOn[index] && harry->m_onGround && IsUnder( piece, harry, &harry->m_position.x ) ) g_steppedOn[index] = now ? now : 0xFFFFFFFF;
+		if ( !g_steppedOn[index] && harry->m_onGround && IsUnder( piece, harry, &harry->m_position.x ) ) {
+			g_steppedOn[index] = now ? now : 0xFFFFFFFF;
+#ifdef PTLE_MP_EMBEDTESTS
+			mp_log( "[AT] Piece %d crumbles : he's at (%.1f, %.1f, %.1f).\n", index + 1, harry->m_position.x, harry->m_position.y, harry->m_position.z );
+#endif
+		}
 		if ( g_steppedOn[index] ) {
 			const uint32_t since = now - g_steppedOn[index];
 			if ( since >= holds ) return 0;
@@ -296,7 +306,7 @@ static uint32_t ThereFor( const LevelPiece& p, int index, EInstance* piece, EIHa
 // How much of its time away has passed, 0 to 1. Less than 0 : it's there, or it isn't coming back.
 static float TimeAway( const LevelPiece& p, int index )
 {
-	if ( !g_gone[index] || !p.Vanishes() || g_taken[index] || SignalsEnd( p ) || (p.Waits() && !p.Goes() && !SignalsLetGo( p )) ) return -1.0F;
+	if ( !g_gone[index] || !p.Vanishes() || g_taken[index] || SignalsEnd( p ) || NotYetThere( p ) ) return -1.0F;
 	float share = -1.0F;
 	if ( p.goneSeconds ) {
 		const float at = IntoBlink( p, 0 ) - p.thereSeconds;

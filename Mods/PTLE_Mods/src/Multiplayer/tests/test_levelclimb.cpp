@@ -1,8 +1,10 @@
 // A robot that plays a custom level (PTLE_MP_LEVELTEST=16) : one section (PTLE_MP_LEVELPART,
 // from 1), from its flag to the next one, piece after piece in the file's order, with nothing
-// but his own keys and the camera. Double jumps, moving, vanishing and crumbling pieces,
-// hazards. A jump he misses MOST_MISSES times is called WRONG, and he's put on its other side.
+// but his own keys and the camera. Double jumps, the Heroic Dash and the Rising Strike where
+// they're needed, moving, vanishing and crumbling pieces, hazards. A jump he misses MOST_MISSES
+// times is called WRONG, and he's put on its other side.
 // (test_level.cpp's route test does single jumps, one by one.)
+// PTLE_MP_NOFLAGS=1 : two sections in one, and he goes by the flag between them without touching it.
 
 #include "tests/test_level.h"
 
@@ -25,13 +27,15 @@
 // What he can do (measured : test_levelmoves.cpp).
 static const float AIR_SPEED     = 23.3F;
 static const float START_SECONDS = 0.17F;   // Lost getting up to speed.
+static const float LONG_GAP = 22.0F;         // From here on he jumps a little after the edge.
+static const DWORD LONG_GAP_MS = 130;
 static const float JUMP_RISE = 6.3F, SECOND_RISE = 4.0F, GRAB_REACH = 6.9F;
 
 static const float SENT_BACK   = 12.0F;     // Further than this in one tick : put back at a flag.
 static const int   MOST_MISSES = 12;
 static const DWORD LONGEST_WAIT_MS = 40000, SECTION_MS = 330000;
 
-static const WORD KEY_FORWARD = 'W', KEY_JUMP = VK_NUMPAD2;
+static const WORD KEY_FORWARD = 'W', KEY_JUMP = VK_NUMPAD2, KEY_RUN = VK_NUMPAD6, KEY_ATTACK = VK_NUMPAD4;
 
 struct Seconds { float t, z; };
 
@@ -65,6 +69,47 @@ static float Reach( float rise )
 	for ( int i = 1; i < _countof(BEST); i++ )
 		if ( rise <= BEST[i].rise ) return BEST[i - 1].across + (BEST[i].across - BEST[i - 1].across) * (rise - BEST[i - 1].rise) / (BEST[i].rise - BEST[i - 1].rise);
 	return 0.0F;
+}
+
+// With the Heroic Dash (run mashed) : he's off the edge at 43 a second, and can still jump for
+// nearly half a second after it, while he falls.
+static const float DASH_SPEED = 43.0F, FALLING = 28.0F, MOST_LATE = 0.40F, TURN_SECONDS = 0.1F;
+static const float STRIKE_RISE = 20.0F, STRIKE_ACROSS = 13.0F;   // Rising Strike, and the edge grabbed.
+
+struct DashJump { float late, againAt, seconds; };   // Jump so long after the edge, again at that height, there in so many.
+
+// The easiest way over a gap with a dash : the least late, the least low. False : too far.
+static bool PlanDash( float gap, float rise, DashJump& plan )
+{
+	static const float INSIDE = 1.5F, GRAB = 5.5F;
+	float easiest = 1e9F;
+	for ( int grab = 0; grab < 2; grab++ ) {
+		for ( float late = 0.0F; late <= MOST_LATE; late += 0.03F ) {
+			const float fallen = FALLING * late * late, to = rise + fallen - (grab ? GRAB : 0.0F);
+			for ( float height = 6.0F; height > -3.0F; height -= 0.5F ) {
+				if ( to - height > SECOND_RISE - 0.5F ) continue;
+				const float air = FallsTo( FIRST_JUMP, height ) + FallsTo( SECOND_JUMP, to - height );
+				if ( late * DASH_SPEED + air * AIR_SPEED < gap + (grab ? 0.0F : INSIDE) ) continue;
+				const float effort = late / MOST_LATE + (6.0F - height) / 9.0F;
+				if ( effort >= easiest ) continue;
+				easiest      = effort;
+				plan.late    = late;
+				plan.againAt = height;
+				plan.seconds = late + air;
+			}
+		}
+		if ( easiest < 1e8F ) return true;
+	}
+	return false;
+}
+
+// From standing to that far on, mashing run.
+static float DashSeconds( float across )
+{
+	static const struct { float across, seconds; } RUN[] = { { 0.0F, 0.0F }, { 0.8F, 0.14F }, { 2.3F, 0.20F }, { 4.9F, 0.28F }, { 7.8F, 0.36F }, { 10.7F, 0.42F }, { 13.8F, 0.50F }, { 17.2F, 0.56F } };
+	for ( int i = 1; i < _countof(RUN); i++ )
+		if ( across <= RUN[i].across ) return RUN[i - 1].seconds + (RUN[i].seconds - RUN[i - 1].seconds) * (across - RUN[i - 1].across) / (RUN[i].across - RUN[i - 1].across);
+	return 0.56F + (across - 17.2F) / 50.0F;
 }
 
 struct Spot { float x, y, z; };   // The middle of a piece's top.
@@ -137,19 +182,20 @@ static int RoutePieceUnder( const CustomLevel& level, const std::vector<int>& ro
 // Would he meet a hazard on that jump, leaving now ?
 static bool Hazard( const CustomLevel& level, const Vector3f& from, const Spot& to, float seconds, float takeoff )
 {
-	static const float HALF_WIDTH = 1.6F, TALL = 5.5F;
+	static const float HALF_WIDTH = 2.0F, TALL = 5.5F;
 	const float rise = to.z - from.z;
 	const float press = rise + 0.5F > JUMP_RISE - 0.4F ? FIRST_JUMP[5].t : FallsTo( FIRST_JUMP, rise + 0.5F );
 	for ( size_t i = 0; i < level.pieces.size(); i++ ) {
 		const LevelPiece& p = level.pieces[i];
-		if ( !p.deadly ) continue;
+		if ( !p.deadly && !p.hurts ) continue;
 		const Vector3f& half = Find( (int) i )->m_bounds.m_max;
 		const Vector3f& low  = Find( (int) i )->m_bounds.m_min;
 		const float hx = (half.x - low.x) / 2.0F + HALF_WIDTH, hy = (half.y - low.y) / 2.0F + HALF_WIDTH, hz = (half.z - low.z) / 2.0F;
 		for ( float t = 0.0F; t < seconds + 0.25F; t += 0.04F ) {
 			if ( !PieceThereIn( p, (int) (t * 1000.0F) ) ) continue;
 			const Spot top = TopIn( level, (int) i, (int) (t * 1000.0F) );
-			const float along = t < seconds ? t / seconds : 1.0F;
+			// (He's slow for a moment when he starts, and quicker than the average after it.)
+			const float along = t >= seconds ? 1.0F : t < START_SECONDS ? 0.0F : (t - START_SECONDS) / (seconds - START_SECONDS);
 			float z = from.z;
 			if ( t > takeoff ) {   // His height, from the two curves.
 				const float air = t - takeoff;
@@ -160,7 +206,7 @@ static bool Hazard( const CustomLevel& level, const Vector3f& from, const Spot& 
 				if ( z < to.z && t >= seconds * 0.8F ) z = to.z;
 			}
 			const float x = from.x + (to.x - from.x) * along, y = from.y + (to.y - from.y) * along;
-			if ( fabsf( x - top.x ) < hx && fabsf( y - top.y ) < hy && z < top.z + 1.0F && z + TALL > top.z - 2.0F * hz - 1.0F ) return true;
+			if ( fabsf( x - top.x ) < hx && fabsf( y - top.y ) < hy && z < top.z + 1.8F && z + TALL > top.z - 2.0F * hz - 1.0F ) return true;
 		}
 	}
 	return false;
@@ -196,7 +242,7 @@ static bool GoesOn( const CustomLevel& level, const std::vector<int>& route, int
 static bool HazardNear( const CustomLevel& level, const Spot& here )
 {
 	for ( const LevelPiece& p : level.pieces )
-		if ( p.deadly && fabsf( p.position[2] - here.z ) < 12.0F && fabsf( p.position[0] - here.x ) + fabsf( p.position[1] - here.y ) < 5.0F ) return true;
+		if ( (p.deadly || p.hurts) && fabsf( p.position[2] - here.z ) < 12.0F && fabsf( p.position[0] - here.x ) + fabsf( p.position[1] - here.y ) < 5.0F ) return true;
 	return false;
 }
 
@@ -215,34 +261,80 @@ static void Press( WORD key, bool down )
 	SendKey( key, down );
 }
 
+// Run, on and off quickly : that's the dash.
+static void Mash( bool on, DWORD ms )
+{
+	static const DWORD BEAT_MS = 70;
+	static bool down = false;
+	const bool now = on && ms / BEAT_MS % 2 == 0;
+	if ( down == now ) return;
+	down = now;
+	SendKey( KEY_RUN, down );
+}
+
+// The flag he's to go by without touching : he lands beside it, on the side away from the middle.
+static Spot BesideFlag( Spot top )
+{
+	static const float ASIDE = 6.8F;   // (A flag reaches 5, its stone 9.)
+	const float out = sqrtf( top.x * top.x + top.y * top.y ) + 0.001F;
+	top.x += top.x / out * ASIDE;
+	top.y += top.y / out * ASIDE;
+	return top;
+}
+
+// Is that flag in his way ? Then he walks round it, a few steps at a time.
+static bool WalksRound( EIHarry* harry, const Spot& flag, float dirX, float dirY, DWORD now )
+{
+	static const float CLEAR = 6.3F, ROUND = 7.4F, STEP = 0.6F;
+	const Vector3f at = harry->m_position;
+	const float outX = at.x - flag.x, outY = at.y - flag.y;
+	const float turn = outX * dirY - outY * dirX;   // Its size is how far beside the flag he'd pass.
+	if ( outX * dirX + outY * dirY >= 0.0F || fabsf( turn ) > CLEAR ) return false;
+	const float angle = atan2f( outY, outX ) + (turn > 0.0F ? STEP : -STEP);
+	const float toX = flag.x + ROUND * cosf( angle ) - at.x, toY = flag.y + ROUND * sinf( angle ) - at.y;
+	const float length = sqrtf( toX * toX + toY * toY ) + 0.001F;
+	Face( harry, toX / length, toY / length );
+	Press( KEY_FORWARD, now / 90 % 3 == 0 );
+	return true;
+}
+
 enum Doing { STANDING, RUNNING, IN_THE_AIR };
+enum How { JUMPS, DASHES, STRIKES };
 
 void StepLevelClimb( EIHarry* harry, DWORD now )
 {
 	static std::vector<int> route, missed;
-	static int first = -1, goal = -1, on = -1, wrong = 0, falls = 0, section = 1;
+	static int first = -1, goal = -1, on = -1, avoided = -1, wrong = 0, falls = 0, section = 1;
 	static Doing doing = STANDING;
 	static bool again = false;             // He pressed jump again.
+	static bool touched = false;           // The flag he was to go by.
 	static bool goingBack = false;         // To the piece he missed from.
 	static DWORD since = 0, started = 0, traced = 0, offSince = 0, jumpedAt = 0, stillSince = 0, putAt = 0;
 	static float landMs = 0.0F, tookOff = 0.0F, gap = 0.0F, share = 0.0F;   // share : of the furthest he can jump.
-	static Vector3f last;
+	static Vector3f last, ranFrom;
+	static How how = JUMPS;
+	static DashJump dash = { 0.0F, 0.0F, 0.0F };
+	static DWORD struckAt = 0, dashedAt = 0, upAgainAt = 0;
 
 	const CustomLevel* level = PlayingLevel();
 	if ( !level || harry->m_healthValue <= 0 ) return;
 	const Vector3f at = harry->m_position;
+	if ( struckAt && now - struckAt > 60 ) SendKey( KEY_ATTACK, false );
 
 	if ( route.empty() ) {
 		char part[16] = "1";
 		GetEnvironmentVariableA( "PTLE_MP_LEVELPART", part, sizeof(part) );
 		section = atoi( part );
 		for ( size_t i = 0; i < level->pieces.size(); i++ )
-			if ( !level->pieces[i].deadly && !level->pieces[i].aside ) route.push_back( (int) i );
+			if ( !level->pieces[i].deadly && !level->pieces[i].hurts && !level->pieces[i].aside ) route.push_back( (int) i );
 		missed.assign( route.size(), 0 );
 		const int flags = (int) level->checkpoints.size();
 		if ( section < 1 || section > flags + 1 ) { InterlockedExchange( &g_autotestDone, 2 ); return; }
 		const LevelFlag& from = section == 1 ? level->start : level->checkpoints[section - 2];
-		const LevelFlag& to   = section == flags + 1 ? level->finish : level->checkpoints[section - 1];
+		const bool goesBy = GetEnvironmentVariableA( "PTLE_MP_NOFLAGS", 0, 0 ) > 1 && section <= flags;
+		if ( goesBy ) avoided = RoutePieceUnder( *level, route, level->checkpoints[section - 1] );
+		const int ends = section + (goesBy ? 1 : 0);
+		const LevelFlag& to   = ends == flags + 1 ? level->finish : level->checkpoints[ends - 1];
 		first = RoutePieceUnder( *level, route, from );
 		goal  = RoutePieceUnder( *level, route, to );
 		mp_log( "[AT] CLIMB section %d : from piece %d to piece %d.\n", section, first < 0 ? 0 : route[first] + 1, goal < 0 ? 0 : route[goal] + 1 );
@@ -258,13 +350,25 @@ void StepLevelClimb( EIHarry* harry, DWORD now )
 	// (Not our own putting him back, which takes a tick or two.)
 	const bool sentBack = now - putAt > 200 && (jumped > SENT_BACK || fabsf( at.z - last.z ) > SENT_BACK);
 	const float rising = at.z - last.z;
+	const float movedX = at.x - last.x, movedY = at.y - last.y;
 	last = at;
+	if ( doing != RUNNING || how != DASHES ) Mash( false, 0 );
 
 	if ( now - started > SECTION_MS ) {
 		mp_log( "[AT] CLIMB : out of time on the way to piece %d : WRONG\n", route[on + 1] + 1 );
 		RequestSnapshot( "climb_late" );
 		InterlockedExchange( &g_autotestDone, 2 );
 		return;
+	}
+	if ( on + 1 >= avoided && avoided >= 0 && !touched ) {
+		static const float FLAG_REACH = 5.0F, FLAG_HEIGHT = 9.0F;   // As in CustomLevels.cpp.
+		const float* flag = level->checkpoints[section - 1].position;
+		const float awayX = at.x - flag[0], awayY = at.y - flag[1];
+		if ( awayX * awayX + awayY * awayY < FLAG_REACH * FLAG_REACH && fabsf( at.z - flag[2] ) < FLAG_HEIGHT ) {
+			mp_log( "[AT] CLIMB : he touched flag %d, which he was to go by : WRONG\n", section );
+			touched = true;
+			wrong++;
+		}
 	}
 	// Or stuck : on something else, or hanging somewhere.
 	if ( doing != IN_THE_AIR || fabsf( rising ) > 0.02F || jumped > 0.05F ) stillSince = now;
@@ -294,7 +398,9 @@ void StepLevelClimb( EIHarry* harry, DWORD now )
 		if ( !PieceThereIn( level->pieces[route[on]], 0 ) || !PieceThereIn( level->pieces[route[on]], 600 ) ) return;
 		const Spot top = TopIn( *level, route[on], 0 );
 		const LevelFlag there = { { top.x, top.y, top.z + 0.5F }, 0.0F };
-		PutHarry( harry, there );
+		const Spot beside = BesideFlag( top );
+		const LevelFlag by = { { beside.x, beside.y, beside.z + 0.5F }, 0.0F };
+		PutHarry( harry, on == avoided ? by : there );
 		last  = harry->m_position;
 		since = putAt = now;
 		goingBack = false;
@@ -312,7 +418,7 @@ void StepLevelClimb( EIHarry* harry, DWORD now )
 	const int a = route[on], b = route[on + 1];
 	if ( now - traced >= 100 ) {
 		traced = now;
-		mp_log( "[AT] CLIMBWAY %d to %d : doing %d%s, at (%.1f, %.1f, %.1f), ground %d, gap %.1f.\n", a + 1, b + 1, doing, again ? "+" : "", at.x, at.y, at.z, harry->m_onGround, gap );
+		mp_log( "[AT] CLIMBWAY %d to %d : doing %d%s, at (%.1f, %.1f, %.1f), ground %d, gap %.1f.\n", a + 1, b + 1, doing + 10 * how, again ? "+" : "", at.x, at.y, at.z, harry->m_onGround, gap );
 	}
 
 	if ( StandsOnPiece( b, harry ) && now - since > 100 ) {
@@ -334,13 +440,16 @@ void StepLevelClimb( EIHarry* harry, DWORD now )
 	float flat = 0.0F;
 	for ( int i = 0; i < 4; i++ ) {
 		to   = TopIn( *level, b, (int) (seconds * 1000.0F) );
+		if ( on + 1 == avoided ) to = BesideFlag( to );
 		flat = sqrtf( (to.x - at.x) * (to.x - at.x) + (to.y - at.y) * (to.y - at.y) );
 		seconds = flat / AIR_SPEED + (doing != STANDING ? 0.0F : level->pieces[a].Vanishes() ? 0.06F : START_SECONDS);   // (He's still running on those.)
 	}
 	const float dirX = (to.x - at.x) / (flat + 0.001F), dirY = (to.y - at.y) / (flat + 0.001F);
 
 	if ( doing == STANDING ) {
+		if ( (int) (upAgainAt - now) > 0 && upAgainAt ) return;
 		const Spot here = TopIn( *level, a, 0 );
+		if ( on == avoided && WalksRound( harry, here, dirX, dirY, now ) ) { since = now; return; }
 		const int arrives = (int) (seconds * 1000.0F);
 		const float guess = Half( *level, a, harry, dirX, dirY, 300 );
 		const float half   = Half( *level, a, harry, dirX, dirY, (int) ((guess / AIR_SPEED + START_SECONDS) * 1000.0F) );
@@ -349,17 +458,39 @@ void StepLevelClimb( EIHarry* harry, DWORD now )
 		const int leaves  = (int) ((edge / AIR_SPEED + START_SECONDS) * 1000.0F);
 		const Spot there  = TopIn( *level, a, leaves );
 		const float away  = (there.x - here.x) * dirX + (there.y - here.y) * dirY, up = there.z - here.z;
-		gap = flat - edge - away - Half( *level, b, harry, -dirX, -dirY, arrives );
+		const Spot middle = TopIn( *level, b, arrives );   // (Going by a flag, he isn't after the middle.)
+		const float beyond = on + 1 == avoided ? (to.x - middle.x) * dirX + (to.y - middle.y) * dirY : 0.0F;
+		gap = flat - edge - away - Half( *level, b, harry, -dirX, -dirY, arrives ) - beyond;
 		std::set<std::pair<int, int> > hopeless;
-		const bool stays  = GoesOn( *level, route, on + 1, goal, arrives, hopeless ) && PieceThereIn( level->pieces[a], (int) (edge / AIR_SPEED * 1000.0F) + 200 );
+		bool stays = GoesOn( *level, route, on + 1, goal, arrives, hopeless ) && PieceThereIn( level->pieces[a], (int) (edge / AIR_SPEED * 1000.0F) + 200 );
 		// (Something in hand when one of them moves, most when it goes round : there's a better
 		// moment coming. Unless that has kept him waiting.)
 		const LevelPiece& under = level->pieces[a];
 		const LevelPiece& next = level->pieces[b];
 		const bool rounds = next.circleSeconds || next.spinSeconds || under.circleSeconds || under.spinSeconds;
-		const float reach = Reach( to.z - at.z - up );
+		const float rise  = to.z - at.z - up, reach = Reach( rise );
 		share = gap / (reach + 0.001F);
-		const bool ready  = gap < reach - (now - since > 25000 ? 0.5F : rounds ? 5.0F : next.Moves() || under.Moves() ? 1.5F : -0.5F) && stays && !Hazard( *level, at, to, seconds, edge / AIR_SPEED + START_SECONDS );
+		// The dash for what he can't jump without it. When one of them moves, there's often a nearer
+		// moment coming : only if there wasn't one for a while.
+		static const DWORD NO_NEARER_MS = 8000;
+		const bool nearer = (rounds || next.Moves() || under.Moves()) && now - since < NO_NEARER_MS;
+		const float spare = now - since > 25000 ? 0.5F : rounds ? 5.0F : next.Moves() || under.Moves() ? 1.5F : -0.5F;
+		bool can = gap < reach - spare;
+		how = JUMPS;
+		if ( !can && rise > 15.5F ) {
+			how = STRIKES;
+			can = rise < STRIKE_RISE && gap < STRIKE_ACROSS - (spare > 0.0F ? spare : 0.0F);
+			seconds = edge / AIR_SPEED + START_SECONDS + 0.6F;
+		}
+		else if ( !can && !nearer && PlanDash( gap + (spare > 0.0F ? spare : 0.0F), rise, dash ) ) {
+			how = DASHES;
+			can = true;
+			seconds = TURN_SECONDS + DashSeconds( edge ) + dash.seconds;
+			hopeless.clear();   // (He's there at another moment than by jumping.)
+			stays = GoesOn( *level, route, on + 1, goal, (int) (seconds * 1000.0F), hopeless ) && PieceThereIn( level->pieces[a], (int) ((TURN_SECONDS + DashSeconds( edge )) * 1000.0F) + 100 );
+		}
+		const float leavesIn = how == DASHES ? TURN_SECONDS + DashSeconds( edge ) + dash.late : edge / AIR_SPEED + START_SECONDS + 0.04F + (gap > LONG_GAP ? LONG_GAP_MS / 1000.0F : 0.0F);
+		const bool ready  = can && stays && !Hazard( *level, at, to, seconds, leavesIn );
 		const DWORD waits = now - since;
 		const bool hurry  = under.Vanishes();
 		const bool going  = hurry && (under.holdsSeconds ? waits > (DWORD) (under.holdsSeconds * 1000.0F) - 200 : !PieceThereIn( under, 300 ));
@@ -377,9 +508,12 @@ void StepLevelClimb( EIHarry* harry, DWORD now )
 		Press( KEY_FORWARD, false );
 		if ( roomy && waits < 900 ) return;
 		if ( !ready && !going && waits < LONGEST_WAIT_MS ) return;
+		if ( ready && how != JUMPS ) mp_log( "[AT] CLIMB %d to %d : %s, gap %.1f, rise %.1f (late %.2f, again at %.1f).\n", a + 1, b + 1, how == DASHES ? "DASH" : "STRIKE", gap, rise, dash.late, dash.againAt );
 		if ( !ready ) mp_log( "[AT] CLIMB %d to %d : it never looks right (gap %.1f, rise %.1f, there %d).\n", a + 1, b + 1, gap, to.z - at.z, stays );
 		doing  = RUNNING;
 		again  = false;
+		struckAt = dashedAt = 0;
+		ranFrom  = at;
 		since  = now;
 		offSince = 0;
 		landMs = seconds * 1000.0F;
@@ -389,13 +523,48 @@ void StepLevelClimb( EIHarry* harry, DWORD now )
 
 	Face( harry, dirX, dirY );
 	if ( doing == RUNNING ) {
+		// Thrown back, he lies there for two seconds : it wasn't a start, so he waits and looks for
+		// a new moment.
+		const float ran = fabsf( at.x - ranFrom.x ) + fabsf( at.y - ranFrom.y );
+		if ( now - since > 300 && ran < 0.3F && harry->m_onGround && !struckAt ) {
+			static const DWORD LYING_MS = 2300;
+			doing     = STANDING;
+			since     = now;
+			upAgainAt = now + LYING_MS;
+			Press( KEY_FORWARD, false );
+			return;
+		}
 		// At the edge, or for a long one a little after it : he can still jump then.
 		const Spot here = TopIn( *level, a, 0 );
 		const float along  = (at.x - here.x) * dirX + (at.y - here.y) * dirY;
-		const bool offEdge = !harry->m_onGround || along > Half( *level, a, harry, dirX, dirY, 0 ) - 1.0F;
+		// (Just landed, he's off the ground for a moment too : that isn't the edge.)
+		const bool offGround = !harry->m_onGround && now - since > 300;
+		const bool offEdge = offGround || along > Half( *level, a, harry, dirX, dirY, 0 ) - 1.0F;
 		if ( offEdge && !offSince ) offSince = now;
-		static const float LONG_GAP = 22.0F;
-		const DWORD later = gap > LONG_GAP ? 130 : 0;
+		if ( how == STRIKES ) {   // Punch just before the edge, and jump out of it.
+			static const DWORD PUNCH_MS = 80;
+			if ( !struckAt && (along > Half( *level, a, harry, dirX, dirY, 0 ) - 2.5F || now - since > 3000) ) {
+				struckAt = now;
+				SendKey( KEY_ATTACK, true );
+			}
+			if ( struckAt && now - struckAt >= PUNCH_MS ) {
+				tookOff  = at.z;
+				jumpedAt = now;
+				doing    = IN_THE_AIR;
+				struckAt = 0;
+				SendKey( KEY_ATTACK, false );
+				Press( KEY_JUMP, true );
+			}
+			return;
+		}
+		// He turns in a wide arc while he dashes, so he's to run straight at it first.
+		if ( how == DASHES ) {
+			static const DWORD LONGEST_TURN_MS = 350;
+			const bool straight = jumped > 0.02F && movedX * dirX + movedY * dirY > 0.98F * jumped;
+			if ( !dashedAt && (straight || now - since > LONGEST_TURN_MS) ) dashedAt = now;
+			Mash( dashedAt != 0, now - dashedAt );
+		}
+		const DWORD later = how == DASHES ? (DWORD) (dash.late * 1000.0F) + 25 : gap > LONG_GAP ? LONG_GAP_MS : 0;
 		if ( (offSince && now - offSince >= later) || now - since > 3000 ) {
 			tookOff = at.z;
 			jumpedAt = now;
@@ -411,9 +580,17 @@ void StepLevelClimb( EIHarry* harry, DWORD now )
 	const bool pastTop = rising < 0.0F && now - jumpedAt > 280;
 	if ( now - jumpedAt > 250 && !again ) Press( KEY_JUMP, false );
 	const bool overIt = Over( b, at, 0.3F );
-	const bool high   = to.z - tookOff > JUMP_RISE - 1.3F;
-	const float drop  = share > 0.92F ? 3.0F : share > 0.86F ? 2.0F : share > 0.8F ? 0.8F : -0.7F;   // The later, the further.
-	if ( !again && pastTop && !overIt && (high && share < 0.8F || at.z <= to.z - (high ? 5.0F : drop)) ) {
+	const bool high   = to.z - tookOff > JUMP_RISE - (level->pieces[b].Vanishes() ? 0.0F : 1.3F);
+	float drop = share > 0.92F ? 3.0F : share > 0.86F ? 2.0F : share > 0.8F ? 0.8F : -0.7F;   // The later, the further.
+	// (On one that vanishes he's to land on his feet : it's gone before he has pulled himself up.)
+	if ( level->pieces[b].Vanishes() && share > 0.55F && drop < 1.0F ) drop = 1.0F;
+	if ( how == DASHES ) {
+		if ( !again && now - jumpedAt > 280 && !overIt && at.z <= tookOff + dash.againAt ) {
+			again = true;
+			Press( KEY_JUMP, true );
+		}
+	}
+	else if ( how == JUMPS && !again && pastTop && !overIt && (high && share < 0.7F || at.z <= to.z - (high ? 5.0F : drop)) ) {
 		again = true;
 		Press( KEY_JUMP, true );
 	}
