@@ -20,6 +20,7 @@
 #include "levels/CustomLevels.h"
 #include "levels/LevelFile.h"
 #include "levels/LevelPieces.h"
+#include "levels/LevelShots.h"
 #include "levels/LevelSignals.h"
 
 #include "ptle/ERLevel.h"
@@ -127,6 +128,8 @@ struct Outcome
 	bool  back, hit;
 	int   treasures;        // Before it.
 	bool  followed;
+	DWORD shotAt;           // When a shot began, and how long it was shown (0 : none has ended).
+	int   shotMs;
 	Vector3f lastAt;        // Where he was a tick ago.
 };
 
@@ -137,6 +140,7 @@ static bool Came( const Outcome& o, const char* what )
 	if ( strcmp( what, "back" ) == 0 ) return o.back;
 	if ( strcmp( what, "hit" ) == 0 ) return o.hit;
 	if ( strcmp( what, "unhurt" ) == 0 ) return !o.hit && !o.back;
+	if ( strcmp( what, "skipped" ) == 0 ) return o.shotMs > 0 && o.shotMs < 1000;      // (Each is longer.)
 	if ( strcmp( what, "treasure" ) == 0 ) return TreasuresFound() > o.treasures;
 	if ( strncmp( what, "state", 5 ) == 0 ) return o.states[atoi( what + 5 ) & 255];
 	if ( strncmp( what, "up", 2 ) == 0 ) return o.peak >= atof( what + 2 );
@@ -197,6 +201,8 @@ void StepLevelMoves( EIHarry* harry, DWORD now )
 	const Vector3f at = harry->m_position;
 	const short state = *(short*) ((uint8_t*) harry + HARRY_STATE);
 	outcome.states[state & 255] = true;
+	if ( LevelShotShown() && !outcome.shotAt ) outcome.shotAt = now;
+	if ( !LevelShotShown() && outcome.shotAt && !outcome.shotMs ) outcome.shotMs = (int) (now - outcome.shotAt);
 	outcome.hit |= harry->m_healthValue < (m.hearts ? m.hearts : harry->m_healthMax);
 	if ( elapsed > 60 ) {
 		if ( !outcome.followed ) {    // (He may be thrown back at once.)

@@ -35,7 +35,11 @@ def flags():
 	lines.append( 'fall    -30' )
 	checkpoint( 2, -327, 8.1, 0, -33, (-60, -336, 2), (60, -319, 60) )
 	checkpoint( 0, -204, 0.2, 0, -33, (-56, -213, -3), (56, -196, 60) )
-	with kit.turned( 0, 0, 0, EAST - 90 ): checkpoint( 0, 75, UPPER + 0.2, 0, LOWER - 30, (-DOOR, 62, UPPER - 2), (DOOR, 84, UPPER + 22) )
+	# (Who drops from the upper ledge before he has crossed the hall of blades comes back to this one : he'd have
+	# left out all of it. The one behind the blades lets him down.)
+	with kit.turned( 0, 0, 0, EAST - 90 ):
+		checkpoint( 0, 75, UPPER + 0.2, 0, UPPER - 14, (-DOOR, 62, UPPER - 2), (DOOR, 84, UPPER + 22) )
+		checkpoint( 0, 159, UPPER + 0.2, 0, LOWER - 30, (-DOOR, 147, UPPER - 2), (DOOR, 166, UPPER + 20) )
 	# (On the ledges he looks along them : with the wall behind him the camera has no room.)
 	checkpoint( 55, 0, LOWER + 0.2, 0, LOWER - 30, (46, -13, LOWER - 2), (72, 13, LOWER + 20) )
 	checkpoint( 0, 72, LOWER + 0.2, 0, LOWER - 30, (-DOOR, 62, LOWER - 2), (DOOR, 77, LOWER + 24) )

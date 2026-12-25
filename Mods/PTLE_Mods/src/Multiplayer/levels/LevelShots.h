@@ -8,8 +8,8 @@ struct CustomLevel;
 
 // Short looks at what has just happened somewhere else : a gate that opens, a boulder that comes
 // loose (LevelFile.h : shot). The camera is there for a moment, in wide screen as in the game's
-// own cutscenes, Harry stands still and nothing touches him. Each is only shown once : who comes
-// back to a flag has seen it.
+// own cutscenes, Harry stands still and nothing touches him, and the button that skips those skips it.
+// Each is only shown once : who comes back to a flag has seen it.
 
 	/// None has been shown. (He starts over.)
 void ForgetShown();

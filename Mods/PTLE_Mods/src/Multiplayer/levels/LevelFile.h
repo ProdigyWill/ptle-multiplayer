@@ -98,7 +98,8 @@ struct LevelPlace;
 //	            to x y z                    the camera goes there meanwhile
 //	            then <signal>               happens when it's over (at once, if he has seen it before)
 //	thrower     <what> x y z dx dy dz seconds   throws one of the game's things that way, every so often, for
-//	                                        his shield : melon or coconut. Then maybe phase 0..1
+//	                                        his shield : melon or coconut. Then maybe phase 0..1. It takes no heart,
+//	                                        but throws him back if he hasn't the shield up
 //	closeup     x y z x y z distance        in that box the camera follows him no farther off than that
 //	own         door 3                      a short name for the place's third model
 //	dome        sky                         the one that's the sky : seen from its middle, 400 away

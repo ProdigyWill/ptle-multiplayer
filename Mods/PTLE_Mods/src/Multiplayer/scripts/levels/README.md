@@ -78,7 +78,7 @@ The Drowned Sun has no texts : its player didn't want them.
 
 - `shot` : a few seconds of camera on what just happened (a gate that opens, a boulder that comes), with black bars,
   once for each player. A line each; the work is finding the view. `then` makes something begin when it's over, so
-  nothing chases him while he can't move. Its fog is that of the place it's filmed from.
+  nothing chases him while he can't move. The button that skips the game's cutscenes skips it. Its fog is that of the place it's filmed from.
 - `effect` : the game's own particles (a web on fire, dust, an idol's shine). Their CRCs and looks are in
   `Multiplayer findings.md`. They're made for places of their own size, so take a picture first.
 - `closeup` : a box where the camera stays near him, for when something is right behind him.
@@ -102,9 +102,13 @@ back when they leave, and the save never sees the level's.
   `water` is for ponds nobody gets to). `kind` picks its look. The raft's ground begins 0.9 under the box's top.
 - Pictures that are carvings (`kit.carved`) are shown whole, and stones of different colors are brought near each other
   (`COLORS` in `temple.py`) : a slice of a frieze, or an orange stone among grey ones, looks like a patch.
+- On a big wall use `ASHLAR` or `MOSS`, which go on without an end : `BLOCK`, `BLOCK2` and `BLOCK3` are pictures of one stone
+  with a dark edge, and made straight lines right round a room. Where one stone ends and another begins in `bands`, `kit.course`
+  stands out as a moulding by itself. `kit.flipped` is for a picture that's upside down in the game's file.
 - `stonework.py` has what isn't a plain box : cut stones with bevelled edges, faces that stand out of a wall, turned
   pedestals, limbs, feathers and friezes. They cost triangles : a level may have 300000, its models counted each time.
-- `thrower` : a coconut or a melon every so often, that really hits his shield.
+- `thrower` : a coconut or a melon every so often, that really hits his shield. It takes no heart : without the shield it
+  throws him back the way he came. `chute` in `stonework.py` is the shaft in the ceiling it falls out of.
 - `proving_ground.py out.level` makes a small level with one place for each of these. The robot plays them :
   `TESTS="proving1 proving2 ... proving6"`. Try a new idea there before building a room round it.
 - `TESTS="way1-<name> way2-<name> ..."` : a robot goes from place to place as `<name>.way`, beside the

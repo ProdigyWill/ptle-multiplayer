@@ -42,7 +42,7 @@ def climb():
 	with kit.turned( 0, 0, 0, SOUTHWEST - 90 ):
 		face, wide = 54.0, 11.0
 		# (Stone behind the crystal, and the top of both : no two faces in one place.)
-		kit.box( BLOCK3, (-wide, face + 1.9, HANG), (wide, WELL, PERCH), faces = 'ew', scale = 11, solid = False )
+		kit.box( ASHLAR, (-wide, face + 1.9, HANG), (wide, WELL, PERCH), faces = 'ew', scale = 11, solid = False )
 		kit.quad( FLOOR, (-wide, face, PERCH), (wide, face, PERCH), (wide, WELL, PERCH), (-wide, WELL, PERCH), scale = 11, solid = False )
 		p = [(-wide, face, HANG), (wide, face, HANG), (wide, face, PERCH), (-wide, face, PERCH)]
 		crystal_face( wide, HANG, PERCH, face, 32 )
@@ -56,8 +56,8 @@ def climb():
 	medallion( x, y, LOWER + 5.6, DISC - 90, 'when sun gives bridge' )
 	shot( 'bridge', (30, -14, LOWER + 18), (-34, 34, LOWER + 13), 2.8, 'after 0.2 to', numbers( (22, -12, LOWER + 20) ) )
 	with kit.turned( 0, 0, 0, DISC - 90 ):
-		kit.box( BLOCK3, (-6, 59.8, LOWER - 3), (6, 62, LOWER + 13), faces = 'tbsew', scale = 16, solid = False )
-		for side in (-1, 1): torch( side * 8.6, 61.4, LOWER + 6, (0, -1), 0.8, 40 )
+		cut_stone( ASHLAR, (-7, 59.6, LOWER - 1.6), (7, 62.5, LOWER + 12.6), 0.4, 'tbsew', 14, solid = False )
+		for side in (-1, 1): torch( side * 9.2, 61.2, LOWER + 6, (0, -1), 0.8, 40 )
 
 	# On the upper ledge a wall stands out over the well, with a doorway : rocks came down in it with the water.
 	x, y, _ = round_well( 55.2, SPUR )
@@ -67,10 +67,10 @@ def climb():
 		for h in (3, 9): effect( DUST, 0, 54, UPPER + h, 'when blasted for 0.6' )
 	with kit.turned( 0, 0, 0, SPUR - 90 ):
 		z, back = UPPER, WELL - 0.1
-		kit.box( BLOCK3, (-2.6, 40.5, z - 12), (2.6, 49.5, z + 24), faces = 'tbnsew', scale = 11 )                    # What's outside the ledge...
-		kit.box( BLOCK3, (-2.6, 49.5, z + 13), (2.6, back, z + 24), faces = 'tbew', scale = 11 )                      # ...over the door...
-		kit.box( BLOCK3, (-2.6, 60.9, z), (2.6, back, z + 13), faces = 'sew', scale = 11 )                             # ...beside it...
-		kit.box( BLOCK3, (-2.6, 49.5, z - 12), (2.6, back, z - 4), faces = 'bew', scale = 11 )                        # ...and under it.
+		kit.box( ASHLAR, (-2.6, 40.5, z - 12), (2.6, 49.5, z + 24), faces = 'tbnsew', scale = 11 )                    # What's outside the ledge...
+		kit.box( ASHLAR, (-2.6, 49.5, z + 13), (2.6, back, z + 24), faces = 'tbew', scale = 11 )                      # ...over the door...
+		kit.box( ASHLAR, (-2.6, 60.9, z), (2.6, back, z + 13), faces = 'sew', scale = 11 )                             # ...beside it...
+		kit.box( ASHLAR, (-2.6, 49.5, z - 12), (2.6, back, z - 4), faces = 'bew', scale = 11 )                        # ...and under it.
 		kit.box( BLOCK2, (-2.0, 45.0, z - 18), (2.0, back, z - 12), faces = 'bsew', scale = 9, solid = False )
 		kit.box( GLYPH, (-3.2, 39.9, z + 20), (3.2, back, z + 25.5), faces = 'tbsew', scale = 8, solid = False )
 		kit.box( ASHLAR, (-3.1, 40.0, z - 13), (3.1, 50.0, z - 9), faces = 'tbnsew', scale = 5, solid = False )

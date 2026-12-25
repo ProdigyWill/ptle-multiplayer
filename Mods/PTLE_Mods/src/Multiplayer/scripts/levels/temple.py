@@ -76,6 +76,7 @@ place  = Place( ambient = (0.42, 0.44, 0.55) )
 kit    = Kit( place, ALBEDO )
 kit.carved = {**dict.fromkeys( (GLYPH, GLYPH2, GLYPHS_WARM, TOONGLYPHS, EDGE, EDGE2, SUNBLOCK), 1 ), **dict.fromkeys( (TRIM, GOLDWALL, GOLDWALL2, GOLDTRIM, FACEBLOCK), 2 ), GOLD : 1}
 kit.tones  = {s : tuple( (to / of) ** 0.8 for to, of in zip( STONE, color )) for s, color in COLORS.items()}
+kit.flipped, kit.course = (FACEBLOCK,), ASHLAR
 kit.plain  = {GOLDTRIM : (0.58, 0.9), TRIM : (0.4, 0.62), GOLDWALL : (0.9, 0.99), GOLDWALL2 : (0.3, 0.36)}
 lines, pieces, own_names, way = [], [], [], []
 
@@ -251,6 +252,22 @@ def fall( shader, a, b, c, d, **more ):
 	kit.quad( shader, a, b, c, d, solid = False, through = True, both = True, stops = 0, falls = True, **more )
 
 
+def cascade( shader, x, wide, line, scale, seed, alpha = 128, soft = 0.22, **more ):
+	"""Water that runs along line, (y, z, how much of it is seen : 0 to 1) from where it comes from to its foot, x its
+	middle : it bends over the edge of a rock, wanders, and has no hard sides."""
+	line, count = np.asarray( line, float ), 10 if wide > 15 else 6
+	gone   = np.concatenate( [[0], np.cumsum( np.linalg.norm( np.diff( line[:, :2], axis = 0 ), axis = 1 ) )] )
+	points, places, fades = [], [], []
+	for (y, z, seen), far in zip( line, gone ):
+		for i in range( count + 1 ):
+			u = i / count
+			points.append( (x + (u - 0.5) * wide * (1 + 0.12 * noise( far / 13, u * 2, seed = seed )) + 1.2 * noise( far / 9, 0.5, seed = seed + 1 ), y + 1.1 * noise( u * 5, far / 17, seed = seed + 2 ), z) )
+			places.append( (u * wide / scale, (gone[-1] - far) / scale) )
+			fades.append( alpha * seen * smooth( 0.0, soft, min( u, 1 - u ) + 0.02 ) )
+	faces = [t for j in range( len( line ) - 1 ) for i in range( count ) for k in (j * (count + 1) + i,) for t in ((k, k + count + 1, k + count + 2), (k, k + count + 2, k + 1))]
+	kit.add( shader, points, places, faces, solid = False, through = True, both = True, stops = 0, alpha = fades, **more )
+
+
 def curtain( x0, x1, y, z0, z1, wide = 14.0 ):
 	"""Falling water that's seen from -Y."""
 	fall( WATERFALL, (x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1), scale = wide, tint = (0.95, 1.05, 1.15) )
@@ -280,10 +297,10 @@ def pool( x, y, z, r, glow ):
 	kit.card( GLOW, ((x - r, y - r, z), (x + r, y - r, z), (x + r, y + r, z), (x - r, y + r, z)), glow = glow, stops = 0 )
 
 
-def halo( r, glow, alpha = 60 ):
-	"""A glow round something that stands along X, wide r : none left at its edge."""
+def halo( r, glow, alpha = 60, flat = False ):
+	"""A glow round something that stands along X (or flat, seen from above), wide r : none left at its edge."""
 	ring   = [(math.cos( math.pi * i / 10 ), math.sin( math.pi * i / 10 )) for i in range( 20 )]
-	points = [(0, 0, 0)] + [(r * c, 0, r * s) for c, s in ring]
+	points = [(0, 0, 0)] + [(r * c, r * s, 0) if flat else (r * c, 0, r * s) for c, s in ring]
 	kit.add( GLOW, points, [(0.5, 0.5)] + [(0.5 + 0.35 * c, 0.5 + 0.35 * s) for c, s in ring], [(0, 1 + i, 1 + (i + 1) % 20) for i in range( 20 )], glow = glow, stops = 0, through = True, both = True, solid = False, alpha = [alpha] + [0] * 20 )
 	kit.batches[-1].colors = [glow] + [(0, 0, 0)] * 20
 

@@ -1,5 +1,6 @@
 #include "LevelHits.h"
 
+#include "LevelEffects.h"
 #include "Multiplayer.h"
 
 #include "injector/injector.hpp"
@@ -40,15 +41,20 @@ static __declspec(naked) void __stdcall CallOnHit( void* function, EIHarry* harr
 	}
 }
 
+static const float THROW_FORCE = 6.0F;
+static bool g_ours = false;      // It's one of the mod's own.
+
 static bool Hit( EIHarry* harry, uint32_t kind, const Vector3f& away )
 {
 	static const int   VTABLE_ON_HIT = 0xC8 / 4;
-	static const float DAMAGE = 1.0F, FORCE = 6.0F;
+	static const float DAMAGE = 1.0F;
 
 	if ( harry->m_healthValue <= 1 ) return false;
 	uint8_t params[0x40] = { 0, };                      // Where he was hit, at +4.
 	*(Vector3f*) (params + 4) = harry->m_position;
-	CallOnHit( (*(void***) harry)[VTABLE_ON_HIT], harry, DAMAGE, 0, kind, &away, FORCE, params );
+	g_ours = true;
+	CallOnHit( (*(void***) harry)[VTABLE_ON_HIT], harry, DAMAGE, 0, kind, &away, THROW_FORCE, params );
+	g_ours = false;
 	return true;
 }
 
@@ -65,15 +71,6 @@ bool ThrowBack( EIHarry* harry, Vector3f away )
 bool IsThrownBack( const EIHarry* harry )
 {
 	return harry->m_stateID >= THROWN_FIRST && harry->m_stateID <= THROWN_LAST;
-}
-
-void LetHimBeHit( EIHarry* harry )
-{
-	// (As his OnHit does itself, at 0x4BA9AE, for hits that always count.)
-	static const uint32_t CANT_BE_HIT = 0x65C, CANT_BE_HIT_TOO = 0x18DA;
-
-	*((uint8_t*) harry + CANT_BE_HIT)     = 0;
-	*((uint8_t*) harry + CANT_BE_HIT_TOO) = 0;
 }
 
 static float g_dropsFrom = DROP_HEIGHT;      // What the state adds to the height of his safe place, as it begins.
@@ -112,8 +109,42 @@ void ForgetSafePlace()
 	g_dropsFrom = DROP_HEIGHT;
 }
 
+// Harry's OnHit in his vtable (+0xC8) : what a thrower's coconuts do to him is changed on its way in. Gizmod has its
+// own function there, for its damage event, and that one calls the game's (0x4BA910) : so it goes on to whatever was there.
+static const uint32_t HARRY_ON_HIT_ENTRY = 0x87D3C8;
+static void* g_onHitBefore = 0;
+
+static void __fastcall HarryOnHitHook( EIHarry* harry, void*, float damage, void* source, uint32_t flags, const Vector3f* direction, float force, void* params )
+{
+	const bool special = (flags & (FROZEN | SHOCKED)) != 0;
+	Vector3f back = { 0.0F, 0.0F, 0.0F };
+	switch ( g_ours || special ? RAIN_NONE : WhatRainsOnHim( harry, &back ) ) {
+	case RAIN_IGNORED:
+		return;
+	case RAIN_ON_SHIELD:
+		damage = 0.0F;
+		break;
+	case RAIN_THROWS_BACK:
+		damage    = 0.0F;
+		flags     = THROWN;
+		force     = THROW_FORCE;
+		direction = &back;
+		break;
+	}
+	CallOnHit( g_onHitBefore, harry, damage, source, flags, direction, force, params );
+}
+
+static void InstallOnHitHook()
+{
+	if ( g_onHitBefore ) return;
+	g_onHitBefore = *(void**) HARRY_ON_HIT_ENTRY;
+	injector::WriteMemory( HARRY_ON_HIT_ENTRY, (uint32_t) &HarryOnHitHook, true );
+}
+
 void InstallHitHooks()
 {
+	InstallOnHitHook();
+
 	// Twice "fadd [100.0]" in frozendroped (0x4E6D20) : it takes our number instead.
 	static const uint32_t ADDS[] = { 0x4E6E0D, 0x4E6E64 };
 	static const uint16_t FADD   = 0x05D8;

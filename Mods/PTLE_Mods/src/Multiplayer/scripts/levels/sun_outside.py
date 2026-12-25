@@ -260,20 +260,88 @@ def post( x, y, z ):
 	kit.solid_box( (x - 1.0, y - 1.0, z), (x + 1.0, y + 1.0, z + 5.5) )
 
 
+def great_falls( bank, seed ):
+	"""Where the river comes down into the ravine, seen from -Y : a hollow it has worn into the rock, open to
+	who looks, and three falls over its lip. bank : the side (along X) where the ravine's edge is low, with the
+	plaza behind it; on the other one it ends in the high cliff."""
+	wild = random.Random( seed )
+	# The rock's edge as from above, from the low bank round the hollow to the cliff, and how high it is there.
+	line = [(-118, 62, 14), (-108, 26, 21), (-94, -2, 27), (-78, -22, 33), (-62, -32, 38), (-48, -25, 41), (-36, -4, 41), (-25, 12, 38), (-12, 19, 36), (2, 21, 36), (14, 19, 36.5), (27, 11, 40), (38, -6, 46), (50, -26, 53), (64, -36, 59), (84, -42, 62)]
+	def along( t ):
+		i = min( len( line ) - 2, int( t ) )
+		p, a, b, q = (np.array( line[max( 0, min( len( line ) - 1, k ) )], float ) for k in (i - 1, i, i + 1, i + 2))
+		t -= i
+		return 0.5 * (2 * a + (b - p) * t + (2 * p - 5 * a + 4 * b - q) * t * t + (3 * a - p - 3 * b + q) * t ** 3)
+	steps = [k / 3 for k in range( 3 * (len( line ) - 1) + 1 )]
+	edge  = [along( t ) for t in steps]
+	def out( i ):      # The way the rock looks there.
+		a, b = edge[max( 0, i - 1 )], edge[min( len( edge ) - 1, i + 1 )]
+		way = np.array( (b[1] - a[1], a[0] - b[0]) )
+		return way / np.linalg.norm( way )
+	rows, count = [], 12
+	for j in range( count + 1 ):
+		t, row = j / count, []
+		for i, (x, y, top) in enumerate( edge ):
+			z  = RIVER - 3 + (top - RIVER + 3) * t
+			ox, oy = out( i )
+			# (Steps in it, as in the cliffs beside it, and it leans back.)
+			far = 9 * (1 - t) + 5.5 * rough( i / 3.1, z / 15, seed = seed + 60 ) * (1 - t ** 5) + 2.2 * (abs( (z / 17 + 0.3 * noise( i / 4, 1, seed = seed )) % 1 - 0.5 ) * 2 - 0.5) * (1 - t ** 5)
+			row.append( (x + ox * far, y + oy * far, z + (1.6 * noise( i / 1.7, 3, seed = seed + 9 ) * smooth( 20, 34, abs( x - 1 ) ) if j == count else 0.0)) )
+		rows.append( row )
+	def sided( rows ): return [[(-x, y, z) for x, y, z in row[::-1]] for row in rows] if bank > 0 else rows
+	kit.grid( CLIFF, sided( rows ), scale = 30, solid = False )
+	# The ground on it, back into the jungle.
+	top   = rows[-1]
+	floor = [top] + [[(x, y + back, z + up + 2.0 * noise( x / 13, back / 9, seed = seed + 3 )) for x, y, z in top] for back, up in ((7, 0.6), (22, -0.5), (48, -4.0))]
+	kit.grid( GRASSGROUND, sided( floor ), scale = 30, flat = True, solid = False, tint = (0.62, 0.8, 0.6) )
+	flip = -1 if bank > 0 else 1
+	def falls( x, wide, z, y ):
+		"""From the ground behind the lip, over it, and down in two leaps."""
+		run = [(y + 30, z + 0.6, 0.0), (y + 18, z + 1.2, 0.7), (y + 7, z + 1.0, 1), (y + 1.0, z + 0.7, 1), (y - 3.0, z - 0.8, 1), (y - 6.0, z - 5, 1), (y - 8.4, z - 14, 1), (y - 10.0, z - 28, 1), (y - 13.5, z - 31, 1), (y - 15.0, z - 37, 1), (y - 16.6, z - 60, 1), (y - 17.6, RIVER, 1)]
+		cascade( WATERFALL, flip * x, wide, run, 20, seed + int( x ), tint = (0.95, 1.05, 1.15) )
+		cascade( FOAM, flip * x, wide * 0.92, [(a - 0.5, b + 0.15, s) for a, b, s in run], 15, seed + 7 + int( x ), 85 )
+		cascade( FOAM, flip * x, wide * 1.25, [(y - 16.5, RIVER + 9, 0.0), (y - 18.5, RIVER + 4, 0.8), (y - 23, RIVER + 0.8, 0.9), (y - 31, RIVER + 0.3, 0.0)], 12, seed + 11, 110, 0.35 )
+		# (Rocks beside it and in it : it doesn't leave the edge in one straight line.)
+		for i in range( 7 ):
+			u, r = (-0.56, 0.56, -0.44, 0.5, -0.12, 0.2, 0.62)[i], wild.uniform( 2.4, 4.6 ) * (0.6 if 3 < i < 6 else 1)
+			kit.ball( wild.choice( (CLIFF, GREYROCK) ), flip * (x + u * wide), y - (1.5 if i < 4 else 2.5), z - 0.6 + (0.4 if i < 4 else -0.8), r, sides = 8, rows = 6, lumps = 0.4, flat = 0.8, scale = 12, seed = wild.randrange( 99 ), solid = False )
+		for i in range( 5 ):
+			kit.ball( wild.choice( (CLIFF, GREYROCK) ), flip * (x + wide * wild.uniform( -0.6, 0.6 )), y - wild.uniform( 17, 22 ), RIVER + 0.4, wild.uniform( 2.2, 4.4 ), sides = 8, rows = 6, lumps = 0.4, scale = 12, seed = wild.randrange( 99 ), solid = False )
+	falls( 1, 34, 36, 20 )
+	falls( -31, 11, 40.5, 5 )
+	falls( 33, 9, 42.5, 4 )
+	# What grows on it : trees behind the lip, bushes and roots over it.
+	for i in range( 22 ):
+		x, y, z = edge[wild.randrange( 2, len( edge ) - 2 )]
+		back = wild.uniform( 6, 34 )
+		if abs( x - 1 ) < 21 and back < 26: continue
+		kit.tree( flip * (x + wild.uniform( -4, 4 )), y + back, z - 2, wild.uniform( 14, 27 ), 1.8, BARK, wild.choice( (TREELEAVES, TREELEAVES2) ), wild, crown = wild.uniform( 17, 26 ), count = 6, solid = False )
+	for i in range( 60 ):
+		x, y, z = edge[wild.randrange( 1, len( edge ) - 1 )]
+		if abs( x - 1 ) < 19: continue
+		kit.plant( wild.choice( (FERN, FERN2, ELEPHANT, PLANTA) ), flip * (x + wild.uniform( -2, 2 )), y + wild.uniform( -0.5, 7 ), z + 0.4, wild.uniform( 5, 10 ), leaves = 5, lean = wild.uniform( 0.35, 0.75 ), turn = wild.uniform( 0, 6 ), high = wild.uniform( 0.6, 0.95 ) )
+	for i in range( 26 ):
+		k = wild.randrange( 4, len( edge ) - 4 )
+		(x, y, z), (ox, oy) = edge[k], out( k )
+		if abs( x - 1 ) < 18: continue
+		w, long, far = wild.uniform( 2.5, 6 ), wild.uniform( 12, 30 ), 3.5
+		a, b = (x + ox * far - oy * w, y + oy * far + ox * w), (x + ox * far + oy * w, y + oy * far - ox * w)
+		kit.card( wild.choice( (VINES, HANGVINES, MOSSVINE) ), ((flip * a[0], a[1], z - long), (flip * b[0], b[1], z - long), (flip * (b[0] - ox * 3), b[1] - oy * 3, z + 1), (flip * (a[0] - ox * 3), a[1] - oy * 3, z + 1)), normal = (flip * ox, oy, 0.6) )
+	kit.lamp( (0, -30, 4), (1.5, 2.0, 2.7), 6.0, 95, harry = False )
+
+
 def ravine():
 	cliff_face( RAVINE_NEAR, 1, near_top, 34 )
 	near_cliff_things()
 	cliff_face( RAVINE_FAR, -1, lambda x: -0.6, 9 )
-	for x, way_out in ((-228, 1), (228, -1)):   # Its ends, far in the mist.
-		rows = [[(x + 5 * rough( y / 15, z / 15, seed = 8 ), y, z) for y in (range( -330, -199, 13 ) if way_out < 0 else range( -200, -331, -13 ))] for z in range( -65, 61, 14 )]
-		kit.grid( CLIFF, rows, scale = 30 )
-		# The river comes down one and leaves under the other : great falls, and the jungle over them.
-		wild = random.Random( 5 )
-		with kit.turned( x, -266, 0, 90 * way_out ):
-			for x0, x1, forward, top in ((-24, 20, 9, 47), (-48, -31, 7.5, 46), (32, 42, 7.5, 47)): curtain( x0, x1, -forward, RIVER, top, 18 )
-			for i in range( 7 ): kit.tree( -60 + 20 * i, wild.uniform( 6, 18 ), 38, wild.uniform( 16, 30 ), 1.8, BARK, wild.choice( (TREELEAVES, TREELEAVES2) ), wild, crown = wild.uniform( 20, 28 ), count = 6, solid = False )
+	# Its ends, far in the mist : the river comes down one and leaves under the other.
+	for x, way_out in ((-228, 1), (228, -1)):
+		with kit.turned( x, -266, 0, 90 * way_out ): great_falls( way_out, 5 + way_out )
+	# Streams out of the jungle, over the far edge.
 	for x, wide in ((-150, 26), (118, 20), (176, 14)):
-		fall( WATERFALL, (x - wide / 2, RAVINE_FAR - 11, RIVER), (x + wide / 2, RAVINE_FAR - 11, RIVER), (x + wide / 2, RAVINE_FAR - 1, 1), (x - wide / 2, RAVINE_FAR - 1, 1), scale = 18, tint = (0.95, 1.05, 1.15) )
+		line = [(RAVINE_FAR + 13, 0.1, 0.0), (RAVINE_FAR + 7, 0.15, 0.8), (RAVINE_FAR + 0.5, 0.1, 1), (RAVINE_FAR - 2.6, -1.4, 1), (RAVINE_FAR - 4.6, -6, 1), (RAVINE_FAR - 7.5, -20, 1), (RAVINE_FAR - 10.5, -40, 1), (RAVINE_FAR - 12.5, RIVER, 1)]
+		cascade( WATERFALL, x, wide, line, 18, 80 + wide, tint = (0.95, 1.05, 1.15) )
+		cascade( FOAM, x, wide * 0.9, [(y - 0.3, z + 0.1, seen) for y, z, seen in line], 14, 90 + wide, 80 )
 	with kit.model( [(0, -266, RIVER, 0)] ) as number:
 		water( -230, -64, 230, 64, 0, (0.02, 0.055, 0.085), 0.34, 44 )
 		kit.solid_box( (-230, -64, -1), (230, 64, 0) )
@@ -312,8 +380,9 @@ def cornice( a, b, z, deep = 4.0, corners = False ):
 	farther out. corners : at its ends too, as nothing goes on from there."""
 	length = math.hypot( b[0] - a[0], b[1] - a[1] )
 	with kit.turned( *a, z, math.degrees( math.atan2( b[1] - a[1], b[0] - a[0] ) ) ):
+		# (One sees its back from the summit. The tops of the lower two are in the next one, and aren't there.)
 		for out, z0, z1 in ((0.7, -0.4, 0.8), (1.5, 0.8, 2.0), (2.3, 2.0, 3.6)):
-			cut_stone( BLOCK_OUT2 if out > 2 else ASHLAR, (-out * corners, -out, z0), (length + out * corners, deep, z1), 0.25, 'tbsew', 11, solid = False )
+			cut_stone( BLOCK_OUT2 if out > 2 else ASHLAR, (-out * corners, -out, z0), (length + out * corners, deep, z1), 0.25, 'tbnsew' if out > 2 else 'bnsew', 11, solid = False )
 
 
 def broken_column( x, y, high ):
@@ -377,7 +446,7 @@ def pyramid():
 		for degrees in (0, 90, 180, 270):
 			with kit.turned( 0, 0, 0, degrees ):
 				holes = [(half - 30, half + 30, 0, 40)] if degrees == 0 and i < 3 else ()
-				kit.wall( (-half, -half), (half, -half), z0, z1, BLOCK_OUT, holes, bands = ((z1 - 2.6, z1, BLOCK_OUT2, 9),), scale = 14 )
+				kit.wall( (-half, -half), (half, -half), z0, z1, BLOCK_OUT, holes, bands = ((z1 - 2.6, z1, BLOCK_OUT2, 9),), scale = 14, mitre = 1.0 )
 				if inner and degrees == 0 and i < 2:   # (The gatehouse goes through these.)
 					for side in (-1, 1): kit.quad( MOSS3, *((p if side > 0 else (-p[0], *p[1:])) for p in ((30, -half, z1), (half, -half, z1), (inner, -inner, z1), (30, -inner, z1))[::side]), scale = 14 )
 				elif inner: kit.quad( MOSS3, (-half, -half, z1), (half, -half, z1), (inner, -inner, z1), (-inner, -inner, z1), scale = 14 )
@@ -443,15 +512,16 @@ def gatehouse():
 	# if he holds his torch to them.
 	low, far, top = front + 4, GATE - 2, 25.0
 	bands = ((0, 2.4, ASHLAR, 9), (22, 25, TRIM, 8))
-	with kit.turned( 0, front, 0, 0 ): kit.tunnel( (-9, 0, 0), (9, 4, 17), floor = FLOOR, wall = BLOCK, ceiling = BLOCK2 )
-	kit.room( (-28, low, 0), (28, far, top), FLOOR, BLOCK, BLOCK2, { 's' : [(-9, 9, 0, 17)], 'n' : [(-9, 9, 0, 17)] }, bands )
+	with kit.turned( 0, front, 0, 0 ): kit.tunnel( (-9, 0, 0), (9, 4, 17), floor = FLOOR, wall = ASHLAR, ceiling = ASHLAR )
+	kit.room( (-28, low, 0), (28, far, top), FLOOR, ASHLAR, ASHLAR, { 's' : [(-9, 9, 0, 17)], 'n' : [(-9, 9, 0, 17)] }, bands )
 	kit.frame_door( -9, 9, 0, 17, far, ASHLAR )
+	sill( -9, 9, front + 0.6, 0 )
 	for side in (-1, 1):
 		name = 'fire' + 'LR'[side > 0]
 		for y in (low + 9, far - 10): kit.column( side * 12.5, y, 0, top, 1.9, GLYPH, BLOCK2, band = GOLDTRIM )
-		kit.box( BLOCK2, (side * 23 - 5, low + 1, 0), (side * 23 + 5, low + 12, 4.4), top = FLOOR, scale = 11, camera = True )
-		kit.box( BLOCK3, (side * 23 - 5, low + 12, 0), (side * 23 + 5, low + 24, 9.0), top = FLOOR, scale = 11, camera = True )
-		kit.quad( MURAL if side < 0 else MURAL2, *(((-27.6, low + 6, 12.5), (-27.6, low + 30, 12.5), (-27.6, low + 30, 21.5), (-27.6, low + 6, 21.5)) if side < 0 else ((27.6, low + 30, 12.5), (27.6, low + 6, 12.5), (27.6, low + 6, 21.5), (27.6, low + 30, 21.5))), coords = (0, 0, 2, 1), solid = False )
+		kit.box( ASHLAR, (side * 23 - 5, low + 1, 0), (side * 23 + 5, low + 12, 4.4), top = FLOOR, scale = 11, camera = True )
+		kit.box( ASHLAR, (side * 23 - 5, low + 12, 0), (side * 23 + 5, low + 24, 9.0), top = FLOOR, scale = 11, camera = True )
+		panel( MURAL if side < 0 else MURAL2, *(((-28, low + 7), (-28, low + 25)) if side < 0 else ((28, low + 25), (28, low + 7))), 12.3, 21.3, (0, 0, 2, 1) )
 		bowl( side * 24, low + 19, 9.0, burns = False )
 		kit.solid_box( (side * 24 - 2.6, low + 16.4, 9.0), (side * 24 + 2.6, low + 21.6, top), HARRY_ONLY )      # (No rim for him to hang on.)
 		piece( 'cocoon', side * 24, low + 19, 9.0, 0, 'by torch gives %s until %s after 0.9 aside' % (name, name) )
@@ -466,19 +536,29 @@ def gatehouse():
 
 	# Down to the well, and coconuts come down, so thick that nobody gets through without his shield.
 	y0 = far
-	kit.tunnel( (-9, y0, 0), (9, y0 + 6, 17), floor = FLOOR, wall = BLOCK, ceiling = BLOCK2 )
+	kit.tunnel( (-9, y0, 0), (9, y0 + 6, 17), floor = FLOOR, wall = ASHLAR, ceiling = ASHLAR )
 	kit.stairs( -9, 9, y0 + 6, -74, 0, UPPER, STEPS, 25 )
-	kit.tunnel( (-9, y0 + 6, 0), (9, -74, 17), drop = -UPPER, wall = BLOCK, ceiling = BLOCK2, bands = ((0, 13, BLOCK), (13, 17, ASHLAR)) )
-	kit.tunnel( (-9, -74, UPPER), (9, -70, UPPER + 17), floor = FLOOR, wall = BLOCK, ceiling = BLOCK2 )
-	kit.wall( (DOOR, -70), (-DOOR, -70), UPPER, UPPER + 20, BLOCK3, [(DOOR - 9, DOOR + 9, UPPER, UPPER + 17)] )
+	kit.tunnel( (-9, y0 + 6, 0), (9, -74, 17), drop = -UPPER, wall = ASHLAR, bands = ((0, 13, ASHLAR), (13, 17, TOONGLYPHS, 16)) )
+	kit.tunnel( (-9, -74, UPPER), (9, -70, UPPER + 17), floor = FLOOR, wall = ASHLAR, ceiling = ASHLAR )
+	kit.wall( (DOOR, -70), (-DOOR, -70), UPPER, UPPER + 20, ASHLAR, [(DOOR - 9, DOOR + 9, UPPER, UPPER + 17)] )
 	def stairs_z( y ): return -30 * (y - y0 - 6) / (-74 - y0 - 6)
 	for y in (-119, -80):
 		for side in (-1, 1): torch( side * 9, y, stairs_z( y ) + 9.5, (-side, 0), 0.8, 48 )
-	for i, y in enumerate( [-114 + 4.5 * k for k in range( 9 )] ):
+	# Its ceiling, with the chutes they fall out of left free.
+	CHUTE_X, CHUTE_Y = 1.75, 1.45
+	def ceiling( x0, x1, ya, yb ):
+		kit.quad( ASHLAR, (x0, yb, stairs_z( yb ) + 17), (x1, yb, stairs_z( yb ) + 17), (x1, ya, stairs_z( ya ) + 17), (x0, ya, stairs_z( ya ) + 17), scale = 12 )
+	rows, before = [-114 + 4.5 * k for k in range( 9 )], y0 + 6
+	for y in rows:
+		ceiling( -9, 9, before, y - CHUTE_Y )
+		for x0, x1 in ((-9, -5.4 - CHUTE_X), (-5.4 + CHUTE_X, -CHUTE_X), (CHUTE_X, 5.4 - CHUTE_X), (5.4 + CHUTE_X, 9)): ceiling( x0, x1, y - CHUTE_Y, y + CHUTE_Y )
+		before = y + CHUTE_Y
+	ceiling( -9, 9, before, -74 )
+	for i, y in enumerate( rows ):
 		z = stairs_z( y )
 		for j, x in enumerate( (-5.4, 0, 5.4) ):
-			kit.quad( WHITE, (x - 2.0, y + 1.6, z + 16.7 - 0.95), (x + 2.0, y + 1.6, z + 16.7 - 0.95), (x + 2.0, y - 1.6, z + 16.7 + 0.95), (x - 2.0, y - 1.6, z + 16.7 + 0.95), glow = (0.012, 0.01, 0.01), solid = False, stops = 0 )   # Where it comes out.
-			thrower( 'coconut', x, y, z + 16.2, (0, 0, -1), 0.9, (i * 0.41 + j * 0.34) % 1 )
+			chute( x, y, z + 17, CHUTE_X, CHUTE_Y, (0.95, 0.8), stairs_z( 1 ) - stairs_z( 0 ) )
+			thrower( 'coconut', x, y, z + 20.5, (0, 0, -1), 0.9, (i * 0.41 + j * 0.34) % 1 )
 	kit.lamp( (0, -98, stairs_z( -98 ) + 9), (1.6, 0.9, 0.35), 1.0, 45 )
 
 
@@ -542,7 +622,7 @@ def summit():
 		kit.box( GOLDTRIM, (-12.5, 69, z + 24), (12.5, 80.6, z + 26), faces = 'tnsew', scale = 7 )
 		# The sun he brought comes home, on a pillar.
 		stand( 0, 80.6, z + 3.2, z + 8.4, 1.8 )
-		piece( 'sun', 0, 80.6, z + 10.0, 0, 'when home spin 12 aside' )
+		piece( 'sun', 0, 80.6, z + 10.35, 0, 'when home spin 12 aside' )
 		kit.lamp( (0, 76, z + 12), (1.4, 1.05, 0.5), 0.8, 26 )
 		# Before it a place for each of the five idols : empty, if he didn't find it.
 		for i in range( 5 ):

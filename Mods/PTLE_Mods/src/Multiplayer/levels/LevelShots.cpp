@@ -21,8 +21,16 @@ static void** const RENDERER = (void**) 0x90F0AC;
 GET_METHOD( 0x471830, void, Renderer_StartWideScreen, void* );
 GET_METHOD( 0x471930, void, Renderer_EndWideScreen, void*, bool );
 
-// While that's on the game draws neither hearts nor items. (Its own cutscenes set it.)
-static uint8_t* const HIDES_HUD = (uint8_t*) 0x910C1C;
+// As a cutscene of the game's begins and ends : no hearts and no items on the screen (0x910C1C), and the buttons
+// go to it instead of to Harry. (Whose they are is a pile : the last one to ask has them.)
+GET_FUNC( 0x53E970, void, TakeControls );
+GET_FUNC( 0x53E9D0, void, GiveControlsBack );
+
+// The buttons, as the last one to ask has them, and whether one of an action's has just been pressed.
+static uint8_t** const CONTROLLER = (uint8_t**) 0x9200EC;
+static const uint32_t  CONTROLS_NOW = 0x10;
+static const int       SKIP_CINEMATIC = 0x22;
+GET_METHOD( 0x662EA0, bool, Controls_JustPressed, void*, int );
 
 static EItemBase* g_aimedWith = 0;      // What he aimed with as the shot began.
 
@@ -78,7 +86,7 @@ static void BeginShot( const CustomLevel& level, int index )
 	g_waits[index] = false;
 	SetShot( &level.shots[index] );
 	Renderer_StartWideScreen( *RENDERER );
-	*HIDES_HUD = 1;
+	TakeControls();
 	StopAiming();
 	mp_log( "[LV] Shot %d, for \"%s\".\n", index + 1, level.signals[level.shots[index].signal[0]].name.c_str() );
 }
@@ -89,7 +97,7 @@ void EndLevelShot()
 	g_showing = -1;
 	SetShot( 0 );
 	Renderer_EndWideScreen( *RENDERER, false );
-	*HIDES_HUD = 0;
+	GiveControlsBack();
 	g_aimedWith = 0;
 }
 
@@ -100,9 +108,22 @@ static bool HasCome( const LevelShot& shot )
 	return true;
 }
 
+// With the button that skips the game's own cutscenes. (Not one that was pressed just as this one began.)
+static bool IsSkipped()
+{
+	static const uint32_t TOO_SOON_MS = 250;
+
+	uint8_t* const controller = *CONTROLLER;
+	void* const    controls   = controller ? *(void**) (controller + CONTROLS_NOW) : 0;
+	const uint32_t age        = GetTickCount() - g_since;
+	if ( !controls || !Controls_JustPressed( controls, SKIP_CINEMATIC ) || age < TOO_SOON_MS ) return false;
+	mp_log( "[LV] Shot %d skipped after %u ms.\n", g_showing + 1, age );
+	return true;
+}
+
 void LevelShotsTick( const CustomLevel& level )
 {
-	if ( g_showing >= 0 && GetTickCount() - g_since >= (uint32_t) (level.shots[g_showing].seconds * 1000.0F) ) {
+	if ( g_showing >= 0 && (GetTickCount() - g_since >= (uint32_t) (level.shots[g_showing].seconds * 1000.0F) || IsSkipped()) ) {
 		const int then = level.shots[g_showing].then;
 		AimAgain();
 		EndLevelShot();

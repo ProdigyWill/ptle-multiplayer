@@ -7,11 +7,12 @@ walk_by 88.4 26 0.2 0 2500 F@600+1500 want:!treasure
 sling        120 10 0.2 0 4500 item@600+0 u@2500+300 want:shot
 sling_low    120 10 0.2 0 3500  want:!shot
 torch        160 22 0.2 0 8000 item@600+1 F@1500+6000 shot@2500 shot@3000 shot@3500 want:burnt want:seen want:past32
+skip         160 22 0.2 0 8000 item@600+1 F@1500+500 J@2400+80 D@2550+80 A@2700+80 C@2850+80 I@3000+80 want:burnt want:seen want:skipped
 web          160 22 0.2 0 4000 F@800+3000 want:!burnt want:!past31
 tnt          320 22 0.2 0 8000 item@600+3 u@1800+300 u@3200+300 I@4500+100 want:boom
 shield       200 14 0.2 0 6500 item@600+4 u@1500+4800 F@2600+3000 shot@2300 shot@3300 want:unhurt want:past34
 shield_stands 200 14 0.2 0 9000 item@600+4 u@1500+7300 F@2600+1300 shot@5000 shot@5300 shot@5600 shot@5900 want:state106 want:unhurt
-no_shield    200 27.5 0.2 0 5500 want:hit
+no_shield    200 27.5 0.2 0 5500 want:state138 want:unhurt
 smash 360 30 6.2 0 5000 J@1000+250 J@1400+250 A@1700+150 want:smashed want:state91
 climb 280 33 0.2 0 9500 item@600+2 F@1800+650 u@2600+350 F@3000+350 u@3400+350 F@3800+350 u@4200+350 F@4600+350 u@5000+350 F@5400+350 u@5800+350 F@6200+350 u@6600+350 F@7000+350 u@7400+350 F@7800+350 u@8200+350 F@8600+350 want:state56 want:up23.9
 no_picks     280 33 0.2 0 4500 F@800+3000 want:!state56 want:!past40

@@ -34,7 +34,7 @@ title; players with another version are marked on its Players page.
 - Once you've reached the finish of a custom level, a fall takes you back to it, not to the last flag.
 - In The Drowned Sun walls that you blow up fly apart, the water comes pouring in when you take the
   sun, the raft floats on top of the water, and the coconuts on the stairs throw you back up if you
-  come without your shield. The camera stays inside the walls, and nothing is in the way of its looks.
+  come without your shield (they never take a heart). The camera stays inside the walls, and nothing is in the way of its looks.
 - The Drowned Sun's temple has a new front : one great doorway of cut stone under a carved face, with a
   gold disc and a fire bowl on each side. Its idols, stone heads and guardians are sculpted anew, and
   its walls and floors go together from room to room.
@@ -42,6 +42,12 @@ title; players with another version are marked on its Players page.
   lands at his last flag. The cistern's water has the game's own waves, and the raft makes rings in it.
 - Coconuts that hit the ground on the stairs aren't a drum roll any more, and the door after the
   swinging blades is gone, with the look at it.
+- The camera's looks in a custom level can be skipped, with the button that skips the game's own
+  cutscenes.
+- In The Drowned Sun nobody can drop past the hall of blades any more : who falls before he has
+  crossed it is brought back to its door. The great waterfalls come out of a hollow in the rock, the
+  stone faces are the right way up, the coconuts fall out of real shafts, the targets are of old
+  carved gold, and the walls' stones go on without hard lines.
 - Torches and fires light Harry and the things around them in custom levels, and gold shines there.
 - Custom levels can bring their own ground, walls, sky, fog and music, doors and traps that wait for
   something to happen, and treasures to find.

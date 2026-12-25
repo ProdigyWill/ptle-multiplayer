@@ -79,6 +79,8 @@ class Kit:
 		self.tones   = {}                   # What a shader's light is multiplied by, so that different stones look like one.
 		self.carved  = {}                   # Shaders whose picture is a carving : how much wider than high it is. Shown whole.
 		self.plain   = {}                   # The part of a carving's picture without any : (from, to), downwards. For its tops.
+		self.flipped = ()                   # Shaders whose picture is upside down in the game's file.
+		self.course  = None                 # What a wall has where one stone ends and another begins : a course of this one stands out there.
 
 	# ---- Where things go
 
@@ -171,6 +173,7 @@ class Kit:
 					a, b, c, d = b, c, d, a
 					wide, high = high, wide
 					coords = (0, low, wide / scale, far)
+		if shader in self.flipped and coords: coords = (coords[0], coords[3], coords[2], coords[1])
 		nu, nv = max( 1, int( math.ceil( wide / cell - 0.01 ) ) ), max( 1, int( math.ceil( high / cell - 0.01 ) ) )
 		inset  = [min( 0.3, 0.4 / max( wide, 0.01 ) ), min( 0.3, 0.4 / max( high, 0.01 ) )]
 		def point( u, v ): return (a * (1 - u) + b * u) * (1 - v) + (d * (1 - u) + c * u) * v
@@ -241,7 +244,7 @@ class Kit:
 	# ---- Blocks
 
 	def box( self, shader, low, high, top = None, sides = None, faces = 'tnsew', scale = 12.0, solid = True, fit = False, camera = False, **more ):
-		"""faces : top, bottom, north (+Y), south, east (+X), west. fit : each side is the whole picture.
+		"""faces : top, bottom, north (+Y), south, east (+X), west. fit : each side is the whole picture (or that part of it).
 		camera : a big one, that the camera has to stay out of."""
 		(x0, y0, z0), (x1, y1, z1) = low, high
 		quads = {
@@ -253,10 +256,25 @@ class Kit:
 			'b' : ((x0, y1, z0), (x1, y1, z0), (x1, y0, z0), (x0, y0, z0)) }
 		for face in faces:
 			picture = (top or shader) if face in 'tb' else (sides or shader)
-			self.quad( picture, *quads[face], scale = scale, solid = False, coords = (0, 0, 1, 1) if fit and face not in 'tb' else None, **more )
+			self.quad( picture, *quads[face], scale = scale, solid = False, coords = (fit if isinstance( fit, tuple ) else (0, 0, 1, 1)) if fit and face not in 'tb' else None, **more )
 		if solid: self.solid_box( low, high, shader if camera else None )
 
-	def wall( self, a, b, z0, z1, shader, openings = (), bands = (), scale = 12.0, around = 0.0, **more ):
+	def moulding( self, a, b, caps = (True, True), mitre = 0.0, out = 0.42, high = 0.62 ):
+		"""A course of stone that stands out of a wall, from a to b (their z : its middle), seen with a on the left :
+		cut off slanting above and below. (It keeps no light off the wall : a band of carving between two was all black.) caps : its ends are seen. mitre : how much longer its front is than its back."""
+		a, b   = np.asarray( a, float ), np.asarray( b, float )
+		length = np.linalg.norm( b - a )
+		if length < 0.1 or not self.course: return
+		along  = (b - a) / length
+		front  = np.array( (along[1], -along[0], 0.0) ) / math.hypot( along[0], along[1] )
+		def end( p, sign ): return [p + front * o + along * sign * mitre * o + (0, 0, h) for o, h in ((0, -high), (out, -high * 0.55), (out, high * 0.55), (0, high))]
+		left, right = end( a, -1 ), end( b, 1 )
+		for i, (low, far) in enumerate( ((0.06, 0.10), (0.12, 0.20), (0.22, 0.26)) ):
+			self.quad( self.course, left[i], right[i], right[i + 1], left[i + 1], coords = (0, low, length / 11, far), solid = False, stops = 0 )
+		for p, seen, order in ((left, caps[0], (0, 1, 2, 3)), (right, caps[1], (3, 2, 1, 0))):
+			if seen: self.quad( self.course, *(p[k] for k in order), coords = (0.1, 0.1, 0.14, 0.2), solid = False, stops = 0 )
+
+	def wall( self, a, b, z0, z1, shader, openings = (), bands = (), scale = 12.0, around = 0.0, mitre = 0.0, **more ):
 		"""From a to b (x, y), seen with a on the left. openings : (from, to, low, high), along it from a.
 		bands : (low, high, shader), other pictures at some heights. around : it's one side of something round, so
 		long all the way (and shift says how far along) : a carving goes round it without a seam."""
@@ -265,6 +283,15 @@ class Kit:
 		along  = (b - a) / length
 		us = sorted( { 0.0, length, *[min( length, max( 0.0, u ) ) for o in openings for u in o[:2]] } )
 		zs = sorted( { z0, z1, *[min( z1, max( z0, z ) ) for o in openings for z in o[2:4]], *[min( z1, max( z0, z ) ) for band in bands for z in band[:2]] } )
+		def stone( z ): return next( (band[2] for band in bands if band[0] <= z <= band[1]), shader )
+		for z in sorted( { z for band in bands for z in band[:2] if z0 + 0.3 < z < z1 - 0.3 } ):
+			if stone( z - 0.01 ) == stone( z + 0.01 ): continue
+			free = [(u0, u1) for u0, u1 in zip( us, us[1:] ) if not any( o[0] < (u0 + u1) / 2 < o[1] and o[2] - 0.6 < z < o[3] + 0.6 for o in openings )]
+			runs = []
+			for u0, u1 in free:
+				if runs and abs( runs[-1][1] - u0 ) < 1e-6: runs[-1][1] = u1
+				else: runs.append( [u0, u1] )
+			for u0, u1 in runs: self.moulding( (*(a + along * u0), z), (*(a + along * u1), z), (u0 > 0.01, u1 < length - 0.01), mitre )
 		for v0, v1 in zip( zs, zs[1:] ):
 			picture, size, low, high = shader, scale, z0, z1
 			for band in bands:
@@ -313,6 +340,10 @@ class Kit:
 				size = layer[3] if len( layer ) > 3 else scale
 				self.quad( picture, (x0, y0, z0 + v0), (x0, y1, z0 + v0 - drop), (x0, y1, z0 + v1 - drop), (x0, y0, z0 + v1), scale = size, **more )
 				self.quad( picture, (x1, y1, z0 + v0 - drop), (x1, y0, z0 + v0), (x1, y0, z0 + v1), (x1, y1, z0 + v1 - drop), scale = size, **more )
+			for lower, upper in zip( bands, bands[1:] ):
+				if lower[2] == upper[2]: continue
+				self.moulding( (x0, y0, z0 + upper[0]), (x0, y1, z0 + upper[0] - drop) )
+				self.moulding( (x1, y1, z0 + upper[0] - drop), (x1, y0, z0 + upper[0]) )
 
 	def stairs( self, x0, x1, y0, y1, z0, z1, shader, steps, scale = 6.0, cheeks = None, foot = None, wide = 1.3 ):
 		"""Along Y. What's solid is a slope, for the camera too : he sees them from below otherwise.
@@ -478,7 +509,7 @@ class Kit:
 
 	def tree( self, x, y, z, high, r, bark, leaves, random, crown = 16.0, count = 9, tint = (1, 1, 1), vines = None, solid = True ):
 		lean = (random.uniform( -0.08, 0.08 ) * high, random.uniform( -0.08, 0.08 ) * high)
-		sides, rows, points, places = 8, 6, [], []
+		sides, rows, points, places = *((8, 6) if solid else (5, 3)), [], []      # (One he can't reach is far away.)
 		for j in range( rows + 1 ):
 			t = j / rows
 			for i in range( sides + 1 ):

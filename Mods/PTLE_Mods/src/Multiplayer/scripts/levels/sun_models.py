@@ -150,6 +150,23 @@ def figure():
 STANDS_OUT, GOES_IN = 3.6, 2.6        # The medallion : how far out of the wall it stands, and how much of that it's pushed in.
 
 
+OLD_GOLD    = (1.7, 1.5, 1.05)
+PLAIN_GOLD  = (0.87, 0.98)            # The gold in GOLDWALL's picture : a bar of it...
+CARVED_GOLD = (0.46, 0.84)            # ...and a row of carving.
+
+
+def bent_gold( profile, part, times = 5, sides = 32, inward = False ):
+	"""A band round Y, between two of (radius, y), with that part of the picture on it. It looks along -Y, or outwards."""
+	(r0, y0), (r1, y1) = profile
+	points = [(r * math.cos( 2 * math.pi * i / sides ), y, r * math.sin( 2 * math.pi * i / sides )) for r, y in ((r0, y0), (r1, y1)) for i in range( sides + 1 )]
+	places = [(i / sides * times, v) for v in (part[1], part[0]) for i in range( sides + 1 )]
+	faces  = [t for i in range( sides ) for t in ((i, i + 1, i + sides + 2), (i, i + sides + 2, i + sides + 1))]
+	normal = np.array( (y0 - y1, r1 - r0) ) / math.hypot( r1 - r0, y1 - y0 )
+	if normal[1] > 1e-6 or (abs( normal[1] ) < 1e-6 and (normal[0] < 0) != inward): normal = -normal
+	normals = [(normal[0] * math.cos( 2 * math.pi * i / sides ), normal[1], normal[0] * math.sin( 2 * math.pi * i / sides )) for _ in (0, 1) for i in range( sides + 1 )]
+	kit.add( GOLDWALL, points, places, faces, normals = normals, tint = OLD_GOLD, both = True, solid = False )
+
+
 def round_face( shader, r, y, dome, glow, coords = True ):
 	"""A disc that looks along -Y, its middle out a little."""
 	ring   = [(math.cos( math.pi * i / 16 ), math.sin( math.pi * i / 16 )) for i in range( 32 )]
@@ -160,22 +177,29 @@ def round_face( shader, r, y, dome, glow, coords = True ):
 
 def sun_ring_of_target():
 	"""Round the medallion, on the wall : it stays where it is. y 0 is the wall."""
-	since = len( kit.batches )
-	lathe( GOLD, [(2.85, 0.0), (2.85, -1.0), (3.2, -1.4), (3.6, -1.4), (3.95, -1.0), (4.1, 0.0)], sides = 28 )
-	for i in range( 12 ):
-		a = 2 * math.pi * i / 12
+	# (Of the game's old, carved gold, as the medallion's own picture. What its idols are made of looked like plastic here.)
+	bent_gold( [(2.85, 0.0), (2.85, -1.0)], PLAIN_GOLD, inward = True )
+	bent_gold( [(2.85, -1.0), (2.98, -1.4)], PLAIN_GOLD )
+	bent_gold( [(2.98, -1.4), (4.0, -1.4)], CARVED_GOLD )
+	bent_gold( [(4.0, -1.4), (4.2, -1.1)], PLAIN_GOLD )
+	bent_gold( [(4.2, -1.1), (4.2, 0.0)], PLAIN_GOLD )
+	for i in range( 16 ):      # Its rays, beaten to an edge along their middle.
+		a, far, wide = 2 * math.pi * i / 16, 5.5 if i % 2 else 6.2, 0.55 if i % 2 else 0.75
 		c, s = math.cos( a ), math.sin( a )
-		leaf( GOLD, (c * 3.7, -0.15, s * 3.7), (c * (5.6 if i % 2 else 5.1), -0.15, s * (5.6 if i % 2 else 5.1)), 0.75, 0.45, broad = 0.12, rows = 4, sides = 6 )
-	gild( since )
+		at = lambda along, aside, y: (c * along - s * aside, y, s * along + c * aside)
+		foot, tip = at( 4.1, 0, -0.95 ), at( far, 0, -0.35 )
+		for side in (-1, 1):
+			points = [foot, at( 4.1, side * wide, -0.3 ), tip, at( 4.1, side * wide, 0.0 ), at( far, 0, 0.0 )]
+			kit.add( GOLDWALL, points, [(0.1 * i, 0.88), (0.1 * i, 0.97), (0.1 * i + 0.25, 0.92), (0.1 * i, 0.98), (0.1 * i + 0.25, 0.98)], [(0, 1, 2), (1, 3, 4), (1, 4, 2)], tint = OLD_GOLD, both = True, solid = False )
 	round_face( WHITE, 2.9, -0.12, 0.0, (0.03, 0.025, 0.02), False )       # Dark behind the medallion.
 	kit.solid_box( (-4.0, -1.2, -4.0), (4.0, 0.6, 4.0) )
 
 
 def disc_target( lit ):
 	"""What a stone from the sling is for : a round medallion that stands out of its ring like a button."""
-	front, since = -STANDS_OUT, len( kit.batches )
-	lathe( GOLD, [(2.35, front), (2.6, front + 0.25), (2.6, 0.0)], sides = 32 )
-	gild( since )
+	front = -STANDS_OUT
+	bent_gold( [(2.35, front), (2.6, front + 0.25)], PLAIN_GOLD )
+	bent_gold( [(2.6, front + 0.25), (2.6, 0.0)], CARVED_GOLD, 6 )
 	round_face( SUNSTONE, 2.4, front, 0.3, (1.0, 0.8, 0.4) if lit else (0.75, 0.6, 0.42) )
 	# (As wide as the ring : a stone that hits that counts too.)
 	kit.solid_box( (-4.2, front, -4.2), (4.2, -1.2, 4.2) )
@@ -244,7 +268,10 @@ def shared_models():
 		with kit.scaled( 0.37 ): figure()
 		with kit.turned( 0, 0.12, 1.3, 0 ): halo( 2.1, (0.34, 0.19, 0.05) )
 	own( 'idol_home', number )
-	with kit.model( [(0, 0, DEEP + 12, 0)] ) as number: relic( 0.62 )
+	with kit.model( [(0, 0, DEEP + 12, 0)] ) as number:
+		relic( 0.95 )
+		# (One sees only its edge from above : the glow lies flat there as well.)
+		halo( 3.6, (0.5, 0.28, 0.08), flat = True )
 	own( 'sun', number )
 	with kit.model( [(-170, 120, LOWER - 10, 0)] ) as number, kit.scaled( 0.6 ):      # One of the two suns that open the wheel's door.
 		since = len( kit.batches )

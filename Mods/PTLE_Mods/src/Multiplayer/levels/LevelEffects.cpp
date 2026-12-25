@@ -1,5 +1,6 @@
 #include "LevelEffects.h"
 
+#include "CustomLevels.h"
 #include "LevelClock.h"
 #include "LevelFile.h"
 #include "LevelHits.h"
@@ -74,27 +75,22 @@ static Vector3f CameFrom( const EIHarry* harry )
 	return back;
 }
 
-// What comes down on him : on his shield it takes no heart (it sometimes did : two in 5 seconds under
-// three throwers), and without it it throws him back where he came from, so that he needs the shield.
-static void KeepShielded( const CustomLevel& level, EIHarry* harry )
+static Vector3f g_cameFrom = { 0.0F, -1.0F, 0.0F };
+
+// What the throwers throw takes no heart : on the shield it only shakes him, and without it it throws him back
+// where he came from. (As the game has it each took one, on the shield now and then too.)
+Rain WhatRainsOnHim( EIHarry* harry, Vector3f* back )
 {
 	static const float UNDER_THEM = 50.0F;
-	static bool wasUp = false;
-	static auto had = harry->m_healthValue;
 
-	const bool up = ShieldIsUp( harry );
-	const Vector3f back = CameFrom( harry );
-	const bool wasHit = harry->m_healthValue > 0 && harry->m_healthValue < had;
-	for ( const LevelThrower& t : level.throwers ) {
-		if ( !wasHit || !IsNear( t, harry->m_position, UNDER_THEM ) ) continue;
-		harry->m_healthValue = had;
-		if ( (up && wasUp) || IsThrownBack( harry ) ) break;    // (Down already : it costs him only one.)
-		LetHimBeHit( harry );
-		ThrowBack( harry, back );
-		break;
-	}
-	wasUp = up;
-	had   = harry->m_healthValue;
+	const CustomLevel* level = PlayingLevel();
+	bool under = false;
+	if ( level ) for ( const LevelThrower& t : level->throwers ) under |= IsNear( t, harry->m_position, UNDER_THEM );
+	if ( !under ) return RAIN_NONE;
+	if ( ShieldIsUp( harry ) ) return RAIN_ON_SHIELD;
+	if ( IsThrownBack( harry ) ) return RAIN_IGNORED;      // (Down already.)
+	*back = g_cameFrom;
+	return RAIN_THROWS_BACK;
 }
 
 // By the level's clock, so that they fall together for everyone. (Each player's own hit only him.)
@@ -126,5 +122,5 @@ void LevelEffectsTick( const CustomLevel& level, EIHarry* harry )
 	SetEffects( level, world );
 	if ( level.throwers.empty() ) return;
 	Throw( level, world, harry );
-	KeepShielded( level, harry );
+	g_cameFrom = CameFrom( harry );
 }

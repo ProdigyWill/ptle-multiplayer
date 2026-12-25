@@ -104,9 +104,13 @@ def ring( shader, middle, r, thick, sides = 16, turn = 0.0, flat = 1.0, round_as
 
 def turned_stone( shader, x, y, profile, sides = 20, scale = 4.0, **more ):
 	"""As if on a potter's wheel : profile, (radius, z) from the bottom up. An edge is where a radius or a height is given twice."""
+	# (Out of one stone : the joints of the picture of cut ones ran round it as dark rings, so it's only the middle of one of them, to and fro.)
+	whole, done = shader == ASHLAR, 0.0
+	def fro( t ): return abs( (t + 1) % 2 - 1 )
 	for (r0, z0), (r1, z1) in zip( profile, profile[1:] ):
 		if (r0, z0) == (r1, z1): continue
 		length = math.hypot( r1 - r0, z1 - z0 )
+		done  += length
 		normal = ((z1 - z0) / length, (r0 - r1) / length)
 		points, normals, places = [], [], []
 		turns = max( 1, round( 2 * math.pi * max( r0, r1 ) / scale ) )
@@ -115,7 +119,8 @@ def turned_stone( shader, x, y, profile, sides = 20, scale = 4.0, **more ):
 				a = 2 * math.pi * (i % sides) / sides
 				points.append( (x + r * math.cos( a ), y + r * math.sin( a ), z) )
 				normals.append( (normal[0] * math.cos( a ), normal[0] * math.sin( a ), normal[1]) )
-				places.append( (i / sides * turns, v) )
+				if whole: places.append( (0.08 + 0.8 * fro( i / sides * 4 ), 0.07 + 0.35 * fro( (done - v * scale) / scale / 0.35 )) )
+				else:     places.append( (i / sides * turns, v) )
 		faces = [t for i in range( sides ) for t in ((i, i + 1, i + sides + 2), (i, i + sides + 2, i + sides + 1))]
 		kit.add( shader, points, places, faces, normals = normals, solid = False, **more )
 
@@ -155,12 +160,12 @@ def cut_stone( shader, low, high, bevel = 0.35, faces = 'tsew', scale = 11.0, so
 
 
 # What stands out of the game's carved face (the right half of FACEBLOCK), as its picture has it : where, how
-# wide and high (all of the picture is 1), how far (of its depth).
+# wide and high (all of the picture is 1), how far (of its depth). The picture is upside down, so mask() turns it over.
 MASK = ((0.50, 0.48, 0.44, 0.50, 0.42), (0.50, 0.24, 0.17, 0.13, 0.32), (0.50, 0.47, 0.09, 0.17, 0.42), (0.35, 0.60, 0.10, 0.09, -0.36), (0.65, 0.60, 0.10, 0.09, -0.36),
 	(0.50, 0.82, 0.29, 0.12, 0.34), (0.33, 0.44, 0.11, 0.08, 0.16), (0.67, 0.44, 0.11, 0.08, 0.16))
 
 
-def mask( middle, wide, high, deep, count = 14, border = 0.4, **more ):
+def mask( middle, wide, high, deep, count = 12, border = 0.4, **more ):
 	"""The stone face, carved for real : it bulges out of a wall that looks along -Y there."""
 	x, y, z = middle[0], middle[1] - 0.3, middle[2]      # (Its edge isn't in the wall's own plane : they'd flicker.)
 	def out( u, v ):
@@ -171,8 +176,8 @@ def mask( middle, wide, high, deep, count = 14, border = 0.4, **more ):
 		return total * min( 1.0, 9 * min( u, v, 1 - u, 1 - v ) )
 	rows, places = [], []
 	for j in range( count + 1 ):
-		v = 1 - j / count
-		rows.append( [(x + (i / count - 0.5) * wide, y - deep * out( i / count, v ), z + (0.5 - v) * high) for i in range( count + 1 )] )
+		v = j / count
+		rows.append( [(x + (i / count - 0.5) * wide, y - deep * out( i / count, v ), z + (v - 0.5) * high) for i in range( count + 1 )] )
 		places += [(0.5 + 0.5 * i / count, v) for i in range( count + 1 )]
 	smooth_grid( FACEBLOCK, rows, coords = places, **more )
 	if border:      # The frame it's set in.
@@ -180,6 +185,54 @@ def mask( middle, wide, high, deep, count = 14, border = 0.4, **more ):
 			px, pz, qx, qz = x + a * wide / 2, z + b * high / 2, x + c * wide / 2, z + d * high / 2
 			more_x, more_z = (border, border) if a != c else (border, -border)
 			cut_stone( ASHLAR, (min( px, qx ) - more_x, y - deep * 0.35, min( pz, qz ) - more_z), (max( px, qx ) + more_x, y + 0.4 + deep * 0.45, max( pz, qz ) + more_z), 0.18, 'tbsew', solid = False )
+
+
+def panel( shader, a, b, z0, z1, coords = (0, 0, 1, 1), border = 0.5 ):
+	"""A picture on a wall, from a to b (x, y), seen with a on the left, in a frame of stone."""
+	length = math.hypot( b[0] - a[0], b[1] - a[1] )
+	with kit.turned( *a, 0, math.degrees( math.atan2( b[1] - a[1], b[0] - a[0] ) ) ):
+		kit.quad( shader, (0, -0.25, z0), (length, -0.25, z0), (length, -0.25, z1), (0, -0.25, z1), coords = coords, solid = False )
+		for x0, x1, h0, h1 in ((-border, length + border, z0 - border, z0 + border * 0.4), (-border, length + border, z1 - border * 0.4, z1 + border), (-border, border * 0.4, z0, z1), (length - border * 0.4, length + border, z0, z1)):
+			cut_stone( ASHLAR, (x0, -0.7, h0), (x1, 0.1, h1), 0.2, 'tbsew', solid = False )
+
+
+def chute( x, y, z, wide, long, rim, slope = 0.0, deep = 7.0 ):
+	"""A shaft up into a ceiling (which has to leave it free) : a rim of stone round its mouth, and walls that go up into
+	the dark. wide, long : along X and Y, half of each. rim : how wide that is along X and Y. slope : how much the ceiling rises for each unit along Y."""
+	since = len( kit.batches )
+	corners = ((-1, -1), (1, -1), (1, 1), (-1, 1))
+	def ring( more, down ): return [(x + a * (wide + more * rim[0]), y + b * (long + more * rim[1]), z + slope * b * (long + more * rim[1]) - down) for a, b in corners]
+	# (From where it leaves the ceiling, round its edge, and a little way in.)
+	rings = [ring( 1.0, -0.1 ), ring( 1.0, 0.3 ), ring( 0.8, 0.5 ), ring( 0.2, 0.5 ), ring( 0.0, 0.32 ), ring( 0.0, -0.5 )]
+	for j, (low, far) in enumerate( zip( rings, rings[1:] ) ):
+		for i in range( 4 ):
+			k = (i + 1) % 4
+			kit.quad( ASHLAR, far[i], far[k], low[k], low[i], coords = (0.1, 0.1 + 0.05 * j, 0.45, 0.15 + 0.05 * j), cell = 99, solid = False, stops = 0 )
+	# Up it, darker and darker : its own colors, whatever light there is.
+	heights = [(-0.5, 0.30), (-2.0, 0.13), (-4.0, 0.035), (-deep, 0.0)]
+	for (h0, c0), (h1, c1) in zip( heights, heights[1:] ):
+		low, far = ring( 0.0, h0 ), ring( 0.0, h1 )
+		for i in range( 4 ):
+			k = (i + 1) % 4
+			points = [low[k], low[i], far[i], far[k]]
+			side   = 0.8 if i % 2 else 1.0
+			kit.add( ASHLAR, points, [(0.1, 0.1 - h0 / 9), (0.5, 0.1 - h0 / 9), (0.5, 0.1 - h1 / 9), (0.1, 0.1 - h1 / 9)], [(0, 1, 2), (0, 2, 3)], solid = False, stops = 0 )
+			kit.batches[-1].colors = [(c * side, c * side * 0.86, c * side * 0.68) for c in (c0, c0, c1, c1)]
+	kit.quad( WHITE, *(ring( 0.0, -deep )[i] for i in (3, 2, 1, 0)), glow = (0, 0, 0), cell = 99, solid = False, stops = 0 )
+
+
+def sill( x0, x1, y, z ):
+	"""Where one floor ends and another begins, across the way (along Y) : a long stone."""
+	cut_stone( ASHLAR, (x0, y - 1.0, z - 0.4), (x1, y + 1.0, z + 0.16), 0.12, 'tsn', solid = False )
+
+
+def door_frame( half, y, z, high, wide = 2.0, back = 63.0 ):
+	"""Round a doorway in a wall that looks along -Y : two posts on feet, and a lintel longer than the way is wide. y : its front."""
+	for side in (-1, 1):
+		x0, x1 = sorted( (side * (half - 0.25), side * (half + wide)) )      # (A little into the way : its side isn't in the wall's plane.)
+		cut_stone( ASHLAR, (x0, y, z), (x1, back, z + high), 0.3, 'sew', 11 )
+		cut_stone( ASHLAR, (x0 - 0.3, y - 0.4, z), (x1 + 0.3, back, z + 2.2), 0.25, 'tsew', 11, solid = False )
+	cut_stone( ASHLAR, (-half - wide - 0.7, y - 0.6, z + high - 0.25), (half + wide + 0.7, back, z + high + 2.8), 0.35, 'tbsew', 11 )
 
 
 def frieze( a, b, z0, z1, row = 3 ):
