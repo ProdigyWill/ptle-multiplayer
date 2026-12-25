@@ -26,4 +26,8 @@ bool HasGear();
 	/// list of saved values, instead of on himself.
 bool GearIsHisOwn( EIHarry* harry, bool inSave );
 
+	/// (Tests.) Writes his things into that list, as the game does when it's saved, but no file.
+	/// asTheGame : by the call the game makes, with our hook; else straight, as without the mod.
+void WriteHisThings( EIHarry* harry, bool asTheGame );
+
 void InstallGearHooks();

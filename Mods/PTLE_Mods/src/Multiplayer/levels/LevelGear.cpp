@@ -199,6 +199,12 @@ static void __stdcall WriteOptions( void* self )
 }
 MAKE_THISCALL_WRAPPER( WriteOptionsHook, WriteOptions );
 
+void WriteHisThings( EIHarry* harry, bool asTheGame )
+{
+	static const uint32_t SAVES_GAME = 0x5E3A80;
+	CallKeepingRegisters( asTheGame ? (void*) injector::GetBranchDestination( SAVES_GAME ).as_int() : WRITE_HARRY, harry );
+}
+
 void InstallGearHooks()
 {
 	for ( uint32_t at : WRITE_HARRY_CALLS )

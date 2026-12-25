@@ -240,6 +240,11 @@ void StepLevelRun( EIHarry* harry, DWORD now )
 		Check( "dying takes him back to his flag", At( harry, level->checkpoints[1] ) );
 		Check( "with the level's items and skills", HasGear() && harry->m_healthValue == 10 && harry->m_heroicDash );
 		Check( "which aren't in what the game saved", GearIsHisOwn( harry, true ) );
+		WriteHisThings( harry, false );
+		Check( "(without the mod they would be)", !GearIsHisOwn( harry, true ) );
+		WriteHisThings( harry, true );
+		Check( "nor when he saves in the level", GearIsHisOwn( harry, true ) );
+		Check( "and he keeps them", HasGear() && harry->m_healthValue == 10 && harry->m_heroicDash );
 		Check( "the pieces are still there", CountPieces() == (int) level->pieces.size() );
 		Check( "and no pillars", CountObjects( "EIPuscaRigidBody" ) == 0 );
 		Check( "the camera is with him", CameraBehind( harry, level->checkpoints[1] ) );
