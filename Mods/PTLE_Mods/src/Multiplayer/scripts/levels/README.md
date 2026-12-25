@@ -31,9 +31,11 @@ changed while it runs. Its `name` and `author` lines are what players see there.
 
 Good to know : a box doesn't show a hole (the catalogue's stone ring has one). When the robot
 fails a jump, the `WAY` lines in its log show where he went. A single jump of 9 to 10 units is comfortable,
-12 is hard; a double jump of 18 is comfortable, 25 is hard, and 31 is about as far as he goes. Leave the start of a moving
+12 is hard; a double jump of 18 is comfortable, 25 is hard, and 31 is about as far as he goes. **With the Heroic Dash it's
+44, or 49 with the edge grabbed**, from a run-up of 5 units, and the Rising Strike gets him onto what's 20 higher. Everyone has both in
+a custom level, so a gap that has to stop him is over 55 across or 22 up. Leave the start of a moving
 piece in reach of the piece before. In a tower, give each flag its own fall height, and make sure nothing
-one turn higher is within 16.4 : that's as high as he can jump and grab. Thin or small tops (under 8) are hard to land on.
+one turn higher is within 20 : that's as high as he gets with the Rising Strike. Thin or small tops (under 8) are hard to land on.
 
 ## A place of its own
 
@@ -42,7 +44,8 @@ A level can bring its own ground, walls, sky and light instead of the ones of th
 numpy and Visual Studio's compiler (for the light).
 
 - `drowned_sun.py out.level [rays]` makes The Drowned Sun, and its robot's route beside it. It's the example :
-  copy what you need from it. 32 rays are enough while working on it (a few seconds), 128 for the last one.
+  copy what you need from it. Its rooms are in `sun_outside.py`, `sun_inside.py` and `sun_escape.py`, its moving
+  pieces in `sun_models.py`, and what they share (shaders, torches, falls, fires) in `temple.py`. 32 rays are enough while working on it (a few seconds), 128 for the last one.
 - `kit.py` has the walls, floors, rooms, tunnels, columns, cliffs, trees, water and torches, and models for
   moving pieces. `place.py` writes them into the file (`levels/LevelPlace.h` has the format). `bake.cpp` works out
   the light at every corner, shadows and all : the game only draws what it's given.
@@ -53,6 +56,25 @@ numpy and Visual Studio's compiler (for the light).
   `when`, `until`, `gives`, `take`, `treasure`, `deadly`... `zone` boxes make things happen too, and `mood` boxes
   change the fog and the music. All of them are in `levels/LevelFile.h`.
 - A flag he can pass on his way somewhere else takes him on from there : have it wait (`when <signal>`).
+- Give each flag the room it stands in (`room`, a box) : being anywhere in it counts, so nobody who runs past
+  the flag is put back a room too far. On a small piece, the box is all of its top (Pusca's climb). `PTLE_MP_NOFLAGS=1` has the robot play with only the boxes.
+- `from <signal>` : a piece that isn't there before that, and then does whatever else its line says (crumbles, falls).
+
+## Harry's items, skills and hands
+
+Everyone in a custom level has the slingshot, torch, pickaxes, TNT, shield, raft, canteen and gas mask, ten hearts,
+the Heroic Dash, Rising Strike, Smash Strike and Breakdance, whatever their save has. They get their own things
+back when they leave, and the save never sees the level's.
+
+- `by sling`, `by torch`, `by tnt`, `by smash` : only that sets a piece off. A target for the sling needs a solid that
+  weapons hit (what's made with `kit.py` has one), a web is walked into with the torch out, and TNT lands 13 to 18 away.
+- `grab` : taken with his hand (the right stick), as the game's idols are. Put it where he can stand 2 away.
+- `hurts` : knocks him back and takes a heart, instead of `deadly`, which sends him back to the flag. `freezes` : a heart
+  too, and he's in a block of ice for 5 seconds, back where he stood a moment before. `crushes` : only
+  when it comes down on him. `shield` : his shield, held up, keeps it off.
+- `kit.py`'s `CLIMBING` is what he can climb with the pickaxes, and `water` (deadly to swim in, or not) is what the raft goes on.
+- `proving_ground.py out.level` makes a small level with one place for each of these. The robot plays them :
+  `TESTS="proving1 proving2 ... proving6"`. Try a new idea there before building a room round it.
 - `TESTS="way1-<name> way2-<name> ..."` : a robot goes from place to place as `<name>.way`, beside the
   level, tells it (`tests/test_levelway.cpp` : the format), from one flag to the next.
   `way0-<name>` : the whole level in one go. `<name>.views` beside a level is its `VIEWS`.

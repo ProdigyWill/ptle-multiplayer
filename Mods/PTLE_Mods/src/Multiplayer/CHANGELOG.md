@@ -11,12 +11,21 @@ title; players with another version are marked on its Players page.
   starts one. The first, Pusca's climb, is an obstacle course in Pusca's arena, without him or
   his pillars. Grab a flag and falling, or touching a hazard, takes you back to it.
 - A second custom level, Tower of the Lost, for the fearless : twelve floors up a column of stone
-  and ice in the stadium of Kaboom, with a flag after each. Double jumps all the way, nearly as
-  far as Harry can go, past crumbling stones, pistons, a mill, spinning crocodiles and mines.
+  and ice in the stadium of Kaboom, with a flag after each. Double jumps, Heroic Dashes and Rising
+  Strikes nearly as far as Harry can go, past crumbling stones, pistons, a mill, spinning
+  crocodiles, snowballs that freeze you and porcupines.
 - A third custom level, The Drowned Sun, and the first that isn't built inside one of the game's :
   a jungle canyon, a gorge between waterfalls and a temple sunk around a well, with its own sky and
-  light. Find both eyes of the door, get past blades, presses and a boulder, take the golden sun
-  and climb out before the water does. Nine flags, five hidden idols.
+  light. Open the eyes of the door with the slingshot, burn your way in, get past blades, presses
+  and a boulder, cross the cistern on the raft, take the golden sun and climb out before the water
+  does. Eleven flags, and five hidden idols : those you found are on show at the top.
+- In a custom level everyone has the same things : the slingshot, torch, pickaxes, TNT, shield, raft
+  and the rest, ten hearts, and the Heroic Dash, Rising Strike and Smash Strike. Your own come back
+  when you leave, and your save isn't touched.
+- Custom levels can use them : targets for the slingshot, webs to burn, rocks to blow up, cracked
+  floors to smash, crystal to climb, and idols you take with your hand.
+- Where a piece crumbled or vanished, a mark on the spot shows where and when it comes back.
+- Flags make a sound when you grab them in a custom level, idols too, and the finish has a tune.
 - The camera is where it should be when you're brought back to a flag, even from far below.
 - Custom levels can bring their own ground, walls, sky, fog and music, doors and traps that wait for
   something to happen, and treasures to find.

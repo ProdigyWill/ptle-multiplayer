@@ -38,10 +38,10 @@ bool PieceUnder( int index, EIHarry* harry, const float position[3] );
 	/// Once, at the start : pieces that aren't there let everything through.
 void InstallPieceHooks();
 
-enum PieceTouch { TOUCH_NOTHING, TOUCH_HURTS, TOUCH_DEADLY };
+enum PieceTouch { TOUCH_NOTHING, TOUCH_HURTS, TOUCH_FREEZES, TOUCH_DEADLY };
 
 	/// Is Harry touching a deadly piece, under one that comes down on him, or at one that only
-	/// hurts ? (Then away is the way from it to him.)
+	/// hurts or freezes him ? (Then away is the way from it to him.)
 PieceTouch TouchesDanger( const CustomLevel& level, EIHarry* harry, Vector3f* away );
 
 	/// One of the game's things was hit by that : counted at the next tick if it's a piece that

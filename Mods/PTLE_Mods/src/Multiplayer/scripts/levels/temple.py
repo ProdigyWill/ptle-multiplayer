@@ -1,0 +1,218 @@
+"""What The Drowned Sun (drowned_sun.py) is made with, and the proving ground too : its paints, what a
+level file says beside its place, and the things there are more of (fires, falls, plants, relics).
+"""
+import math
+import os
+import random
+import sys
+
+import numpy as np
+
+sys.path.insert( 0, os.path.dirname( os.path.abspath( __file__ ) ) )
+from kit import Kit, noise, rough, smooth
+from place import Place
+
+
+# The game's shaders it's painted with (CRCs of their names).
+BLOCK, BLOCK2, BLOCK3, SUNBLOCK = 0x3B9498BB, 0xA29DC901, 0xD59AF997, 0x4BFE6C34
+BLOCK_OUT, BLOCK_OUT2   = 0x503E8231, 0x69B3BEF4
+BRICKS3, BRICKS4, BRICKS5, BRICKS6, BRICKS7 = 0xE9850D6C, 0x77E198CF, 0x00E6A859, 0x99EFF9E3, 0xEEE8C975
+FLOOR, FLOOR2           = 0x78CE566F, 0x91ADF35A
+STONEWALL, ORANGEWALL   = 0x736D386B, 0x9D635947
+STEPS, STEPS2           = 0x6354C15F, 0xFA5D90E5
+EDGE, EDGE2             = 0x3A59DD51, 0x2D0C6466
+GLYPH, GLYPH2, GLYPHS_WARM = 0x3C983E59, 0xA5916FE3, 0x443043BC
+TRIM                    = 0xB5C2F740
+MOSS, MOSS2, MOSS3      = 0x0CCA17A6, 0x95C3461C, 0xE2C4768A
+PAVING, SCORPION        = 0xD2D50FB7, 0x14C37673
+GOLD, GOLDWALL, GOLDWALL2, GOLDTRIM = 0x08F99654, 0x421A7FA8, 0xDB132E12, 0x62331D1C
+SUNSTONE, GOLDFACE      = 0x4491D64D, 0xFEC52033
+TOONGLYPHS, DECOR, FACEBLOCK, FACEPAINT, MURAL, MURAL2 = 0x98590A3B, 0x8B3C5881, 0x969F5979, 0x00F3F317, 0xC8B11F20, 0x21732FDA
+STATUEFACE, FACE        = 0x0465F448, 0x1AE10F16
+ROCK, GREYROCK, CLIFF, CAVEROCK, CAVEFLOOR = 0x778530AD, 0x753FF291, 0xF0786EBE, 0x47D338A1, 0x67D0B5B4
+DIRT, GRASSGROUND, GROUNDCOVER, CLIFFTOP, DIRTPATH = 0xE37333BA, 0x7F076AAD, 0x45A36DD4, 0xA9FEDB1B, 0x51CD26FF
+PLANTWALL, LEAFCLUSTER, TREELEAVES, TREELEAVES2 = 0x26A79D56, 0x4BA1B1E9, 0x24E54F08, 0x70D79BE1
+PLANTA, GRASS, FIGLEAF, ELEPHANT, FERN, FERN2 = 0x2A8CFF38, 0x37B5BEBB, 0x004371B2, 0x2E5907F8, 0x158DAB71, 0x6FA0DB0A
+VINES, HANGVINES, MOSSVINE, FLOWER = 0x67124CF4, 0x94A1DA11, 0x5E09916A, 0x594898A4
+BARK, BARK2, ROOT       = 0x21FB340D, 0x7A338683, 0x6087A714
+WATERFALL, FOAM, WATER, WATER2 = 0x26DFA557, 0xD2AAF892, 0x97B84973, 0x53D74E1C
+CAUSTICS, CHARCOAL      = 0xC7BC71DA, 0xCC847109
+BEAM, GLOW, WHITE, MOON = 0xE10A0B72, 0xAC9D3355, 0xA5B5FFD9, 0x20E70857
+FIRE, LAVA              = 0x7B1A4C85, 0xCFB808E5
+ICE, WEB, CRACKED       = 0x3D4DA720, 0xB94ECFBA, 0x114E982E
+
+ALBEDO = {}
+for s in (GOLD, GOLDWALL, GOLDWALL2, GOLDTRIM, SUNSTONE, GOLDFACE, TRIM): ALBEDO[s] = (0.75, 0.52, 0.2)
+for s in (GRASSGROUND, GROUNDCOVER, MOSS, MOSS2, MOSS3, CLIFFTOP): ALBEDO[s] = (0.22, 0.3, 0.16)
+for s in (TREELEAVES, TREELEAVES2, PLANTA, GRASS, FIGLEAF, ELEPHANT, FERN, FERN2, LEAFCLUSTER, PLANTWALL): ALBEDO[s] = (0.15, 0.3, 0.1)
+
+# Heights and sizes that more than one part of it goes by.
+WELL, RIM        = 62.0, 50.0
+UPPER, LOWER, DEEP = -30.0, -70.0, -150.0
+SOUTH, EAST, NORTH, SOUTHWEST = 270, 0, 90, 225
+DOOR             = 12.1             # Half as wide as the well's doors.
+GATE             = -130.0           # The pyramid's front.
+RAVINE_NEAR, RAVINE_FAR, RIVER = -318.0, -215.0, -62.0
+CANYON_END       = -578.0
+GALLERY          = -114.5           # The way back from the crystal cavern : its middle, along Y, 11 to both sides.
+
+chance = random.Random( 1 )
+place  = Place( ambient = (0.42, 0.44, 0.55) )
+kit    = Kit( place, ALBEDO )
+lines, pieces, own_names, way = [], [], [], []
+
+
+# --------------------------------------------------------------------------------
+# What the level file says, beside its place.
+# --------------------------------------------------------------------------------
+
+def numbers( values ):
+	return ' '.join( ('%.2f' % v).rstrip( '0' ).rstrip( '.' ) if abs( v ) > 0.004 else '0' for v in values )
+
+
+def own( name, number ):
+	own_names.append( 'own     %s %d' % (name, number) )
+
+
+def piece( name, x, y, z, turn = 0, *words ):
+	x, y, z = kit.world( [(x, y, z)] )[0]
+	turn   += math.degrees( math.atan2( kit.frame[1, 0], kit.frame[0, 0] ) )
+	pieces.append( 'piece   %s %s %s' % (name, numbers( (x, y, z, turn % 360) ), ' '.join( words )) )
+
+
+def move( x, y, z ):
+	"""A move, as it is in the world."""
+	return numbers( kit.frame[:3, :3] @ (x, y, z) )
+
+
+def flag( word, x, y, z, turn, rest = '' ):
+	x, y, z = kit.world( [(x, y, z)] )[0]
+	turn   += math.degrees( math.atan2( kit.frame[1, 0], kit.frame[0, 0] ) )
+	lines.append( '%-10s %s%s' % (word, numbers( (x, y, z, turn % 360) ), rest and ' ' + rest) )
+
+
+def box_of( a, b ):
+	a, b = kit.world( [a, b] )
+	return numbers( [*(min( p, q ) for p, q in zip( a, b )), *(max( p, q ) for p, q in zip( a, b ))] )
+
+
+def zone( signal, a, b, says = '', when = '' ):
+	lines.append( 'zone    %s %s%s%s' % (signal, box_of( a, b ), when and ' when ' + when, says and ' say ' + says) )
+
+
+def mood( a, b, color, distance, music = None ):
+	lines.append( 'mood    %s %s %g%s' % (box_of( a, b ), numbers( color ), distance, ' %08X' % music if music else '') )
+
+
+def go( how, *points ):
+	"""The way through : how (test_levelway.cpp has the words), to each."""
+	for p in points:
+		x, y, z = kit.world( [p] )[0]
+		way.append( '%-7s %s' % (how, numbers( (x, y, z) )) )
+
+
+def round_well( r, degrees, z = 0.0 ):
+	a = math.radians( degrees )
+	return (r * math.cos( a ), r * math.sin( a ), z)
+
+
+# --------------------------------------------------------------------------------
+# Things there are more of.
+# --------------------------------------------------------------------------------
+
+FIRELIGHT = (3.4, 1.75, 0.55)
+
+
+def flames( x, y, z, size, scale = 1.0 ):
+	"""Tongues of fire, size wide and some two sizes high. The game's wall of fire moves along its
+	picture, which has no end that way : it's stood on that side here, so that it burns upwards."""
+	TONGUE = ((0.0, 0.62, 1.0), (0.18, 0.80, 1.0), (0.42, 0.66, 0.9), (0.68, 0.40, 0.65), (0.88, 0.20, 0.3), (1.0, 0.06, 0.0))   # How high, how wide, how thick.
+	for i, turn in enumerate( (0.3, 1.35, 2.4) ):
+		c, s = math.cos( turn ) * size, math.sin( turn ) * size
+		high = size * (2.1, 1.75, 1.95)[i]
+		points, places, colors, alpha, triangles = [], [], [], [], []
+		for j, (up, wide, thick) in enumerate( TONGUE ):
+			for k in range( 5 ):
+				side = (k / 2 - 1) * wide
+				points.append( (x + c * side, y + s * side, z - 0.3 + high * up) )
+				places.append( (1.0 - up * high / (5.5 * scale) + 0.37 * i + 4, 0.08 + 0.12 * k) )
+				colors.append( (1.0, 1.0 - 0.25 * up, 0.8 - 0.4 * up) )
+				alpha.append( 128 * thick * (0.0, 1.0, 1.0, 1.0, 0.0)[k] )
+				if j and k:
+					q = len( points ) - 1
+					triangles += [(q - 6, q - 5, q), (q - 6, q, q - 1)]
+		kit.add( FIRE, points, places, triangles, glow = (1, 1, 1), stops = 0, through = True, solid = False, both = True, alpha = alpha )
+		kit.batches[-1].colors = colors
+
+
+def torch( x, y, z, out, light = 1.0, reach = 58.0 ):
+	"""On a wall : out is where the wall faces (x, y)."""
+	ox, oy = out
+	kit.box( EDGE, (x + ox * 1.0 - 0.5, y + oy * 1.0 - 0.5, z - 2.4), (x + ox * 1.0 + 0.5, y + oy * 1.0 + 0.5, z - 0.4), faces = 'nsewb', solid = False, scale = 3 )
+	kit.box( GOLDTRIM, (x + ox * 1.6 - 1.1, y + oy * 1.6 - 1.1, z - 0.5), (x + ox * 1.6 + 1.1, y + oy * 1.6 + 1.1, z + 0.4), faces = 'nsewbt', solid = False, scale = 3 )
+	flames( x + ox * 1.6, y + oy * 1.6, z + 0.3, 1.9 )
+	kit.lamp( (x + ox * 2.6, y + oy * 2.6, z + 2.0), tuple( c * light for c in FIRELIGHT ), 0.7, reach )
+
+
+def bowl( x, y, z, burns = True ):
+	"""What a brazier is without its light : a foot, a gold bowl with a rim, coals."""
+	kit.tube( EDGE2, x, y, z, z + 3.0, 1.3, 0.8, sides = 8, scale = 4 )
+	kit.tube( GOLDTRIM, x, y, z + 3.0, z + 4.2, 0.9, 2.2, sides = 8, scale = 4 )
+	kit.tube( GOLDTRIM, x, y, z + 4.2, z + 4.7, 2.4, sides = 8, scale = 4, solid = False )
+	kit.disc( GOLDTRIM, x, y, z + 4.2, 2.4, 8, 2.1, down = True, solid = False )
+	kit.disc( GOLDTRIM, x, y, z + 4.7, 2.4, 8, 1.8, solid = False )
+	kit.disc( CHARCOAL, x, y, z + 4.45, 1.95, 8, solid = False, scale = 4, glow = (0.75, 0.35, 0.15) if burns else None )
+
+
+def brazier( x, y, z, light = 1.3, reach = 75.0 ):
+	bowl( x, y, z )
+	flames( x, y, z + 4.6, 3.0 )
+	kit.lamp( (x, y, z + 7.4), tuple( c * light for c in FIRELIGHT ), 1.0, reach )
+
+
+def rubble( x, y, z, size, shader = MOSS, turn = None ):
+	"""A block that fell off something."""
+	with kit.turned( x, y, z, chance.uniform( 0, 90 ) if turn is None else turn ):
+		w, d, h = size * chance.uniform( 0.8, 1.2 ), size * chance.uniform( 0.7, 1.1 ), size * chance.uniform( 0.5, 0.9 )
+		kit.box( shader, (-w / 2, -d / 2, -0.6), (w / 2, d / 2, h), scale = 9 )
+
+
+def bush( x, y, z, size = 4.0 ):
+	kind = chance.choice( (FERN, FERN2, ELEPHANT, FIGLEAF, PLANTA, FERN, GRASS) )
+	kit.plant( kind, x, y, z, size * chance.uniform( 0.75, 1.3 ), leaves = chance.choice( (4, 5, 6) ), lean = chance.uniform( 0.35, 0.75 ), turn = chance.uniform( 0, 6 ), high = chance.uniform( 0.6, 0.95 ) )
+
+
+def water( x0, y0, x1, y1, z, deep = (0.012, 0.05, 0.06), light = 0.30, scale = 30.0, cell = 60.0 ):
+	"""Deep water : a dark face, and the light that plays on it."""
+	kit.quad( WHITE, (x0, y0, z - 0.25), (x1, y0, z - 0.25), (x1, y1, z - 0.25), (x0, y1, z - 0.25), glow = deep, stops = 0, solid = False, cell = cell )
+	kit.quad( CAUSTICS, (x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z), scale = scale, glow = (light * 0.6, light * 0.95, light), stops = 0, solid = False, through = True, cell = cell )
+
+
+def fall( shader, a, b, c, d, **more ):
+	"""Water that falls down a quad."""
+	kit.quad( shader, a, b, c, d, solid = False, through = True, both = True, stops = 0, falls = True, **more )
+
+
+def curtain( x0, x1, y, z0, z1, wide = 14.0 ):
+	"""Falling water that's seen from -Y."""
+	fall( WATERFALL, (x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1), scale = wide, tint = (0.95, 1.05, 1.15) )
+	fall( FOAM, (x0, y - 0.3, z0), (x1, y - 0.3, z0), (x1, y - 0.3, z1), (x0, y - 0.3, z1), scale = wide * 0.8, alpha = 90 )
+	fall( FOAM, (x0 - 1, y - 0.8, z0), (x1 + 1, y - 0.8, z0), (x1, y - 0.3, z0 + 6), (x0, y - 0.3, z0 + 6), coords = (0, 0, (x1 - x0) / 8, 1) )
+
+
+def beam( low, high, wide_low, wide_high, glow, turns ):
+	"""Light that falls from high to low : sheets of it, at these turns, that fade out at their sides."""
+	for turn in turns:
+		side, rows = np.array( (math.cos( turn ), math.sin( turn ), 0.0) ), []
+		for middle, wide in ((low, wide_low), (high, wide_high)): rows.append( [np.asarray( middle, float ) + side * wide * (i / 4 - 1) for i in range( 9 )] )
+		fades     = [math.cos( math.pi / 2 * (i / 4 - 1) ) ** 2 for i in range( 9 )]
+		triangles = [t for i in range( 8 ) for t in ((i, i + 1, i + 10), (i, i + 10, i + 9))]
+		kit.add( BEAM, rows[0] + rows[1], [(i / 8 + turn, v) for v in (0.95, 0.55) for i in range( 9 )], triangles, glow = glow, through = True, solid = False, both = True, stops = 0 )
+		kit.batches[-1].colors = [[c * fade for c in glow] for _ in range( 2 ) for fade in fades]
+
+
+def idol( number, x, y, z ):
+	"""One of the five treasures, over a small stand (z : what that's on) : in the reach of his arm."""
+	kit.box( EDGE, (x - 1.4, y - 1.4, z), (x + 1.4, y + 1.4, z + 1.4), scale = 3 )
+	kit.lamp( (x, y, z + 5.0), (1.5, 1.05, 0.35), 0.8, 24.0, harry = False )
+	piece( 'idol', x, y, z + 1.5, 0, 'spin 5 treasure grab gives idol%d aside' % number )

@@ -5,6 +5,7 @@
 // times is called WRONG, and he's put on its other side.
 // (test_level.cpp's route test does single jumps, one by one.)
 // PTLE_MP_NOFLAGS=1 : two sections in one, and he goes by the flag between them without touching it.
+// (A flag with a room can't be gone by : it's only the room that counts then, not the flag.)
 
 #include "tests/test_level.h"
 
@@ -187,7 +188,7 @@ static bool Hazard( const CustomLevel& level, const Vector3f& from, const Spot& 
 	const float press = rise + 0.5F > JUMP_RISE - 0.4F ? FIRST_JUMP[5].t : FallsTo( FIRST_JUMP, rise + 0.5F );
 	for ( size_t i = 0; i < level.pieces.size(); i++ ) {
 		const LevelPiece& p = level.pieces[i];
-		if ( !p.deadly && !p.hurts ) continue;
+		if ( !p.Harms() ) continue;
 		const Vector3f& half = Find( (int) i )->m_bounds.m_max;
 		const Vector3f& low  = Find( (int) i )->m_bounds.m_min;
 		const float hx = (half.x - low.x) / 2.0F + HALF_WIDTH, hy = (half.y - low.y) / 2.0F + HALF_WIDTH, hz = (half.z - low.z) / 2.0F;
@@ -242,7 +243,7 @@ static bool GoesOn( const CustomLevel& level, const std::vector<int>& route, int
 static bool HazardNear( const CustomLevel& level, const Spot& here )
 {
 	for ( const LevelPiece& p : level.pieces )
-		if ( (p.deadly || p.hurts) && fabsf( p.position[2] - here.z ) < 12.0F && fabsf( p.position[0] - here.x ) + fabsf( p.position[1] - here.y ) < 5.0F ) return true;
+		if ( p.Harms() && fabsf( p.position[2] - here.z ) < 12.0F && fabsf( p.position[0] - here.x ) + fabsf( p.position[1] - here.y ) < 5.0F ) return true;
 	return false;
 }
 
@@ -326,13 +327,14 @@ void StepLevelClimb( EIHarry* harry, DWORD now )
 		GetEnvironmentVariableA( "PTLE_MP_LEVELPART", part, sizeof(part) );
 		section = atoi( part );
 		for ( size_t i = 0; i < level->pieces.size(); i++ )
-			if ( !level->pieces[i].deadly && !level->pieces[i].hurts && !level->pieces[i].aside ) route.push_back( (int) i );
+			if ( !level->pieces[i].Harms() && !level->pieces[i].aside ) route.push_back( (int) i );
 		missed.assign( route.size(), 0 );
 		const int flags = (int) level->checkpoints.size();
 		if ( section < 1 || section > flags + 1 ) { InterlockedExchange( &g_autotestDone, 2 ); return; }
 		const LevelFlag& from = section == 1 ? level->start : level->checkpoints[section - 2];
 		const bool goesBy = GetEnvironmentVariableA( "PTLE_MP_NOFLAGS", 0, 0 ) > 1 && section <= flags;
-		if ( goesBy ) avoided = RoutePieceUnder( *level, route, level->checkpoints[section - 1] );
+		const bool hasRoom = goesBy && level->rooms[section - 1].low[0] < level->rooms[section - 1].high[0];
+		if ( goesBy && !hasRoom ) avoided = RoutePieceUnder( *level, route, level->checkpoints[section - 1] );
 		const int ends = section + (goesBy ? 1 : 0);
 		const LevelFlag& to   = ends == flags + 1 ? level->finish : level->checkpoints[ends - 1];
 		first = RoutePieceUnder( *level, route, from );

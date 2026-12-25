@@ -130,9 +130,10 @@ class Kit:
 		q = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
 		self.solid( p, [t for a, b, c, d in q for t in ((a, b, c), (a, c, d))] )
 
-	def quad( self, shader, a, b, c, d, scale = 12.0, coords = None, cell = None, solid = True, shift = 0.0, **more ):
+	def quad( self, shader, a, b, c, d, scale = 12.0, coords = None, cell = None, solid = True, shift = 0.0, falls = False, **more ):
 		"""coords : None, the texture lies as on the world, scale units wide; or (u0, v0, u1, v1) of
-		its picture over the whole quad."""
+		its picture over the whole quad. falls : upside down. (The game's falling water runs up a wall
+		whose picture stands as usual.)"""
 		a, b, c, d = (np.asarray( p, float ) for p in (a, b, c, d))
 		normal = np.cross( b - a, d - a )
 		if np.linalg.norm( normal ) < 1e-6: normal = np.cross( c - b, d - c )
@@ -157,7 +158,8 @@ class Kit:
 				elif abs( normal[2] ) > 0.7: places.append( (p[0] / scale, -p[1] / scale) )
 				else:                       places.append( ((shift + p @ across) / scale, -p[2] / scale) )
 		places = np.array( places )
-		if not coords: places -= np.floor( places.min( 0 ) )
+		if falls: places[:, 1] = -places[:, 1]
+		if not coords or falls: places -= np.floor( places.min( 0 ) )
 		triangles = []
 		for j in range( nv ):
 			for i in range( nu ):

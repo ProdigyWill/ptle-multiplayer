@@ -8,14 +8,14 @@ tests/levels/proving.moves has what's tried at each (suite.sh : proving).
 import sys
 
 import drowned_sun as sun
-from drowned_sun import *
+from temple import *
 from kit import CLIMBING
 
 BAY    = 40.0     # From one to the next, along X.
 ICE    = 0x3D4DA720
 COBWEB = 0x94A1DA11
 
-BAYS = ['mine', 'press', 'grab', 'sling', 'torch', 'shield', 'water', 'ice', 'tnt', 'smash', 'crumble', 'chain']
+BAYS = ['mine', 'press', 'grab', 'sling', 'torch', 'shield', 'water', 'ice', 'tnt', 'smash', 'crumble', 'chain', 'snow', 'snow2']
 
 
 def at( name ): return BAY * BAYS.index( name )
@@ -68,6 +68,7 @@ def things():
 	with kit.model( [(at( 'smash' ), 30, 4, 0)] ) as number: kit.box( BLOCK3, (-5, -5, -2), (5, 5, 0), top = FLOOR, faces = 'tbnsew' )
 	own( 'slab', number )
 	lines.append( 'model   mine E6C5D82F' )
+	lines.append( 'model   snowball 860A8D81' )
 
 	piece( 'mine', at( 'mine' ), 30, 3, 0, 'hurts' )
 	piece( 'block', at( 'press' ), 30, 21, 0, 'move 0 0 -16 4 crushes' )
@@ -82,6 +83,8 @@ def things():
 	piece( 'slab', at( 'smash' ), 30, 6, 0, 'by smash gives smashed until smashed' )
 	piece( 'slab', at( 'crumble' ), 30, 3, 0, 'crumble 0.6 4' )
 	piece( 'slab', at( 'crumble' ), 45, 3, 0, 'blink 2 3' )
+	piece( 'snowball', at( 'snow' ), 34, 6, 0, 'freezes move 0 0 3 2' )
+	piece( 'snowball', at( 'snow2' ), 34, 6, 0, 'hurts move 0 0 3 2' )
 	# One thing after the other : the shot door, only then the web.
 	piece( 'block', at( 'chain' ), 40, 8, 0, 'by sling when ready gives done' )
 	zone( 'ready', (at( 'chain' ) - 10, 0, -1), (at( 'chain' ) + 10, 10, 10) )

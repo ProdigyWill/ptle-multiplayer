@@ -106,11 +106,22 @@ outfit stays visible.
 
 Open **F1 > Custom levels** and pick one. The first, *Pusca's climb*, is an
 obstacle course in Pusca's arena, without the fight. *Tower of the Lost* is
-twelve floors of double jumps, made for speedrunners. *The Drowned Sun* is a
-place of its own: a sunken jungle temple with traps, doors, five hidden idols
-and a flood at the end. Touch a flag and falling
-or hitting a hazard takes you back to it. **Leave**, on the same page, goes
+twelve floors of double jumps, Heroic Dashes and Rising Strikes, made for
+speedrunners. *The Drowned Sun* is a place of its own: a sunken jungle temple
+with traps, puzzles for Harry's items, five hidden idols and a flood at the end.
+Touch a flag and falling or hitting a hazard takes you back to it. **Leave**, on the same page, goes
 back to where you were.
+
+In a custom level everyone has all of Harry's items, ten hearts and his skills,
+whatever their save has. Your own things come back when you leave, and your save
+isn't touched. You may need:
+
+- **Heroic Dash**: mash the run button, then jump. It goes much farther.
+- **Rising Strike**: attack, then jump right after. It goes higher.
+- **Smash Strike**: jump, jump again, then attack. It breaks cracked floors.
+- **His arm**: the right stick (or the arrow keys) grabs idols, shoots the
+  slingshot, holds up the shield and climbs with the pickaxes.
+- **The raft**: each stick is an oar. Both together go straight.
 
 When you pick a level, the others in your room get an invitation: they press
 **F1** and choose **Join**, or carry on with what they were doing. The list

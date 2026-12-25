@@ -116,17 +116,17 @@ checkpoint 54.03 -14.73 232.10 8 fall 208
 piece   sails 0.00 0.00 212.17 0 hurts spin 14 aside
 
 # ---- 6. Cold storage
-# Crocodiles in ice, turning, and snowballs. Jump when the crocodiles point the right way.
+# Crocodiles in ice, turning, and snowballs that freeze him. Jump when the crocodiles point the right way.
 piece   ice 48.60 23.55 228.44 8
 piece   croc 22.83 48.94 235.55 45 spin 5
 piece   croc -17.10 51.22 238.55 87 spin -4.5
-piece   snowball 2.86 50.08 222.50 0 hurts move 0 0 30 2.6
+piece   snowball 2.86 50.08 222.50 0 freezes move 0 0 30 2.6
 piece   ice -46.70 27.11 239.44 129
 piece   croc -52.96 -10.55 246.55 171 spin -4.1
-piece   snowball -49.83 8.28 230.50 0 hurts move 0 0 30 2.3
+piece   snowball -49.83 8.28 230.50 0 freezes move 0 0 30 2.3
 piece   croc -30.28 -44.71 249.55 214 spin 3.7
 piece   croc 10.91 -52.89 252.55 259 spin -3.3
-piece   snowball -9.69 -48.80 236.50 0 hurts move 0 0 30 2.1
+piece   snowball -9.69 -48.80 236.50 0 freezes move 0 0 30 2.1
 piece   wheelstone 43.39 -30.43 251.04 305
 checkpoint 43.39 -30.43 261.10 345 fall 248
 

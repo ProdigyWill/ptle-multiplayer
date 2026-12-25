@@ -206,12 +206,12 @@ Read in the exe and the game's files, and used by `Multiplayer/levels/`. Unless 
   - One jump, held : 6.3 up, 14 across on the flat. Tapped : 3.7 up.
   - **The double jump** (jump again in the air, state 27) : 4.0 up from wherever he presses it, once, at any time after a jump, however fast he's falling. Best height 10.2 (pressed at the top), 26 across on the flat (pressed as late as he can).
   - Attack in the air (jump, then attack : state 49) goes as far and as high as the double jump.
-  - **He can still jump after running off an edge**, for about 0.15 s and 4 units.
+  - **He can still jump after running off an edge** (coyote time), for about 0.5 s. (0.15 s and 4 units, it said here before : that was only how late the first test pressed.)
   - He grabs an edge up to 7.1 above his feet and climbs it (about 1.6 s) : 13.4 above where he stands with one jump, 16.4 with two. 14.4 and 17.4 were out of reach.
   - All together, late off the edge, late second jump, grab at the end : 33 across on the flat.
   - A robot (tests `climb`) made jumps of 31 on the flat every time and 33 sometimes. The furthest ones it made in the tower (the gap `check.py` gives) : 31 across to 9 lower, 29 to 1 up, 27 to 3 up, 25 to 4 up, 22 to 10 up, 17 to 14 up.
   - **Models he can't stand on** : the statue `3E8B6070` (he falls through it) and the tall carved stone `D0E456AB` (a pointed top, he slides off). The ice `61963BCA` is uneven. The gold pedestal `01E3C0B9` is hollow in the middle : his feet are 1.4 below its box's top.
-  - Not measured : the dash, the dive and the rising strike. Holding run (numpad 3) made him slower, and attack while running didn't lift him.
+  - These are without the skills : with the dash and the Rising Strike he goes further, see Harry's hands, items and skills. Holding run (numpad 3) made him slower, and attack while running didn't lift him.
 - **A level's own files, and a place of our own** : see the next section.
 - Not tried : Pickaxe, Raft, Tuco and Whack as bases (read only : all but Pickaxe are too narrow or low for a tower), dying to an enemy in a custom level, classes other than EIGamePlatform added to a list.
 
@@ -248,6 +248,38 @@ How the mod gives a custom level a place of its own (`Multiplayer/levels/` : `Pl
 - `0x620D50` returns whatever is loaded under a CRC already. So a level whose own models would share a CRC with one of the game's is refused, or the game could be given ours when it asks for its own.
 
 **Not tried** : the game's own water, ladders, vines or wall holds in a place of our own, more than one room (all of it is looked at at once), another base than Kaboom.
+
+## Harry's hands, items and skills in a custom level
+
+Used by `levels/LevelGear.cpp`, `PieceGrab.cpp` and `LevelPieces.cpp`. Seen in the game (Debug, tests `moves` and `proving1` to `proving6`, 2026-12-24) unless it says read.
+
+**How far he gets with the skills** (retail PC speed)
+
+- **Heroic Dash** (the run button, numpad 6 on the keyboard here, mashed every 90 to 400 ms) : 53 units a second, a run is 23. Full speed after some 25 units; 5 units of run-up already give nearly the whole jump. Held, it fades back in about a second. `+0x191C` the skill, `+0xBE4` the button, `+0x704` dashing, `+0x1618` what's left of it (from 1; a press fills it).
+- In the air he's at about 24 whatever he did on the ground. What makes the dash's jump long is that he keeps his speed for about 0.5 s after running off an edge, and can still jump then : 44 across to the same height, 49 with the edge grabbed (26 and 33 without the dash). The furthest seen : 61, to 40 lower.
+- **Rising Strike** (attack, then jump 30 to 220 ms later; states 39, 47) : 14.7 up, 13 across, no double jump after it. With an edge to grab he got onto a block 20 high, not 21.
+- **Smash Strike** : jump, jump again 0.4 s later, attack 0.3 s after that.
+- **Pickaxes** (state 56) : he climbs what has the surface `0xDE2A7BF2` (`+0xC` of its shader). The look (`3D4DA720` and others) isn't solid to him : the solid one is shader `0x7E7B8110`. Up with the arm and forward with the stick by turns : 24 units in 2.3 to 5.3 s.
+- **Sling** : the rock flies nearly flat, 3 to 6 above his feet at most distances from 8 to 95. It goes where he faced when he took it out.
+- **TNT** : thrown, it lands 13 to 18 away.
+- **Raft** : comes out on land or wading, not while he swims; then he hops off the edge with it (states 108, 110, 109). Each stick is an oar : both together go straight at about 12 a second, the left one alone turns right, the right one alone turns left, one up and the other down turns fastest.
+
+**How the mod uses them**
+
+- **An idol taken by hand** : `0x4BB830` looks for an `EITreasureIdol` in a box of 1 round Harry's hand (matrix `+0x470`, its row 3 : `+0x4A0`), only while his arm is out (`+0x368` or `+0x36C` isn't 0), and calls his vtable `+0x1C8` with it. That's states 82 and 83, begingrab and grab : half a second in, the state calls the idol's vtable `+0x120` (it was taken). The mod's `grab` pieces look for the hand the same way, and give him an object of ours with a copy of the idol's vtable (`0x89A2F8`) and an empty `+0x120` : so he takes a model of our own with the game's own movement, and no idol is counted. He has to be 1.6 to 2 away, with the arm up for up to 1.5 s.
+- **What hits a piece** : EIGamePlatform's OnHit (vtable `0x8779C0`, `+0xC8`). A sling's rock gives flags 0x1 and force 1, if the shader of what's solid lets weapons hit it (byte 11 of its record : `CD80ADF8` does, `1F0F3D51`, "collision", doesn't : rocks fly through).
+- **What hits Harry** : his OnHit, `0x4BA910`, picks a state from the hit's flags : `0x2000` or `0x10000000` knocks him back (state 138), `0x800000` crushes him (112), else it's an ordinary hit (32). Health is `+0x638`. The mod's `hurts` pieces send a knockback with one heart.
+- **Frozen** : a hit with `0x400000` (what the game's icy water sends) puts him in a block of ice : state 125 (frozenintro, 1.1 s), 126 (frozendroped, 2.2 s : he's put 100 above the last safe place, Harry `+0x6D0`, and the ice falls down on it), 128 (frozenexit, 1.8 s, it breaks). The place is read as 126 begins and again as it ends (`0x4E6D20`). The mod's `freezes` pieces send it with one heart, after writing the place where he stood 0.4 to 0.8 s before into `+0x6D0` : on a tower the game's own idea of it wasn't tried. `0x20000000` goes the same way into 129 to 132 (a shock) : read, not tried.
+- **Things with nothing solid** : the snowball `860A8D81` is one : a line through it meets nothing (vtable `+0x44`), so a touch never counted. The mod tries three lines through a thing's middle, and takes it for a ball as big as its box if none hits.
+- **Sounds** : `0x473480` (thiscall, `[0x90F0C4]`, an `ESfxManager`) plays one : its CRC, where (a pointer), how far it's heard (-1 : its own), whose it is. 0 : it's too far from the camera (the `jingle`'s range is 200, a splash's 65), or it isn't loaded. `0x621120` on `0x920F48` loads one, and it's gone again as soon as nobody holds it (`0x6180B0` lets go) : the mod keeps its three until the level is left. The mod uses `shaman_buy` `02C41B12` (a flag), `treasure_grabbed_sting` `CC04DC71` (an idol) and `jingle` `1E86B3CC` (the finish). The game took all three in Kaboom and on a place of our own; the agent can't hear them. `olympicwin1` to `3` and `hint_treasure_spotted` are words, by their spectrograms. In `sounds.arc` a sound's name is at `+6`, its samples' CRCs come after; those are Xbox ADPCM, in `samples.arc`.
+- **Giving him the level's things and keeping his save clean** : `0x4BFBF0` writes Harry's skills, items, hearts and idols into the table of saved values (`[0x920058]`), called at `0x4AD3CF` (Harry destroyed, so also when a level is left) and `0x5E3A80` (the game is saved). The mod puts his own back for as long as either takes, and so for `0x59A5B0` (called at `0x59A51A` and `0x59A562`), which writes the item swap (`0x9106A2`) with the options. Saved values : `0x65FC40( key, default* )` reads, `0x65FD10( key, value* )` writes, `0x5E36C0( n )` is the key of the idols (0), the most hearts (1) and the hearts (2). Checked by reading the table after a death in the level and after leaving it. Not tried : saving from the menu inside a custom level.
+- **Water** : `EIWaterType` (version 1, 102 bytes, read by `0x5E6970`) is a box he swims in, and the raft floats on. Harry `+0x7C` is the water he's in.
+
+**The order seen-through things are drawn in**
+
+- All shaders are read as the game starts, before a mod can hook it (`0x62CCA0`, called at `0x62CB97`). Their manager is at `0x91EF00` : `0x621120( crc, 0, 0 )` finds one. `+0x14` of it is the renderer's part, which keeps the whole description from `+4` on (copied by `0x6A7030`) : flags `+4`, how many layers `+0x10`, the order `+0x14`.
+- A layer's flags (`+8` in it) : 8, it's hidden by what's in front of it (D3DRS_ZENABLE, kept at `+0xC8` of the renderer's part), `0x10`, it hides what's behind it (D3DRS_ZWRITEENABLE, `+0xCC`). `0x6CA1A0` works them out, `0x6A12C0` sets them for each draw, with the compare function (`+0xD0`), the alpha test (`+0xD4`, `+0xD8`, `+0xDC`).
+- The waterfalls' orders are 3 to 11. The game's walls of fire (`0x7B1A4C85`) have 0 and no 8 : a fall behind one was drawn over it, and torches showed through floors and doors. The mod gives that shader order 12, 8 and no `0x10` while a custom level with a place of its own is loaded, and puts it back after.
 
 ## Mod loader 0.4.0
 

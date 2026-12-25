@@ -900,6 +900,7 @@ void EnableTests()
 		AUTOTEST_TOTAL_TIMEOUT_MS = 3600000;
 		mp_log( "[AT] Animation survey mode.\n" );
 	}
+	if ( GetEnvironmentVariableA("PTLE_MP_LEVELPART", env, sizeof(env)) && strcmp( env, "0" ) == 0 ) AUTOTEST_TOTAL_TIMEOUT_MS = 900000;   // A whole level.
 	if ( GetEnvironmentVariableA("PTLE_MP_ZONETEST", env, sizeof(env)) && env[0] == '1' ) {
 		g_survey = true;
 		g_zoneTest = true;

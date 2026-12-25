@@ -53,7 +53,7 @@ static const float AIR_SPEED = 23.0F, START_SECONDS = 0.17F;
 static const float SENT_BACK = 12.0F;       // Further than this in one tick : put back at a flag.
 static const float JUMP_GAP = 9.0F, DOUBLE_GAP = 18.0F, MOVING_HALF = 4.6F;
 static const int   MOST_MISSES = 8;
-static const DWORD LEG_MS = 45000, SECTION_MS = 200000, WAY_MS = 520000;
+static const DWORD LEG_MS = 45000, SECTION_MS = 200000, WAY_MS = 840000;
 
 static const WORD KEY_FORWARD = 'W', KEY_JUMP = VK_NUMPAD2, KEY_RUN = VK_NUMPAD6, KEY_ATTACK = VK_NUMPAD4, KEY_ITEM = VK_NUMPAD5, KEY_ARM = VK_UP, KEY_BACK = 'S', KEY_ARM_DOWN = VK_DOWN;
 static const WORD KEYS[] = { KEY_FORWARD, KEY_JUMP, KEY_RUN, KEY_ATTACK, KEY_ITEM, KEY_ARM, KEY_BACK, KEY_ARM_DOWN };
@@ -126,7 +126,7 @@ static void ReadWay( const CustomLevel& level )
 			for ( size_t i = 0; leg.Goes() && i < level.pieces.size(); i++ ) {
 				const LevelPiece& p = level.pieces[i];
 				const Vector3f place = { p.position[0], p.position[1], p.position[2] };
-				if ( !p.deadly && !p.hurts && p.Travels() && Flat( place, leg.to ) < 0.6F && fabsf( place.z - leg.to.z ) < 0.6F ) leg.pieces.push_back( (int) i );
+				if ( !p.Harms() && p.Travels() && Flat( place, leg.to ) < 0.6F && fabsf( place.z - leg.to.z ) < 0.6F ) leg.pieces.push_back( (int) i );
 			}
 		}
 		g_legs.push_back( leg );
@@ -169,7 +169,7 @@ static bool GroundAt( const CustomLevel& level, EIHarry* harry, float x, float y
 	for ( float up = 0.8F; up > -1.7F; up -= 0.8F ) {
 		const float at[3] = { x, y, z + up };
 		for ( size_t i = 0; i < level.pieces.size(); i++ )
-			if ( !level.pieces[i].deadly && !level.pieces[i].hurts && !level.pieces[i].taken && PieceUnder( (int) i, harry, at ) ) return true;
+			if ( !level.pieces[i].Harms() && !level.pieces[i].taken && PieceUnder( (int) i, harry, at ) ) return true;
 	}
 	return false;
 }
@@ -192,7 +192,7 @@ static bool Danger( const CustomLevel& level, EIHarry* harry, const Vector3f& to
 	const int arrives = (int) ((flat / AIR_SPEED + START_SECONDS) * 1000.0F);
 	for ( size_t i = 0; i < level.pieces.size(); i++ ) {
 		const LevelPiece& p = level.pieces[i];
-		if ( !(p.deadly || p.hurts || p.crushes) || !p.Moves() || p.Goes() || !PieceIsThere( (int) i ) ) continue;
+		if ( !(p.Harms() || p.crushes) || !p.Moves() || p.Goes() || !PieceIsThere( (int) i ) ) continue;
 		const Vector3f place = { p.position[0], p.position[1], p.position[2] };
 		if ( Flat( place, from ) > flat + 40.0F ) continue;
 		for ( int ms = 0; ms < arrives + AFTER_MS; ms += STEP_MS ) {
@@ -264,24 +264,32 @@ static void Paddle( EIHarry* harry, float dirX, float dirY, DWORD ms )
 static bool Deed( const Leg& l, EIHarry* harry, DWORD now, DWORD since, bool outAlready )
 {
 	static const int ITEMS[] = { -1, 0, 3, 1, -1, 2, 5, 4 };   // From LEG_GRAB on.
-	static const DWORD OUT_MS = 1100, WET_MS = 2200, BEAT_MS = 450;
+	static const DWORD OUT_MS = 1100, WET_MS = 2200, BEAT_MS = 450, TURN_MS = 900;
 	const Vector3f at = harry->m_position;
 	const float flat  = Flat( l.to, at ), dirX = (l.to.x - at.x) / (flat + 0.001F), dirY = (l.to.y - at.y) / (flat + 0.001F);
 	const DWORD ms    = now - since;
-	if ( l.thing >= 0 && !PieceIsThere( l.thing ) ) return true;
+	if ( l.thing >= 0 ) {
+		// (One that stays there, to be hit again : done as long as what it gives is on.)
+		const LevelPiece& p = PlayingLevel()->pieces[l.thing];
+		if ( !PieceIsThere( l.thing ) || (p.gives >= 0 && p.until < 0 && SignalIsOn( p.gives )) ) return true;
+	}
 	if ( l.thing < 0 && l.kind < LEG_CLIMB ) {
 		mp_log( "[AT] WAY : nothing at (%.1f, %.1f, %.1f) for that : WRONG\n", l.to.x, l.to.y, l.to.z );
 		return true;
 	}
 	const bool aims = l.kind == LEG_SLING || l.kind == LEG_TNT;
-	const DWORD AIMS_AGAIN_MS = l.kind == LEG_SLING ? 5500 : 9500, turn = ms % AIMS_AGAIN_MS;
+	const DWORD AIMS_AGAIN_MS = l.kind == LEG_SLING ? 5500 : 9500, round = ms % (AIMS_AGAIN_MS + TURN_MS);
+	const DWORD turn = round > TURN_MS ? round - TURN_MS : 0;
 	if ( flat > 1.0F && l.kind != LEG_RAFT && (!aims || turn < 400) ) Face( harry, dirX, dirY );
-	if ( ms < 200 ) Hold( harry, ITEMS[l.kind - LEG_GRAB] );
-	if ( aims ) {   // (Small steps until he has turned to it.)
+	if ( aims ) {   // (He shoots where he faces as he takes it out : so with nothing in his hand he turns to it first.)
 		const float* back = harry->m_transformMatrix.data[1];
-		const bool turned = -back[0] * dirX - back[1] * dirY > 0.985F;
-		Press( KEY_FORWARD, !turned && turn > 150 && turn < 1200 && turn / 50 % 3 == 0 );
+		const bool turned = -back[0] * dirX - back[1] * dirY > 0.9985F;
+		if ( round < 100 ) Hold( harry, -1 );
+		Press( KEY_FORWARD, !turned && round > 150 && round < TURN_MS );
+		if ( round >= TURN_MS && turn < 200 ) Hold( harry, ITEMS[l.kind - LEG_GRAB] );
+		if ( turn / 100 == 5 ) mp_log( "[AT] WAYAIM (%.2f, %.2f) of (%.2f, %.2f), state %d, item %d\n", -back[0], -back[1], dirX, dirY, harry->m_stateID, (int) harry->m_inventory->m_itemInHand );
 	}
+	else if ( ms < 200 ) Hold( harry, ITEMS[l.kind - LEG_GRAB] );
 	if ( l.kind == LEG_GRAB ) {
 		static const DWORD REACH_MS = 1700;
 		const bool closer = flat > 2.0F && ms % (REACH_MS * 2) < REACH_MS;
@@ -315,8 +323,12 @@ static bool Deed( const Leg& l, EIHarry* harry, DWORD now, DWORD since, bool out
 		return flat < 2.5F;
 	}
 	if ( l.kind == LEG_RAFT ) {
+		// (He ran aground close to it : he walks from there.)
+		static const uint16_t RAFT_FIRST = 107, RAFT_LAST = 110;
+		static const float CLOSE = 12.0F;
+		const bool ashore = ms > WET_MS + 1500 && (harry->m_stateID < RAFT_FIRST || harry->m_stateID > RAFT_LAST);
 		if ( outAlready || ms > WET_MS ) Paddle( harry, dirX, dirY, ms );
-		return flat < 3.5F;
+		return flat < 3.5F || (ashore && flat < CLOSE);
 	}
 	// Up the crystal : by turns the stick and the arm.
 	Press( KEY_FORWARD, ms > OUT_MS && (ms / BEAT_MS % 2 == 0 || ms < OUT_MS + 700) );

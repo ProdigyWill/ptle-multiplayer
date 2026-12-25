@@ -134,7 +134,8 @@ static void AddPieces( const CustomLevel& level, std::vector<Section>& sections 
 }
 
 // The game's water, as its levels have it (EIWaterType, version 1) : read by 0x5E6970. Its place
-// is the middle of its surface, and it reaches down for ever : Harry swims where he's under it.
+// is the middle of its surface. Harry swims where he's under it. (How far down it goes wasn't
+// tried : he has swum 11 units under it.)
 #pragma pack( push, 1 )
 struct WaterRecord
 {

@@ -90,6 +90,63 @@ static void PutOwnLookBack()
 	memset( &g_fog, 0, sizeof(g_fog) );
 }
 
+
+// --------------------------------------------------------------------------------
+// Fire. What's seen through is drawn in the order of a number in its shader : the waterfalls'
+// are 3 to 11, but this flame's is 0, so a fall behind a fire was drawn over it. And it's drawn
+// without looking at what's in front of it, so torches showed through the floor. In a place of
+// our own both are put right.
+// --------------------------------------------------------------------------------
+
+struct DrawShader        // The renderer's part of a shader : its description, copied (0x6A7030), and what 0x6CA1A0 makes of it.
+{
+	uint8_t unknown0[0x14];
+	int     order;
+	uint8_t unknown1[0xB0];
+	int     testsDepth, writesDepth;    // As D3DRS_ZENABLE and D3DRS_ZWRITEENABLE get them.
+};
+
+static void* const    SHADERS     = (void*) 0x91EF00;
+static const uint32_t FLAME       = 0x7B1A4C85;    // flame_wall_scroll_left.
+static const int      FLAME_ORDER = 12;
+static const uint32_t DRAW_SHADER = 0x14;          // In a shader.
+
+GET_METHOD( 0x621120, uint8_t*, FindShader, void*, uint32_t, int, int );
+
+static bool g_ownFire = true;      // It's as the game has it.
+static int  g_flameOrder, g_flameTests, g_flameWrites;
+
+static DrawShader* Flame()
+{
+	uint8_t* shader = FindShader( SHADERS, FLAME, 0, 0 );
+	return shader ? *(DrawShader**) (shader + DRAW_SHADER) : 0;
+}
+
+static void SetFireRight()
+{
+	DrawShader* flame = g_ownFire ? Flame() : 0;
+	if ( !flame ) return;
+	g_ownFire     = false;
+	g_flameOrder  = flame->order;
+	g_flameTests  = flame->testsDepth;
+	g_flameWrites = flame->writesDepth;
+	flame->order       = FLAME_ORDER;
+	flame->testsDepth  = 1;
+	flame->writesDepth = 0;
+}
+
+static void PutFireBack()
+{
+	DrawShader* flame = g_ownFire ? 0 : Flame();
+	if ( flame ) {
+		flame->order       = g_flameOrder;
+		flame->testsDepth  = g_flameTests;
+		flame->writesDepth = g_flameWrites;
+	}
+	g_ownFire = true;
+}
+
+
 static void PlayMusic( uint32_t music )
 {
 	static const float FADE_SECONDS = 2.0F;
@@ -118,6 +175,7 @@ void LevelLookTick( const CustomLevel& level, EIHarry* harry, bool atOnce )
 void EndLevelLook()
 {
 	PutOwnLookBack();
+	PutFireBack();
 	g_ownMusic = 0;    // (The next level plays its own.)
 }
 
@@ -148,6 +206,7 @@ static void __fastcall BeginLevelHook( uint8_t* world, void*, void* context, voi
 		return;
 	}
 
+	SetFireRight();
 	uint32_t* const skies = (uint32_t*) (data + LEVEL_SKIES);
 	uint32_t* const music = (uint32_t*) (data + LEVEL_MUSIC);
 	uint32_t ownSkies[SKIES];

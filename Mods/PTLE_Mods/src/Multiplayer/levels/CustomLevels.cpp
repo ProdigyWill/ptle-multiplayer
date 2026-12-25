@@ -3,6 +3,7 @@
 #include "FlagDraw.h"
 #include "LevelFile.h"
 #include "LevelGear.h"
+#include "LevelHits.h"
 #include "LevelLibrary.h"
 #include "LevelLook.h"
 #include "LevelObjects.h"
@@ -11,6 +12,7 @@
 #include "LevelRoom.h"
 #include "LevelShare.h"
 #include "LevelSignals.h"
+#include "LevelSounds.h"
 #include "Multiplayer.h"
 #include "PlaceBuild.h"
 #include "PuppetAnims.h"
@@ -60,6 +62,7 @@ static bool g_arrived  = false;    // He was, once : dying doesn't take him out 
 static uint32_t g_key  = 0;        // The level's number for the others.
 static LevelFlag g_cameraAt;       // Where he was put last...
 static uint32_t g_cameraSince = 0, g_cameraHold = 0;   // ...when (GetTickCount), and how long the camera is held there.
+static Vector3f g_standsAt, g_stoodAt;   // Where he was last on something that stays there, and before : the ice brings him back to that.
 static bool g_finished = false;
 static int  g_checkpoint = -1;     // The last one grabbed (-1 : the start).
 static std::vector<uint32_t> g_grabbedAt;   // Each flag, the finish last : when (GetTickCount, 0 : not yet).
@@ -211,6 +214,7 @@ const CustomLevel* CustomLevelLoading( bool again )
 	mp_log( "[LV] Left \"%s\".\n", g_level.name );
 	g_playing = false;
 	TakeGearBack();
+	ReleaseLevelSounds();
 	LeaveRace();
 	LeftLevel();
 	OfferLevel( 0 );
@@ -282,6 +286,8 @@ void PutHarry( EIHarry* harry, const LevelFlag& at )
 	ForgetRepeatedSignals( g_level );
 	MendPieces( g_level );
 	PlaceCamera( at );
+	memcpy( &g_standsAt.x, at.position, sizeof(at.position) );
+	g_stoodAt     = g_standsAt;
 	g_cameraAt    = at;
 	g_cameraSince = GetTickCount();
 	g_cameraHold  = CAMERA_HOLD_MS;
@@ -302,9 +308,10 @@ static bool Reached( const Vector3f& harry, const LevelFlag& flag )
 static bool ReachedCheckpoint( const Vector3f& harry, int index )
 {
 #ifdef PTLE_MP_EMBEDTESTS
-	// (A test runs past all of them : only their rooms count.)
+	// (A test runs past all of them : only their rooms count, where they have one.)
 	static const bool pastFlags = GetEnvironmentVariableA( "PTLE_MP_NOFLAGS", 0, 0 ) > 1;
-	if ( pastFlags && g_level.place ) return FlagIsThere( index ) && g_level.rooms[index].Has( &harry.x );
+	const LevelBox& room = g_level.rooms[index];
+	if ( pastFlags && room.low[0] < room.high[0] ) return FlagIsThere( index ) && room.Has( &harry.x );
 #endif
 	return FlagIsThere( index ) && (Reached( harry, g_level.checkpoints[index] ) || g_level.rooms[index].Has( &harry.x ));
 }
@@ -347,54 +354,31 @@ static void BackToFlag( EIHarry* harry, const char* why )
 	g_backAt = GetTickCount();
 }
 
-// So that the registers a caller expects kept really are (see CallHarryTick in main.cpp).
-static __declspec(naked) void __stdcall CallOnHit( void* function, EIHarry* harry, float damage, void* source, uint32_t flags, const Vector3f* direction, float force, void* params )
+static void RememberGround( EIHarry* harry )
 {
-	__asm {
-		push ebp
-		mov  ebp, esp
-		push ebx
-		push esi
-		push edi
-		push dword ptr [ebp + 36]
-		push dword ptr [ebp + 32]
-		push dword ptr [ebp + 28]
-		push dword ptr [ebp + 24]
-		push dword ptr [ebp + 20]
-		push dword ptr [ebp + 16]
-		mov  ecx, [ebp + 12]
-		call dword ptr [ebp + 8]
-		pop  edi
-		pop  esi
-		pop  ebx
-		pop  ebp
-		ret  32
+	static const uint32_t EVERY_MS = 400;    // (Not where he ran into the ice.)
+	static uint32_t lookedAt = 0;
+
+	if ( !g_level.freezes || !harry->m_onGround || GetTickCount() - lookedAt < EVERY_MS ) return;
+	lookedAt = GetTickCount();
+	const Vector3f at = harry->m_position;
+	if ( GroundBelow( g_level, harry, &at.x ) || (g_level.place && PlaceGroundBelow( *g_level.place, &at.x, 4.0F )) ) {
+		g_stoodAt = g_standsAt;
+		g_standsAt = at;
 	}
 }
 
-// He's hit and thrown back, as the game's porcupines do it.
-static void ThrowBack( EIHarry* harry, Vector3f away )
-{
-	static const int      VTABLE_ON_HIT = 0xC8 / 4;
-	static const uint32_t THROWN = 0x2000;   // The kind of hit : states 138 to 140, hitknockback.
-	static const float    DAMAGE = 1.0F, FORCE = 6.0F;
-	static const uint32_t REST_MS = 1500;    // Not again so soon : he gets up first.
-	static uint32_t thrownAt = 0;
+static uint32_t g_hurtAt = 0;
 
-	if ( GetTickCount() - thrownAt < REST_MS ) return;
-	thrownAt = GetTickCount();
-	if ( harry->m_healthValue <= 1 ) {
-		BackToFlag( harry, "Out of hearts" );
-		return;
-	}
-	const float length = sqrtf( away.x * away.x + away.y * away.y );
-	if ( length > 0.01F ) { away.x /= length; away.y /= length; }
-	else { away.x = 1.0F; away.y = 0.0F; }
-	const Vector3f at = harry->m_position;
-	mp_log( "[LV] Thrown back at (%.1f, %.1f, %.1f), %d hearts left.\n", at.x, at.y, at.z, harry->m_healthValue - 1 );
-	uint8_t params[0x40] = { 0, };                      // Where he was hit, at +4.
-	*(Vector3f*) (params + 4) = at;
-	CallOnHit( (*(void***) harry)[VTABLE_ON_HIT], harry, DAMAGE, 0, THROWN, &away, FORCE, params );
+// Something that hurts or freezes him touches him.
+static void HurtHarry( EIHarry* harry, PieceTouch touch, const Vector3f& away )
+{
+	static const uint32_t REST_MS = 1500;    // Not again so soon : he gets up first.
+
+	if ( GetTickCount() - g_hurtAt < REST_MS ) return;
+	g_hurtAt = GetTickCount();
+	const bool alive = touch == TOUCH_FREEZES ? Freeze( harry, g_stoodAt ) : ThrowBack( harry, away );
+	if ( !alive ) BackToFlag( harry, "Out of hearts" );
 }
 
 static bool IsInDeadlyWater( const EIHarry* harry )
@@ -436,6 +420,7 @@ void CustomLevelTick( EIHarry* harry )
 		GiveGear( harry );
 		LevelLookTick( g_level, harry, true );
 		g_cameraHold = CAMERA_LOAD_HOLD_MS;
+		LoadLevelSounds();
 		ShowLevelFlags();
 		if ( !g_arrived ) ArrivedInLevel();
 		g_arrived = true;
@@ -443,8 +428,10 @@ void CustomLevelTick( EIHarry* harry )
 	}
 	if ( GetTickCount() - g_cameraSince < g_cameraHold ) PlaceCamera( g_cameraAt );
 
+	const int treasures = TreasuresFound();
 	SignalsTick( g_level, harry );
 	MovePieces( g_level, harry );
+	if ( TreasuresFound() > treasures ) PlayLevelSound( harry, SOUND_TREASURE );
 	LevelLookTick( g_level, harry, false );
 	if ( RaceTick( harry ) ) {
 		LevelFlag start = g_level.start;
@@ -452,6 +439,13 @@ void CustomLevelTick( EIHarry* harry )
 		StartOver( harry, start );
 		return;
 	}
+
+	// (He's somewhere above it, while the ice falls down.)
+	if ( IsFrozen( harry ) ) {
+		g_backAt = g_hurtAt = GetTickCount();
+		return;
+	}
+	RememberGround( harry );
 
 	const Vector3f at = harry->m_position;
 	if ( GetTickCount() - g_backAt > SAFE_MS ) {
@@ -461,7 +455,7 @@ void CustomLevelTick( EIHarry* harry )
 			BackToFlag( harry, touch == TOUCH_DEADLY ? "Hit" : "In the water" );
 			return;
 		}
-		if ( touch == TOUCH_HURTS ) ThrowBack( harry, away );
+		if ( touch != TOUCH_NOTHING ) HurtHarry( harry, touch, away );
 	}
 	if ( FlagsThere() != g_flagsShown ) ShowLevelFlags();
 	// Only onwards : an earlier flag doesn't take him back.
@@ -472,6 +466,7 @@ void CustomLevelTick( EIHarry* harry )
 		g_grabbedAt[i] = GetTickCount() | 1;
 		ShowLevelFlags();
 		mp_log( "[LV] Checkpoint %d of %u.\n", i + 1, (unsigned) g_level.checkpoints.size() );
+		PlayLevelSound( harry, SOUND_FLAG );
 		Toast( "Checkpoint!" );
 	}
 	// (After the flags : the next one may be lower than the last one's fall height.)
@@ -484,6 +479,7 @@ void CustomLevelTick( EIHarry* harry )
 		g_grabbedAt.back() = GetTickCount() | 1;
 		ShowLevelFlags();
 		mp_log( "[LV] Finished \"%s\".\n", g_level.name );
+		PlayLevelSound( harry, SOUND_FINISH );
 		char text[64] = "Finish!";
 		if ( g_level.treasures ) sprintf_s( text, "Finish! %d of %d treasures", TreasuresFound(), g_level.treasures );
 		Toast( text );

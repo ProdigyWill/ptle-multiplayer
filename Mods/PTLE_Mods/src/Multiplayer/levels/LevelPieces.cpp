@@ -437,7 +437,7 @@ void MovePieces( const CustomLevel& level, EIHarry* harry )
 		if ( !piece ) continue;
 
 		if ( vanishes ) ShowPiece( p, piece, (int) i, ThereFor( p, (int) i, piece, harry ) );
-		g_passes[i] = p.loops && (p.deadly || p.hurts);
+		g_passes[i] = p.loops && p.Harms();
 		if ( p.loops ) {
 			const float along = Progress( p.moveSeconds, p.phase, 0 );
 			if ( along < g_wasAlong[i] ) g_stopped[i] = false;
@@ -457,7 +457,7 @@ void MovePieces( const CustomLevel& level, EIHarry* harry )
 		}
 		g_sinks[i]  = position[2] < g_height[i] - 0.001F;
 		g_height[i] = position[2];
-		const float away = p.deadly || p.hurts ? -1.0F : TimeAway( p, (int) i );
+		const float away = p.Harms() ? -1.0F : TimeAway( p, (int) i );
 		if ( away >= 0.0F ) marks.push_back( MarkOf( (EIStaticModel*) piece, position, rotation, away ) );
 	}
 	ShowMarks( marks );
@@ -514,6 +514,34 @@ static bool ShapeTouches( EInstance* piece, EIHarry* self )
 	return false;
 }
 
+// Some of the game's things have nothing solid (a snowball) : a line straight through the middle
+// meets nothing, any way.
+static bool HasShape( EInstance* piece, EIHarry* harry )
+{
+	static const float BEYOND = 1.0F;
+
+	const AABB& b = piece->m_bounds;
+	const Vector3f middle = { (b.m_min.x + b.m_max.x) / 2.0F, (b.m_min.y + b.m_max.y) / 2.0F, (b.m_min.z + b.m_max.z) / 2.0F };
+	const Vector3f from[] = { { b.m_min.x - BEYOND, middle.y, middle.z }, { middle.x, b.m_min.y - BEYOND, middle.z }, { middle.x, middle.y, b.m_max.z + BEYOND } };
+	const Vector3f to[]   = { { b.m_max.x + BEYOND, middle.y, middle.z }, { middle.x, b.m_max.y + BEYOND, middle.z }, { middle.x, middle.y, b.m_min.z - BEYOND } };
+	for ( int i = 0; i < 3; i++ )
+		if ( LineHits( piece, &harry->m_collisionFilter, from[i], to[i] ) ) return true;
+	return false;
+}
+
+// As if it were a ball, as big as its box.
+static bool BallTouches( const AABB& b, const Vector3f& harry )
+{
+	static const float HIS_WIDTH = 1.0F;    // From his middle.
+
+	const float x = (harry.x - (b.m_min.x + b.m_max.x) / 2.0F) / ((b.m_max.x - b.m_min.x) / 2.0F + HIS_WIDTH);
+	const float y = (harry.y - (b.m_min.y + b.m_max.y) / 2.0F) / ((b.m_max.y - b.m_min.y) / 2.0F + HIS_WIDTH);
+	const float middle = (b.m_min.z + b.m_max.z) / 2.0F, high = (b.m_max.z - b.m_min.z) / 2.0F + TOUCH_MARGIN;
+	const float top = harry.z + HARRY_HEIGHT, nearest = middle < harry.z ? harry.z : middle > top ? top : middle;
+	const float z = (nearest - middle) / high;
+	return x * x + y * y + z * z < 1.0F;
+}
+
 static bool Touches( int index, EInstance* piece, EIHarry* harry )
 {
 	const Vector3f at = harry->m_position;
@@ -525,7 +553,8 @@ static bool Touches( int index, EInstance* piece, EIHarry* harry )
 	// The small ones (a mine, a ball of fire) have no shape to hit, or slip between the lines.
 	const float width = b.m_max.x - b.m_min.x, depth = b.m_max.y - b.m_min.y, height = b.m_max.z - b.m_min.z;
 	const bool tiny  = width < SMALL_PIECE && depth < SMALL_PIECE && height < SMALL_PIECE;
-	return tiny || g_passes[index] || ShapeTouches( piece, harry );
+	if ( tiny || g_passes[index] ) return true;
+	return HasShape( piece, harry ) ? ShapeTouches( piece, harry ) : BallTouches( b, at );
 }
 
 // It comes down on his head. (Beside it, it's a wall.)
@@ -553,18 +582,18 @@ PieceTouch TouchesDanger( const CustomLevel& level, EIHarry* harry, Vector3f* aw
 	PieceTouch touch = TOUCH_NOTHING;
 	for ( size_t i = 0; i < level.pieces.size(); i++ ) {
 		const LevelPiece& p = level.pieces[i];
-		if ( !(p.deadly || p.crushes || p.hurts) || g_gone[i] ) continue;
+		if ( !(p.Harms() || p.crushes) || g_gone[i] ) continue;
 		EInstance* piece = FindPiece( world, PieceID( (int) i ) );
 		if ( !piece ) continue;
 		if ( p.crushes && Crushes( (int) i, piece, harry ) ) return TOUCH_DEADLY;
-		if ( !(p.deadly || p.hurts) || !Touches( (int) i, piece, harry ) ) continue;
+		if ( !p.Harms() || !Touches( (int) i, piece, harry ) ) continue;
 		if ( p.shielded && ShieldIsUp( harry ) ) {
 			g_stopped[i] = p.loops;
 			continue;
 		}
 		if ( p.deadly ) return TOUCH_DEADLY;
 		const AABB& b = piece->m_bounds;
-		touch   = TOUCH_HURTS;
+		touch   = p.freezes ? TOUCH_FREEZES : TOUCH_HURTS;
 		away->x = harry->m_position.x - (b.m_min.x + b.m_max.x) / 2.0F;
 		away->y = harry->m_position.y - (b.m_min.y + b.m_max.y) / 2.0F;
 		away->z = 0.0F;
@@ -580,7 +609,7 @@ bool GroundBelow( const CustomLevel& level, EIHarry* harry, const float position
 	if ( !world ) return false;
 	const Vector3f from = { position[0], position[1], position[2] + ABOVE }, to = { position[0], position[1], position[2] - BELOW };
 	for ( size_t i = 0; i < level.pieces.size(); i++ ) {
-		if ( level.pieces[i].deadly || level.pieces[i].hurts || level.pieces[i].Moves() || level.pieces[i].Vanishes() || level.pieces[i].Appears() ) continue;
+		if ( level.pieces[i].Harms() || level.pieces[i].Moves() || level.pieces[i].Vanishes() || level.pieces[i].Appears() ) continue;
 		EInstance* piece = FindPiece( world, PieceID( (int) i ) );
 		if ( !piece ) continue;
 		const AABB& b = piece->m_bounds;

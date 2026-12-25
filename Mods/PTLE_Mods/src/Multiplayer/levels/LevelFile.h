@@ -33,6 +33,8 @@ struct LevelPlace;
 //	                                        faster (or steady) : something that falls again and again
 //	            deadly                      touching it is like falling
 //	            hurts                       touching it costs him a heart and throws him back
+//	            freezes                     touching it costs him a heart and puts him in a block of ice,
+//	                                        that falls down where he stood a moment before
 //	            crushes                     solid, and like falling only when it comes down on him
 //	            shield                      his shield, held over his head, keeps it off him
 //	            aside                       not part of the route (which is the pieces in their order)
@@ -113,7 +115,7 @@ struct LevelPiece
 	float    holdsSeconds, backSeconds;     // Crumbles. 0 : it holds.
 	float    phase;
 	bool     loops;                  // Its move starts over.
-	bool     deadly, hurts, crushes;
+	bool     deadly, hurts, freezes, crushes;
 	bool     shielded;               // His shield stops it.
 	bool     aside;                  // Not on the way from one flag to the next (for the tools and tests).
 	int      own;                    // Which of the place's models it is (from 1). 0 : the game's.
@@ -128,6 +130,7 @@ struct LevelPiece
 	HitBy    by;                     // HIT_NOTHING : it's stepped on.
 	std::string says;
 
+	bool Harms() const   { return deadly || hurts || freezes; }          // A touch does.
 	bool Waits() const   { return whens > 0; }
 	bool Goes() const    { return Waits() && moveSeconds != 0.0F; }      // Once, when its signals say so.
 	bool Travels() const { return (moveSeconds != 0.0F && !Waits()) || circleSeconds != 0.0F; }
@@ -219,6 +222,7 @@ struct CustomLevel
 	std::vector<LevelMood>   moods;
 	std::vector<LevelWater>  waters;
 	int       treasures;                       // How many there are to find.
+	bool      freezes;                         // One of the pieces does.
 };
 
 	/// Reads a level file. False : error says what's wrong and on which line.

@@ -199,6 +199,7 @@ static bool ReadPiece( Words& words, const std::vector<ModelName>& models, Custo
 		else if ( words.Is( "loop" ) )    { words.Take(); piece.loops    = true; }
 		else if ( words.Is( "deadly" ) )  { words.Take(); piece.deadly   = true; }
 		else if ( words.Is( "hurts" ) )   { words.Take(); piece.hurts    = true; }
+		else if ( words.Is( "freezes" ) ) { words.Take(); piece.freezes  = true; }
 		else if ( words.Is( "crushes" ) ) { words.Take(); piece.crushes  = true; }
 		else if ( words.Is( "shield" ) )  { words.Take(); piece.shielded = true; }
 		else if ( words.Is( "by" ) ) {
@@ -259,6 +260,7 @@ static bool ReadPiece( Words& words, const std::vector<ModelName>& models, Custo
 		else return false;
 	}
 	level.treasures += piece.treasure;
+	if ( piece.freezes ) level.freezes = true;
 	return !piece.loops || (piece.moveSeconds && !piece.whens);
 }
 
