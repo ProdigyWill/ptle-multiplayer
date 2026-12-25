@@ -1,9 +1,16 @@
 #include "LevelSounds.h"
 
+#include "CustomLevels.h"
+#include "LevelFile.h"
+#include "LevelObjects.h"
 #include "Multiplayer.h"
+
+#include "injector/injector.hpp"
 
 #include "ptle/EIHarry.h"
 #include "ptle/ESfxManager.h"
+
+#include <Windows.h>
 
 
 // The game's names for them, in sounds.arc. (Its olympicwin sounds are words, not music.)
@@ -74,4 +81,33 @@ void PlayLevelSound( EIHarry* harry, LevelSound sound )
 	const void* const what[] = { (void*) SOUNDS[sound], &harry->m_position, *(void* const*) &AS_LOUD_AS_IT_IS, harry };
 	void* playing = CallGame( PLAY_SOUND, *SFX, 4, what );
 	mp_log( "[LV] Sound %d%s.\n", sound, playing ? "" : " can't be heard" );
+}
+
+
+// --------------------------------------------------------------------------------
+// What falls all the time, and lands : each one's sound as it does (0x55BA10, called when something
+// thrown hits something). Under many throwers they're one long noise, so only one now and then is heard.
+// (The hits on his shield are other sounds, that come with his animation.)
+// --------------------------------------------------------------------------------
+
+static const uint32_t IMPACT_SOUND_CALL = 0x55BC7A;
+static const uint32_t COCONUT_LANDS     = 0x252D0DF6;
+
+static void* __fastcall ImpactSoundHook( void* sounds, void*, uint32_t sound, const Vector3f* at, float howFar, void* whose )
+{
+	static const uint32_t REST_MS[] = { 700, 450, 900, 600 };     // (Not like a clock.)
+	static uint32_t playedAt = 0, count = 0;
+
+	const CustomLevel* level = PlayingLevel();
+	if ( level && !level->throwers.empty() && sound == COCONUT_LANDS ) {
+		if ( GetTickCount() - playedAt < REST_MS[count % _countof( REST_MS )] ) return 0;    // (As for one that's too far off.)
+		playedAt = GetTickCount();
+		count++;
+	}
+	return ((void* (__thiscall*)( void*, uint32_t, const Vector3f*, float, void* )) PLAY_SOUND)( sounds, sound, at, howFar, whose );
+}
+
+void InstallSoundHooks()
+{
+	if ( IsCallTo( IMPACT_SOUND_CALL, PLAY_SOUND ) ) injector::MakeCALL( IMPACT_SOUND_CALL, &ImpactSoundHook );
 }

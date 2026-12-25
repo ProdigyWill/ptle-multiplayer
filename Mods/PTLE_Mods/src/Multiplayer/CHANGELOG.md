@@ -35,6 +35,13 @@ title; players with another version are marked on its Players page.
 - In The Drowned Sun walls that you blow up fly apart, the water comes pouring in when you take the
   sun, the raft floats on top of the water, and the coconuts on the stairs throw you back up if you
   come without your shield. The camera stays inside the walls, and nothing is in the way of its looks.
+- The Drowned Sun's temple has a new front : one great doorway of cut stone under a carved face, with a
+  gold disc and a fire bowl on each side. Its idols, stone heads and guardians are sculpted anew, and
+  its walls and floors go together from room to room.
+- Electric water in a custom level does what it does in the game : it flings Harry into the air, and he
+  lands at his last flag. The cistern's water has the game's own waves, and the raft makes rings in it.
+- Coconuts that hit the ground on the stairs aren't a drum roll any more, and the door after the
+  swinging blades is gone, with the look at it.
 - Torches and fires light Harry and the things around them in custom levels, and gold shines there.
 - Custom levels can bring their own ground, walls, sky, fog and music, doors and traps that wait for
   something to happen, and treasures to find.

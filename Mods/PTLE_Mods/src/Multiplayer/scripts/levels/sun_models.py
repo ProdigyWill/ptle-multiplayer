@@ -5,6 +5,7 @@ import random
 import numpy as np
 
 from kit import HARRY_ONLY
+from stonework import *
 from temple import *
 
 
@@ -91,31 +92,59 @@ def relic( r ):
 
 
 def figure():
-	"""The treasure one finds five of : somebody sitting, his hands on his knees, with a crown of feathers."""
+	"""The treasure one finds five of : somebody sitting with crossed legs, his hands on his knees, with a crown of feathers.
+	All of it is round, as gold that was cast."""
 	since = len( kit.batches )
-	def box( low, high ): kit.box( GOLD, low, high, scale = 3, faces = 'tbnsew', solid = False )
-	kit.box( GOLDTRIM, (-1.25, -0.85, 0.35), (1.25, 0.85, 0.85), scale = 3, faces = 'tbnsew', solid = False )      # What he sits on.
-	box( (-1.05, -0.95, 0.75), (1.05, 0.35, 1.25) )                        # Legs.
-	kit.tube( GOLD, 0, 0.0, 1.2, 2.45, 0.62, 0.86, sides = 10, scale = 3, solid = False )
+	def ball( middle, radii, power = 2.0, sides = 8, rows = 4 ): blob( GOLD, middle, radii, power, sides, rows )
+	ball( (0, -0.15, 0.55), (1.45, 1.1, 0.2), 5, 20, 4 )                    # What he sits on : two steps, their edges soft.
+	ball( (0, -0.15, 0.82), (1.25, 0.95, 0.16), 5, 20, 4 )
+	ball( (0, 0.02, 1.7), (0.74, 0.56, 0.86), 2.4, 14, 7 )                 # Belly and chest.
+	ball( (0, 0.0, 2.2), (0.9, 0.52, 0.42), 2.6, 14, 6 )
 	for side in (-1, 1):
-		kit.tube( GOLD, side * 1.0, -0.05, 1.45, 2.4, 0.26, 0.34, sides = 6, scale = 2, solid = False )
-		box( (side * 0.95 - 0.24, -0.9, 1.2), (side * 0.95 + 0.24, 0.1, 1.55) )
-		kit.tube( GOLD, side * 1.02, -0.05, 2.75, 3.25, 0.12, 0.34, sides = 8, scale = 2, solid = False )      # Ear rings.
-	kit.tube( GOLD, 0, 0.0, 2.45, 2.62, 1.0, 0.8, sides = 12, scale = 3, solid = False )                       # A collar.
-	kit.ball( GOLD, 0, -0.05, 3.25, 0.84, sides = 12, rows = 8, scale = 3, solid = False )
-	box( (-0.16, -1.05, 3.0), (0.16, -0.7, 3.4) )                          # His nose.
-	kit.tube( GOLD, 0, 0.0, 3.72, 4.05, 0.86, 0.98, sides = 12, scale = 3, solid = False )
+		limb( GOLD, [(side * 0.45, 0.1, 1.2), (side * 1.1, -0.5, 1.18), (side * 0.75, -0.95, 1.1), (-side * 0.22, -1.0, 1.06)], (0.34, 0.33, 0.25, 0.15), 8, 2 )
+		ball( (-side * 0.38, -1.05, 1.02), (0.27, 0.16, 0.12) )
+		limb( GOLD, [(side * 0.86, 0.0, 2.36), (side * 1.24, 0.02, 1.85), (side * 1.08, -0.52, 1.56)], (0.27, 0.22, 0.17), 8, 2 )
+		ball( (side * 1.04, -0.72, 1.5), (0.2, 0.25, 0.12) )
+		ring( GOLD, (side * 1.13, 0.0, 2.05), 0.25, 0.07, 10, round_as = 5 )
+		# His ears : discs with a rim, as big as his cheeks.
+		ring( GOLD, (side * 1.0, -0.12, 3.1), 0.27, 0.09, 14, turn = 90, round_as = 6 )
+		ball( (side * 1.0, -0.1, 3.1), (0.2, 0.1, 0.2), rows = 5 )
+		ball( (side * 1.0, -0.1, 2.66), (0.09, 0.09, 0.16), rows = 5 )
+	ring( GOLD, (0, -0.02, 2.62), 0.66, 0.13, 18, flat = 0.85, round_as = 6 )             # A collar, with beads.
+	ring( GOLD, (0, -0.04, 2.48), 0.86, 0.1, 18, flat = 0.8, round_as = 6 )
+	for i in range( 11 ):
+		a = math.radians( 180 + 18 * i )
+		ball( (0.98 * math.cos( a ), -0.06 + 0.76 * math.sin( a ), 2.36), (0.1, 0.1, 0.1), sides = 6, rows = 4 )
+	ball( (0, -0.05, 3.25), (0.84, 0.72, 0.74), 2.8, 18, 10 )               # His head, and his face.
+	ball( (0, -0.42, 2.86), (0.5, 0.4, 0.28), 2.4, 12, 6 )
+	limb( GOLD, [(-0.62, -0.60, 3.52), (-0.3, -0.76, 3.62), (0, -0.78, 3.52), (0.3, -0.76, 3.62), (0.62, -0.60, 3.52)], (0.07, 0.11, 0.12, 0.11, 0.07), 6, 2 )
+	limb( GOLD, [(0, -0.76, 3.52), (0, -0.88, 3.28), (0, -0.93, 3.12)], (0.09, 0.12, 0.16), 8, 2 )
+	for side in (-1, 1):
+		ball( (side * 0.14, -0.86, 3.09), (0.1, 0.1, 0.08), sides = 6, rows = 4 )
+		ball( (side * 0.45, -0.58, 3.06), (0.26, 0.2, 0.2), rows = 5 )
+		ring( GOLD, (side * 0.36, -0.72, 3.36), 0.18, 0.05, 12, turn = 90, round_as = 4 )
+	ball( (0, -0.80, 2.9), (0.3, 0.12, 0.065), rows = 5 )
+	ball( (0, -0.78, 2.77), (0.24, 0.12, 0.065), rows = 5 )
+	ball( (0, -0.04, 3.86), (0.98, 0.84, 0.17), 3.2, 18, 4 )                # A band round it, and the feathers.
+	ball( (0, 0.1, 4.05), (0.62, 0.3, 0.42) )
+	ring( GOLD, (0, -0.04, 4.02), 0.86, 0.07, 18, flat = 0.86, round_as = 5 )
 	for i in range( 7 ):
-		a = math.radians( -66 + 22 * i )
-		c, s = math.sin( a ), math.cos( a )
-		long = 1.55 - 0.25 * abs( i - 3 ) / 3
-		for face in (-1, 1):
-			p = [(c * 0.7 - s * 0.2, 0.1, 3.85 + s * 0.35 + c * 0.2), (c * 0.7 + s * 0.2, 0.1, 3.85 + s * 0.35 - c * 0.2), (c * (0.7 + long) + s * 0.24, 0.1, 3.85 + s * (0.35 + long) - c * 0.24), (c * (0.9 + long), 0.1, 3.85 + s * (0.55 + long)), (c * (0.7 + long) - s * 0.24, 0.1, 3.85 + s * (0.35 + long) + c * 0.24), (c * (0.7 + long * 0.5), 0.1 + 0.2 * face, 3.85 + s * (0.35 + long * 0.5))]
-			kit.add( GOLD, p, [(0, 1), (0.3, 1), (0.3, 0.2), (0.15, 0), (0, 0.2), (0.15, 0.5)], [(5, k, (k + 1) % 5) for k in range( 5 )], both = True, solid = False )
+		a = math.radians( -69 + 23 * i )
+		c, s, long = math.sin( a ), math.cos( a ), 1.95 - 0.3 * abs( i - 3 ) / 3
+		at = lambda far, y: (c * far, y, 3.85 + s * far * 0.98)
+		leaf( GOLD, at( 0.5, 0.12 ), at( 0.5 + long, 0.12 ), 0.36, 0.11, rows = 7, sides = 6 )
+		limb( GOLD, [at( 0.6, 0.0 ), at( 0.45 + long * 0.8, 0.0 )], (0.06, 0.04), sides = 4, steps = 1, ends = False )       # (Its quill.)
+		ball( at( 0.5 + long * 0.72, 0.0 ), (0.16, 0.07, 0.16), sides = 8, rows = 4 )
+	for i in range( 6 ):
+		a = math.radians( -57.5 + 23 * i )
+		leaf( GOLD, (math.sin( a ) * 0.5, -0.1, 3.85 + math.cos( a ) * 0.5), (math.sin( a ) * 1.45, -0.02, 3.85 + math.cos( a ) * 1.4), 0.24, 0.1, rows = 5, sides = 6 )
 	gild( since )
-	for side in (-1, 1): gem( side * 0.33, -0.76, 3.42, 0.17, TURQUOISE, -1 )
-	gem( 0, -0.92, 2.1, 0.24, RUBY, -1 )
-	gem( 0, -0.96, 3.9, 0.2, TURQUOISE, -1 )
+	def stone( middle, r, color ): blob( WHITE, middle, (r, r * 0.55, r), sides = 8, rows = 4, glow = color, stops = 0 )
+	for side in (-1, 1): stone( (side * 0.36, -0.72, 3.36), 0.13, TURQUOISE )
+	for x, y, z, r, color in ((0, -0.62, 2.12, 0.2, RUBY), (0, -0.88, 3.88, 0.17, TURQUOISE), (-0.42, -0.79, 3.87, 0.1, RUBY), (0.42, -0.79, 3.87, 0.1, RUBY)):
+		stone( (x, y, z), r, color )
+		ring( GOLD, (x, y + 0.02, z), r * 1.12, 0.05, 10, turn = 90, round_as = 4 )
+	gild( since )
 
 
 STANDS_OUT, GOES_IN = 3.6, 2.6        # The medallion : how far out of the wall it stands, and how much of that it's pushed in.
@@ -123,20 +152,20 @@ STANDS_OUT, GOES_IN = 3.6, 2.6        # The medallion : how far out of the wall 
 
 def round_face( shader, r, y, dome, glow, coords = True ):
 	"""A disc that looks along -Y, its middle out a little."""
-	ring   = [(math.cos( math.pi * i / 10 ), math.sin( math.pi * i / 10 )) for i in range( 20 )]
+	ring   = [(math.cos( math.pi * i / 16 ), math.sin( math.pi * i / 16 )) for i in range( 32 )]
 	points = [(0, y - dome, 0)] + [(r * c, y, r * s) for c, s in ring]
-	places = [(0.5, 0.5)] + [(0.5 + 0.5 * c, 0.5 - 0.5 * s) for c, s in ring] if coords else [(0, 0)] * 21
-	kit.add( shader, points, places, [(0, 1 + i, 1 + (i + 1) % 20) for i in range( 20 )], glow = glow, both = True, solid = False, stops = 0 )
+	places = [(0.5, 0.5)] + [(0.5 + 0.5 * c, 0.5 - 0.5 * s) for c, s in ring] if coords else [(0, 0)] * 33
+	kit.add( shader, points, places, [(0, 1 + i, 1 + (i + 1) % 32) for i in range( 32 )], glow = glow, both = True, solid = False, stops = 0 )
 
 
 def sun_ring_of_target():
 	"""Round the medallion, on the wall : it stays where it is. y 0 is the wall."""
 	since = len( kit.batches )
-	lathe( GOLD, [(2.85, 0.0), (2.85, -1.0), (3.2, -1.4), (3.6, -1.4), (3.95, -1.0), (4.1, 0.0)], sides = 20 )
+	lathe( GOLD, [(2.85, 0.0), (2.85, -1.0), (3.2, -1.4), (3.6, -1.4), (3.95, -1.0), (4.1, 0.0)], sides = 28 )
 	for i in range( 12 ):
 		a = 2 * math.pi * i / 12
 		c, s = math.cos( a ), math.sin( a )
-		kit.add( GOLD, [(c * 3.9 - s * 0.8, -0.1, s * 3.9 + c * 0.8), (c * 3.9 + s * 0.8, -0.1, s * 3.9 - c * 0.8), (c * 5.6, -0.1, s * 5.6), (c * 4.3, -0.8, s * 4.3)], [(0, 1), (1, 1), (0.5, 0), (0.5, 0.5)], [(0, 3, 2), (3, 1, 2), (0, 1, 3)], both = True, solid = False )
+		leaf( GOLD, (c * 3.7, -0.15, s * 3.7), (c * (5.6 if i % 2 else 5.1), -0.15, s * (5.6 if i % 2 else 5.1)), 0.75, 0.45, broad = 0.12, rows = 4, sides = 6 )
 	gild( since )
 	round_face( WHITE, 2.9, -0.12, 0.0, (0.03, 0.025, 0.02), False )       # Dark behind the medallion.
 	kit.solid_box( (-4.0, -1.2, -4.0), (4.0, 0.6, 4.0) )
@@ -145,7 +174,7 @@ def sun_ring_of_target():
 def disc_target( lit ):
 	"""What a stone from the sling is for : a round medallion that stands out of its ring like a button."""
 	front, since = -STANDS_OUT, len( kit.batches )
-	lathe( GOLD, [(2.35, front), (2.6, front + 0.25), (2.6, 0.0)], sides = 20 )
+	lathe( GOLD, [(2.35, front), (2.6, front + 0.25), (2.6, 0.0)], sides = 32 )
 	gild( since )
 	round_face( SUNSTONE, 2.4, front, 0.3, (1.0, 0.8, 0.4) if lit else (0.75, 0.6, 0.42) )
 	# (As wide as the ring : a stone that hits that counts too.)
@@ -211,6 +240,10 @@ def shared_models():
 	with kit.model( [(17, -248, 0, 0), (0, 191, LOWER + 2, 0)] ) as number:
 		with kit.scaled( 0.37 ): figure()        # (The game's idols are 2.2 high.)
 	own( 'idol', number )
+	with kit.model( [(80, 0, RIM + 6, 270)] ) as number:                # The same, come home : it glows a little, as the sun does.
+		with kit.scaled( 0.37 ): figure()
+		with kit.turned( 0, 0.12, 1.3, 0 ): halo( 2.1, (0.34, 0.19, 0.05) )
+	own( 'idol_home', number )
 	with kit.model( [(0, 0, DEEP + 12, 0)] ) as number: relic( 0.62 )
 	own( 'sun', number )
 	with kit.model( [(-170, 120, LOWER - 10, 0)] ) as number, kit.scaled( 0.6 ):      # One of the two suns that open the wheel's door.
@@ -228,8 +261,9 @@ def shared_models():
 	# Fires that take.
 	with kit.model( [(0, 0, 0, 0)] ) as number:
 		flames( 0, 0, 0.4, 4.2, 1.4 )
-		kit.disc( LAVA, 0, 0, 0.15, 3.1, 10, solid = False, glow = (1.0, 0.7, 0.4), stops = 0, scale = 8 )
-		kit.card( GLOW, ((-9, -3.0, -5), (9, -3.0, -5), (9, -3.0, 12), (-9, -3.0, 12)), glow = (0.52, 0.25, 0.06), stops = 0, alpha = 75 )
+		kit.disc( LAVA, 0, 0, 0.15, 2.6, 14, solid = False, glow = (1.0, 0.7, 0.4), stops = 0, scale = 8 )
+		# (Before all of its bowl : what stood out of the glow looked black.)
+		kit.card( GLOW, ((-9, -3.7, -5), (9, -3.7, -5), (9, -3.7, 12), (-9, -3.7, 12)), glow = (0.42, 0.2, 0.05), stops = 0, alpha = 75 )
 	own( 'eye', number )
 	with kit.model( [(0, 0, 0, 0)] ) as number:
 		flames( 0, 0, 0, 3.0 )

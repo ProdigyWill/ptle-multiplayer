@@ -98,7 +98,12 @@ back when they leave, and the save never sees the level's.
   too, and he's in a block of ice for 5 seconds, back where he stood a moment before. `crushes` : only
   when it comes down on him. `shield` : his shield, held up, keeps it off.
 - `kit.py`'s `CLIMBING` is what he can climb with the pickaxes, and `water` (deadly to swim in, or not) is what the raft goes on.
-  Its box ends 0.9 above the water one sees, or the raft lies too deep.
+  The game draws that water itself, with waves and rings : put no face of your own under it, it hides them (`kit.py`'s
+  `water` is for ponds nobody gets to). `kind` picks its look. The raft's ground begins 0.9 under the box's top.
+- Pictures that are carvings (`kit.carved`) are shown whole, and stones of different colors are brought near each other
+  (`COLORS` in `temple.py`) : a slice of a frieze, or an orange stone among grey ones, looks like a patch.
+- `stonework.py` has what isn't a plain box : cut stones with bevelled edges, faces that stand out of a wall, turned
+  pedestals, limbs, feathers and friezes. They cost triangles : a level may have 300000, its models counted each time.
 - `thrower` : a coconut or a melon every so often, that really hits his shield.
 - `proving_ground.py out.level` makes a small level with one place for each of these. The robot plays them :
   `TESTS="proving1 proving2 ... proving6"`. Try a new idea there before building a room round it.

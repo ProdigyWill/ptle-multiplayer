@@ -5,7 +5,9 @@
 #include "LevelEffects.h"
 #include "LevelGear.h"
 #include "LevelFile.h"
+#include "LevelHits.h"
 #include "LevelLook.h"
+#include "LevelSounds.h"
 #include "Multiplayer.h"
 #include "PlaceLoad.h"
 
@@ -159,7 +161,7 @@ struct WaterRecord
 	float    unknown0[3];
 	float    unknown1;            // 1.
 	uint8_t  unknown2;            // 1 in all of them.
-	uint32_t kind;                // 0 to 9 : its look, in the file it names.
+	uint32_t kind;                // 0 to 9 : its look, and whether it freezes him (2, 5, 7 to 9) or gives him a shock (3) : 0x8F7510.
 	char     data[53];            // The file that says what each kind looks like.
 };
 #pragma pack( pop )
@@ -183,6 +185,7 @@ static void AddWaters( const CustomLevel& level, std::vector<Section>& sections 
 		r.size[2]  = 1.0F;
 		r.unknown1 = 1.0F;
 		r.unknown2 = 1;
+		r.kind     = w.kind;
 		// (Its end, and an empty name after it. Not strcpy_s : in a Debug build it fills the rest with other bytes.)
 		static const char WATER_DATA[] = "\\eor_projects\\pitfall\\qdata\\waterdata\\waterdata.qdp";
 		static_assert( sizeof(WATER_DATA) + 1 == sizeof(r.data), "and one more zero" );
@@ -434,4 +437,6 @@ void InstallLevelObjectHooks()
 	InstallPlaceHooks();
 	InstallLookHooks();
 	InstallGearHooks();
+	InstallSoundHooks();
+	InstallHitHooks();
 }

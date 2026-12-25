@@ -9,6 +9,7 @@
 // u d l r his arm (the right stick) or the item in his hand.
 // item@at+n : he has item n in his hand from then on (sling, torch, pickaxes, TNT, shield, raft :
 // 0 to 5; none : 9), shot@at+0 : a picture then.
+// hearts:n : how many he has as it begins (all of them, without it).
 // want:<what> : what must have come of it, or the test fails. A signal of the level's; back (he was
 // put back at a flag), hit (thrown back, a heart gone), unhurt, treasure, state<n>, up<z> (that
 // high) or past<y>, each with ! before it for the opposite.
@@ -42,6 +43,7 @@ struct Move
 	char  name[32];
 	LevelFlag at;
 	int   length;
+	int   hearts;     // 0 : all.
 	std::vector<MoveKey> keys;
 	std::vector<MoveItem> items;
 	std::vector<std::string> wants;
@@ -82,6 +84,7 @@ static void ReadMoves( std::vector<Move>& moves )
 	for ( int number = 0; fgets( line, sizeof(line), f ); ) {
 		Move m;
 		int used = 0;
+		m.hearts = 0;
 		if ( line[0] == '#' ) continue;
 		if ( sscanf_s( line, "%31s %f %f %f %f %d%n", m.name, (unsigned) sizeof(m.name), &m.at.position[0], &m.at.position[1], &m.at.position[2], &m.at.turn, &m.length, &used ) < 6 ) continue;
 		char* context = 0;
@@ -91,6 +94,7 @@ static void ReadMoves( std::vector<Move>& moves )
 				m.wants.push_back( word + 5 );
 				continue;
 			}
+			if ( sscanf_s( word, "hearts:%d", &m.hearts ) == 1 ) continue;
 			const bool shot = strncmp( word, "shot@", 5 ) == 0;
 			if ( shot || strncmp( word, "item@", 5 ) == 0 ) {
 				if ( sscanf_s( word + 5, "%d+%d", &from, &length ) < 1 ) continue;
@@ -172,7 +176,7 @@ void StepLevelMoves( EIHarry* harry, DWORD now )
 		lastState = -1;
 		leftMs    = landMs = 0;
 		itemsDone = 0;
-		harry->m_healthValue = harry->m_healthMax;
+		harry->m_healthValue = m.hearts ? m.hearts : harry->m_healthMax;
 		outcome = Outcome();
 		outcome.peak = outcome.farthest = -1e9F;
 		outcome.treasures = TreasuresFound();
@@ -193,7 +197,7 @@ void StepLevelMoves( EIHarry* harry, DWORD now )
 	const Vector3f at = harry->m_position;
 	const short state = *(short*) ((uint8_t*) harry + HARRY_STATE);
 	outcome.states[state & 255] = true;
-	outcome.hit |= harry->m_healthValue < harry->m_healthMax;
+	outcome.hit |= harry->m_healthValue < (m.hearts ? m.hearts : harry->m_healthMax);
 	if ( elapsed > 60 ) {
 		if ( !outcome.followed ) {    // (He may be thrown back at once.)
 			outcome.lastAt.x = m.at.position[0];

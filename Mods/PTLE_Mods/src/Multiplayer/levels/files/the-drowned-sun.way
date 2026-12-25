@@ -89,7 +89,6 @@ run     98 0 -70
 run     76 0 -70
 run     55 -4 -70
 section 5
-give crossed
 run     54.92 2.88 -70
 run     51 20.6 -70
 double  41.51 36.08 -70

@@ -3,6 +3,7 @@ import math
 import random
 
 from kit import HARRY_ONLY, noise, rough, smooth
+from stonework import *
 from sun_models import medallion
 from temple import *
 
@@ -68,6 +69,22 @@ def canyon():
 	kit.grid( CLIFF, [[(x, CANYON_END + 3 + 2 * rough( x / 9, z / 9, seed = 21 ), z) for x in range( 40, -41, -8 )] for z in range( -2, 72, 8 )][::1], scale = 26 )
 
 
+def stone_head():
+	"""A head on a foot, as high as two men, cut out of one stone : round where a head is, its face carved for real."""
+	cut_stone( MOSS2, (-4.7, -4.7, -1), (4.7, 4.7, 1.6), 0.5, scale = 10 )
+	cut_stone( MOSS2, (-4.0, -4.0, 1.6), (4.0, 4.0, 3.4), 0.4, scale = 10 )
+	blob( BLOCK_OUT, (0, 1.0, 8.2), (4.1, 3.6, 5.0), 4.5, 20, 12 )
+	mask( (0, -3.1, 7.9), 6.8, 7.8, 2.0, border = 0.45 )
+	for side in (-1, 1):      # Its ears.
+		blob( BLOCK_OUT, (side * 4.1, -0.6, 7.6), (0.9, 1.5, 2.3), 2.6, 14, 8 )
+		blob( BLOCK_OUT, (side * 4.6, -0.9, 6.2), (0.6, 0.9, 0.9), 2.0, 12, 6 )
+	blob( BLOCK_OUT2, (0, 0.2, 12.9), (4.9, 4.6, 0.9), 4.0, 24, 6 )      # A band round its brow, and a crown.
+	for i in range( 5 ):
+		a = (i - 2) * 0.42
+		leaf( BLOCK_OUT2, (3.4 * math.sin( a ), -1.2, 12.6), (7.0 * math.sin( a ), -0.6, 12.4 + 5.2 * math.cos( a )), 1.15, 0.45 )
+	kit.solid_box( (-4.0, -4.0, 3.4), (4.0, 4.0, 14.5) )
+
+
 def canyon_things():
 	# A paved way that was, and is still there in places.
 	for y in range( -562, int( RAVINE_NEAR ), 7 ):
@@ -83,14 +100,12 @@ def canyon_things():
 	kit.box( MOSS2, (m - 8, y - 3, -2), (m + 6, y + 3, 4.6), scale = 13 )
 	kit.box( MOSS, (m + 6, y - 3, -2), (m + 34, y + 3, 10), scale = 13 )
 	kit.box( BLOCK_OUT, (m - 24, y - 3.6, 13), (m - 9, y + 3.6, 16), scale = 12 )
-	for x, dy, size in ((-5, -7, 3.4), (3, -8.5, 2.6), (7, 7, 4.0), (-9, 8, 3.0), (12, -7, 4.4)): rubble( m + x, y + dy, 0, size )
+	for x, dy, size in ((-5, -7, 3.4), (3, -9.8, 2.6), (7, 7, 4.0), (-9, 8, 3.0), (12, -7, 4.4)): rubble( m + x, y + dy, 0, size )
 	# Heads of stone beside the way.
 	for y, side in ((-530, 1), (-478, -1), (-416, 1), (-350, -1)):
 		m, z = canyon_middle( y ), canyon_floor( y )
 		x = m + side * 16
-		kit.box( MOSS2, (x - 4.5, y - 4.5, z - 1), (x + 4.5, y + 4.5, z + 4), scale = 10 )
-		kit.box( FACEBLOCK, (x - 3.6, y - 3.6, z + 4), (x + 3.6, y + 3.6, z + 12.5), top = MOSS2, fit = True )
-		kit.box( BLOCK_OUT2, (x - 4.3, y - 4.3, z + 12.5), (x + 4.3, y + 4.3, z + 14.5), faces = 'tbnsew', scale = 9 )
+		with kit.turned( x, y, z, -side * 28 ): stone_head()      # (They look at who comes.)
 	# The stream, and stones over it.
 	m = canyon_middle( -443 )
 	water( m - 60, -456, m + 32, -430, -2.4, light = 0.22, scale = 22 )
@@ -196,23 +211,25 @@ def near_cliff_things():
 	for x in (-60, 68):
 		with kit.turned( x, face, 24, 180 ):   # (As one looks at them, from the north.)
 			front = -5.0
-			kit.box( BLOCK_OUT, (-15, front + 2.0, -22), (15, 4, -4), faces = 'tsew', scale = 13, solid = False )
-			kit.box( GLYPH, (-15.6, front + 1.4, -8), (15.6, 4, -3.4), faces = 'tbsew', scale = 9, solid = False )
-			kit.box( FACEBLOCK, (-12, front, -4), (12, 4, 19), faces = 'tsew', fit = True, solid = False )
-			kit.box( BLOCK_OUT2, (-13.5, front - 1.6, 17.5), (13.5, 4, 21), faces = 'tbsew', scale = 11, solid = False )
-			for i in range( 5 ):   # Its crown : five feathers of stone.
-				a = (i - 2) * 0.33
-				c, side = math.sin( a ), math.cos( a )
-				behind    = 0.35 * (i % 2)            # (Every other one stands behind its neighbours.)
-				foot, tip = np.array( (c * 9, front + 0.5 + behind, 20.5) ), np.array( (c * 21, front + 1.5 + behind, 20.5 + side * 15) )
-				w = np.array( (side * 3.4, 0, -c * 3.4) )
-				kit.quad( GLYPH2, foot - w, foot + w, tip + w * 0.75, tip - w * 0.75, coords = (0, 0, 1, 2), solid = False, both = True )
-			for side_ in (-1, 1):
-				kit.box( BLOCK_OUT2, (side_ * 13.5 - 2.2, front - 0.6, -2), (side_ * 13.5 + 2.2, 4, 12), faces = 'tbsew', scale = 6, solid = False )      # Its ears, with rings.
-				kit.tube( GOLDTRIM, side_ * 13.5, front - 1.4, -5.5, -2.2, 1.6, 1.0, sides = 8, scale = 5, solid = False )
+			cut_stone( BLOCK_OUT, (-16, front + 1.4, -24), (16, 4, -6.4), 1.0, 'tsew', 13, solid = False )
+			cut_stone( BLOCK_OUT2, (-17, front + 0.2, -6.4), (17, 4, -2.6), 0.9, 'tbsew', 11, solid = False )
+			blob( BLOCK_OUT, (0, 4.0, 8), (13.0, 7.2, 12.5), 5.0, 28, 14, scale = 12 )
+			mask( (0, front, 8), 21, 19.5, 5.0, 26, border = 1.0 )
+			blob( BLOCK_OUT2, (0, 2.0, 20.0), (14.6, 9.4, 2.2), 4.5, 32, 8, scale = 11 )
+			for i in range( 7 ):   # Its crown : feathers of stone, and a smaller one before every gap.
+				a = (i - 3) * 0.27
+				c, up = math.sin( a ), math.cos( a )
+				leaf( BLOCK_OUT2, (c * 8, front + 1.6, 19 + up * 1.5), (c * 24, front + 2.4, 18 + up * 19), 3.2, 1.0, rows = 12, sides = 12, scale = 9 )
+				if i < 6:
+					c, up = math.sin( a + 0.135 ), math.cos( a + 0.135 )
+					leaf( BLOCK_OUT, (c * 8, front + 0.8, 19 + up * 1.5), (c * 17, front + 1.2, 18 + up * 12), 2.2, 0.8, rows = 10, sides = 12, scale = 9 )
+			for side_ in (-1, 1):      # Its ears, with rings.
+				blob( BLOCK_OUT2, (side_ * 14.2, front + 2.6, 7), (2.6, 3.2, 7.0), 3.0, 18, 12, scale = 8 )
+				ring( BLOCK_OUT2, (side_ * 14.4, front - 0.4, 1.0), 2.0, 0.8, 22, turn = 90 )
+				blob( BLOCK_OUT2, (side_ * 14.4, front - 0.4, 1.0), (1.1, 0.8, 1.1), 2.0, 14, 8 )
 			for i in range( 6 ):   # Roots over its brow, and leaves.
-				at, w, long = wild.uniform( -13, 13 ), wild.uniform( 1.5, 3.5 ), wild.uniform( 7, 15 )
-				kit.card( wild.choice( (VINES, MOSSVINE, HANGVINES) ), ((at - w, front - 1.9, 21 - long), (at + w, front - 1.9, 21 - long), (at + w, front - 1.7, 21.5), (at - w, front - 1.7, 21.5)), normal = (0, -1, 0.5) )
+				at, w, long = wild.choice( (-1, 1) ) * wild.uniform( 6, 14 ), wild.uniform( 1.5, 3.0 ), wild.uniform( 6, 11 )
+				kit.card( wild.choice( (VINES, MOSSVINE, HANGVINES) ), ((at - w, front - 3.2, 21 - long), (at + w, front - 3.2, 21 - long), (at + w, front - 2.9, 21.5), (at - w, front - 2.9, 21.5)), normal = (0, -1, 0.5) )
 		for i in range( 6 ): bush( x + wild.uniform( -15, 15 ), face + 2.0, 20.6, wild.uniform( 3, 5 ) )
 		kit.lamp( (x, face + 24, 24), (2.2, 2.6, 3.4), 4.0, 70, harry = False )
 	# Roots of the trees on top, down the rock.
@@ -232,6 +249,15 @@ def near_cliff_things():
 		side = -1 if i % 2 else 1
 		x    = side * (50 + 7.5 * i + wild.uniform( -3, 3 )) + (6 if side > 0 else 0)
 		kit.tree( x, face - wild.uniform( 3, 10 ), near_top( x ) - 1, wild.uniform( 15, 30 ), 2.0, BARK, wild.choice( (TREELEAVES, TREELEAVES2) ), wild, crown = wild.uniform( 18, 26 ), count = 7, solid = False, vines = VINES if i % 3 == 0 else None )
+
+
+def post( x, y, z ):
+	"""Where a way begins or ends : a short pillar with a foot, a head and a point."""
+	cut_stone( ASHLAR, (x - 1.15, y - 1.15, z), (x + 1.15, y + 1.15, z + 0.9), 0.18, scale = 6, solid = False )
+	cut_stone( ASHLAR, (x - 0.8, y - 0.8, z + 0.9), (x + 0.8, y + 0.8, z + 4.5), 0.18, 'nsew', scale = 6, solid = False )
+	cut_stone( ASHLAR, (x - 1.15, y - 1.15, z + 4.5), (x + 1.15, y + 1.15, z + 5.2), 0.18, 'tbnsew', scale = 6, solid = False )
+	kit.tube( ASHLAR, x, y, z + 5.2, z + 6.2, 1.2, 0.08, sides = 4, a0 = math.pi / 4, solid = False, scale = 6 )
+	kit.solid_box( (x - 1.0, y - 1.0, z), (x + 1.0, y + 1.0, z + 5.5) )
 
 
 def ravine():
@@ -257,7 +283,7 @@ def ravine():
 	# The causeway : what's left of it.
 	def stretch( y0, y1, z, half = 7.0, legs = True ):
 		kit.box( BLOCK_OUT, (-half, y0, z - 3.4), (half, y1, z), top = PAVING, faces = 'tbnsew', scale = 11 )
-		for side in (-1, 1): kit.box( GLYPH2, (side * half - 0.5, y0 + 0.4, z - 2.6), (side * half + 0.5, y1 - 0.4, z - 0.6), faces = 'nsewtb', scale = 5, solid = False )
+		for side in (-1, 1): kit.box( GLYPH2, (side * half - 0.5, y0 + 0.4, z - 2.6), (side * half + 0.5, min( y1, RAVINE_FAR - 1.2 ) - 0.4, z - 0.6), faces = 'nsewtb', scale = 5, solid = False )
 		if legs:
 			middle = (y0 + y1) / 2
 			kit.box( MOSS, (-half + 1.6, middle - 3.4, RIVER - 4), (half - 1.6, middle + 3.4, z - 3.4), faces = 'nsew', scale = 13 )
@@ -269,7 +295,7 @@ def ravine():
 	for y, z in STONES: piece( 'slab', 0, y, z, 0, 'crumble 0.9 3' )
 	piece( 'slab', 0, -231, 2.4, 0, 'move 0 0 -3 5' )
 	for y, z in ((-307.5, 7.8), (-242, 4.2), (-219, 0.4)):
-		for side in (-1, 1): kit.box( EDGE2, (side * 5.8 - 0.9, y - 0.9, z), (side * 5.8 + 0.9, y + 0.9, z + 5.5), scale = 4 )
+		for side in (-1, 1): post( side * 5.6, y, z )
 	# Under it, on a pier that broke off : another idol.
 	kit.box( MOSS2, (13, -253, RIVER - 4), (21, -243, -2.5), top = PAVING, scale = 11 )
 	idol( 2, 18.5, -248, -2.5 )
@@ -281,28 +307,57 @@ def ravine():
 # C. The plaza, the pyramid and its mouth.
 # --------------------------------------------------------------------------------
 
+def cornice( a, b, z, deep = 4.0, corners = False ):
+	"""What a wall ends in, along it from a to b (x, y), seen with a on the left : three courses, each
+	farther out. corners : at its ends too, as nothing goes on from there."""
+	length = math.hypot( b[0] - a[0], b[1] - a[1] )
+	with kit.turned( *a, z, math.degrees( math.atan2( b[1] - a[1], b[0] - a[0] ) ) ):
+		for out, z0, z1 in ((0.7, -0.4, 0.8), (1.5, 0.8, 2.0), (2.3, 2.0, 3.6)):
+			cut_stone( BLOCK_OUT2 if out > 2 else ASHLAR, (-out * corners, -out, z0), (length + out * corners, deep, z1), 0.25, 'tbsew', 11, solid = False )
+
+
+def broken_column( x, y, high ):
+	"""What's left of a round one : a square foot, a round one on it, drums, and none of its head."""
+	cut_stone( ASHLAR, (x - 3.6, y - 3.6, -0.5), (x + 3.6, y + 3.6, 1.3), 0.3, scale = 8, solid = False )
+	turned_stone( ASHLAR, x, y, [(3.1, 1.3), (3.3, 1.8), (3.1, 2.4), (2.6, 2.7)], scale = 8 )
+	drums = max( 2, round( high / 5.5 ) )
+	for i in range( drums ):
+		z0, z1 = 2.6 + (high - 2.6) * i / drums, 2.6 + (high - 2.6) * (i + 1) / drums
+		turned_stone( ASHLAR, x, y, [(2.3, z0), (2.5, z0 + 0.25), (2.5, z0 + 0.25), (2.5, z1 - 0.25), (2.5, z1 - 0.25), (2.3, z1)], 20, 8 )
+	kit.disc( MOSS2, x, y, high, 2.35, 20, solid = False, scale = 8 )
+	kit.solid_box( (x - 2.6, y - 2.6, 0), (x + 2.6, y + 2.6, high) )
+
+
 def plaza():
-	kit.quad( FLOOR2, (-58, RAVINE_FAR - 1, 0), (58, RAVINE_FAR - 1, 0), (58, GATE - 45, 0), (-58, GATE - 45, 0), scale = 16, cell = 9 )
+	# The causeway's paving goes on to the door, between two kerbs, and there's one floor on both sides of it.
+	path, front = 7.0, GATE - 45
+	kit.quad( PAVING, (-path, RAVINE_FAR - 1, 0), (path, RAVINE_FAR - 1, 0), (path, front, 0), (-path, front, 0), scale = path * 2, coords = (0, 0, 1, 3) )
 	for side in (-1, 1):
 		for near, y0, y1 in ((58, -216, GATE + 1), (129, GATE + 1, 215)):
 			a, b = (near, 230) if side > 0 else (-230, -near)
 			kit.quad( GRASSGROUND, (a, y0, -0.3), (b, y0, -0.3), (b, y1, -0.3), (a, y1, -0.3), scale = 18, cell = 24 )
-		kit.quad( FLOOR2, *(((34, GATE - 45, 0), (58, GATE - 45, 0), (58, GATE, 0), (34, GATE, 0)) if side > 0 else ((-58, GATE - 45, 0), (-34, GATE - 45, 0), (-34, GATE, 0), (-58, GATE, 0))), scale = 16 )
+		a, b = (path, 58) if side > 0 else (-58, -path)
+		kit.quad( ASHLAR, (a, RAVINE_FAR - 1, 0), (b, RAVINE_FAR - 1, 0), (b, front, 0), (a, front, 0), scale = 14, cell = 9 )
+		cut_stone( ASHLAR, (side * path - 0.6, RAVINE_FAR + 6.4, -0.5), (side * path + 0.6, front - 5.4, 0.35), 0.15, 'tnsew', scale = 7, solid = False )
+		a, b = (34, 58) if side > 0 else (-58, -34)
+		kit.quad( ASHLAR, (a, front, 0), (b, front, 0), (b, GATE, 0), (a, GATE, 0), scale = 14 )
 		# Broken walls on both sides, and nothing gets past them.
 		x = side * 52
-		for y0, y1, high in ((-214, -203, 13), (-203, -190, 7), (-190, -172, 15), (-172, -150, 11), (-150, -131, 16)):
-			kit.box( MOSS if high > 10 else MOSS2, (x - 2.5, y0, -1), (x + 2.5, y1, high), scale = 13 )
+		for y0, y1, high in ((-214, -203, 13), (-203, -190, 8), (-190, -172, 15), (-172, -150, 11), (-150, -131, 16)):
+			kit.box( BLOCK_OUT, (x - 2.5, y0, -1), (x + 2.5, y1, high), faces = 'nsew', scale = 14 )
+			cut_stone( BLOCK_OUT2, (x - 3.0, y0 - 0.1, high), (x + 3.0, y1 + 0.1, high + 1.8), 0.35, 'tbnsew', 11 )
 		kit.solid_box( (x - 2.5 if side > 0 else x - 5, -218, 0), (x + 5 if side > 0 else x + 2.5, -128, 90) )
 		# Beside the gatehouse a wall of the temple's own goes on to them, and nothing gets over that either :
 		# from the pyramid's first step he could walk in behind the front.
 		a, b = (33, 55) if side > 0 else (-55, -33)
-		kit.wall( (a, GATE - 3), (b, GATE - 3), 0, 27, BLOCK_OUT, bands = ((0, 4, MOSS, 12), (20, 24, GLYPH2, 9)), scale = 14 )
-		kit.box( BLOCK_OUT2, (a - 0.5, GATE - 4.4, 27), (b + 0.5, GATE + 1, 30), faces = 'tbnsew', scale = 11 )
-		kit.box( STATUEFACE, (side * 43 - 5, GATE - 5.5, 4), (side * 43 + 5, GATE - 3, 16), faces = 'tbsew', fit = True )
+		kit.wall( (a, GATE - 3), (b, GATE - 3), 0, 27, ASHLAR, scale = 14 )
+		cut_stone( ASHLAR, (a, GATE - 4.1, 0), (b, GATE - 3, 3.4), 0.3, 'tsew', 11, solid = False )
+		frieze( (a, GATE - 3.35), (b, GATE - 3.35), 20.5, 23.7 )
+		cornice( (a - 0.3, GATE - 3), (b + 0.3, GATE - 3), 27 )
 		kit.solid_box( (a, GATE - 3, 0), (b, GATE + 3, 90) )
 		brazier( side * 24, -204, 0 )
 		for y in (-196, -184):   # What's left of a row of columns.
-			kit.column( side * 38, y, 0, chance.uniform( 11, 24 ), 2.6, GLYPH, BLOCK_OUT, sides = 8 )
+			broken_column( side * 38, y, chance.uniform( 11, 22 ) )
 		rubble( side * 33, -190, 0, 5 )
 	for i in range( 34 ):
 		side = chance.choice( (-1, 1) )
@@ -322,7 +377,7 @@ def pyramid():
 		for degrees in (0, 90, 180, 270):
 			with kit.turned( 0, 0, 0, degrees ):
 				holes = [(half - 30, half + 30, 0, 40)] if degrees == 0 and i < 3 else ()
-				kit.wall( (-half, -half), (half, -half), z0, z1, BLOCK_OUT, holes, bands = ((z1 - 2.6, z1, GLYPH2 if i % 2 else BLOCK_OUT2, 9),), scale = 14 )
+				kit.wall( (-half, -half), (half, -half), z0, z1, BLOCK_OUT, holes, bands = ((z1 - 2.6, z1, BLOCK_OUT2, 9),), scale = 14 )
 				if inner and degrees == 0 and i < 2:   # (The gatehouse goes through these.)
 					for side in (-1, 1): kit.quad( MOSS3, *((p if side > 0 else (-p[0], *p[1:])) for p in ((30, -half, z1), (half, -half, z1), (inner, -inner, z1), (30, -inner, z1))[::side]), scale = 14 )
 				elif inner: kit.quad( MOSS3, (-half, -half, z1), (half, -half, z1), (inner, -inner, z1), (-inner, -inner, z1), scale = 14 )
@@ -340,54 +395,63 @@ def pyramid():
 
 def gatehouse():
 	front, back, high = GATE - 45, GATE, 36
-	bands = ((0, 4, MOSS, 12), (30, 36, GLYPH, 10))
-	kit.wall( (-34, front), (34, front), 0, high, BLOCK_OUT, [(25, 43, 0, 17)], bands = bands, scale = 14 )
+	kit.wall( (-34, front), (34, front), 0, high, ASHLAR, [(25, 43, 0, 17)], scale = 14 )
 	for side in (-1, 1):   # (Back to the pyramid's fourth step, as its roof.)
 		a, b = ((34, front), (34, back + 33)) if side > 0 else ((-34, back + 33), (-34, front))
-		kit.wall( a, b, 0, high, BLOCK_OUT, bands = bands, scale = 14 )
+		kit.wall( a, b, 0, high, ASHLAR, scale = 14 )
+		cornice( *(((34, front + 4), b) if side > 0 else (a, (-34, front + 4))), high, 1.0 )
 		kit.solid_box( (side * 34 - 0.5, front, high), (side * 34 + 0.5, back + 33, 90) )
 	kit.quad( MOSS3, (-34, front, high), (34, front, high), (34, back + 33, high), (-34, back + 33, high), scale = 14 )
-	kit.box( BLOCK_OUT2, (-36, front - 2, high), (36, front + 1.5, high + 3.5), faces = 'tbnsew', scale = 11 )
+	cornice( (-34, front), (34, front), high, corners = True )
+	for i in range( 7 ):      # Its battlements : stepped, as the pyramid is.
+		x = (i - 3) * 11.0
+		for wide, z0, z1 in ((3.2, 0.0, 1.9), (1.7, 1.9, 3.5)): cut_stone( ASHLAR, (x - wide, front - 1.6, high + 3.6 + z0), (x + wide, front + 1.2, high + 3.6 + z1), 0.25, scale = 8, solid = False )
 	kit.solid_box( (-36, front - 2, high), (36, front + 1.5, 90) )
 	# Stairs that nobody uses any more, from its roof to the summit.
 	kit.stairs( -15, 15, -110, -86, high - 6, RIM, STEPS, 12, 9, cheeks = BLOCK_OUT2 )
 
-	# The face : its mouth is the door. It's asleep : a stone from the sling at each of the gold discs
-	# beside it, and an eye takes fire. With both it opens its mouth.
-	y = front
+	# One doorway : three frames, each farther out than the one in it, and a face of stone over them. A stone from the
+	# sling at each of the gold discs beside it, and the bowl under that disc takes fire. With both the door opens.
+	y, inner, top = front, 9.0, 17.0
+	for wide, up, out in ((2.2, 2.2, 1.0), (2.4, 2.2, 2.2), (2.8, 2.8, 3.6)):
+		for side in (-1, 1): cut_stone( ASHLAR, (min( side * inner, side * (inner + wide) ), y - out, 0), (max( side * inner, side * (inner + wide) ), y, top), 0.3, 'sew', 11 )
+		cut_stone( ASHLAR, (-inner - wide, y - out, top), (inner + wide, y, top + up), 0.3, 'tbsew', 11 )
+		inner, top = inner + wide, top + up
+	mask( (0, y - 1.2, top + 5.6), 10.4, 10.4, 2.6, 24, border = 0.7 )
+	cut_stone( ASHLAR, (-6.6, y - 1.2, top), (6.6, y, top + 11.4), 0.3, 'tsew', 11, solid = False )
 	for side in (-1, 1):
-		kit.box( BLOCK_OUT2, (side * 14 - 7, y - 5.5, 24.5), (side * 14 + 7, y, 28), faces = 'tbsew', scale = 9 )          # Brows.
-		kit.box( EDGE, (side * 13.5 - 5.6, y - 2, 13.5), (side * 13.5 + 5.6, y, 24.5), faces = 'tbsew', scale = 6, solid = False )
-		kit.tube( EDGE2, side * 13.5, y - 3.6, 15.2, 16.6, 1.6, 3.4, sides = 10, scale = 5, solid = False )               # What the fire lies in.
-		kit.disc( CHARCOAL, side * 13.5, y - 3.6, 16.4, 3.2, 10, solid = False, scale = 5 )
-		piece( 'eye', side * 13.5, y - 3.6, 16.4, 0, 'when eye%s aside' % 'LR'[side > 0] )
-		kit.box( STATUEFACE, (side * 27 - 5.5, y - 3, 1.4), (side * 27 + 5.5, y, 12.4), faces = 'tbsew', fit = True )
-		kit.box( BLOCK_OUT2, (side * 27 - 6, y - 3.4, 0), (side * 27 + 6, y, 1.4), faces = 'tsew', scale = 8 )
-		# (Over his head : nobody tries to reach them by hand.)
-		medallion( side * 27, y, 17.5, 0, 'gives eye%s' % 'LR'[side > 0] )
-		kit.tube( BLOCK_OUT2, side * 7.2, y - 2.2, 10.5, 17, 0.15, 1.7, sides = 4, solid = False, a0 = 0.78, scale = 6, tint = (1.5, 1.45, 1.3) )   # Fangs.
-		kit.tube( BLOCK_OUT2, side * 7.2, y - 2.2, 0, 4.5, 1.7, 0.2, sides = 4, solid = False, a0 = 0.78, scale = 6, tint = (1.5, 1.45, 1.3) )
-		torch( side * 20, y, 8, (0, -1) )
-	for x in (-3.9, 0, 3.9): kit.tube( BLOCK_OUT2, x, y - 1.8, 13, 17, 0.12, 1.4, sides = 4, solid = False, a0 = 0.78, scale = 6, tint = (1.5, 1.45, 1.3) )
-	kit.box( BLOCK_OUT2, (-10, y - 4, 17), (10, y, 20), faces = 'tbsew', scale = 8 )
-	kit.box( BLOCK_OUT, (-3.5, y - 5.5, 20), (3.5, y, 27), faces = 'tbsew', scale = 8 )
-	kit.quad( SUNSTONE, (-4.5, y - 0.3, 26.5), (4.5, y - 0.3, 26.5), (4.5, y - 0.3, 35.5), (-4.5, y - 0.3, 35.5), coords = (0, 0, 1, 1), solid = False )
+		frieze( *((((-32, y - 0.35), (-6.6, y - 0.35)) if side < 0 else ((6.6, y - 0.35), (32, y - 0.35)))), 29.0, 32.6 )
+		a, b = (inner, 35) if side > 0 else (-35, -inner)
+		cut_stone( ASHLAR, (a, y - 1.0, 0), (b, y, 3.0), 0.3, 'tsew', 11, solid = False )            # A foot all along it.
+		for x in (20.2, 33.4):      # Pilasters, and between them the disc and its bowl.
+			cut_stone( ASHLAR, (side * x - 2.1, y - 2.0, 0), (side * x + 2.1, y, 3.6), 0.3, 'tsew', 9 )
+			cut_stone( ASHLAR, (side * x - 1.6, y - 1.4, 3.6), (side * x + 1.6, y, 26.4), 0.3, 'sew', 11 )
+			cut_stone( ASHLAR, (side * x - 2.1, y - 2.0, 26.4), (side * x + 2.1, y, 28.4), 0.3, 'tbsew', 9 )
+		medallion( side * 27, y, 17.5, 0, 'gives eye%s' % 'LR'[side > 0] )      # (Over his head : nobody tries to reach them by hand.)
+		fx, fy = side * 27, y - 4.2
+		turned_stone( ASHLAR, fx, fy, [(2.4, 0), (2.4, 0.7), (2.1, 1.0), (1.3, 1.5), (1.1, 2.4), (1.5, 3.0), (3.0, 3.9), (3.3, 4.2), (3.3, 4.2), (3.3, 4.8), (3.3, 4.8), (2.8, 4.8), (2.8, 4.8), (2.6, 4.4)], 24, 7 )
+		coals( fx, fy, 4.45, 2.75, 16, False )
+		kit.solid_box( (fx - 3.0, fy - 3.0, 0), (fx + 3.0, y, 4.8) )
+		piece( 'eye', fx, fy, 4.5, 0, 'when eye%s aside' % 'LR'[side > 0] )
+		torch( side * 20.2, y - 1.4, 9.5, (0, -1) )
+		for x, w, long in ((31.0, 3.0, 9.0), (24.5, 2.4, 6.0)):      # A little of the jungle, over its edge.
+			kit.card( MOSSVINE if w > 2.5 else VINES, ((side * x - w, y - 2.45, high + 3.4 - long), (side * x + w, y - 2.45, high + 3.4 - long), (side * x + w, y - 2.4, high + 3.4), (side * x - w, y - 2.4, high + 3.4)), normal = (0, -0.7, 0.7) )
 	piece( 'gate', 0, front + 2, 0, 0, 'when eyeL when eyeR after 0.8 move 0 0 -17.6 2.5' )
 	shot( 'eyeL+eyeR', (9, front - 26, 9), (0, front, 9), 2.8, 'after 0.4 to', numbers( (5, front - 22, 8) ) )
 
 	# The hall inside : a door, and two fires that were let go out. They're webbed over, and burn again
 	# if he holds his torch to them.
 	low, far, top = front + 4, GATE - 2, 25.0
-	bands = ((0, 2.4, EDGE, 6), (14, 18, GLYPH, 10), (22, 25, TRIM, 8))
+	bands = ((0, 2.4, ASHLAR, 9), (22, 25, TRIM, 8))
 	with kit.turned( 0, front, 0, 0 ): kit.tunnel( (-9, 0, 0), (9, 4, 17), floor = FLOOR, wall = BLOCK, ceiling = BLOCK2 )
 	kit.room( (-28, low, 0), (28, far, top), FLOOR, BLOCK, BLOCK2, { 's' : [(-9, 9, 0, 17)], 'n' : [(-9, 9, 0, 17)] }, bands )
-	kit.frame_door( -9, 9, 0, 17, far, EDGE2 )
+	kit.frame_door( -9, 9, 0, 17, far, ASHLAR )
 	for side in (-1, 1):
 		name = 'fire' + 'LR'[side > 0]
 		for y in (low + 9, far - 10): kit.column( side * 12.5, y, 0, top, 1.9, GLYPH, BLOCK2, band = GOLDTRIM )
 		kit.box( BLOCK2, (side * 23 - 5, low + 1, 0), (side * 23 + 5, low + 12, 4.4), top = FLOOR, scale = 11, camera = True )
 		kit.box( BLOCK3, (side * 23 - 5, low + 12, 0), (side * 23 + 5, low + 24, 9.0), top = FLOOR, scale = 11, camera = True )
-		kit.quad( MURAL if side < 0 else MURAL2, *(((-27.8, low + 6, 13), (-27.8, low + 30, 13), (-27.8, low + 30, 22), (-27.8, low + 6, 22)) if side < 0 else ((27.8, low + 30, 13), (27.8, low + 6, 13), (27.8, low + 6, 22), (27.8, low + 30, 22))), coords = (0, 0, 2, 1), solid = False )
+		kit.quad( MURAL if side < 0 else MURAL2, *(((-27.6, low + 6, 12.5), (-27.6, low + 30, 12.5), (-27.6, low + 30, 21.5), (-27.6, low + 6, 21.5)) if side < 0 else ((27.6, low + 30, 12.5), (27.6, low + 6, 12.5), (27.6, low + 6, 21.5), (27.6, low + 30, 21.5))), coords = (0, 0, 2, 1), solid = False )
 		bowl( side * 24, low + 19, 9.0, burns = False )
 		kit.solid_box( (side * 24 - 2.6, low + 16.4, 9.0), (side * 24 + 2.6, low + 21.6, top), HARRY_ONLY )      # (No rim for him to hang on.)
 		piece( 'cocoon', side * 24, low + 19, 9.0, 0, 'by torch gives %s until %s after 0.9 aside' % (name, name) )
@@ -395,8 +459,6 @@ def gatehouse():
 		for i, h in enumerate( (11.0, 15.0) ): effect( WEBFIRES[i], side * 24, low + 19, h, 'when %s for 1.2' % name )
 		piece( 'bigfire', side * 24, low + 19, 9.0 + 4.6, 0, 'when %s aside' % name )
 		torch( side * 28, far - 6, 10, (-side, 0) )
-		for x, y, z in ((side * 27.6, low + 1, 18), (side * 19, far - 0.4, 19)):   # Older webs, in the corners.
-			kit.card( WEB, ((x, y, z - 6), (x - side * 7, y + 0.5, z - 5), (x - side * 6, y + 0.3, z + 5), (x, y, z + 6)), tint = (1.2, 1.2, 1.2) )
 	torch( -15, far, 12, (0, -1), 0.8 )
 	torch( 15, far, 12, (0, -1), 0.8 )
 	piece( 'gate', 0, far + 2, 0, 0, 'when fireL when fireR after 1.8 move 0 0 -17.6 2.5' )
@@ -406,7 +468,7 @@ def gatehouse():
 	y0 = far
 	kit.tunnel( (-9, y0, 0), (9, y0 + 6, 17), floor = FLOOR, wall = BLOCK, ceiling = BLOCK2 )
 	kit.stairs( -9, 9, y0 + 6, -74, 0, UPPER, STEPS, 25 )
-	kit.tunnel( (-9, y0 + 6, 0), (9, -74, 17), drop = -UPPER, wall = BLOCK, ceiling = BLOCK2, bands = ((0, 13, BLOCK), (13, 17, GLYPH)) )
+	kit.tunnel( (-9, y0 + 6, 0), (9, -74, 17), drop = -UPPER, wall = BLOCK, ceiling = BLOCK2, bands = ((0, 13, BLOCK), (13, 17, ASHLAR)) )
 	kit.tunnel( (-9, -74, UPPER), (9, -70, UPPER + 17), floor = FLOOR, wall = BLOCK, ceiling = BLOCK2 )
 	kit.wall( (DOOR, -70), (-DOOR, -70), UPPER, UPPER + 20, BLOCK3, [(DOOR - 9, DOOR + 9, UPPER, UPPER + 17)] )
 	def stairs_z( y ): return -30 * (y - y0 - 6) / (-74 - y0 - 6)
@@ -479,19 +541,14 @@ def summit():
 		kit.box( GOLDWALL, (-15.5, 66.2, z + 21), (15.5, 83.4, z + 24), faces = 'tbnsew', scale = 10 )
 		kit.box( GOLDTRIM, (-12.5, 69, z + 24), (12.5, 80.6, z + 26), faces = 'tnsew', scale = 7 )
 		# The sun he brought comes home, on a pillar.
-		kit.box( GOLDWALL, (-2.2, 80.0, z + 3.2), (2.2, 82.4, z + 7.6), scale = 5 )
-		kit.box( GOLDTRIM, (-2.6, 79.6, z + 7.6), (2.6, 82.4, z + 8.4), faces = 'tbnsew', scale = 4 )
-		piece( 'sun', 0, 81.0, z + 10.0, 0, 'when home spin 12 aside' )
+		stand( 0, 80.6, z + 3.2, z + 8.4, 1.8 )
+		piece( 'sun', 0, 80.6, z + 10.0, 0, 'when home spin 12 aside' )
 		kit.lamp( (0, 76, z + 12), (1.4, 1.05, 0.5), 0.8, 26 )
 		# Before it a place for each of the five idols : empty, if he didn't find it.
 		for i in range( 5 ):
 			x, y = (i - 2) * 3.5, 77.8 - 0.35 * (i - 2) ** 2
-			kit.tube( GOLDWALL2, x, y, z + 3.2, z + 5.2, 1.0, 0.75, sides = 8, scale = 4 )
-			kit.tube( GOLDTRIM, x, y, z + 5.2, z + 5.6, 1.1, sides = 8, scale = 4, solid = False )
-			kit.disc( EDGE, x, y, z + 5.6, 1.1, 8, solid = False, scale = 4 )
-			kit.disc( EDGE, x, y, z + 5.2, 1.1, 8, 0.7, solid = False, down = True, scale = 4 )
-			piece( 'idol', x, y, z + 5.5, 0, 'when idol%d aside' % (i + 1) )
-			for kind in SHINE: effect( kind, x, y, z + 6.3, 'when idol%d' % (i + 1) )
+			stand( x, y, z + 3.2, z + 5.6 )
+			piece( 'idol_home', x, y, z + 5.55, 0, 'when idol%d aside' % (i + 1) )
 			kit.lamp( (x, y - 3, z + 9), (0.7, 0.5, 0.2), 0.6, 14, harry = False )
 	zone( 'home', (56, -32, z - 1), (88, 32, z + 20) )
 	sun_ring( 77, z )
@@ -548,7 +605,7 @@ def jungle_all_round():
 		if (b, a) in seen: continue
 		p, q = points[a], points[b]
 		if max( abs( p[0] ), abs( p[1] ) ) > reach - 40: continue
-		kit.quad( GRASSGROUND, (*p[:2], -4), (*q[:2], -4), q, p, scale = 30, solid = False, tint = (0.4, 0.55, 0.4) )
+		kit.quad( GRASSGROUND, (*p[:2], -2), (*q[:2], -2), q, p, scale = 30, solid = False, tint = (0.4, 0.55, 0.4) )
 	for i in range( 260 ):
 		a, r = chance.uniform( 0, 2 * math.pi ), chance.uniform( 145, 270 ) if i < 130 else chance.uniform( 270, 420 )
 		x, y = r * math.cos( a ), r * math.sin( a )

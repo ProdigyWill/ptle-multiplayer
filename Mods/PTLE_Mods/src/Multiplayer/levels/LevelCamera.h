@@ -13,6 +13,9 @@ struct CustomLevel;
 	/// Every tick : where Harry is, and which doors are shut.
 void LevelCameraTick( const CustomLevel& level, EIHarry* harry );
 
+	/// How much room there is over that place, up to most.
+float RoomOver( const Vector3f& place, float most );
+
 	/// Another level, or none : the camera is the game's own again.
 void ForgetCameraWalls();
 

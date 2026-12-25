@@ -25,6 +25,7 @@ GLYPH, GLYPH2, GLYPHS_WARM = 0x3C983E59, 0xA5916FE3, 0x443043BC
 TRIM                    = 0xB5C2F740
 MOSS, MOSS2, MOSS3      = 0x0CCA17A6, 0x95C3461C, 0xE2C4768A
 PAVING, SCORPION        = 0xD2D50FB7, 0x14C37673
+ASHLAR                  = SCORPION         # What masons cut : big plain blocks.
 GOLD, GOLDWALL, GOLDWALL2, GOLDTRIM = 0x08F99654, 0x421A7FA8, 0xDB132E12, 0x62331D1C
 SUNSTONE, GOLDFACE      = 0x4491D64D, 0xFEC52033
 TOONGLYPHS, DECOR, FACEBLOCK, FACEPAINT, MURAL, MURAL2 = 0x98590A3B, 0x8B3C5881, 0x969F5979, 0x00F3F317, 0xC8B11F20, 0x21732FDA
@@ -50,6 +51,14 @@ for s in (GOLD, GOLDWALL, GOLDWALL2, GOLDTRIM, SUNSTONE, GOLDFACE, TRIM): ALBEDO
 for s in (GRASSGROUND, GROUNDCOVER, MOSS, MOSS2, MOSS3, CLIFFTOP): ALBEDO[s] = (0.22, 0.3, 0.16)
 for s in (TREELEAVES, TREELEAVES2, PLANTA, GRASS, FIGLEAF, ELEPHANT, FERN, FERN2, LEAFCLUSTER, PLANTWALL): ALBEDO[s] = (0.15, 0.3, 0.1)
 
+# The game's stones are of many colors : some nearly black, some orange. Side by side they looked like patches,
+# so each is brought near one of them here (its picture's own color without the moss on it, 0 to 255, red, green, blue).
+STONE  = (51, 47, 35)
+COLORS = {
+	BLOCK_OUT : (57, 54, 31), BLOCK_OUT2 : (60, 57, 35), BRICKS3 : (37, 36, 28), BRICKS6 : (42, 39, 29), BRICKS7 : (59, 55, 32), FLOOR2 : (31, 29, 24),
+	STEPS : (28, 28, 25), EDGE : (44, 43, 22), GLYPH : (26, 25, 20), GLYPH2 : (34, 32, 24), GLYPHS_WARM : (36, 36, 22), TOONGLYPHS : (34, 30, 13), MURAL : (62, 65, 38), MURAL2 : (55, 57, 33),
+	MOSS : (70, 50, 21), MOSS2 : (54, 51, 36), MOSS3 : (70, 50, 21), FACE : (47, 41, 21), CAVEROCK : (43, 37, 26), CAVEFLOOR : (57, 46, 24) }
+
 # Heights and sizes that more than one part of it goes by.
 WELL, RIM        = 62.0, 50.0
 UPPER, LOWER, DEEP = -30.0, -70.0, -150.0
@@ -65,6 +74,9 @@ GALLERY          = -114.5           # The way back from the crystal cavern : its
 chance = random.Random( 1 )
 place  = Place( ambient = (0.42, 0.44, 0.55) )
 kit    = Kit( place, ALBEDO )
+kit.carved = {**dict.fromkeys( (GLYPH, GLYPH2, GLYPHS_WARM, TOONGLYPHS, EDGE, EDGE2, SUNBLOCK), 1 ), **dict.fromkeys( (TRIM, GOLDWALL, GOLDWALL2, GOLDTRIM, FACEBLOCK), 2 ), GOLD : 1}
+kit.tones  = {s : tuple( (to / of) ** 0.8 for to, of in zip( STONE, color )) for s, color in COLORS.items()}
+kit.plain  = {GOLDTRIM : (0.58, 0.9), TRIM : (0.4, 0.62), GOLDWALL : (0.9, 0.99), GOLDWALL2 : (0.3, 0.36)}
 lines, pieces, own_names, way = [], [], [], []
 
 
@@ -188,10 +200,16 @@ def torch( x, y, z, out, light = 1.0, reach = 58.0 ):
 	# (Its arm goes into the wall a little : a bent wall isn't quite where it's said to be.)
 	ends = [(x + ox * t + oy * w, y + oy * t + ox * w) for t, w in ((-0.4, -0.5), (1.5, 0.5))]
 	low, high = np.min( ends, axis = 0 ), np.max( ends, axis = 0 )
-	kit.box( EDGE, (*low, z - 2.4), (*high, z - 0.4), faces = 'nsewbt', solid = False, scale = 3 )
+	kit.box( ASHLAR, (*low, z - 2.4), (*high, z - 0.4), faces = 'nsewbt', solid = False, scale = 3 )
 	kit.box( GOLDTRIM, (x + ox * 1.75 - 1.1, y + oy * 1.75 - 1.1, z - 0.5), (x + ox * 1.75 + 1.1, y + oy * 1.75 + 1.1, z + 0.4), faces = 'nsewbt', solid = False, scale = 3 )
 	flames( x + ox * 1.75, y + oy * 1.75, z + 0.3, 1.9 )
 	kit.lamp( (x + ox * 2.6, y + oy * 2.6, z + 2.0), tuple( c * light for c in FIRELIGHT ), 0.7, reach )
+
+
+def coals( x, y, z, r, sides, burns ):
+	"""What a fire lies on. (The game's picture of them is red : cold ones are grey rock.)"""
+	if burns: kit.disc( CHARCOAL, x, y, z, r, sides, solid = False, scale = 4, glow = (0.75, 0.35, 0.15) )
+	else:     kit.disc( GREYROCK, x, y, z, r, sides, solid = False, scale = 6, tint = (0.3, 0.3, 0.32) )
 
 
 def bowl( x, y, z, burns = True ):
@@ -201,7 +219,7 @@ def bowl( x, y, z, burns = True ):
 	kit.tube( GOLDTRIM, x, y, z + 4.2, z + 4.7, 2.4, sides = 8, scale = 4, solid = False )
 	kit.disc( GOLDTRIM, x, y, z + 4.2, 2.4, 8, 2.1, down = True, solid = False )
 	kit.disc( GOLDTRIM, x, y, z + 4.7, 2.4, 8, 1.8, solid = False )
-	kit.disc( CHARCOAL, x, y, z + 4.45, 1.95, 8, solid = False, scale = 4, glow = (0.75, 0.35, 0.15) if burns else None )
+	coals( x, y, z + 4.45, 1.95, 8, burns )
 
 
 def brazier( x, y, z, light = 1.3, reach = 75.0 ):
@@ -210,7 +228,7 @@ def brazier( x, y, z, light = 1.3, reach = 75.0 ):
 	kit.lamp( (x, y, z + 7.4), tuple( c * light for c in FIRELIGHT ), 1.0, reach )
 
 
-def rubble( x, y, z, size, shader = MOSS, turn = None ):
+def rubble( x, y, z, size, shader = MOSS2, turn = None ):
 	"""A block that fell off something."""
 	with kit.turned( x, y, z, chance.uniform( 0, 90 ) if turn is None else turn ):
 		w, d, h = size * chance.uniform( 0.8, 1.2 ), size * chance.uniform( 0.7, 1.1 ), size * chance.uniform( 0.5, 0.9 )
@@ -279,10 +297,19 @@ def flat( shader, a, b, c, d = None ):
 	kit.frame = was
 
 
+def stand( x, y, z0, z1, r = 1.15 ):
+	"""What a treasure stands on : a foot, a waist and a round table, turned out of one stone, with gold round its edge."""
+	from stonework import turned_stone
+	h = z1 - z0
+	turned_stone( ASHLAR, x, y, [(r * a, z0 + h * b) for a, b in ((1.12, 0.0), (1.12, 0.12), (1.0, 0.18), (1.0, 0.18), (0.74, 0.30), (0.62, 0.48), (0.68, 0.64), (0.96, 0.78), (0.96, 0.78))] )
+	turned_stone( GOLDTRIM, x, y, [(r * 0.96, z0 + h * 0.78), (r * 1.06, z0 + h * 0.82), (r * 1.06, z1 - 0.06), (r * 0.98, z1)], scale = 2.0 )
+	kit.disc( ASHLAR, x, y, z1, r * 0.98, 20, solid = False, scale = 4 )
+	kit.solid_box( (x - r, y - r, z0), (x + r, y + r, z1) )
+
+
 def idol( number, x, y, z ):
 	"""One of the five treasures, as big as the game's own, on a stand (z : what that's on) : in the reach of his arm."""
-	kit.box( EDGE, (x - 0.9, y - 0.9, z), (x + 0.9, y + 0.9, z + 2.1), scale = 3 )
-	kit.box( GOLDTRIM, (x - 1.1, y - 1.1, z + 2.1), (x + 1.1, y + 1.1, z + 2.5), faces = 'tbnsew', scale = 3 )
+	stand( x, y, z, z + 2.5 )
 	kit.lamp( (x, y, z + 6.5), (1.5, 1.05, 0.35), 0.8, 24.0 )
 	for kind in SHINE: effect( kind, x, y, z + 2.8, 'until idol%d' % number )
 	piece( 'idol', x, y, z + 2.55, 0, 'spin 5 treasure grab gives idol%d aside' % number )

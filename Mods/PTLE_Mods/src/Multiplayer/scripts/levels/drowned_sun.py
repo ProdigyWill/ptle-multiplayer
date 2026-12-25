@@ -123,7 +123,6 @@ def way_inside():
 		go( 'double', (-4.5, 173, low) )
 		go( 'run', (0, 160, low), (0, 147, low), (0, 122, low), (0, 98, low), (0, 76, low), (4, 55, low) )
 	section( 5 )
-	note( 'give', 'crossed' )
 	round_to( 'run', 3, LOWER )
 	round_to( 'run', 22, LOWER )
 	round_to( 'double', 41, LOWER )

@@ -219,6 +219,7 @@ const CustomLevel* CustomLevelLoading( bool again )
 	HideFlags();
 	EndLevelShot();
 	ForgetCameraWalls();
+	ForgetSafePlace();
 
 	// Again : Harry comes back to life. A first load that we didn't ask for is a door, or the
 	// game's own arena.
@@ -422,32 +423,64 @@ static void HurtHarry( EIHarry* harry, PieceTouch touch, const Vector3f& away )
 	if ( !alive ) BackToFlag( harry, "Out of hearts" );
 }
 
-static bool IsInDeadlyWater( const EIHarry* harry )
+static bool IsInDeadlyWater( const EIHarry* harry, float deep )
 {
 	static const uint16_t RAFT_FIRST = 107, RAFT_LAST = 110;   // His states with the raft : raftintrofalling to raftland.
-	static const float DEEP = 2.0F;   // (He can wade : that's where he gets on his raft.)
 
 	if ( harry->m_stateID >= RAFT_FIRST && harry->m_stateID <= RAFT_LAST ) return false;
 	const Vector3f at = harry->m_position;
 	for ( const LevelWater& w : g_level.waters ) {
 		if ( !w.deadly || fabsf( at.x - w.position[0] ) > w.size[0] / 2.0F || fabsf( at.y - w.position[1] ) > w.size[1] / 2.0F ) continue;
-		if ( at.z < w.position[2] - DEEP && at.z > w.position[2] - 30.0F ) return true;
+		if ( at.z < w.position[2] - deep && at.z > w.position[2] - 30.0F ) return true;
 	}
 	return false;
 }
 
 // In water that's deadly, for longer than it takes to get on his raft.
-static bool InDeadlyWater( const EIHarry* harry )
+static bool StaysInDeadlyWater( const EIHarry* harry )
 {
+	static const float WADES = 2.0F;    // (That's where he gets on it.)
 	static const uint32_t LONG_ENOUGH_MS = 1200, PAUSE_MS = 100;
 	static uint32_t lastTick = 0, inItMs = 0;
 
 	// (The time he's looking in his backpack for the raft doesn't count.)
 	const uint32_t now = GetTickCount(), since = now - lastTick;
 	lastTick = now;
-	if ( !IsInDeadlyWater( harry ) ) inItMs = 0;
-	else if ( since < PAUSE_MS )     inItMs += since;
+	if ( !IsInDeadlyWater( harry, WADES ) ) inItMs = 0;
+	else if ( since < PAUSE_MS )            inItMs += since;
 	return inItMs > LONG_ENOUGH_MS;
+}
+
+// The game itself gives him a shock where he'd begin to swim in electric water, and puts him down where it
+// thinks he was safe : at his last flag here. The camera is its own too. True : he was put back without all that.
+static bool WaterTick( EIHarry* harry )
+{
+	static const float LOWEST_DROP = 5.0F, HIS_ROOM = 8.0F;      // (Harry is 5.5 high.)
+	static const float NEARLY_SWIMS = 2.6F;   // (From 3.5 on the game takes a heart.)
+	static bool dropping = false;
+
+	DropTick( harry );
+	if ( IsDroppedByShock( harry ) ) {
+		if ( dropping ) return false;
+		dropping = true;
+		mp_log( "[LV] A shock : he comes down at checkpoint %d, %d hearts left.\n", g_checkpoint + 1, harry->m_healthValue );
+		if ( !g_finished ) ForgetRepeatedSignals( g_level );
+		MendPieces( g_level );
+		return false;
+	}
+	dropping = false;
+	const bool stays = StaysInDeadlyWater( harry );
+	if ( !IsInDeadlyWater( harry, 0.0F ) ) return false;
+	const LevelFlag& flag = LastFlag();
+	const Vector3f place = { flag.position[0], flag.position[1], flag.position[2] };
+	SetSafePlace( harry, place, max( LOWEST_DROP, RoomOver( place, DROP_HEIGHT + HIS_ROOM ) - HIS_ROOM ) );
+	if ( IsFrozen( harry ) ) return false;
+	if ( harry->m_healthValue <= 1 && (stays || IsInDeadlyWater( harry, NEARLY_SWIMS )) ) {
+		BackToFlag( harry, "Out of hearts in the water" );
+		return true;
+	}
+	if ( stays ) Shock( harry );      // (Where the ground is just too high for the game's own.)
+	return false;
 }
 
 void CustomLevelTick( EIHarry* harry )
@@ -488,7 +521,8 @@ void CustomLevelTick( EIHarry* harry )
 		return;
 	}
 
-	// (He's somewhere above it, while the ice falls down.)
+	if ( WaterTick( harry ) ) return;
+	// (He's somewhere above it, while the ice falls down. After a shock too.)
 	if ( IsFrozen( harry ) ) {
 		g_backAt = g_hurtAt = GetTickCount();
 		return;
@@ -499,8 +533,8 @@ void CustomLevelTick( EIHarry* harry )
 	if ( GetTickCount() - g_backAt > SAFE_MS ) {
 		Vector3f away;
 		const PieceTouch touch = TouchesDanger( g_level, harry, &away );
-		if ( touch == TOUCH_DEADLY || InDeadlyWater( harry ) ) {
-			BackToFlag( harry, touch == TOUCH_DEADLY ? "Hit" : "In the water" );
+		if ( touch == TOUCH_DEADLY ) {
+			BackToFlag( harry, "Hit" );
 			return;
 		}
 		if ( touch != TOUCH_NOTHING ) HurtHarry( harry, touch, away );

@@ -1,0 +1,188 @@
+"""Shapes without hard edges, for what one looks at closely in The Drowned Sun : limbs and heads of its
+idols, stone that was cut by masons (bevelled), carvings that stand out of their wall, turned pedestals.
+"""
+import math
+
+import numpy as np
+
+from temple import *
+
+
+def smooth_grid( shader, rows, closed = False, coords = None, scale = 3.0, **more ):
+	"""Rows of points, all as long : smooth over their edges. closed : each row's end is its beginning."""
+	rows   = [list( row ) + ([row[0]] if closed else []) for row in rows]
+	wide   = len( rows[0] )
+	points = [p for row in rows for p in row]
+	places = coords or [(i / (wide - 1) * 4, j / scale) for j in range( len( rows ) ) for i in range( wide )]
+	faces  = [t for j in range( len( rows ) - 1 ) for i in range( wide - 1 ) for k in (j * wide + i,) for t in ((k, k + 1, k + wide + 1), (k, k + wide + 1, k + wide))]
+	kit.add( shader, points, places, faces, normals = _normals( points, faces ), solid = False, **more )
+
+
+def _normals( points, faces ):
+	"""Corners in one place share theirs, whatever their picture does there."""
+	total, keys = {}, [tuple( round( v, 4 ) for v in p ) for p in points]
+	p = np.asarray( points, float )
+	for a, b, c in faces:
+		n = np.cross( p[b] - p[a], p[c] - p[a] )
+		for i in (a, b, c): total[keys[i]] = total.get( keys[i], 0.0 ) + n
+	return [total.get( k, np.array( (0.0, 0.0, 1.0) ) ) for k in keys]
+
+
+def _curve( t, power ):
+	"""cos and sin, squarer the higher the power (2 : round)."""
+	c, s = math.cos( t ), math.sin( t )
+	return math.copysign( abs( c ) ** (2 / power), c ), math.copysign( abs( s ) ** (2 / power), s )
+
+
+def blob( shader, middle, radii, power = 2.0, sides = 14, rows = 9, **more ):
+	"""A ball, wide radii, with corners as soft as one likes : 2 a ball, 4 a cushion, 8 nearly a box."""
+	(x, y, z), (rx, ry, rz) = middle, radii
+	grid = []
+	for j in range( rows + 1 ):
+		out, up = _curve( math.pi * (j / rows - 0.5), power )
+		out = max( out, 0.0 ) if 0 < j < rows else 0.0
+		grid.append( [(x + rx * out * c, y + ry * out * s, z + rz * up) for c, s in (_curve( 2 * math.pi * i / sides, power ) for i in range( sides ))] )
+	smooth_grid( shader, grid, closed = True, **more )
+
+
+def limb( shader, points, radii, sides = 10, steps = 4, ends = True, **more ):
+	"""A bent, round thing along those points, thick radii there. ends : they're round (or in something else, and not seen)."""
+	points, radii = np.asarray( points, float ), np.asarray( radii, float )
+	path, wide = [], []
+	for i in range( len( points ) - 1 ):      # (Through all of them, smoothly.)
+		a, b = points[max( i - 1, 0 )], points[min( i + 2, len( points ) - 1 )]
+		p, q = points[i], points[i + 1]
+		for k in range( steps + (i == len( points ) - 2) ):
+			t = k / steps
+			path.append( 0.5 * (2 * p + (q - a) * t + (2 * a - 5 * p + 4 * q - b) * t * t + (3 * p - a - 3 * q + b) * t ** 3) )
+			wide.append( radii[i] + (radii[i + 1] - radii[i]) * smooth( 0, 1, t ) )
+	ways   = np.gradient( np.array( path ), axis = 0 )
+	ways  /= np.linalg.norm( ways, axis = 1, keepdims = True )
+	across = np.cross( ways[0], (0.3, 0.2, 0.93) if abs( ways[0][2] ) < 0.8 else (0.95, 0.1, 0.2) )
+	grid   = []
+	def ring( at, way, r ):
+		nonlocal across
+		across  = across - way * (across @ way)
+		across /= np.linalg.norm( across )
+		other   = np.cross( way, across )
+		grid.append( [tuple( at + (across * math.cos( 2 * math.pi * i / sides ) + other * math.sin( 2 * math.pi * i / sides )) * r) for i in range( sides )] )
+	for b in (0.0, 0.6, 0.9) if ends else (): ring( path[0] - ways[0] * wide[0] * math.sqrt( 1 - b * b ), ways[0], wide[0] * b )
+	for at, way, r in zip( path, ways, wide ): ring( at, way, r )
+	for b in (0.9, 0.6, 0.0) if ends else (): ring( path[-1] + ways[-1] * wide[-1] * math.sqrt( 1 - b * b ), ways[-1], wide[-1] * b )
+	smooth_grid( shader, grid, closed = True, **more )
+
+
+def leaf( shader, foot, tip, wide, thick, broad = 0.65, rows = 9, sides = 10, **more ):
+	"""A feather or a leaf that stands along X : narrow at its foot, broadest that far up, round at its tip."""
+	foot, tip = np.asarray( foot, float ), np.asarray( tip, float )
+	way       = (tip - foot) / np.linalg.norm( tip - foot )
+	across    = np.cross( (0, 1, 0), way )
+	other     = np.cross( way, across )
+	grid      = []
+	for j in range( rows + 1 ):
+		t = 1 - (1 - j / rows) ** 1.5
+		w = wide * (0.45 + 0.55 * smooth( 0, broad, t )) * math.sqrt( max( 0.0, 1 - max( 0.0, (t - broad) / (1 - broad) ) ** 2 ) )
+		grid.append( [tuple( foot + (tip - foot) * t + across * w * math.cos( 2 * math.pi * i / sides ) + other * thick * min( 1, 1.6 * w / wide ) * math.sin( 2 * math.pi * i / sides )) for i in range( sides )] )
+	smooth_grid( shader, grid, closed = True, **more )
+
+
+def ring( shader, middle, r, thick, sides = 16, turn = 0.0, flat = 1.0, round_as = 8, **more ):
+	"""A hoop that lies flat, or stands (turn, degrees : tipped over about X). flat : how deep its other way is.
+	round_as : how many sides what it's bent from has."""
+	c, s = math.cos( math.radians( turn ) ), math.sin( math.radians( turn ) )
+	grid = []
+	for j in range( round_as + 1 ):
+		a    = 2 * math.pi * (j % round_as) / round_as
+		row  = []
+		for i in range( sides ):
+			b = 2 * math.pi * i / sides
+			x, y, z = (r + thick * math.cos( a )) * math.cos( b ), (r + thick * math.cos( a )) * math.sin( b ) * flat, thick * math.sin( a )
+			row.append( (middle[0] + x, middle[1] + y * c - z * s, middle[2] + y * s + z * c) )
+		grid.append( row )
+	smooth_grid( shader, grid, closed = True, **more )
+
+
+def turned_stone( shader, x, y, profile, sides = 20, scale = 4.0, **more ):
+	"""As if on a potter's wheel : profile, (radius, z) from the bottom up. An edge is where a radius or a height is given twice."""
+	for (r0, z0), (r1, z1) in zip( profile, profile[1:] ):
+		if (r0, z0) == (r1, z1): continue
+		length = math.hypot( r1 - r0, z1 - z0 )
+		normal = ((z1 - z0) / length, (r0 - r1) / length)
+		points, normals, places = [], [], []
+		turns = max( 1, round( 2 * math.pi * max( r0, r1 ) / scale ) )
+		for r, z, v in ((r0, z0, length / scale), (r1, z1, 0.0)):
+			for i in range( sides + 1 ):
+				a = 2 * math.pi * (i % sides) / sides
+				points.append( (x + r * math.cos( a ), y + r * math.sin( a ), z) )
+				normals.append( (normal[0] * math.cos( a ), normal[0] * math.sin( a ), normal[1]) )
+				places.append( (i / sides * turns, v) )
+		faces = [t for i in range( sides ) for t in ((i, i + 1, i + sides + 2), (i, i + sides + 2, i + sides + 1))]
+		kit.add( shader, points, places, faces, normals = normals, solid = False, **more )
+
+
+def cut_stone( shader, low, high, bevel = 0.35, faces = 'tsew', scale = 11.0, solid = True, top = None, **more ):
+	"""A block whose edges are cut off, where two of its faces meet : they take the light another way."""
+	(x0, y0, z0), (x1, y1, z1) = low, high
+	b  = min( bevel, 0.3 * min( x1 - x0, y1 - y0, z1 - z0 ) )
+	b_ = lambda face: b if face in faces else 0.0
+	X, Y, Z = (x0 + b_( 'w' ), x1 - b_( 'e' )), (y0 + b_( 's' ), y1 - b_( 'n' )), (z0 + b_( 'b' ), z1 - b_( 't' ))
+	def quad( face, *points ): kit.quad( (top or shader) if face in 'tb' else shader, *points, scale = scale, solid = False, **more )
+	if 's' in faces: quad( 's', (X[0], y0, Z[0]), (X[1], y0, Z[0]), (X[1], y0, Z[1]), (X[0], y0, Z[1]) )
+	if 'n' in faces: quad( 'n', (X[1], y1, Z[0]), (X[0], y1, Z[0]), (X[0], y1, Z[1]), (X[1], y1, Z[1]) )
+	if 'e' in faces: quad( 'e', (x1, Y[0], Z[0]), (x1, Y[1], Z[0]), (x1, Y[1], Z[1]), (x1, Y[0], Z[1]) )
+	if 'w' in faces: quad( 'w', (x0, Y[1], Z[0]), (x0, Y[0], Z[0]), (x0, Y[0], Z[1]), (x0, Y[1], Z[1]) )
+	if 't' in faces: quad( 't', (X[0], Y[0], z1), (X[1], Y[0], z1), (X[1], Y[1], z1), (X[0], Y[1], z1) )
+	if 'b' in faces: quad( 'b', (X[0], Y[1], z0), (X[1], Y[1], z0), (X[1], Y[0], z0), (X[0], Y[0], z0) )
+	ends = {'w' : (x0, X[0]), 'e' : (x1, X[1]), 's' : (y0, Y[0]), 'n' : (y1, Y[1]), 'b' : (z0, Z[0]), 't' : (z1, Z[1])}
+	center = np.array( ((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2) )
+	def facing( points ):      # (Seen from outside, whichever way they were given.)
+		n = np.cross( np.subtract( points[1], points[0] ), np.subtract( points[2], points[0] ) )
+		return points if n @ (np.mean( points, 0 ) - center) > 0 else points[::-1]
+	for i, (one, two, along) in enumerate( (('we', 'sn', Z), ('we', 'bt', Y), ('sn', 'bt', X)) ):
+		for p in one:
+			for q in two:
+				if p not in faces or q not in faces: continue
+				at = lambda first, second, k: {0 : (first, second, k), 1 : (first, k, second), 2 : (k, first, second)}[i]
+				c  = [at( ends[p][0], ends[q][1], along[0] ), at( ends[p][1], ends[q][0], along[0] ), at( ends[p][1], ends[q][0], along[1] ), at( ends[p][0], ends[q][1], along[1] )]
+				kit.quad( shader, *facing( c ), scale = scale, solid = False, **more )
+	for p in 'we':
+		for q in 'sn':
+			for r in 'bt':
+				if not all( f in faces for f in (p, q, r) ): continue
+				c = facing( [(ends[p][0], ends[q][1], ends[r][1]), (ends[p][1], ends[q][0], ends[r][1]), (ends[p][1], ends[q][1], ends[r][0])] )
+				kit.add( shader, c, [(v[0] / scale, -v[2] / scale) for v in c], [(0, 1, 2)], solid = False, **more )
+	if solid: kit.solid_box( low, high )
+
+
+# What stands out of the game's carved face (the right half of FACEBLOCK), as its picture has it : where, how
+# wide and high (all of the picture is 1), how far (of its depth).
+MASK = ((0.50, 0.48, 0.44, 0.50, 0.42), (0.50, 0.24, 0.17, 0.13, 0.32), (0.50, 0.47, 0.09, 0.17, 0.42), (0.35, 0.60, 0.10, 0.09, -0.36), (0.65, 0.60, 0.10, 0.09, -0.36),
+	(0.50, 0.82, 0.29, 0.12, 0.34), (0.33, 0.44, 0.11, 0.08, 0.16), (0.67, 0.44, 0.11, 0.08, 0.16))
+
+
+def mask( middle, wide, high, deep, count = 14, border = 0.4, **more ):
+	"""The stone face, carved for real : it bulges out of a wall that looks along -Y there."""
+	x, y, z = middle[0], middle[1] - 0.3, middle[2]      # (Its edge isn't in the wall's own plane : they'd flicker.)
+	def out( u, v ):
+		total = 0.0
+		for a, b, w, h, far in MASK:
+			d = math.hypot( (u - a) / w, (v - b) / h )
+			if d < 1: total += far * (1 - d * d) ** (0.6 if w > 0.4 else 1.0)
+		return total * min( 1.0, 9 * min( u, v, 1 - u, 1 - v ) )
+	rows, places = [], []
+	for j in range( count + 1 ):
+		v = 1 - j / count
+		rows.append( [(x + (i / count - 0.5) * wide, y - deep * out( i / count, v ), z + (0.5 - v) * high) for i in range( count + 1 )] )
+		places += [(0.5 + 0.5 * i / count, v) for i in range( count + 1 )]
+	smooth_grid( FACEBLOCK, rows, coords = places, **more )
+	if border:      # The frame it's set in.
+		for a, b, c, d in ((-1, -1, 1, -1), (-1, 1, 1, 1), (-1, -1, -1, 1), (1, -1, 1, 1)):
+			px, pz, qx, qz = x + a * wide / 2, z + b * high / 2, x + c * wide / 2, z + d * high / 2
+			more_x, more_z = (border, border) if a != c else (border, -border)
+			cut_stone( ASHLAR, (min( px, qx ) - more_x, y - deep * 0.35, min( pz, qz ) - more_z), (max( px, qx ) + more_x, y + 0.4 + deep * 0.45, max( pz, qz ) + more_z), 0.18, 'tbsew', solid = False )
+
+
+def frieze( a, b, z0, z1, row = 3 ):
+	"""A band of carving along a wall, from a to b (x, y), seen with a on the left : one row of the game's, whole pictures of it."""
+	length = math.hypot( b[0] - a[0], b[1] - a[1] )
+	kit.quad( GLYPHS_WARM, (*a, z0), (*b, z0), (*b, z1), (*a, z1), coords = (0, (0.005, 0.25, 0.505, 0.755)[row], max( 1, round( length / (z1 - z0) / 4 ) ), (0.24, 0.495, 0.745, 0.995)[row]), solid = False )

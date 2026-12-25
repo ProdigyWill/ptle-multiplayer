@@ -275,10 +275,19 @@ static bool ReadPiece( Words& words, const std::vector<ModelName>& models, Custo
 static bool ReadWater( Words& words, LevelWater& water )
 {
 	static const float SMALLEST = 4.0F;
+	static const int ORDINARY = 0, ELECTRIC = 3;     // (3 is what gives him a shock : the game sees to that itself.)
+	static const float KINDS = 10.0F;
 
 	if ( !words.Numbers( water.position, 3 ) || !words.Numbers( water.size, 2 ) ) return false;
 	water.deadly = words.Is( "deadly" );
 	if ( water.deadly ) words.Take();
+	water.kind = water.deadly ? ELECTRIC : ORDINARY;
+	if ( words.Is( "kind" ) ) {
+		float kind = 0.0F;
+		words.Take();
+		if ( !words.Number( kind ) || kind < 0.0F || kind >= KINDS ) return false;
+		water.kind = (int) kind;
+	}
 	return water.size[0] >= SMALLEST && water.size[1] >= SMALLEST;
 }
 

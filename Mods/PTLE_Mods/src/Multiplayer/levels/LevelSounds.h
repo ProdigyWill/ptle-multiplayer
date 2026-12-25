@@ -14,3 +14,6 @@ void ReleaseLevelSounds();
 
 	/// From where Harry is.
 void PlayLevelSound( EIHarry* harry, LevelSound sound );
+
+	/// Fewer of them where a level's throwers never stop.
+void InstallSoundHooks();

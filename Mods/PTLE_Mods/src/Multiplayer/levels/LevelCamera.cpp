@@ -140,6 +140,20 @@ static bool Crosses( const Wall& wall, const float from[3], const float way[3], 
 	return true;
 }
 
+float RoomOver( const Vector3f& place, float most )
+{
+	static const float KNEES = 1.0F;       // (Not the ground he stands on.)
+
+	const float from[3] = { place.x, place.y, place.z + KNEES }, way[3] = { 0.0F, 0.0F, most };
+	float room = most;
+	AcquireSRWLockShared( &g_lock );
+	Crossing c;
+	for ( const Wall& wall : g_walls )
+		if ( g_on && Crosses( wall, from, way, c ) ) room = min( room, KNEES + c.at * most );
+	ReleaseSRWLockShared( &g_lock );
+	return room;
+}
+
 // How far along the line it goes into a box (1 : it doesn't).
 static float IntoBox( const AABB& box, const float from[3], const float way[3] )
 {

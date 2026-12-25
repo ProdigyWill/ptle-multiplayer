@@ -78,7 +78,9 @@ struct LevelPlace;
 //	music       <CRC>                       what plays (one of the game's streams)
 //	water       x y z wide deep             the game's own water, its middle there : he swims in it, or
 //	                                        crosses it on the raft. Then maybe :
-//	            deadly                      without the raft it's like falling
+//	            deadly                      it's under current : who swims in it is flipped up into the air
+//	                                        and lands at his last flag, a heart poorer
+//	            kind 0..9                   how it looks, as the game's own (0 : temple pools, 6 : jungle)
 //	mood        x y z x y z r g b distance  the fog in a box, then maybe the CRC of its music. The last
 //	                                        one he's in counts
 //	place       <base 64>                   the level's own ground and walls, instead of the base's :
@@ -210,6 +212,7 @@ struct LevelWater
 	float position[3];
 	float size[2];           // Along X and Y.
 	bool  deadly;
+	int   kind;              // The game's.
 };
 
 struct LevelEffect

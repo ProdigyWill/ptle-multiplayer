@@ -76,6 +76,9 @@ class Kit:
 		self.floor   = (0.06, 0.06, 0.08)   # The least light anything gets.
 		self.expose  = 1.0
 		self.last    = ()                   # Shaders that are drawn after all others.
+		self.tones   = {}                   # What a shader's light is multiplied by, so that different stones look like one.
+		self.carved  = {}                   # Shaders whose picture is a carving : how much wider than high it is. Shown whole.
+		self.plain   = {}                   # The part of a carving's picture without any : (from, to), downwards. For its tops.
 
 	# ---- Where things go
 
@@ -117,10 +120,17 @@ class Kit:
 		b.points, b.coords          = points, np.asarray( coords, float )
 		b.triangles, b.normals      = triangles, normals / np.maximum( lengths, 1e-9 )
 		b.lit   = points if lit is None else self.world( lit )
-		b.tint, b.glow, b.stops     = np.asarray( tint, float ), glow, stops
+		b.tint, b.glow, b.stops     = np.asarray( tint, float ) * self.tones.get( shader, 1.0 ), glow, stops
 		b.through, b.both, b.alpha  = through, both, alpha
 		b.colors = None           # Its corners' own (0 to 1), instead of the light's.
 		self.batches.append( b )
+
+	def _carving( self, shader, long, high, scale ):
+		"""How many times a carving's picture goes along something, and up it : whole ones, as wide as they should be."""
+		wide = self.carved[shader]
+		up   = max( 1, round( high * wide / scale ) )
+		each = high / up * wide
+		return (max( 1, round( long / each ) ) if long > each * 0.6 else long / each), up
 
 	def _stop( self, shader, points, triangles ):
 		# (A model's solids are drawn : only the shaders one doesn't see will do.)
@@ -150,6 +160,17 @@ class Kit:
 		cell   = cell or self.cell
 		wide   = max( np.linalg.norm( b - a ), np.linalg.norm( c - d ) )
 		high   = max( np.linalg.norm( d - a ), np.linalg.norm( c - b ) )
+		if shader in self.carved and not coords and not falls:
+			if abs( normal[2] ) < 0.7:
+				along, up = self._carving( shader, wide, high, scale )
+				coords = (0, 0, along, up)
+			elif shader in self.plain:
+				low, far = self.plain[shader]
+				coords = (0, low, wide / scale, far) if wide >= high else None
+				if not coords:          # (Longer the other way : its picture is turned.)
+					a, b, c, d = b, c, d, a
+					wide, high = high, wide
+					coords = (0, low, wide / scale, far)
 		nu, nv = max( 1, int( math.ceil( wide / cell - 0.01 ) ) ), max( 1, int( math.ceil( high / cell - 0.01 ) ) )
 		inset  = [min( 0.3, 0.4 / max( wide, 0.01 ) ), min( 0.3, 0.4 / max( high, 0.01 ) )]
 		def point( u, v ): return (a * (1 - u) + b * u) * (1 - v) + (d * (1 - u) + c * u) * v
@@ -168,7 +189,7 @@ class Kit:
 				else:                       places.append( ((shift + p @ across) / scale, -p[2] / scale) )
 		places = np.array( places )
 		if falls: places[:, 1] = -places[:, 1]
-		if not coords or falls: places -= np.floor( places.min( 0 ) )
+		places -= np.floor( places.min( 0 ) + 1e-6 )      # (The file holds no big ones.)
 		triangles = []
 		for j in range( nv ):
 			for i in range( nu ):
@@ -235,18 +256,25 @@ class Kit:
 			self.quad( picture, *quads[face], scale = scale, solid = False, coords = (0, 0, 1, 1) if fit and face not in 'tb' else None, **more )
 		if solid: self.solid_box( low, high, shader if camera else None )
 
-	def wall( self, a, b, z0, z1, shader, openings = (), bands = (), scale = 12.0, **more ):
+	def wall( self, a, b, z0, z1, shader, openings = (), bands = (), scale = 12.0, around = 0.0, **more ):
 		"""From a to b (x, y), seen with a on the left. openings : (from, to, low, high), along it from a.
-		bands : (low, high, shader), other pictures at some heights."""
+		bands : (low, high, shader), other pictures at some heights. around : it's one side of something round, so
+		long all the way (and shift says how far along) : a carving goes round it without a seam."""
 		a, b   = np.asarray( a, float ), np.asarray( b, float )
 		length = np.linalg.norm( b - a )
 		along  = (b - a) / length
 		us = sorted( { 0.0, length, *[min( length, max( 0.0, u ) ) for o in openings for u in o[:2]] } )
 		zs = sorted( { z0, z1, *[min( z1, max( z0, z ) ) for o in openings for z in o[2:4]], *[min( z1, max( z0, z ) ) for band in bands for z in band[:2]] } )
 		for v0, v1 in zip( zs, zs[1:] ):
-			picture, size = shader, scale
+			picture, size, low, high = shader, scale, z0, z1
 			for band in bands:
-				if band[0] <= (v0 + v1) / 2 <= band[1]: picture, size = band[2], band[3] if len( band ) > 3 else scale
+				if band[0] <= (v0 + v1) / 2 <= band[1]: picture, size, low, high = band[2], band[3] if len( band ) > 3 else scale, band[0], band[1]
+			places = None
+			if picture in self.carved:
+				# (By all of the wall : a hole in it cuts a carving, but doesn't move it.)
+				whole, up = self._carving( picture, around or length, high - low, size )
+				each, base = (around or length) / whole, around and -more.get( 'shift', 0.0 ) - float( a @ along )
+				places = lambda u0, u1: ((u0 + base) / each, (high - v1) / (high - low) * up, (u1 + base) / each, (high - v0) / (high - low) * up)
 			run = None
 			for u0, u1 in list( zip( us, us[1:] ) ) + [(length, length)]:
 				hole = u1 <= u0 or any( o[0] < (u0 + u1) / 2 < o[1] and o[2] < (v0 + v1) / 2 < o[3] for o in openings )
@@ -255,7 +283,7 @@ class Kit:
 					continue
 				if run:
 					p, q = a + along * run[0], a + along * run[1]
-					self.quad( picture, (*p, v0), (*q, v0), (*q, v1), (*p, v1), scale = size, **more )
+					self.quad( picture, (*p, v0), (*q, v0), (*q, v1), (*p, v1), scale = size, coords = places and places( *run ), **more )
 				run = None
 
 	def room( self, low, high, floor = None, wall = None, ceiling = None, openings = {}, bands = (), scale = 12.0, floor_scale = 12.0, **more ):
@@ -282,8 +310,9 @@ class Kit:
 		if wall:
 			for layer in [(0, z1 - z0, wall)] if not bands else bands:
 				v0, v1, picture = layer[:3]
-				self.quad( picture, (x0, y0, z0 + v0), (x0, y1, z0 + v0 - drop), (x0, y1, z0 + v1 - drop), (x0, y0, z0 + v1), scale = scale, **more )
-				self.quad( picture, (x1, y1, z0 + v0 - drop), (x1, y0, z0 + v0), (x1, y0, z0 + v1), (x1, y1, z0 + v1 - drop), scale = scale, **more )
+				size = layer[3] if len( layer ) > 3 else scale
+				self.quad( picture, (x0, y0, z0 + v0), (x0, y1, z0 + v0 - drop), (x0, y1, z0 + v1 - drop), (x0, y0, z0 + v1), scale = size, **more )
+				self.quad( picture, (x1, y1, z0 + v0 - drop), (x1, y0, z0 + v0), (x1, y0, z0 + v1), (x1, y1, z0 + v1 - drop), scale = size, **more )
 
 	def stairs( self, x0, x1, y0, y1, z0, z1, shader, steps, scale = 6.0, cheeks = None, foot = None, wide = 1.3 ):
 		"""Along Y. What's solid is a slope, for the camera too : he sees them from below otherwise.
@@ -314,6 +343,7 @@ class Kit:
 		r1   = r0 if r1 is None else r1
 		rows = rows or max( 1, int( math.ceil( (z1 - z0) / (self.cell * 1.3) ) ) )
 		turns = max( 1, round( 2 * math.pi * max( r0, r1 ) / scale ) )
+		if shader in self.carved: turns, up = self._carving( shader, 2 * math.pi * max( r0, r1 ), math.hypot( z1 - z0, r1 - r0 ), scale )
 		points, places, normals, lit = [], [], [], []
 		for j in range( rows + 1 ):
 			t = j / rows
@@ -325,7 +355,7 @@ class Kit:
 				normals.append( (-c, -s, 0) if inside else (c, s, (r0 - r1) / (z1 - z0)) )
 				low = min( max( z, z0 + 0.4 ), z1 - 0.4 ) if z1 - z0 > 1 else z
 				lit.append( (x + r * c, y + r * s, low) )
-				places.append( (i / sides * turns, -(z - z0) / scale + math.ceil( (z1 - z0) / scale )) )
+				places.append( (i / sides * turns, up * (1 - t) if shader in self.carved else -(z - z0) / scale + math.ceil( (z1 - z0) / scale )) )
 		triangles = []
 		for j in range( rows ):
 			for i in range( sides ):
@@ -354,6 +384,7 @@ class Kit:
 				lit.append( (x + e * c, y + e * s, z) )
 				if whole:    places.append( (0.5 + 0.5 * c * d / r, 0.5 - 0.5 * s * d / r) )
 				elif coords: places.append( (i / sides * coords, 1 - j / rings) )
+				elif shader in self.plain: places.append( (i / sides * max( 1, round( 6.28 * r / scale ) ), self.plain[shader][0] + (self.plain[shader][1] - self.plain[shader][0]) * j / rings) )
 				else:        places.append( ((x + d * c) / scale, -(y + d * s) / scale) )
 		triangles = []
 		for j in range( rings ):
@@ -362,7 +393,7 @@ class Kit:
 				triangles += [(k, k + sides + 1, k + sides + 2), (k, k + sides + 2, k + 1)]
 		if down: triangles = [(a, c, b) for a, b, c in triangles]
 		places = np.array( places )
-		if not coords and not whole: places -= np.floor( places.min( 0 ) )
+		if not coords and not whole and shader not in self.plain: places -= np.floor( places.min( 0 ) )
 		self.add( shader, points, places, triangles, normals = [(0, 0, -1 if down else 1)] * len( points ), lit = lit, solid = False, **more )
 		if solid:
 			p, t = [], []
@@ -417,7 +448,7 @@ class Kit:
 		self.tube( shaft, x, y, z0 + h, z1 - h, r, sides = sides, solid = False, scale = r * 3 )
 		if band:
 			middle = (z0 + z1) / 2
-			self.tube( band, x, y, middle - r * 0.7, middle + r * 0.7, r * 1.08, sides = sides, solid = False, scale = r * 1.4 )
+			self.tube( band, x, y, middle - r * 0.7, middle + r * 0.7, r * 1.14, sides = sides, solid = False, scale = r * 1.4 )
 		if solid: self.solid_box( (x - r, y - r, z0), (x + r, y + r, z1) )
 
 	def frame_door( self, x0, x1, z0, z1, y, shader, wide = 3.0, deep = 1.6, top = 4.0 ):
