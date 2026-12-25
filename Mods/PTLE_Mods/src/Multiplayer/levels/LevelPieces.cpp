@@ -1,8 +1,10 @@
 #include "LevelPieces.h"
 
 #include "LevelClock.h"
+#include "LevelEffects.h"
 #include "LevelFile.h"
 #include "LevelObjects.h"
+#include "LevelShots.h"
 #include "LevelSignals.h"
 #include "PieceGrab.h"
 #include "PieceMarks.h"
@@ -12,7 +14,6 @@
 #include "gizmod/Gizmod.h"
 #include "ptle/EIHarry.h"
 #include "ptle/ERLevel.h"
-#include "ptle/containers/HashMap/HashMap.h"
 
 #include "injector/injector.hpp"
 
@@ -56,15 +57,6 @@ static float g_height[MAX_PIECES];           // Those that crush : where they we
 static bool  g_sinks[MAX_PIECES];            // ...and whether they're on their way down.
 static uint32_t g_lastTick = 0;
 static int  g_treasures = 0;                 // Found.
-
-static EInstance* FindPiece( ERLevel* level, uint32_t id )
-{
-	for ( HashMapEntry* e = level->m_entitiesByID.m_iterateFirst; e; e = e->m_iterateNext ) {
-		EInstance* instance = (EInstance*) e->m_ptr;
-		if ( instance && instance->m_uniqueID == id ) return instance;
-	}
-	return 0;
-}
 
 // How far into something that takes this many seconds we are, 0 to 1. By the level's clock,
 // so the pieces are at the same place for everyone, whenever they came.
@@ -140,6 +132,33 @@ static bool __fastcall PlatformSweep( EInstance* self, void*, void* filter, void
 	return !IsGone( self ) && ((Func) PLATFORM_SWEEP)( self, filter, from, to, shape, hit );
 }
 
+// Far things fade out, small ones first : an idol wasn't seen from 100 away. The pieces don't, nor
+// do the level's effects (their class, EIParticleEmit, has the same function there).
+static const uint32_t FADE_SLOT = 0x108, FADE_WITH_DISTANCE = 0x613410;
+static const uint32_t PARTICLE_VTABLE = 0x8A6098;
+
+static bool __fastcall FadeWithDistance( EInstance* self, void*, float distance )
+{
+	typedef bool (__thiscall *Func)( EInstance*, float );
+	static const uint32_t FADE = 0x24, ALPHA = 0x1C;    // What it sets, and what comes of it with the two others (+0x20, +0x28).
+
+	const bool gone = ((Func) FADE_WITH_DISTANCE)( self, distance );
+	if ( self->m_uniqueID - PieceID( 0 ) >= (uint32_t) MAX_PIECES && self->m_uniqueID - EffectID( 0 ) >= (uint32_t) MAX_EFFECTS ) return gone;
+	uint8_t* const at = (uint8_t*) self;
+	*(float*) (at + FADE)  = 1.0F;
+	*(float*) (at + ALPHA) = *(float*) (at + 0x20) * *(float*) (at + 0x28);
+	return false;
+}
+
+static void InstallFadeHook()
+{
+	for ( uint32_t vtable : { PLATFORM_VTABLE, PARTICLE_VTABLE } ) {
+		uint32_t* const slot = (uint32_t*) (vtable + FADE_SLOT);
+		if ( *slot == FADE_WITH_DISTANCE ) injector::WriteMemory( slot, (uint32_t) &FadeWithDistance, true );
+		else mp_log( "[LV] The fade at 0x%.8X isn't what we expect : small things vanish from afar.\n", (uint32_t) slot );
+	}
+}
+
 // --------------------------------------------------------------------------------
 // What hits the pieces : anything of the game's that hits a thing calls its OnHit (vtable +0xC8).
 // --------------------------------------------------------------------------------
@@ -193,6 +212,8 @@ void InstallPieceHooks()
 {
 	g_onHit = injector::ReadMemory<void*>( PLATFORM_ON_HIT, true );
 	injector::WriteMemory<void*>( PLATFORM_ON_HIT, (void*) PlatformOnHit, true );
+
+	InstallFadeHook();
 
 	uint32_t* const segment = (uint32_t*) (PLATFORM_VTABLE + 0x44);
 	uint32_t* const sweep   = (uint32_t*) (PLATFORM_VTABLE + 0x48);
@@ -266,7 +287,7 @@ static bool IsUnder( EInstance* piece, EIHarry* harry, const float position[3] )
 bool PieceUnder( int index, EIHarry* harry, const float position[3] )
 {
 	ERLevel* world = Gizmod::getLevel();
-	EInstance* piece = world ? FindPiece( world, PieceID( index ) ) : 0;
+	EInstance* piece = world ? FindObject( world, PieceID( index ) ) : 0;
 	return piece && !g_gone[index] && IsUnder( piece, harry, position );
 }
 
@@ -408,6 +429,7 @@ static void TouchPiece( const CustomLevel& level, const LevelPiece& p, int index
 // Where a piece is that goes once, when its signals say so.
 static void WentPosition( const LevelPiece& p, int index, float passed, float position[3] )
 {
+	if ( p.Harms() && LevelShotShown() ) passed = 0.0F;    // (He's held, so it waits for him.)
 	const bool on = SignalsLetGo( p );
 	float& went = g_went[index];
 	went += on ? passed : -passed;
@@ -445,7 +467,7 @@ void MovePieces( const CustomLevel& level, EIHarry* harry )
 		const LevelPiece& p = level.pieces[i];
 		const bool vanishes = p.Vanishes() || p.Appears();
 		if ( !p.Moves() && !vanishes && p.gives < 0 ) continue;
-		EInstance* piece = FindPiece( world, PieceID( (int) i ) );
+		EInstance* piece = FindObject( world, PieceID( (int) i ) );
 		if ( !piece ) continue;
 
 		if ( vanishes ) ShowPiece( p, piece, (int) i, ThereFor( p, (int) i, piece, harry ) );
@@ -580,7 +602,7 @@ static bool Crushes( int index, EInstance* piece, EIHarry* harry )
 	return b.m_min.z < at.z + HARRY_HEIGHT - SQUEEZED && b.m_min.z > at.z - 1.0F;
 }
 
-static bool ShieldIsUp( const EIHarry* harry )
+bool ShieldIsUp( const EIHarry* harry )
 {
 	static const uint16_t FIRST = 100, LAST = 106;   // His states with the shield over his head : shieldwalk to shieldhit.
 	return harry->m_stateID >= FIRST && harry->m_stateID <= LAST;
@@ -595,7 +617,7 @@ PieceTouch TouchesDanger( const CustomLevel& level, EIHarry* harry, Vector3f* aw
 	for ( size_t i = 0; i < level.pieces.size(); i++ ) {
 		const LevelPiece& p = level.pieces[i];
 		if ( !(p.Harms() || p.crushes) || g_gone[i] ) continue;
-		EInstance* piece = FindPiece( world, PieceID( (int) i ) );
+		EInstance* piece = FindObject( world, PieceID( (int) i ) );
 		if ( !piece ) continue;
 		if ( p.crushes && Crushes( (int) i, piece, harry ) ) return TOUCH_DEADLY;
 		if ( !p.Harms() || !Touches( (int) i, piece, harry ) ) continue;
@@ -622,7 +644,7 @@ bool GroundBelow( const CustomLevel& level, EIHarry* harry, const float position
 	const Vector3f from = { position[0], position[1], position[2] + ABOVE }, to = { position[0], position[1], position[2] - BELOW };
 	for ( size_t i = 0; i < level.pieces.size(); i++ ) {
 		if ( level.pieces[i].Harms() || level.pieces[i].Moves() || level.pieces[i].Vanishes() || level.pieces[i].Appears() ) continue;
-		EInstance* piece = FindPiece( world, PieceID( (int) i ) );
+		EInstance* piece = FindObject( world, PieceID( (int) i ) );
 		if ( !piece ) continue;
 		const AABB& b = piece->m_bounds;
 		if ( from.x < b.m_min.x || from.x > b.m_max.x || from.y < b.m_min.y || from.y > b.m_max.y ) continue;
@@ -653,7 +675,7 @@ bool PieceWouldTouch( const LevelPiece& p, int index, EIHarry* harry, const Vect
 {
 	// The piece can't be put where it will be : so his lines are, as they are from there.
 	ERLevel* world = Gizmod::getLevel();
-	EInstance* piece = world ? FindPiece( world, PieceID( index ) ) : 0;
+	EInstance* piece = world ? FindObject( world, PieceID( index ) ) : 0;
 	if ( !piece || !PieceThereIn( p, aheadMs ) ) return false;
 	float now[3], then[3];
 	PiecePosition( p, 0, now );

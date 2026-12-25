@@ -40,6 +40,9 @@ WATERFALL, FOAM, WATER, WATER2 = 0x26DFA557, 0xD2AAF892, 0x97B84973, 0x53D74E1C
 CAUSTICS, CHARCOAL      = 0xC7BC71DA, 0xCC847109
 BEAM, GLOW, WHITE, MOON = 0xE10A0B72, 0xAC9D3355, 0xA5B5FFD9, 0x20E70857
 FIRE, LAVA              = 0x7B1A4C85, 0xCFB808E5
+TARGET                  = 0x994760C0       # What the sling is for in the Great Tree : a mask, and a ring under it.
+CLEARWEB                = 0xB1FDC08A       # The game's web that burns. It's only seen where it's bright.
+ARCS                    = 0x6A2A787C       # Lightning that runs over something : the eels'.
 ICE, WEB, CRACKS        = 0x3D4DA720, 0xB94ECFBA, 0x4B97FA02       # (The cracks are seen through between them : they go over a floor.)
 
 ALBEDO = {}
@@ -80,6 +83,20 @@ def piece( name, x, y, z, turn = 0, *words ):
 	x, y, z = kit.world( [(x, y, z)] )[0]
 	turn   += math.degrees( math.atan2( kit.frame[1, 0], kit.frame[0, 0] ) )
 	pieces.append( 'piece   %s %s %s' % (name, numbers( (x, y, z, turn % 360) ), ' '.join( words )) )
+
+
+def effect( kind, x, y, z, *words ):
+	"""One of the game's particle effects (those under here)."""
+	lines.append( 'effect  %08X %s %s' % (kind, numbers( kit.world( [(x, y, z)] )[0] ), ' '.join( words )) )
+
+
+def shot( signal, eye, target, seconds, *words ):
+	"""The camera shows what has just happened."""
+	lines.append( 'shot    %s %s %g %s' % (signal, numbers( [*kit.world( [eye] )[0], *kit.world( [target] )[0]] ), seconds, ' '.join( words )) )
+
+
+def thrower( what, x, y, z, way, seconds, phase ):
+	lines.append( 'thrower %s %s %s %g phase %.2f' % (what, numbers( kit.world( [(x, y, z)] )[0] ), move( *way ), seconds, phase) )
 
 
 def move( x, y, z ):
@@ -123,6 +140,15 @@ def round_well( r, degrees, z = 0.0 ):
 # --------------------------------------------------------------------------------
 
 FIRELIGHT = (3.4, 1.75, 0.55)
+
+
+# The game's particle effects.
+SHINE        = (0x16433C26, 0x62A97916, 0x167969DA, 0x3EA85EC8)      # What lies there to be taken : a glow, rays, sparkles, more rays.
+WEBFIRES     = (0x81FE755F, 0x18F724E5, 0x689DD06A, 0xF6F945C9)      # Some 9 wide each. (0x43383C6E is all of them, 40 wide.)
+ASHES        = 0xD621DCD9
+GLINT        = 0xEC35C6B7      # A blue star that twinkles : on crystals.
+ELECTRIC     = 0x995A586D
+DUST         = 0x8B024F82
 
 
 def flames( x, y, z, size, scale = 1.0 ):
@@ -246,4 +272,5 @@ def idol( number, x, y, z ):
 	kit.box( EDGE, (x - 0.9, y - 0.9, z), (x + 0.9, y + 0.9, z + 2.1), scale = 3 )
 	kit.box( GOLDTRIM, (x - 1.1, y - 1.1, z + 2.1), (x + 1.1, y + 1.1, z + 2.5), faces = 'tbnsew', scale = 3 )
 	kit.lamp( (x, y, z + 6.5), (1.5, 1.05, 0.35), 0.8, 24.0 )
+	for kind in SHINE: effect( kind, x, y, z + 2.8, 'until idol%d' % number )
 	piece( 'idol', x, y, z + 2.55, 0, 'spin 5 treasure grab gives idol%d aside' % number )

@@ -40,6 +40,9 @@ void InstallPieceHooks();
 
 enum PieceTouch { TOUCH_NOTHING, TOUCH_HURTS, TOUCH_FREEZES, TOUCH_DEADLY };
 
+	/// Whether he holds the shield over his head.
+bool ShieldIsUp( const EIHarry* harry );
+
 	/// Is Harry touching a deadly piece, under one that comes down on him, or at one that only
 	/// hurts or freezes him ? (Then away is the way from it to him.)
 PieceTouch TouchesDanger( const CustomLevel& level, EIHarry* harry, Vector3f* away );

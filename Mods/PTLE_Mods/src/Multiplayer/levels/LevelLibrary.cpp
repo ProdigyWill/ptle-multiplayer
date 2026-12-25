@@ -38,11 +38,11 @@ static std::string DownloadedFolder()
 
 // What the game has, by the tables in its index (data\index.ind : for each kind a count, their
 // CRCs in order, then where each is in its archive). In "Multiplayer findings.md", Custom levels.
-static const long MODELS_TABLE = 0x14E4, SHADERS_TABLE = 0xCF50, STREAMS_TABLE = 0x246F0;
+static const long MODELS_TABLE = 0x14E4, SHADERS_TABLE = 0xCF50, STREAMS_TABLE = 0x246F0, PARTICLES_TABLE = 0xB0CC;
 
 struct GameHas
 {
-	std::vector<uint32_t> models, shaders, streams;
+	std::vector<uint32_t> models, shaders, streams, particles;
 };
 
 static bool ReadTable( FILE* index, long at, std::vector<uint32_t>& out )
@@ -64,7 +64,7 @@ static bool ReadGameHas( GameHas& out )
 	strcat_s( path, "\\data\\index.ind" );
 	FILE* f = 0;
 	if ( fopen_s( &f, path, "rb" ) != 0 || !f ) return false;
-	const bool ok = ReadTable( f, MODELS_TABLE, out.models ) && ReadTable( f, SHADERS_TABLE, out.shaders ) && ReadTable( f, STREAMS_TABLE, out.streams );
+	const bool ok = ReadTable( f, MODELS_TABLE, out.models ) && ReadTable( f, SHADERS_TABLE, out.shaders ) && ReadTable( f, STREAMS_TABLE, out.streams ) && ReadTable( f, PARTICLES_TABLE, out.particles );
 	fclose( f );
 	return ok;
 }
@@ -90,6 +90,8 @@ bool GameHasModels( const CustomLevel& level )
 	if ( level.music && !Has( game.streams, level.music ) ) return false;
 	for ( const LevelMood& mood : level.moods )
 		if ( mood.music && !Has( game.streams, mood.music ) ) return false;
+	for ( const LevelEffect& effect : level.effects )
+		if ( !Has( game.particles, effect.type ) ) return false;
 	return true;
 }
 

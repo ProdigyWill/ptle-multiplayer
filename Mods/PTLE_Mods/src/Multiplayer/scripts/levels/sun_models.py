@@ -118,20 +118,47 @@ def figure():
 	gem( 0, -0.96, 3.9, 0.2, TURQUOISE, -1 )
 
 
-def disc_target( lit ):
-	"""What a stone from the sling is for : a disc of gold on the wall, that looks along -Y."""
+STANDS_OUT, GOES_IN = 3.6, 2.6        # The medallion : how far out of the wall it stands, and how much of that it's pushed in.
+
+
+def round_face( shader, r, y, dome, glow, coords = True ):
+	"""A disc that looks along -Y, its middle out a little."""
+	ring   = [(math.cos( math.pi * i / 10 ), math.sin( math.pi * i / 10 )) for i in range( 20 )]
+	points = [(0, y - dome, 0)] + [(r * c, y, r * s) for c, s in ring]
+	places = [(0.5, 0.5)] + [(0.5 + 0.5 * c, 0.5 - 0.5 * s) for c, s in ring] if coords else [(0, 0)] * 21
+	kit.add( shader, points, places, [(0, 1 + i, 1 + (i + 1) % 20) for i in range( 20 )], glow = glow, both = True, solid = False, stops = 0 )
+
+
+def sun_ring_of_target():
+	"""Round the medallion, on the wall : it stays where it is. y 0 is the wall."""
 	since = len( kit.batches )
-	lathe( GOLD, [(0.0, -0.7), (2.6, -0.7), (2.9, -1.1), (3.4, -1.1), (3.7, -0.7), (4.1, 0.0)], sides = 20 )
+	lathe( GOLD, [(2.85, 0.0), (2.85, -1.0), (3.2, -1.4), (3.6, -1.4), (3.95, -1.0), (4.1, 0.0)], sides = 20 )
 	for i in range( 12 ):
 		a = 2 * math.pi * i / 12
 		c, s = math.cos( a ), math.sin( a )
-		kit.add( GOLD, [(c * 3.9 - s * 0.7, 0, s * 3.9 + c * 0.7), (c * 3.9 + s * 0.7, 0, s * 3.9 - c * 0.7), (c * 5.2, 0, s * 5.2), (c * 4.2, -0.5, s * 4.2)], [(0, 1), (1, 1), (0.5, 0), (0.5, 0.5)], [(0, 3, 2), (3, 1, 2), (0, 1, 3)], both = True, solid = False )
+		kit.add( GOLD, [(c * 3.9 - s * 0.8, -0.1, s * 3.9 + c * 0.8), (c * 3.9 + s * 0.8, -0.1, s * 3.9 - c * 0.8), (c * 5.6, -0.1, s * 5.6), (c * 4.3, -0.8, s * 4.3)], [(0, 1), (1, 1), (0.5, 0), (0.5, 0.5)], [(0, 3, 2), (3, 1, 2), (0, 1, 3)], both = True, solid = False )
 	gild( since )
-	points = [(0, -1.0, 0)] + [(2.6 * math.cos( math.pi * i / 10 ), -0.75, 2.6 * math.sin( math.pi * i / 10 )) for i in range( 20 )]
-	places = [(0.5, 0.5)] + [(0.5 + 0.5 * math.cos( math.pi * i / 10 ), 0.5 - 0.5 * math.sin( math.pi * i / 10 )) for i in range( 20 )]
-	kit.add( SUNSTONE, points, places, [(0, 1 + i, 1 + (i + 1) % 20) for i in range( 20 )], glow = (1.0, 0.75, 0.35) if lit else (0.62, 0.5, 0.36), both = True, solid = False, stops = 0 )
-	if lit: kit.card( GLOW, ((-9, -1.6, -9), (9, -1.6, -9), (9, -1.6, 9), (-9, -1.6, 9)), glow = (0.52, 0.25, 0.06), stops = 0, alpha = 70 )
-	kit.solid_box( (-4.2, -1.1, -4.4), (4.2, 0.6, 4.4) )
+	round_face( WHITE, 2.9, -0.12, 0.0, (0.03, 0.025, 0.02), False )       # Dark behind the medallion.
+	kit.solid_box( (-4.0, -1.2, -4.0), (4.0, 0.6, 4.0) )
+
+
+def disc_target( lit ):
+	"""What a stone from the sling is for : a round medallion that stands out of its ring like a button."""
+	front, since = -STANDS_OUT, len( kit.batches )
+	lathe( GOLD, [(2.35, front), (2.6, front + 0.25), (2.6, 0.0)], sides = 20 )
+	gild( since )
+	round_face( SUNSTONE, 2.4, front, 0.3, (1.0, 0.8, 0.4) if lit else (0.75, 0.6, 0.42) )
+	# (As wide as the ring : a stone that hits that counts too.)
+	kit.solid_box( (-4.2, front, -4.2), (4.2, -1.2, 4.2) )
+
+
+def medallion( x, y, z, turn, hit ):
+	"""On a wall there that looks along -Y (turned) : hit is the signal it gives, and any words before it."""
+	signal = hit.split()[-1]
+	dx, dy = -GOES_IN * math.sin( math.radians( turn ) ), GOES_IN * math.cos( math.radians( turn ) )
+	piece( 'target_ring', x, y, z, turn )
+	piece( 'target', x, y, z, turn, 'by sling %s until %s aside' % (hit, signal) )
+	piece( 'target_hit', x, y, z, turn, 'from %s when %s move %s 0.5 aside' % (signal, signal, numbers( (dx, dy, 0) )) )
 
 
 def heap( wide, deep, high, seed, size = 4.2 ):
@@ -170,7 +197,9 @@ def shared_models():
 	with kit.model( [(0, far, 0, 0) for far in (GATE - 43, GATE)] + [(-115, 78.6, LOWER - 46, 0)] ) as number:
 		kit.box( SUNBLOCK, (-9.2, -1.2, 0), (9.2, 1.2, 17.2), scale = 9.2, fit = True )
 	own( 'gate', number )
-	for name, lit in (('target', False), ('target_hit', True)):
+	with kit.model( [(27, GATE - 47, 6, 0)] ) as number: sun_ring_of_target()
+	own( 'target_ring', number )
+	for name, lit in (('target', False), ('target_hit', True)):      # (As it goes in its face lights up.)
 		with kit.model( [(27, GATE - 47, 6, 0)] ) as number: disc_target( lit )
 		own( name, number )
 	with kit.model( [(17, -248, 0, 0), (0, 191, LOWER + 2, 0)] ) as number:
@@ -202,28 +231,30 @@ def shared_models():
 	own( 'bigfire', number )
 
 	# Webs : over a cold fire, and across a passage.
-	with kit.model( [(23, GATE - 22, 10, 0)] ) as number:
-		for i in range( 6 ):
-			a = math.pi * i / 6
-			c, s = math.cos( a ) * 3.4, math.sin( a ) * 3.4
-			kit.card( WEB, ((-c, -s, 0.2), (c, s, 0.2), (c * 0.55, s * 0.55, 8.0), (-c * 0.55, -s * 0.55, 8.0)), tint = (1.7, 1.7, 1.75), stops = 0 )
-		kit.solid_box( (-2.8, -2.8, 0), (2.8, 2.8, 7.6) )
-	own( 'cocoon', number )
-	with kit.model( [(GALLERY, -226, DEEP, 0)] ) as number:
-		for y, turn in ((-0.5, 0), (0.0, 1), (0.6, 2)):
-			for x0, x1 in ((-11, 0), (0, 11)):
-				for z0, z1 in ((0, 10), (10, 20)):
-					# (Its threads run together in the middle of the picture's foot : one from every corner, and one over all of it.)
-					u = (0, 0, 1, 1) if z0 == 0 else (0, 1, 1, 0)
-					if turn != 1: kit.card( WEB, ((x0, y, z0), (x1, y, z0), (x1, y, z1), (x0, y, z1)), u, tint = (1.6, 1.6, 1.65), stops = 0 )
-			if turn == 1: kit.card( WEB, ((-11, y, 0), (11, y, 0), (11, y, 20), (-11, y, 20)), (0, 0, 1, 1), tint = (1.9, 1.9, 1.95), stops = 0 )
-		kit.solid_box( (-11, -0.7, 0), (11, 0.7, 20) )
-	own( 'web', number )
+	# Then the same as they burn, for a moment : the threads glow.
+	for burning in (False, True):
+		color = (1.0, 0.42, 0.10) if burning else (0.62, 0.62, 0.66)
+		with kit.model( [(23, GATE - 22, 10, 0)] ) as number:
+			for i in range( 5 ):
+				a = math.pi * i / 5
+				c, s = math.cos( a ) * 3.7, math.sin( a ) * 3.7
+				kit.card( CLEARWEB, ((-c, -s, 0.2), (c, s, 0.2), (c * 0.6, s * 0.6, 8.4), (-c * 0.6, -s * 0.6, 8.4)), glow = color, stops = 0 )
+			if not burning: kit.solid_box( (-2.8, -2.8, 0), (2.8, 2.8, 7.6) )
+		own( 'cocoon_burning' if burning else 'cocoon', number )
+		with kit.model( [(GALLERY, -226, DEEP, 0)] ) as number:
+			# One over all of the passage, one before it that sags, and smaller ones in the corners.
+			def sheet( x0, x1, z0, z1, y, sag, shade ):
+				points = [(x0 + (x1 - x0) * i / 6, y - sag * math.sin( math.pi * i / 6 ) * math.sin( math.pi * j / 6 ), z0 + (z1 - z0) * j / 6) for j in range( 7 ) for i in range( 7 )]
+				places = [(i / 6, 1 - j / 6) for j in range( 7 ) for i in range( 7 )]
+				t = [q for j in range( 6 ) for i in range( 6 ) for k in (7 * j + i,) for q in ((k, k + 1, k + 8), (k, k + 8, k + 7))]
+				kit.add( CLEARWEB, points, places, t, glow = [c * shade for c in color], stops = 0, solid = False, through = True, both = True )
+			sheet( -11, 11, 0, 20, 0.0, 0.8, 1.0 )
+			sheet( -12.5, 9.5, -2, 21, -0.9, 1.6, 0.6 )
+			for x0, x1, z0, z1 in ((-11, -1, 0, 9), (11, 2, 0, 8), (-11, -2, 20, 11), (11, 1, 20, 10)): sheet( x0, x1, z0, z1, 0.7, 0.4, 0.8 )
+			if not burning: kit.solid_box( (-11, -0.7, 0), (11, 0.7, 20) )
+		own( 'web_burning' if burning else 'web', number )
 
 	# What falls, and what's in the way until it's blown up or broken.
-	with kit.model( [(0, -98, 0, 0)] ) as number:
-		kit.ball( GREYROCK, 0, 0, 0, 1.7, sides = 8, rows = 6, lumps = 0.3, scale = 5 )
-	own( 'stone', number )
 	with kit.model( [(GALLERY, -190, DEEP, 0)] ) as number: heap( 22, 9, 20, 3, 5.0 )
 	own( 'rubble', number )
 	with kit.model( [(*round_well( 55.2, SPUR )[:2], UPPER, SPUR - 90)] ) as number:

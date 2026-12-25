@@ -2,6 +2,8 @@
 
 #include "LevelPlace.h"
 
+#include "gizmod/types/Projectile.h"
+
 #include <float.h>
 #include <math.h>
 #include <stdarg.h>
@@ -274,6 +276,78 @@ static bool ReadWater( Words& words, LevelWater& water )
 	return water.size[0] >= SMALLEST && water.size[1] >= SMALLEST;
 }
 
+static bool ReadEffect( Words& words, CustomLevel& level, LevelEffect& effect )
+{
+	effect = LevelEffect();
+	effect.when = effect.until = -1;
+	if ( !words.CRC( effect.type ) || !effect.type || !words.Numbers( effect.position, 3 ) ) return false;
+	while ( !words.Done() ) {
+		const std::string word = words.Take();
+		if ( word == "turn" ) {
+			if ( !words.Number( effect.turn ) || !words.Number( effect.pitch ) || !words.Number( effect.roll ) ) return false;
+		}
+		else if ( word == "when" )  { if ( (effect.when  = SignalNumber( words.Take(), level )) < 0 ) return false; }
+		else if ( word == "until" ) { if ( (effect.until = SignalNumber( words.Take(), level )) < 0 ) return false; }
+		else if ( word == "after" ) { if ( !words.Number( effect.afterSeconds ) || effect.afterSeconds < 0.0F ) return false; }
+		else if ( word == "for" )   { if ( !words.Number( effect.forSeconds ) || effect.forSeconds < MIN_BLINK ) return false; }
+		else return false;
+	}
+	return effect.when >= 0 || (effect.afterSeconds == 0.0F && effect.forSeconds == 0.0F);
+}
+
+static bool ReadShot( Words& words, CustomLevel& level, LevelShot& shot )
+{
+	static const float SHORTEST = 0.5F, LONGEST = 10.0F;
+
+	shot = LevelShot();
+	shot.then = shot.signal[1] = -1;
+	const std::string both = words.Take();
+	const size_t plus = both.find( '+' );
+	shot.signal[0] = SignalNumber( both.substr( 0, plus ).c_str(), level );
+	if ( plus != std::string::npos && (shot.signal[1] = SignalNumber( both.substr( plus + 1 ).c_str(), level )) < 0 ) return false;
+	if ( shot.signal[0] < 0 || !words.Numbers( shot.eye, 3 ) || !words.Numbers( shot.target, 3 ) || !words.Number( shot.seconds ) ) return false;
+	if ( shot.seconds < SHORTEST || shot.seconds > LONGEST ) return false;
+	memcpy( shot.to, shot.eye, sizeof(shot.to) );
+	if ( words.Is( "after" ) ) {
+		words.Take();
+		if ( !words.Number( shot.afterSeconds ) || shot.afterSeconds < 0.0F ) return false;
+	}
+	if ( words.Is( "to" ) ) {
+		words.Take();
+		if ( !words.Numbers( shot.to, 3 ) ) return false;
+	}
+	if ( words.Is( "then" ) ) {
+		words.Take();
+		if ( (shot.then = SignalNumber( words.Take(), level )) < 0 ) return false;
+	}
+	return true;
+}
+
+// Only what the game has thrown at him here in tests.
+static uint32_t ReadThrown( const char* word )
+{
+	static const struct { const char* word; uint32_t type; } ALL[] = { { "melon", ProjectileType::HOWLER_MANGO }, { "coconut", ProjectileType::COCONUT_NOBOUNCE } };
+	for ( const auto& a : ALL )
+		if ( _stricmp( a.word, word ) == 0 ) return a.type;
+	return 0;
+}
+
+static bool ReadThrower( Words& words, LevelThrower& thrower )
+{
+	static const float SHORTEST = 0.5F;
+
+	thrower = LevelThrower();
+	thrower.type = ReadThrown( words.Take() );
+	if ( !thrower.type || !words.Numbers( thrower.position, 3 ) || !words.Numbers( thrower.way, 3 ) || !words.Number( thrower.seconds ) ) return false;
+	const float* const way = thrower.way;
+	if ( thrower.seconds < SHORTEST || way[0] * way[0] + way[1] * way[1] + way[2] * way[2] < 0.01F ) return false;
+	if ( words.Is( "phase" ) ) {
+		words.Take();
+		if ( !words.Number( thrower.phase ) || thrower.phase < 0.0F || thrower.phase > 1.0F ) return false;
+	}
+	return true;
+}
+
 
 // --------------------------------------------------------------------------------
 // The file.
@@ -377,6 +451,31 @@ static bool ReadLine( Words& words, const char* what, CustomLevel& out, std::vec
 		LevelWater water;
 		if ( !ReadWater( words, water ) || out.waters.size() >= MAX_WATERS ) return false;
 		out.waters.push_back( water );
+		return true;
+	}
+	if ( _stricmp( what, "effect" ) == 0 ) {
+		LevelEffect effect;
+		if ( !ReadEffect( words, out, effect ) || out.effects.size() >= MAX_EFFECTS ) return false;
+		out.effects.push_back( effect );
+		return true;
+	}
+	if ( _stricmp( what, "shot" ) == 0 ) {
+		LevelShot shot;
+		if ( !ReadShot( words, out, shot ) || out.shots.size() >= MAX_SHOTS ) return false;
+		out.shots.push_back( shot );
+		return true;
+	}
+	if ( _stricmp( what, "thrower" ) == 0 ) {
+		LevelThrower thrower;
+		if ( !ReadThrower( words, thrower ) || out.throwers.size() >= MAX_THROWERS ) return false;
+		out.throwers.push_back( thrower );
+		return true;
+	}
+	if ( _stricmp( what, "closeup" ) == 0 ) {
+		static const float CLOSEST = 6.0F;
+		LevelCloseup closeup;
+		if ( !ReadBox( words, closeup.box ) || !words.Number( closeup.distance ) || closeup.distance < CLOSEST || out.closeups.size() >= MAX_CLOSEUPS ) return false;
+		out.closeups.push_back( closeup );
 		return true;
 	}
 	if ( _stricmp( what, "fog" ) == 0 )   return ReadFog( words, out.fog );

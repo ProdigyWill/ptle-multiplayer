@@ -84,6 +84,7 @@
     <ClCompile Include="levels\CustomLevels.cpp" />
     <ClCompile Include="levels\FlagDraw.cpp" />
     <ClCompile Include="levels\LevelClock.cpp" />
+    <ClCompile Include="levels\LevelEffects.cpp" />
     <ClCompile Include="levels\LevelFile.cpp" />
     <ClCompile Include="levels\LevelGear.cpp" />
     <ClCompile Include="levels\LevelHits.cpp" />
@@ -95,6 +96,7 @@
     <ClCompile Include="levels\LevelRace.cpp" />
     <ClCompile Include="levels\LevelRoom.cpp" />
     <ClCompile Include="levels\LevelShare.cpp" />
+    <ClCompile Include="levels\LevelShots.cpp" />
     <ClCompile Include="levels\LevelLook.cpp" />
     <ClCompile Include="levels\LevelSignals.cpp" />
     <ClCompile Include="levels\LevelSounds.cpp" />
@@ -173,7 +175,9 @@
     <ClInclude Include="levels\LevelClock.h" />
     <ClInclude Include="levels\LevelFile.h" />
     <ClInclude Include="levels\LevelGear.h" />
+    <ClInclude Include="levels\LevelEffects.h" />
     <ClInclude Include="levels\LevelHits.h" />
+    <ClInclude Include="levels\LevelShots.h" />
     <ClInclude Include="levels\LevelHud.h" />
     <ClInclude Include="levels\LevelLibrary.h" />
     <ClInclude Include="levels\LevelObjects.h" />

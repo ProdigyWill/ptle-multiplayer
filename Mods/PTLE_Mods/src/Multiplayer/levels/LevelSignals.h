@@ -24,6 +24,9 @@ bool GiveSignal( int signal );
 
 bool SignalIsOn( int signal );
 
+	/// For how many seconds it has been. -1 : it isn't.
+float SignalAge( int signal );
+
 	/// What takes a piece away has happened, long enough ago.
 bool SignalsEnd( const LevelPiece& piece );
 

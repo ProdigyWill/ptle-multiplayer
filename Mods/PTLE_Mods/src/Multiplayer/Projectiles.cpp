@@ -219,6 +219,14 @@ static void Fire( const ShotIn& s )
 	TestFiredShot( s.player, shot );
 }
 
+void ThrowProjectile( uint32_t type, const Vector3f& position, const Vector3f& direction, EInstance* thrower )
+{
+	EIProjectile* shot = CreateProjectile( type );
+	if ( !shot ) return;
+	*((uint8_t*) shot + PROJECTILE_HITS_THROWER) = 0;
+	ShootProjectile( shot, &position, &direction, thrower, 1.0F );
+}
+
 void FireShots( uint32_t now )
 {
 	if ( g_levelLeaving ) { ForgetShots(); return; }

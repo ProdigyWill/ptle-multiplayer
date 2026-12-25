@@ -2,6 +2,7 @@
 
 #include "CustomLevels.h"
 #include "GameStream.h"
+#include "LevelEffects.h"
 #include "LevelGear.h"
 #include "LevelFile.h"
 #include "LevelLook.h"
@@ -11,6 +12,10 @@
 #include "injector/injector.hpp"
 
 #include "gizmod/Gizmod.h"
+
+#include "ptle/EInstance.h"
+#include "ptle/ERLevel.h"
+#include "ptle/containers/HashMap/HashMap.h"
 
 #include "utils/func.h"
 
@@ -59,6 +64,15 @@ static const uint32_t FIRST_PIECE_ID = 0x4C560000;
 unsigned int PieceID( int index )
 {
 	return FIRST_PIECE_ID + index;
+}
+
+EInstance* FindObject( ERLevel* level, unsigned int id )
+{
+	for ( HashMapEntry* e = level->m_entitiesByID.m_iterateFirst; e; e = e->m_iterateNext ) {
+		EInstance* instance = (EInstance*) e->m_ptr;
+		if ( instance && instance->m_uniqueID == id ) return instance;
+	}
+	return 0;
 }
 
 // A still, solid EIGamePlatform, as the game's levels have them (version 5) : read by 0x48D590.
@@ -169,7 +183,45 @@ static void AddWaters( const CustomLevel& level, std::vector<Section>& sections 
 		r.size[2]  = 1.0F;
 		r.unknown1 = 1.0F;
 		r.unknown2 = 1;
-		strcpy_s( r.data, "\\eor_projects\\pitfall\\qdata\\waterdata\\waterdata.qdp" );
+		// (Its end, and an empty name after it. Not strcpy_s : in a Debug build it fills the rest with other bytes.)
+		static const char WATER_DATA[] = "\\eor_projects\\pitfall\\qdata\\waterdata\\waterdata.qdp";
+		static_assert( sizeof(WATER_DATA) + 1 == sizeof(r.data), "and one more zero" );
+		memcpy( r.data, WATER_DATA, sizeof(WATER_DATA) );
+		s.data.insert( s.data.end(), (uint8_t*) &r, (uint8_t*) (&r + 1) );
+	}
+	if ( s.count ) sections.push_back( s );
+}
+
+// The game's particle effects, as its levels have them (EIParticleEmit, version 1) : read by 0x631930.
+#pragma pack( push, 1 )
+struct EffectRecord
+{
+	uint32_t id;
+	float    position[3];
+	float    rotation[4];
+	uint32_t type;
+	uint8_t  on;
+	uint32_t unknown0[3];         // 0 in most of them.
+};
+#pragma pack( pop )
+static_assert( sizeof(EffectRecord) == 49, "EIParticleEmit's record, version 1" );
+
+static const uint16_t EFFECT_VERSION = 1;
+
+static void AddEffects( const CustomLevel& level, std::vector<Section>& sections )
+{
+	Section s;
+	strcpy_s( s.name, "EIParticleEmit" );
+	s.version = EFFECT_VERSION;
+	s.count   = 0;
+	for ( const LevelEffect& e : level.effects ) {
+		EffectRecord r;
+		memset( &r, 0, sizeof(r) );
+		r.id = EffectID( s.count++ );
+		memcpy( r.position, e.position, sizeof(r.position) );
+		Quaternion( e.turn, e.pitch, e.roll, r.rotation );
+		r.type = e.type;
+		r.on   = e.when < 0;
 		s.data.insert( s.data.end(), (uint8_t*) &r, (uint8_t*) (&r + 1) );
 	}
 	if ( s.count ) sections.push_back( s );
@@ -264,6 +316,7 @@ static void ChangeSections( const CustomLevel& level, std::vector<Section>& sect
 	}
 	AddPieces( level, sections );
 	AddWaters( level, sections );
+	AddEffects( level, sections );
 	mp_log( "[LV] \"%s\" : %u of the level's objects left out, %u pieces added.\n", level.name, removed, (unsigned) level.pieces.size() );
 }
 

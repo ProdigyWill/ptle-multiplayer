@@ -68,6 +68,19 @@ numpy and Visual Studio's compiler (for the light).
 - An `@` in what a piece says is how many with the same words have given their signal ("@ of 2 suns").
 - `from <signal>` : a piece that isn't there before that, and then does whatever else its line says (crumbles, falls).
 
+## Showing things instead of telling them
+
+The Drowned Sun has no texts : its player didn't want them.
+
+- `shot` : a few seconds of camera on what just happened (a gate that opens, a boulder that comes), with black bars,
+  once for each player. A line each; the work is finding the view. `then` makes something begin when it's over, so
+  nothing chases him while he can't move. Its fog is that of the place it's filmed from.
+- `effect` : the game's own particles (a web on fire, dust, an idol's shine). Their CRCs and looks are in
+  `Multiplayer findings.md`. They're made for places of their own size, so take a picture first.
+- `closeup` : a box where the camera stays near him, for when something is right behind him.
+- What the sling is for stands out of its wall as a button does, and goes in : `medallion` in `sun_models.py`. A piece that
+  gives a signal can't also move by it, so it's two : one until the signal, one from it.
+
 ## Harry's items, skills and hands
 
 Everyone in a custom level has the slingshot, torch, pickaxes, TNT, shield, raft, canteen and gas mask, ten hearts,
@@ -81,6 +94,8 @@ back when they leave, and the save never sees the level's.
   too, and he's in a block of ice for 5 seconds, back where he stood a moment before. `crushes` : only
   when it comes down on him. `shield` : his shield, held up, keeps it off.
 - `kit.py`'s `CLIMBING` is what he can climb with the pickaxes, and `water` (deadly to swim in, or not) is what the raft goes on.
+  Its box ends 0.9 above the water one sees, or the raft lies too deep.
+- `thrower` : a coconut or a melon every so often, that really hits his shield.
 - `proving_ground.py out.level` makes a small level with one place for each of these. The robot plays them :
   `TESTS="proving1 proving2 ... proving6"`. Try a new idea there before building a room round it.
 - `TESTS="way1-<name> way2-<name> ..."` : a robot goes from place to place as `<name>.way`, beside the

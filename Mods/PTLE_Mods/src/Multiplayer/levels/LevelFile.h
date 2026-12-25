@@ -80,6 +80,21 @@ struct LevelPlace;
 //	                                        one he's in counts
 //	place       <base 64>                   the level's own ground and walls, instead of the base's :
 //	                                        LevelPlace.h, in as many lines as it takes, in order
+//	effect      <CRC> x y z                 one of the game's particle effects, there, then maybe :
+//	            turn pitch roll             (after the word turn, degrees)
+//	            when <signal>               only from then on
+//	            after seconds               that long after it
+//	            for seconds                 and only so long
+//	            until <signal>              not any more once that has happened
+//	shot        <signal> x y z x y z seconds   when that happens (one+another : both) the camera shows it, once : from there, looking
+//	                                        there. Harry stands still meanwhile, what's deadly and waited for a
+//	                                        signal does too, and nothing touches him. Then maybe :
+//	            after seconds               only that long after it
+//	            to x y z                    the camera goes there meanwhile
+//	            then <signal>               happens when it's over (at once, if he has seen it before)
+//	thrower     <what> x y z dx dy dz seconds   throws one of the game's things that way, every so often, for
+//	                                        his shield : melon or coconut. Then maybe phase 0..1
+//	closeup     x y z x y z distance        in that box the camera follows him no farther off than that
 //	own         door 3                      a short name for the place's third model
 //	dome        sky                         the one that's the sky : seen from its middle, 400 away
 //
@@ -97,6 +112,10 @@ static const int MAX_ZONES       = 200;
 static const int MAX_MOODS       = 100;
 static const int MAX_WHENS       = 3;
 static const int MAX_WATERS      = 16;
+static const int MAX_EFFECTS     = 200;
+static const int MAX_SHOTS       = 30;
+static const int MAX_THROWERS    = 60;
+static const int MAX_CLOSEUPS    = 30;
 static const int MAX_SAID        = 79;    // Characters.
 static const int MAX_LEVEL_NAME  = 63, MAX_LEVEL_AUTHOR = 31;   // Characters; longer is cut short.
 static const uint32_t MAX_LEVEL_SIZE = 3 * 1024 * 1024;          // Bytes, of the whole file.
@@ -188,6 +207,35 @@ struct LevelWater
 	bool  deadly;
 };
 
+struct LevelEffect
+{
+	uint32_t type;
+	float    position[3];
+	float    turn, pitch, roll;        // Degrees.
+	int      when, until;              // Signals (-1 : none).
+	float    afterSeconds, forSeconds; // For 0 : for good.
+};
+
+struct LevelShot
+{
+	int   signal[2], then;             // -1 : none.
+	float eye[3], target[3], to[3];    // To : where the camera is in the end.
+	float seconds, afterSeconds;
+};
+
+struct LevelThrower
+{
+	uint32_t type;                     // A projectile's.
+	float    position[3], way[3];
+	float    seconds, phase;
+};
+
+struct LevelCloseup
+{
+	LevelBox box;
+	float    distance;
+};
+
 struct LevelFlag
 {
 	float position[3];
@@ -224,6 +272,10 @@ struct CustomLevel
 	std::vector<LevelZone>   zones;
 	std::vector<LevelMood>   moods;
 	std::vector<LevelWater>  waters;
+	std::vector<LevelEffect>  effects;
+	std::vector<LevelShot>    shots;
+	std::vector<LevelThrower> throwers;
+	std::vector<LevelCloseup> closeups;
 	int       treasures;                       // How many there are to find.
 	bool      freezes;                         // One of the pieces does.
 };

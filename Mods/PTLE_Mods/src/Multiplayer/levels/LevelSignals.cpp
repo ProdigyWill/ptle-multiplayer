@@ -46,6 +46,12 @@ bool SignalIsOn( int signal )
 	return g_signals[signal].on;
 }
 
+float SignalAge( int signal )
+{
+	const SignalState& s = g_signals[signal];
+	return s.on ? (GetTickCount() - s.since) / 1000.0F : -1.0F;
+}
+
 bool SignalsEnd( const LevelPiece& piece )
 {
 	if ( piece.until < 0 ) return false;

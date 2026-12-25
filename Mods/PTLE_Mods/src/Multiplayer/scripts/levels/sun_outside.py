@@ -3,6 +3,7 @@ import math
 import random
 
 from kit import noise, rough, smooth
+from sun_models import medallion
 from temple import *
 
 
@@ -360,10 +361,10 @@ def gatehouse():
 		kit.tube( EDGE2, side * 13.5, y - 3.6, 15.2, 16.6, 1.6, 3.4, sides = 10, scale = 5, solid = False )               # What the fire lies in.
 		kit.disc( CHARCOAL, side * 13.5, y - 3.6, 16.4, 3.2, 10, solid = False, scale = 5 )
 		piece( 'eye', side * 13.5, y - 3.6, 16.4, 0, 'when eye%s aside' % 'LR'[side > 0] )
-		kit.box( STATUEFACE, (side * 27 - 5.5, y - 3, 12), (side * 27 + 5.5, y, 24), faces = 'tbsew', fit = True )
+		kit.box( STATUEFACE, (side * 27 - 5.5, y - 3, 1.4), (side * 27 + 5.5, y, 12.4), faces = 'tbsew', fit = True )
 		kit.box( BLOCK_OUT2, (side * 27 - 6, y - 3.4, 0), (side * 27 + 6, y, 1.4), faces = 'tsew', scale = 8 )
-		piece( 'target', side * 27, y - 1.6, 6.2, 0, 'by sling gives eye%s until eye%s aside say The %s eye opens' % (*('LR'[side > 0],) * 2, 'left' if side < 0 else 'right') )
-		piece( 'target_hit', side * 27, y - 1.6, 6.2, 0, 'when eye%s aside' % 'LR'[side > 0] )
+		# (Over his head : nobody tries to reach them by hand.)
+		medallion( side * 27, y, 17.5, 0, 'gives eye%s' % 'LR'[side > 0] )
 		kit.tube( BLOCK_OUT2, side * 7.2, y - 2.2, 10.5, 17, 0.15, 1.7, sides = 4, solid = False, a0 = 0.78, scale = 6, tint = (1.5, 1.45, 1.3) )   # Fangs.
 		kit.tube( BLOCK_OUT2, side * 7.2, y - 2.2, 0, 4.5, 1.7, 0.2, sides = 4, solid = False, a0 = 0.78, scale = 6, tint = (1.5, 1.45, 1.3) )
 		torch( side * 20, y, 8, (0, -1) )
@@ -371,7 +372,8 @@ def gatehouse():
 	kit.box( BLOCK_OUT2, (-10, y - 4, 17), (10, y, 20), faces = 'tbsew', scale = 8 )
 	kit.box( BLOCK_OUT, (-3.5, y - 5.5, 20), (3.5, y, 27), faces = 'tbsew', scale = 8 )
 	kit.quad( SUNSTONE, (-4.5, y - 0.3, 26.5), (4.5, y - 0.3, 26.5), (4.5, y - 0.3, 35.5), (-4.5, y - 0.3, 35.5), coords = (0, 0, 1, 1), solid = False )
-	piece( 'gate', 0, front + 2, 0, 0, 'when eyeL when eyeR after 0.8 move 0 0 -17.6 3' )
+	piece( 'gate', 0, front + 2, 0, 0, 'when eyeL when eyeR after 0.8 move 0 0 -17.6 2.5' )
+	shot( 'eyeL+eyeR', (9, front - 26, 9), (0, front, 9), 2.8, 'after 0.4 to', numbers( (5, front - 22, 8) ) )
 
 	# The hall inside : a door, and two fires that were let go out. They're webbed over, and burn again
 	# if he holds his torch to them.
@@ -387,14 +389,17 @@ def gatehouse():
 		kit.box( BLOCK3, (side * 23 - 5, low + 12, 0), (side * 23 + 5, low + 24, 9.0), top = FLOOR, scale = 11 )
 		kit.quad( MURAL if side < 0 else MURAL2, *(((-27.8, low + 6, 13), (-27.8, low + 30, 13), (-27.8, low + 30, 22), (-27.8, low + 6, 22)) if side < 0 else ((27.8, low + 30, 13), (27.8, low + 6, 13), (27.8, low + 6, 22), (27.8, low + 30, 22))), coords = (0, 0, 2, 1), solid = False )
 		bowl( side * 24, low + 19, 9.0, burns = False )
-		piece( 'cocoon', side * 24, low + 19, 9.0, 0, 'by torch gives %s until %s aside say The %s fire burns again' % (name, name, 'left' if side < 0 else 'right') )
+		piece( 'cocoon', side * 24, low + 19, 9.0, 0, 'by torch gives %s until %s after 0.9 aside' % (name, name) )
+		piece( 'cocoon_burning', side * 24, low + 19, 9.0, 0, 'from %s until %s after 1.5 aside' % (name, name) )
+		for i, h in enumerate( (11.0, 15.0) ): effect( WEBFIRES[i], side * 24, low + 19, h, 'when %s for 1.2' % name )
 		piece( 'bigfire', side * 24, low + 19, 9.0 + 4.6, 0, 'when %s aside' % name )
 		torch( side * 28, far - 6, 10, (-side, 0) )
 		for x, y, z in ((side * 27.6, low + 1, 18), (side * 19, far - 0.4, 19)):   # Older webs, in the corners.
 			kit.card( WEB, ((x, y, z - 6), (x - side * 7, y + 0.5, z - 5), (x - side * 6, y + 0.3, z + 5), (x, y, z + 6)), tint = (1.2, 1.2, 1.2) )
 	torch( -15, far, 12, (0, -1), 0.8 )
 	torch( 15, far, 12, (0, -1), 0.8 )
-	piece( 'gate', 0, far + 2, 0, 0, 'when fireL when fireR after 0.8 move 0 0 -17.6 2.5' )
+	piece( 'gate', 0, far + 2, 0, 0, 'when fireL when fireR after 1.8 move 0 0 -17.6 2.5' )
+	shot( 'fireL+fireR', (6, low + 5, 12), (0, far, 8), 2.8, 'after 1.4 to', numbers( (3, low + 9, 10) ) )
 
 	# Down to the well, and stones come down on who hasn't got his shield up.
 	y0 = far
@@ -410,7 +415,7 @@ def gatehouse():
 		z = stairs_z( y )
 		for j, x in enumerate( (-5.4, 0, 5.4) ):
 			kit.quad( WHITE, (x - 2.2, y + 2.2, z + 16.7 - 1.3), (x + 2.2, y + 2.2, z + 16.7 - 1.3), (x + 2.2, y - 2.2, z + 16.7 + 1.3), (x - 2.2, y - 2.2, z + 16.7 + 1.3), glow = (0.012, 0.01, 0.01), solid = False, stops = 0 )   # Where it comes out.
-			piece( 'stone', x, y, z + 18, 0, 'move 0 0 -21 1.5 phase %.2f loop hurts shield aside' % ((i * 0.31 + j * 0.37) % 1) )
+			thrower( 'coconut', x, y, z + 16.2, (0, 0, -1), 2.0, (i * 0.31 + j * 0.37) % 1 )
 	kit.lamp( (0, -98, stairs_z( -98 ) + 9), (1.6, 0.9, 0.35), 1.0, 45 )
 
 

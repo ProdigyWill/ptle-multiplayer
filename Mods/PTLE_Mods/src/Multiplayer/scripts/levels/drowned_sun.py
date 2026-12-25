@@ -83,7 +83,7 @@ def way_outside():
 	section( 3 )
 	for side in (-1, 1):
 		go( 'run', (side * 14, -196, 0), (side * 27, -197, 0) )
-		go( 'sling', (side * 27, GATE - 46, 6) )
+		go( 'sling', (side * 27, GATE - 46, 17.5) )
 	go( 'run', (12, -188, 0), (0, -184, 0) )
 	note( 'wait', 3 )
 	go( 'run', (0, -167, 0) )
@@ -133,12 +133,12 @@ def way_inside():
 	round_to( 'run', 89, LOWER )
 	go( 'run', (4, 74, LOWER) )
 	section( 6 )
-	w = CISTERN_WATER - 1.4
+	w = CISTERN_WATER - 0.5
 	dry = CISTERN_WATER + 4
 	go( 'run', (0, 74, LOWER), (2, 101, w) )
 	go( 'raft', (24, 112, w) )
 	go( 'run', (41, 112, dry) )
-	go( 'sling', (62, 112, dry + 6) )
+	go( 'sling', (62, 112, dry + 11) )
 	go( 'run', (20, 112, w) )         # (Some way off the steps, or the raft runs aground on them as it turns.)
 	go( 'raft', (0, 138, w), (0, 157, w), (-24, 172, w) )
 	go( 'run', (-46, 172, dry) )
@@ -213,7 +213,7 @@ def way_out():
 	round_to( 'jump', 60, LOWER + 0.2 )
 	round_to( 'jump', 76, LOWER )
 	round_to( 'run', 97, LOWER )
-	go( 'sling', round_well( 59.6, DISC, LOWER + 4.6 ) )
+	go( 'sling', round_well( 59.6, DISC, LOWER + 5.6 ) )
 	note( 'wait', 1.2 )
 	for step in second: round_to( 'jump', *step[:2] )
 	round_to( 'double', 263, UPPER )

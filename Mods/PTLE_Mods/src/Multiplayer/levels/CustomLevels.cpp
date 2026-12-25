@@ -1,6 +1,7 @@
 #include "CustomLevels.h"
 
 #include "FlagDraw.h"
+#include "LevelEffects.h"
 #include "LevelFile.h"
 #include "LevelGear.h"
 #include "LevelHits.h"
@@ -11,6 +12,7 @@
 #include "LevelRace.h"
 #include "LevelRoom.h"
 #include "LevelShare.h"
+#include "LevelShots.h"
 #include "LevelSignals.h"
 #include "LevelSounds.h"
 #include "Multiplayer.h"
@@ -157,6 +159,7 @@ bool StartCustomLevel( const char* path, bool invite )
 	mp_log( "[LV] Going to \"%s\" (in level 0x%.8X, %u pieces, file 0x%.8X).\n", g_level.name, g_level.base, (unsigned) g_level.pieces.size(), g_level.hash );
 	ForgetSignals();
 	ForgetPieces();
+	ForgetShown();
 	LeaveRace();
 	EnterLevel( g_level, invite && !PlayersInLevel( g_level.hash, 0 ) );
 	OfferLevel( &g_level );
@@ -172,6 +175,7 @@ static void StartOver( EIHarry* harry, const LevelFlag& at )
 	g_grabbedAt.assign( g_level.checkpoints.size() + 1, 0 );
 	ForgetSignals();
 	ForgetPieces();
+	ForgetShown();
 	ShowLevelFlags();
 	PutHarry( harry, at );
 }
@@ -202,6 +206,7 @@ const CustomLevel* CustomLevelLoading( bool again )
 {
 	if ( !g_playing ) return 0;
 	HideFlags();
+	EndLevelShot();
 
 	// Again : Harry comes back to life. A first load that we didn't ask for is a door, or the
 	// game's own arena.
@@ -293,6 +298,19 @@ void PutHarry( EIHarry* harry, const LevelFlag& at )
 	g_cameraHold  = CAMERA_HOLD_MS;
 }
 
+// In some boxes the camera doesn't follow him from as far as it likes to : what chases him would be round it.
+static void KeepCameraClose( const Vector3f& harry )
+{
+	for ( const LevelCloseup& c : g_level.closeups ) {
+		if ( !c.box.Has( &harry.x ) ) continue;
+		EICameraFollow* camera = FollowCamera();
+		if ( !camera ) return;
+		if ( camera->m_targetDistance > c.distance ) camera->m_targetDistance = c.distance;
+		if ( camera->m_distance > c.distance ) camera->m_distance = c.distance;
+		return;
+	}
+}
+
 static const LevelFlag& LastFlag()
 {
 	if ( g_finished ) return g_level.finish;
@@ -358,6 +376,7 @@ static void BackToFlag( EIHarry* harry, const char* why )
 	const Vector3f at = harry->m_position;
 	if ( g_finished ) mp_log( "[LV] %s at (%.1f, %.1f, %.1f) : back to the finish.\n", why, at.x, at.y, at.z );
 	else mp_log( "[LV] %s at (%.1f, %.1f, %.1f) : back to checkpoint %d.\n", why, at.x, at.y, at.z, g_checkpoint + 1 );
+	EndLevelShot();
 	PutHarry( harry, LastFlag() );
 	Heal( harry );
 	g_backAt = GetTickCount();
@@ -438,10 +457,16 @@ void CustomLevelTick( EIHarry* harry )
 	if ( GetTickCount() - g_cameraSince < g_cameraHold ) PlaceCamera( g_cameraAt );
 
 	const int treasures = TreasuresFound();
+	const bool shown = LevelShotShown();
 	SignalsTick( g_level, harry );
+	LevelShotsTick( g_level );
+	const bool cut = LevelShotShown() != shown;    // To another place at once : its fog too.
+	if ( LevelShotShown() ) g_backAt = g_hurtAt = GetTickCount();    // (Nothing touches him.)
+	LevelEffectsTick( g_level, harry );
+	KeepCameraClose( harry->m_position );
 	MovePieces( g_level, harry );
 	if ( TreasuresFound() > treasures ) PlayLevelSound( harry, SOUND_TREASURE );
-	LevelLookTick( g_level, harry, false );
+	LevelLookTick( g_level, harry, cut );
 	if ( RaceTick( harry ) ) {
 		LevelFlag start = g_level.start;
 		RaceStartPlace( g_level, harry, start.position );
@@ -476,7 +501,6 @@ void CustomLevelTick( EIHarry* harry )
 		ShowLevelFlags();
 		mp_log( "[LV] Checkpoint %d of %u.\n", i + 1, (unsigned) g_level.checkpoints.size() );
 		PlayLevelSound( harry, SOUND_FLAG );
-		Toast( "Checkpoint!" );
 	}
 	// (After the flags : the next one may be lower than the last one's fall height.)
 	if ( at.z < FallHeight() ) {

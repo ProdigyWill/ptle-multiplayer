@@ -24,6 +24,10 @@ title; players with another version are marked on its Players page.
   when you leave, and your save isn't touched.
 - Custom levels can use them : targets for the slingshot, webs to burn, rocks to blow up, cracked
   floors to smash, crystal to climb, and idols you take with your hand.
+- The Drowned Sun shows rather than tells : when something opens far off, the camera has a quick look
+  at it, instead of a text.
+- Webs catch fire and burn away, idols shine and are seen from afar, and what the slingshot is for
+  sticks out of the wall as a button does. Coconuts really hit your shield.
 - Where a piece crumbled or vanished, a mark on the spot shows where and when it comes back.
 - Flags make a sound when you grab them in a custom level, idols too, and the finish has a tune.
 - The camera is where it should be when you're brought back to a flag, even from far below.

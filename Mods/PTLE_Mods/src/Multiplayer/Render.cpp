@@ -14,6 +14,7 @@
 #include "util/MatrixUtils.h"
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
 #include "levels/LevelHud.h"
+#include "levels/LevelShots.h"
 #include "tests.h"
 
 #include "injector/injector.hpp"
@@ -169,30 +170,30 @@ static void NoteRendererView( void* self )
 }
 typedef void (__thiscall *RendSetMatrixFunc)( void*, Matrix4f* );
 typedef void (__thiscall *RendLookAtFunc)( void*, Vector3f*, Vector3f*, Vector3f* );
-// The autotest's own view of the level (true : set).
-static bool SetTestView( void* self )
+// Another view of the level than the game's (true : set) : a custom level's shot, or the autotest's own.
+static bool SetOtherView( void* self )
 {
 	Vector3f eye, target, up = { 0.0F, 0.0F, 1.0F };
-	if ( !TestCamera( &eye, &target ) ) return false;
+	if ( !TestCamera( &eye, &target ) && !LevelShotCamera( &eye, &target ) ) return false;
 	((RendLookAtFunc) 0x64A500)( self, &eye, &target, &up );
 	NoteRendererView( self );
 	return true;
 }
 static void __fastcall RendSetView_Hook( void* self, void*, Matrix4f* m )
 {
-	if ( SetTestView( self ) ) return;
+	if ( SetOtherView( self ) ) return;
 	((RendSetMatrixFunc) 0x64A480)( self, m );
 	NoteRendererView( self );
 }
 static void __fastcall RendSetCamera_Hook( void* self, void*, Matrix4f* m )
 {
-	if ( SetTestView( self ) ) return;
+	if ( SetOtherView( self ) ) return;
 	((RendSetMatrixFunc) 0x64A4C0)( self, m );
 	NoteRendererView( self );
 }
 static void __fastcall RendLookAt_Hook( void* self, void*, Vector3f* e, Vector3f* t, Vector3f* u )
 {
-	if ( SetTestView( self ) ) return;
+	if ( SetOtherView( self ) ) return;
 	((RendLookAtFunc) 0x64A500)( self, e, t, u );
 	NoteRendererView( self );
 }

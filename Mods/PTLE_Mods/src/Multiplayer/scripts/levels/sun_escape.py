@@ -7,6 +7,8 @@ brings the next steps out; and by the upper ones, where rocks shut a doorway (TN
 import math
 
 from kit import CLIMBING
+from sun_inside import crystal_face
+from sun_models import medallion
 from temple import *
 
 
@@ -40,8 +42,7 @@ def climb():
 		face, wide = 54.0, 11.0
 		kit.box( BLOCK3, (-wide, face, HANG), (wide, WELL, PERCH), top = FLOOR, faces = 'tew', scale = 11, solid = False )
 		p = [(-wide, face, HANG), (wide, face, HANG), (wide, face, PERCH), (-wide, face, PERCH)]
-		kit.quad( ICE, *p, scale = 11, solid = False, tint = (0.9, 1.35, 1.9), stops = 0 )
-		kit.solid( p, [(0, 1, 2), (0, 2, 3)], CLIMBING )
+		crystal_face( wide, HANG, PERCH, face, 32 )
 		kit.solid( [(-wide, face, HANG), (-wide, WELL, HANG), (-wide, WELL, PERCH), (-wide, face, PERCH)], [(0, 2, 1), (0, 3, 2)] )
 		kit.solid( [(wide, face, HANG), (wide, WELL, HANG), (wide, WELL, PERCH), (wide, face, PERCH)], [(0, 1, 2), (0, 2, 3)] )
 		kit.solid_quad( (-wide, face, PERCH), (wide, face, PERCH), (wide, WELL, PERCH), (-wide, WELL, PERCH) )
@@ -49,8 +50,8 @@ def climb():
 
 	# Across the water from the lower ledge's end : the disc that brings the next steps out.
 	x, y, _ = round_well( 59.6, DISC )
-	piece( 'target', x, y, LOWER + 4.6, DISC - 90, 'by sling when sun gives bridge until bridge aside say Steps come out of the wall' )
-	piece( 'target_hit', x, y, LOWER + 4.6, DISC - 90, 'when bridge aside' )
+	medallion( x, y, LOWER + 5.6, DISC - 90, 'when sun gives bridge' )
+	shot( 'bridge', (30, -14, LOWER + 18), (-34, 34, LOWER + 13), 2.8, 'after 0.2 to', numbers( (22, -12, LOWER + 20) ) )
 	with kit.turned( 0, 0, 0, DISC - 90 ):
 		kit.box( GLYPH, (-6, 59.8, LOWER - 3), (6, 62, LOWER + 13), faces = 'tbsew', scale = 7, solid = False )
 		for side in (-1, 1): torch( side * 8.6, 61.4, LOWER + 6, (0, -1), 0.8, 40 )
@@ -79,6 +80,7 @@ FLOODS = (('flood', DEEP - 3, 82, 31.0), ('flood2', LOWER - 50, 90, 37.0), ('flo
 
 
 def flood():
+	# (Shots hold it up, as all that's deadly.)
 	with kit.model( [(0, 0, DEEP - 3, 0), (0, 0, LOWER - 6, 0)] ) as number:
 		kit.disc( WHITE, 0, 0, -0.3, WELL + 0.3, 32, glow = (0.015, 0.08, 0.10), rings = 1 )
 		kit.disc( CAUSTICS, 0, 0, 0, WELL + 0.3, 32, scale = 28, glow = (0.28, 0.44, 0.46), rings = 2, solid = False, through = True )
@@ -88,7 +90,7 @@ def flood():
 	for signal, z, high, seconds in FLOODS:
 		piece( 'flood', 0, 0, z, 0, 'from %s when %s move 0 0 %g %g steady deadly aside' % (signal, signal, high, seconds) )
 		lines.append( 'signal  %s again' % signal )
-	zone( 'flood', (-62, 18, DEEP + 5), (-18, 62, DEEP + 24), 'The water is rising!', 'sun' )       # On the first steps.
+	zone( 'flood', (-62, 18, DEEP + 5), (-18, 62, DEEP + 24), when = 'sun' )       # On the first steps.
 	zone( 'flood', (-62, -62, HANG - 2), (62, 0, HANG + 20), when = 'sun' )
-	zone( 'flood2', (-20, -62, LOWER - 1), (62, 62, LOWER + 22), 'The water surges!', 'sun' )
-	zone( 'flood3', (-62, -62, UPPER - 1), (62, 0, UPPER + 22), 'The water surges!', 'bridge' )
+	zone( 'flood2', (-20, -62, LOWER - 1), (62, 62, LOWER + 22), when = 'sun' )
+	zone( 'flood3', (-62, -62, UPPER - 1), (62, 0, UPPER + 22), when = 'bridge' )

@@ -3,6 +3,7 @@ import math
 import random
 
 from kit import CLIMBING, HARRY_ONLY, noise, rough, smooth
+from sun_models import medallion
 from temple import *
 
 
@@ -54,7 +55,8 @@ def well():
 	piece( 'slab', x, y, z + 0.2, 60 - 90, 'move 0 0 5 5' )
 	# The way north opens once he has crossed the hall of blades : or he could just drop to it from the ledge above.
 	piece( 'shutter', 0, 68.4, LOWER, 0, 'when crossed move 0 0 -24.9 3 aside' )
-	zone( 'crossed', (153, -22, UPPER - 2), (182, 22, UPPER + 12), 'Stone grinds in the north' )
+	zone( 'crossed', (153, -22, UPPER - 2), (182, 22, UPPER + 12) )
+	shot( 'crossed', (12, 14, LOWER + 13), (0, 68, LOWER + 9), 2.8, 'to', numbers( (8, 22, LOWER + 12) ) )
 	# Vines and water down its side.
 	for i in range( 30 ):
 		a, z, long = chance.uniform( 0, 360 ), chance.choice( (RIM, RIM, RIM, 10, UPPER - 4, LOWER - 4) ), chance.uniform( 18, 42 )
@@ -77,6 +79,7 @@ def sun_chamber():
 		kit.tube( GOLDTRIM, 0, 0, z - 1.5, z, r, sides = 24, scale = 5 )
 		kit.disc( EDGE if r > 15 else GOLD, 0, 0, z, r, 24, scale = 10 )
 	kit.tube( GOLDTRIM, 0, 0, DEEP + 3, DEEP + 3.5, 2.0, sides = 8, scale = 4 )
+	kit.disc( GOLDTRIM, 0, 0, DEEP + 3.5, 2.0, 8, scale = 4 )
 	kit.tube( GOLDWALL2, 0, 0, DEEP + 3.5, DEEP + 5.0, 1.3, 0.8, sides = 8, scale = 4 )
 	kit.tube( GOLDTRIM, 0, 0, DEEP + 5.0, DEEP + 5.4, 0.8, 1.4, sides = 8, scale = 4 )
 	kit.disc( EDGE, 0, 0, DEEP + 5.4, 1.4, 8, scale = 4 )
@@ -96,7 +99,13 @@ def sun_chamber():
 		pool( 0, 0, 3.2, 15, (0.30, 0.28, 0.18) )
 	own( 'shaft', number )
 	piece( 'shaft', 0, 0, DEEP, 0, 'until sun aside' )
-	piece( 'sun', 0, 0, DEEP + 7.0, 0, 'spin 6 grab gives sun say The sun is yours. Now climb!' )
+	piece( 'sun', 0, 0, DEEP + 7.0, 0, 'spin 6 grab gives sun' )
+	for kind in SHINE: effect( kind, 0, 0, DEEP + 6.2, 'until sun' )
+	# The doors shut, water comes in, and steps come out of the wall.
+	with kit.model( [(*round_well( 58, 60 )[:2], DEEP + 20, 330)] ) as number: curtain( -6, 6, 0, 0, 66, 12 )
+	own( 'pour', number )
+	for a in (62, 94): piece( 'pour', *round_well( WELL - 2.4, a, DEEP ), a - 90, 'from sun aside' )
+	shot( 'sun', (24, -24, DEEP + 26), (-20, 40, DEEP + 14), 3.2, 'after 0.5 to', numbers( (19, -19, DEEP + 23) ) )
 
 
 # --------------------------------------------------------------------------------
@@ -141,7 +150,8 @@ def blades():
 		kit.room( (x0, y0, low - deep), (x1, y1, low), MOSS3, BLOCK3, None, bands = ((low - 1.6, low, EDGE, 4),) )
 		idol( 3, x0 + 3, y1 - 3, low - deep )
 		kit.lamp( ((x0 + x1) / 2, (y0 + y1) / 2, low - 3), (1.3, 0.85, 0.25), 1.0, 16 )
-		piece( 'cracked', (x0 + x1) / 2, (y0 + y1) / 2, low, 0, 'by smash gives dug until dug aside say The floor breaks' )
+		piece( 'cracked', (x0 + x1) / 2, (y0 + y1) / 2, low, 0, 'by smash gives dug until dug aside' )
+		effect( DUST, (x0 + x1) / 2, (y0 + y1) / 2, low, 'when dug for 0.5' )
 		for dx, dy in ((-9, -2), (8, 4), (4, -8)): rubble( (x0 + x1) / 2 + dx, (y0 + y1) / 2 + dy, low, 1.6 )
 		curtain( 9, 18, 195, low, top - 2, 12 )
 		water( 5, 184, 20.9, 195.9, low + 0.5, light = 0.3, scale = 18 )
@@ -175,7 +185,7 @@ def cistern():
 	the sluice in that wall only opens for a while after the disc in the east has been hit. Behind it
 	a wall that TNT brings down : the water that was behind it is what opens the way out."""
 	low, top, z, w = LOWER - 22, LOWER + 38, LOWER, CISTERN_WATER
-	SHALLOW, DRY = w - 1.4, w + 4.0
+	SHALLOW, DRY = w - 0.5, w + 4.0
 	bands = ((z - 3, z - 0.5, EDGE, 6), (z + 14, z + 19, GLYPH2, 11), (top - 5, top, TRIM, 9))
 	kit.room( (-64, 70, low), (64, 196, top), CAVEFLOOR, MOSS, None, { 's' : [(-DOOR, DOOR, z, z + 24)], 'w' : [(98, 122, z, z + 20), (166, 178, DRY, DRY + 13)] }, bands, 14 )
 	# Its roof has fallen in, in two places.
@@ -192,7 +202,12 @@ def cistern():
 			vx, vy, wide = chance.choice( (x0 + 0.6, x1 - 0.6) ), chance.uniform( y0 + 3, y1 - 3 ), chance.uniform( 2.5, 5 )
 			kit.card( chance.choice( (HANGVINES, VINES) ), ((vx, vy - wide, top - 24), (vx, vy + wide, top - 24), (vx, vy + wide, top + 10), (vx, vy - wide, top + 10)), normal = (0, 0, 1) )
 	water( -64, 70, 64, 196, w, (0.01, 0.065, 0.07), 0.4, 30 )
-	lines.append( 'water   0 133 %g 128 126 deadly' % w )
+	# (The game's own water lies as far over what one sees : its raft would be under it otherwise.)
+	lines.append( 'water   0 133 %g 128 126 deadly' % (w + 0.9) )
+	# It's under current : lightning runs all over it, and here and there it flashes.
+	for size, up, light in ((9, 0.25, 1.0), (15, 0.35, 1.0)):
+		kit.quad( ARCS, (-64, 70, w + up), (64, 70, w + up), (64, 196, w + up), (-64, 196, w + up), scale = size, glow = (light, light, light), stops = 0, solid = False, through = True, cell = 60 )
+	for x, y in ((-34, 134), (22, 126), (36, 172), (-24, 164), (-4, 104), (48, 98)): effect( ELECTRIC, x, y, w + 0.6 )
 	for x, y in ((-14, 130), (14, 130), (-42, 190), (26, 168), (52, 180), (-52, 88), (52, 92)):
 		kit.column( x, y, low, top, 3.1, BRICKS5, BLOCK3, sides = 10, band = GLYPH )
 
@@ -211,9 +226,11 @@ def cistern():
 
 	# In the east an island, and a disc of gold on the wall across from it : too far to reach but with the sling.
 	with kit.turned( 33, 112, 0, -90 ): landing( -8, 0, 8, 16, DRY, 8 )
-	piece( 'target', 62.4, 112, DRY + 6.2, 270, 'by sling gives sluice aside say The sluice is open, for a moment' )
-	kit.box( GLYPH, (63.4, 104, DRY - 1), (64.2, 120, DRY + 12), faces = 'tbsnw', scale = 8, solid = False )
-	for y in (103, 121): torch( 64, y, DRY + 7, (-1, 0), 0.9, 45 )
+	# (It comes out again as the sluice shuts.)
+	medallion( 63.4, 112, DRY + 11, 270, 'gives sluice' )
+	shot( 'sluice', (4, 106, w + 15), (0, 148, w + 4), 2.4, 'after 0.3 to', numbers( (2, 113, w + 12) ) )
+	kit.box( GLYPH, (63.4, 104, DRY + 3), (64.2, 120, DRY + 19), faces = 'tbsnw', scale = 8, solid = False )
+	for y in (102, 122): torch( 64, y, DRY + 11, (-1, 0), 0.9, 45 )
 
 	# The wall, and its sluice.
 	wall, thick = 146.0, 4.0
@@ -234,14 +251,14 @@ def cistern():
 		kit.solid_box( (-9, -0.8, -9), (9, 0.8, 14) )
 	own( 'sluice', number )
 	piece( 'sluice', 0, wall + 2, w, 0, 'when sluice move 0 0 -15.6 1.6 aside' )
-	lines.append( 'signal  sluice lasts 20' )
+	lines.append( 'signal  sluice lasts 22' )
 	zone( 'sluice', (-9, wall - 7, low), (9, wall + thick + 7, z + 10), when = 'sluice' )          # (Not while he's in it.)
 	zone( 'sluice', (-64, wall - 7, low), (64, 196, top), when = 'dam' )                            # He's done in there : it lets him out.
 
 	# In the north an island before a wall with cracks in it : as far as he throws his TNT. Behind that wall
 	# there are bars, so nobody takes the hole for the way on.
 	with kit.turned( -33, 172, 0, 90 ): landing( -8, 0, 8, 16, DRY, 8 )
-	piece( 'plug', -63.4, 172, DRY + 6.4, 0, 'by tnt gives dam until dam say Water bursts through. In the west a gate opens!' )
+	piece( 'plug', -63.4, 172, DRY + 6.4, 0, 'by tnt gives dam until dam' )
 	kit.room( (-78, 166, DRY + 1), (-64, 178, DRY + 13), CAVEFLOOR, CAVEROCK, CAVEROCK, { 'e' : [(166, 178, DRY, DRY + 13)] }, scale = 12 )
 	for i in range( 5 ): kit.box( EDGE2, (-66.6, 167.1 + 2.2 * i, DRY), (-65.6, 168.1 + 2.2 * i, DRY + 13), faces = 'nsew', scale = 4, solid = False )
 	for h in (3.4, 9.2): kit.box( EDGE2, (-66.8, 166, DRY + h), (-65.4, 178, DRY + h + 1.0), faces = 'tbe', scale = 4, solid = False )
@@ -259,7 +276,8 @@ def cistern():
 	with kit.model( [(-65.2, 110, z, 90)] ) as number:
 		kit.box( SUNBLOCK, (-12.4, -1.1, 0), (12.4, 1.1, 20.2), scale = 12, fit = True )
 	own( 'watergate', number )
-	with kit.turned( -65.2, 110, z, 90 ): piece( 'watergate', 0, 0, 0, 0, 'when dam after 1 move 0 0 -20.4 4 aside' )
+	with kit.turned( -65.2, 110, z, 90 ): piece( 'watergate', 0, 0, 0, 0, 'when dam after 1.6 move 0 0 -20.4 3.2 aside' )
+	shot( 'dam', (-22, 122, z + 13), (-65, 110, z + 10), 3.2, 'after 1.3 to', numbers( (-28, 119, z + 11) ) )
 	for y in (91, 129):
 		kit.box( FACEBLOCK, (-64, y - 5, z + 4), (-61, y + 5, z + 15), faces = 'tbnse', fit = True, solid = False )
 		piece( 'bigfire', -61.5, y, z + 16, 0, 'when dam aside' )
@@ -310,18 +328,19 @@ def wheel():
 	for i, h in enumerate( WHEELS ):
 		for k in range( 2 ): piece( 'slab', x, y, h, 0, 'orbit 21 %d phase %g' % (16 if i % 2 == 0 else -14, (0.5 * k + 0.13 * i) % 1) )
 	# The two locks' suns.
-	def ledge( name, a, b, c, d, h, sx, sy, says ):
+	def ledge( name, a, b, c, d, h, sx, sy ):
 		kit.box( BLOCK3, (a, b, h - 4), (c, d, h), top = FLOOR, faces = 'tbnsew', scale = 11 )
 		kit.box( GOLDTRIM, (a - 0.3, b - 0.3, h - 3), (c + 0.3, d + 0.3, h - 1.6), faces = 'tbnsew', scale = 4, solid = False )
 		kit.box( EDGE, (sx - 1.2, sy - 1.2, h), (sx + 1.2, sy + 1.2, h + 1.8), scale = 3 )
-		piece( 'key', sx, sy, h + 3.4, 0 if d - b < 12 else 90, 'spin 4 grab gives %s aside say %s' % (name, says) )
+		piece( 'key', sx, sy, h + 3.4, 0 if d - b < 12 else 90, 'spin 4 grab gives %s aside' % name )
 		kit.lamp( (sx, sy, h + 5), (1.6, 1.1, 0.4), 0.8, 28, harry = False )
-	ledge( 'keyA', -182, 112, -172, 128, WHEELS[1], -179.4, 120, '@ of 2 suns' )
-	ledge( 'keyB', -148, 152, -132, 162, WHEELS[3], -140, 159.4, '@ of 2 suns' )
+	ledge( 'keyA', -182, 112, -172, 128, WHEELS[1], -179.4, 120 )
+	ledge( 'keyB', -148, 152, -132, 162, WHEELS[3], -140, 159.4 )
 	for a, b, turn, h in ((-181.7, 120, 90, WHEELS[1]), (-140, 161.7, 0, WHEELS[3])):
 		with kit.turned( a, b, h, turn ): kit.quad( SUNSTONE, (-5, 0, 7.5), (5, 0, 7.5), (5, 0, 17.5), (-5, 0, 17.5), coords = (0, 0, 1, 1), solid = False )
 	kit.box( BLOCK3, (-128, 80, SHELF - 5), (-102, 92, SHELF), top = FLOOR, faces = 'tbnsew', scale = 11 )
-	piece( 'gate', -115, 78.6, SHELF, 0, 'when keyA when keyB after 0.6 move 0 0 -17.6 2.5 aside' )
+	piece( 'gate', -115, 78.6, SHELF, 0, 'when keyA when keyB after 1 move 0 0 -17.6 2.5 aside' )
+	shot( 'keyA+keyB', (-108, 116, SHELF + 16), (-115, 80, SHELF + 7), 2.8, 'after 0.8 to', numbers( (-110, 110, SHELF + 14) ) )
 	with kit.model( [(x, y, low, 0)] ) as number:
 		for i in range( 9 ):
 			for j in range( 9 ):
@@ -347,9 +366,12 @@ GAPS = ((-8, -17), (-70, -82), (-148, -160), (-206, -223))      # In the corrido
 WALLS = ((-44, -151, -129, 3.4), (-104, -151, -137, 13), (-122, -143, -129, 13), (-182, -151, -138, 13), (-242, -151, -138, 13))   # Across it : where, from, to, how high.
 
 
+BOULDER_FROM, BOULDER_WAITS = 60, 0.4       # Where it is as he can run again, and how long it stays there.
+
+
 def boulder_at( y ):
-	"""How long after RUN! it's there, in seconds."""
-	return (69 - y) / BOULDER_SPEED
+	"""How long after he can run it's there, in seconds."""
+	return BOULDER_WAITS + (BOULDER_FROM - y) / BOULDER_SPEED
 
 
 def boulder():
@@ -395,7 +417,7 @@ def boulder():
 				kit.box( BLOCK3 if high < 5 else FACEBLOCK, (-wide / 2, -1.6, -1), (wide / 2, 1.6, high), top = MOSS2, scale = 9, fit = high > 5 )
 				kit.box( EDGE, (-wide / 2 - 0.2, -2.0, high - 1.2), (wide / 2 + 0.2, 2.0, high + 0.3), top = MOSS2, faces = 'tbnsew', scale = 5 )
 			own( shapes[wide, high], number )
-		piece( shapes[wide, high], (xa + xb) / 2, y, z, 0, 'until run after %.2f' % (boulder_at( y ) - 9.4 / BOULDER_SPEED) )
+		piece( shapes[wide, high], (xa + xb) / 2, y, z, 0, 'until chase after %.2f' % (boulder_at( y ) - 9.4 / BOULDER_SPEED) )
 		kit.lamp( (-140, y + 6, z + 14), (1.0, 0.55, 0.2), 1.0, 30 )
 	kit.quad( BLOCK2, (-151, y0, slope_z( y0 ) + 24), (-129, y0, slope_z( y0 ) + 24), (-129, y1, slope_z( y1 ) + 24), (-151, y1, slope_z( y1 ) + 24), scale = 12 )
 	side( -151, y1, y0, 1, 24 )
@@ -409,14 +431,23 @@ def boulder():
 	with kit.model( [(x, 69, slope_z( 69 ) + 9.6, 0)] ) as number:
 		kit.ball( GREYROCK, 0, 0, 0, 9.4, sides = 16, rows = 10, lumps = 0.05, scale = 10 )
 	own( 'boulder', number )
-	far = RUN_END - 4 - 69
-	piece( 'boulder', x, 69, slope_z( 69 ) + 9.7, 0, 'when run move 0 %g %g %.2f steady rolls 9.4 deadly aside' % (far, far * SLOPE, -far / BOULDER_SPEED) )
+	# One sees it come out from behind it (shot), then it's after him.
+	out = BOULDER_FROM - 69
+	piece( 'boulder', x, 69, slope_z( 69 ) + 9.7, 0, 'until chase when run after 0.5 move 0 %g %g 1.6 rolls 9.4 aside' % (out, out * SLOPE) )
+	far = RUN_END - 4 - BOULDER_FROM
+	piece( 'boulder', x, BOULDER_FROM, slope_z( BOULDER_FROM ) + 9.7, 0, 'from chase when chase after %g move 0 %g %g %.2f steady rolls 9.4 deadly aside' % (BOULDER_WAITS, far, far * SLOPE, -far / BOULDER_SPEED) )
+	shot( 'run', (-132, -2, slope_z( -2 ) + 9), (-140, 58, slope_z( 58 ) + 9), 2.1, 'to', numbers( (-133, 4, slope_z( 4 ) + 9) ), 'then chase' )
+	for side_x, h in ((-7, 4), (0, 12), (7, 6), (-5, 18), (6, 19)): effect( DUST, x + side_x, 57, slope_z( 58 ) + h, 'when run for 0.7' )
+	kit.lamp( (x, 44, slope_z( 44 ) + 17), (3.0, 1.6, 0.6), 2.0, 50 )
+	# (It's nearer to him than the camera likes to be.)
+	lines.append( 'closeup %s 17' % box_of( (-152, RUN_END - 2, -200), (-128, 60, -90) ) )
 	with kit.model( [(x, 59, slope_z( 59 ), 0)] ) as number:
 		kit.box( FACEBLOCK, (-11.1, -1, -1), (11.1, 1, 24.5), fit = True )
 	own( 'facade', number )
 	piece( 'facade', x, 58.3, slope_z( 58.3 ), 0, 'until run aside' )
-	zone( 'run', (-151, 6, -160), (-129, 33, -100), 'Run!' )
+	zone( 'run', (-151, 6, -160), (-129, 33, -100) )
 	lines.append( 'signal  run again' )
+	lines.append( 'signal  chase again' )
 
 
 def crystal( x, y, z, long, r, lean, turn, color = (0.55, 0.85, 1.25) ):
@@ -432,6 +463,23 @@ def crystal( x, y, z, long, r, lean, turn, color = (0.55, 0.85, 1.25) ):
 		light = 0.55 + 0.45 * abs( math.sin( i * 1.7 + turn ) )
 		points = [low[i], low[i + 1], high[i + 1], high[i], tip]
 		kit.add( ICE, points, [(i * 0.4, long / 9), (i * 0.4 + 0.4, long / 9), (i * 0.4 + 0.4, 0.2), (i * 0.4, 0.2), (i * 0.4 + 0.2, 0)], [(0, 1, 2), (0, 2, 3), (3, 2, 4)], tint = [c * light * 1.5 for c in color], both = True, solid = False, stops = 0.3 )
+
+
+def crystal_face( wide, z0, z1, y, seed ):
+	"""A wall of crystals to climb, seen from -Y : what his pickaxes hold is flat, at y, and none of them stands
+	out farther than his hands."""
+	wild, deep = random.Random( seed ), 1.9
+	kit.quad( ICE, (-wide, y + deep, z0), (wide, y + deep, z0), (wide, y + deep, z1), (-wide, y + deep, z1), scale = 12, solid = False, tint = (0.35, 0.55, 0.9), stops = 0 )
+	for side in (-1, 1): kit.quad( ICE, *(((side * wide, y + deep * (0 if (k == 0) == (side < 0) else 1), h) for k, h in ((0, z0), (1, z0), (1, z1), (0, z1)))), scale = 12, solid = False, tint = (0.5, 0.75, 1.1), stops = 0 )
+	kit.quad( ICE, (-wide, y, z1 - 0.05), (wide, y, z1 - 0.05), (wide, y + deep, z1 - 0.05), (-wide, y + deep, z1 - 0.05), scale = 12, solid = False, tint = (0.8, 1.2, 1.7), stops = 0 )
+	across, step = round( 2 * wide / 2.5 ), 5.2
+	for j in range( int( (z1 - z0) / step ) ):
+		for i in range( across ):
+			r     = wild.uniform( 1.5, 2.1 )
+			long  = min( wild.uniform( 6.5, 10.5 ), z1 - z0 - j * step - 0.2 )
+			x     = max( r - wide, min( wide - r, (i + 0.5 + 0.5 * (j % 2) + wild.uniform( -0.25, 0.25 )) * 2 * wide / across - wide ) )
+			crystal( x, y + r - wild.uniform( 0.1, 0.75 ), z0 + j * step + 1.0, long, r, wild.uniform( 0, 13 ), wild.choice( (0, 180) ), wild.choice( ((0.6, 0.9, 1.3), (0.5, 0.8, 1.25), (0.7, 0.75, 1.3), (0.55, 1.05, 1.2)) ) )
+	kit.solid( [(-wide, y, z0), (wide, y, z0), (wide, y, z1), (-wide, y, z1)], [(0, 1, 2), (0, 2, 3)], CLIMBING )
 
 
 def cavern():
@@ -462,8 +510,7 @@ def cavern():
 	for side_ in (-1, 1): kit.box( BLOCK3, (x + side_ * 9 - 2.6, y - 4.5, z - 1), (x + side_ * 9 + 2.6, y + 1, mouth + 25), top = BLOCK2, scale = 10 )
 	kit.stairs( -151, -129, y - 6, y, z, mouth, STEPS, 2 ) if mouth > z + 0.3 else None
 	# The face he climbs.
-	kit.quad( ICE, (left, y - 0.3, z), (right, y - 0.3, z), (right, y - 0.3, DEEP), (left, y - 0.3, DEEP), scale = 12, solid = False, tint = (0.9, 1.35, 1.9), stops = 0 )
-	kit.solid( [(left, y - 0.3, z), (right, y - 0.3, z), (right, y - 0.3, DEEP), (left, y - 0.3, DEEP)], [(0, 1, 2), (0, 2, 3)], CLIMBING )
+	with kit.turned( GALLERY, 0, 0, 0 ): crystal_face( 11, z, DEEP, y - 0.3, 31 )
 	kit.quad( FLOOR, (left, y - 0.3, DEEP), (right, y - 0.3, DEEP), (right, y, DEEP), (left, y, DEEP) )
 	for side_, px in ((1, left), (-1, right)):
 		for i, (h, long, r, lean) in enumerate( ((0, 17, 2.4, 10), (0, 10, 1.8, 28), (4, 8, 1.3, 50)) ): crystal( px - side_ * (1.5 + i), y - 2.0 - 1.4 * i, z + h, long, r, lean, 180 if side_ > 0 else 0 )
@@ -472,6 +519,7 @@ def cavern():
 		for i in range( n ): crystal( px + wild.uniform( -5, 5 ), py + wild.uniform( -5, 5 ), z, wild.uniform( 6, 22 ), wild.uniform( 1.0, 2.8 ), wild.uniform( 3, 38 ), wild.uniform( 0, 360 ), wild.choice( ((0.55, 0.85, 1.25), (0.75, 0.6, 1.25), (0.5, 1.1, 1.1)) ) )
 		kit.solid_box( (px - 6, py - 6, z), (px + 6, py + 6, z + 40) )
 		kit.lamp( (px, py, z + 12), (0.7, 1.3, 2.3), 2.5, 62 )
+		effect( GLINT, px, py, z + 13 )
 	for i in range( 26 ):   # And down from its roof.
 		px, py = wild.uniform( x0 + 8, x1 - 8 ), wild.uniform( south + 8, y - 8 )
 		crystal( px, py, top - 1, wild.uniform( 5, 17 ), wild.uniform( 0.8, 2.2 ), 180 + wild.uniform( -14, 14 ), wild.uniform( 0, 360 ) )
@@ -490,7 +538,9 @@ def gallery():
 		for px, a, b in ((left + 0.3, y - 6, y + 6), (right - 0.3, y + 6, y - 6)):
 			kit.quad( MURAL2 if y > -200 else MURAL, (px, a, DEEP + 3.5), (px, b, DEEP + 3.5), (px, b, DEEP + 13.5), (px, a, DEEP + 13.5), coords = (0, 0, 1, 1), solid = False )
 	# The web first : it has no other way past it. Then the rubble.
-	piece( 'web', GALLERY, -226, DEEP, 0, 'by torch gives spun until spun after 0.4 aside' )
+	piece( 'web', GALLERY, -226, DEEP, 0, 'by torch gives spun until spun after 0.9 aside' )
+	piece( 'web_burning', GALLERY, -226, DEEP, 0, 'from spun until spun after 1.6 aside' )
+	for i, (px, h) in enumerate( ((-7, 4), (6, 5), (0, 10), (-6, 15), (7, 16)) ): effect( WEBFIRES[i % 4], GALLERY + px, -226, DEEP + h, 'when spun for 1.2' )
 	piece( 'rubble', GALLERY, -190, DEEP, 0, 'by tnt gives cleared until cleared aside' )
 	for i in range( 7 ): rubble( chance.uniform( left + 2, right - 2 ), -190 - chance.choice( (-1, 1) ) * chance.uniform( 5, 9 ), DEEP, chance.uniform( 1.2, 2.2 ), ROCK )
 	for y in (-250, -214, -176):   # Old webs in the corners.

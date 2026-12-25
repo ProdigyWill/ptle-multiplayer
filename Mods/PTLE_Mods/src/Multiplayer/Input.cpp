@@ -6,6 +6,7 @@
 
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
 #include "levels/LevelRace.h"
+#include "levels/LevelShots.h"
 #include "tests.h"
 
 #include "injector/injector.hpp"
@@ -358,7 +359,7 @@ static void PollKeyboard_Hook()
 	else {
 		CustomGameInput_Keyboard( g_directInputKeysCurrent );
 		// (Not through HideHeldKeys : forward held at "Go!" has to count.)
-		if ( HeldAtStart() ) memset( g_directInputKeysCurrent, 0, DIRECTINPUT_NUM_KEYS );
+		if ( HeldAtStart() || LevelShotShown() ) memset( g_directInputKeysCurrent, 0, DIRECTINPUT_NUM_KEYS );
 	}
 
 	TestSawKeys( g_directInputKeysCurrent );
@@ -382,7 +383,7 @@ static DIJOYSTATE2* __cdecl PollGamepad_Hook( int index )
 	else {
 		CustomGameInput_Gamepad( state );   // The game's (g_gamepadSeen stays as the controller is).
 		TestSawGamepad( state );
-		return HeldAtStart() ? 0 : state;
+		return HeldAtStart() || LevelShotShown() ? 0 : state;
 	}
 }
 

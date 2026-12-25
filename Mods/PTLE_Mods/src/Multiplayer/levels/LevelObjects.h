@@ -3,12 +3,19 @@
 #include <stdint.h>
 
 
+class EInstance;
+class ERLevel;
+
+
 // A level's objects, as the game reads them while it loads the level. For a custom level
 // the list is changed on the way : objects taken out, ours added. The game then makes them
 // all itself, so our pieces are real platforms, and its own files are never touched.
 
 	/// The id of piece number index's object in the level (Gizmod's getLevel()'s m_entitiesByID).
 unsigned int PieceID( int index );
+
+	/// One of the level's objects, by its id. 0 : it isn't there.
+EInstance* FindObject( ERLevel* level, unsigned int id );
 
 	/// A rotation as the game's objects keep it : about X (pitch), Y (roll), then Z (turn), degrees.
 void Quaternion( float turn, float pitch, float roll, float out[4] );

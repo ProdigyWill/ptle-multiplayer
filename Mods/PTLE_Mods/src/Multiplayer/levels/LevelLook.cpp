@@ -3,6 +3,7 @@
 #include "CustomLevels.h"
 #include "LevelFile.h"
 #include "LevelObjects.h"
+#include "LevelShots.h"
 #include "Multiplayer.h"
 #include "Render.h"
 #include "tests.h"
@@ -156,7 +157,8 @@ static void PlayMusic( uint32_t music )
 void LevelLookTick( const CustomLevel& level, EIHarry* harry, bool atOnce )
 {
 	Vector3f at = harry->m_position, target;
-	TestCamera( &at, &target );   // (A test's pictures of other places.)
+	const LevelMood* const his = MoodAt( level, &at.x );
+	if ( !TestCamera( &at, &target ) ) LevelShotCamera( &at, &target );   // (The fog of where one looks from, but his music.)
 	const LevelMood* mood = MoodAt( level, &at.x );
 	const LevelFog& fog = mood ? mood->fog : level.fog;
 	if ( fog.distance > 0.0F ) EaseFog( fog, atOnce );
@@ -166,8 +168,17 @@ void LevelLookTick( const CustomLevel& level, EIHarry* harry, bool atOnce )
 		if ( level.hasSky ) SetSky( level.sky );
 	}
 
-	const uint32_t music = mood && mood->music ? mood->music : level.music;
+	const uint32_t music = his && his->music ? his->music : level.music;
 	if ( music && !g_ownMusic ) g_ownMusic = *MUSIC;
+	// Not before he has been there a second : the game crashed when it had to change twice in one
+	// (thrown back out of a room he had just come into).
+	static const uint32_t MUSIC_WAITS_MS = 1000;
+	static uint32_t wanted = 0, since = 0;
+	if ( wanted != music ) {
+		wanted = music;
+		since  = GetTickCount();
+	}
+	if ( GetTickCount() - since < MUSIC_WAITS_MS ) return;
 	PlayMusic( music ? music : g_ownMusic );
 	if ( !music ) g_ownMusic = 0;
 }

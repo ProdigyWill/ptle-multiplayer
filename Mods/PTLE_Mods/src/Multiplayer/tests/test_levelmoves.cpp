@@ -195,8 +195,12 @@ void StepLevelMoves( EIHarry* harry, DWORD now )
 	outcome.states[state & 255] = true;
 	outcome.hit |= harry->m_healthValue < harry->m_healthMax;
 	if ( elapsed > 60 ) {
+		if ( !outcome.followed ) {    // (He may be thrown back at once.)
+			outcome.lastAt.x = m.at.position[0];
+			outcome.lastAt.y = m.at.position[1];
+		}
 		const float jump = fabsf( at.x - outcome.lastAt.x ) + fabsf( at.y - outcome.lastAt.y );
-		if ( outcome.followed && jump > 15.0F ) outcome.back = true;
+		if ( jump > 15.0F ) outcome.back = true;
 		outcome.followed = true;
 		outcome.lastAt   = at;
 		if ( at.y > outcome.farthest && !outcome.back ) outcome.farthest = at.y;

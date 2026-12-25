@@ -28,7 +28,7 @@ def ground():
 	kit.quad( FLOOR, (pool - 15, -20, 0), (pool + 15, -20, 0), (pool + 15, 0, 0), (pool - 15, 0, 0), scale = 16, cell = 20 )
 	kit.quad( FLOOR, (pool - 15, 50, 0), (pool + 15, 50, 0), (pool + 15, 70, 0), (pool - 15, 70, 0), scale = 16, cell = 20 )
 	kit.room( (pool - 15, 0, -14), (pool + 15, 50, 0), CAVEFLOOR, BLOCK )
-	for y in (0, 42): kit.box( BLOCK3, (pool - 15, y, -14), (pool + 15, y + 8, -3.4), faces = 'tns', scale = 12 )   # Shallows, to get on a raft and off it.
+	for y in (0, 42): kit.box( BLOCK3, (pool - 15, y, -14), (pool + 15, y + 8, -2.5), faces = 'tns', scale = 12 )   # Shallows, to get on a raft and off it.
 	kit.room( (x0, -20, 0), (x1, 70, 45), None, BLOCK, BLOCK2 )
 	for i in range( len( BAYS ) ):
 		kit.lamp( (BAY * i, 10, 25), (3.0, 2.7, 2.2), 3.0, 90 )
@@ -76,8 +76,8 @@ def things():
 	piece( 'block', at( 'sling' ), 40, 8, 0, 'by sling gives shot say Hit !' )
 	piece( 'block', at( 'sling' ) + 11, 40, 5, 0, 'until shot' )
 	piece( 'web', at( 'torch' ), 30, 0, 0, 'by torch gives burnt until burnt after 1' )
-	for i in range( 3 ): piece( 'mine', at( 'shield' ), 26 + 5 * i, 28, 0, 'move 0 0 -32 1.6 phase %g loop hurts shield' % (i / 3) )
-	x, y, z = kit.world( [(at( 'water' ), 25, -2)] )[0]
+	for i in range( 3 ): thrower( 'coconut', at( 'shield' ), 26 + 5 * i, 24, (0, 0, -1), 1.0, i / 3 )
+	x, y, z = kit.world( [(at( 'water' ), 25, -2 + 0.9)] )[0]        # (Its top is that far over what one sees : temple.py's cistern.)
 	lines.append( 'water   %s 30 50 deadly' % numbers( (x, y, z) ) )
 	piece( 'block', at( 'tnt' ), 40, 5, 0, 'by tnt gives boom until boom' )
 	piece( 'slab', at( 'smash' ), 30, 6, 0, 'by smash gives smashed until smashed' )
@@ -88,6 +88,11 @@ def things():
 	# One thing after the other : the shot door, only then the web.
 	piece( 'block', at( 'chain' ), 40, 8, 0, 'by sling when ready gives done' )
 	zone( 'ready', (at( 'chain' ) - 10, 0, -1), (at( 'chain' ) + 10, 10, 10) )
+	# A shot, and what comes after it.
+	shot( 'burnt', (at( 'torch' ) + 8, 12, 9), (at( 'torch' ), 30, 6), 1.5, 'then seen' )
+	for kind in SHINE: effect( kind, at( 'grab' ), 34, 6 )
+	effect( WEBFIRES[0], at( 'torch' ), 30, 6, 'when burnt for 1' )
+	effect( ELECTRIC, at( 'water' ), 25, -1.6 )
 
 
 def write( path ):

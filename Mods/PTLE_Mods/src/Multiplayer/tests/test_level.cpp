@@ -437,7 +437,8 @@ void StepLevel( EIHarry* harry, DWORD now )
 		{ "west",   { -120, 0, 90 },   { 30, 0, 10 } },
 	};
 	// PTLE_MP_VIEWSFILE : other places to look from, a line each (name, eye, target). "give=<signal>"
-	// for a name makes that happen first, "soon..." is taken a moment after the one before (what runs, and which way ?).
+	// for a name makes that happen first, "soon..." is taken a moment after the one before (what runs, and which way ?). With "+own" in it
+	// it's the level's own camera (a shot of the level's). "put..." puts Harry there (then his turn, and two more numbers).
 	static std::vector<View> VIEWS;
 	if ( VIEWS.empty() ) {
 		char path[MAX_PATH];
@@ -465,8 +466,14 @@ void StepLevel( EIHarry* harry, DWORD now )
 			looking = g_step;
 			const CustomLevel* level = PlayingLevel();
 			for ( size_t i = 0; level && strncmp( v.name, "give=", 5 ) == 0 && i < level->signals.size(); i++ )
-				if ( level->signals[i].name == v.name + 5 ) GiveSignal( (int) i );
+				if ( level->signals[i].name == std::string( v.name + 5 ).substr( 0, strcspn( v.name + 5, "+" ) ) ) GiveSignal( (int) i );
 			Look( v.eye[0], v.eye[1], v.eye[2], v.target[0], v.target[1], v.target[2] );
+			if ( strstr( v.name, "+own" ) ) g_cameraOn = false;
+			if ( strncmp( v.name, "put", 3 ) == 0 ) {
+				const LevelFlag there = { { v.eye[0], v.eye[1], v.eye[2] }, v.target[0] };
+				PutHarry( harry, there );
+				g_cameraOn = false;
+			}
 			g_phaseStart = now;
 			return;
 		}
