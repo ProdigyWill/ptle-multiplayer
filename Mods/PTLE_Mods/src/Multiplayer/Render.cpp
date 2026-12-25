@@ -14,6 +14,7 @@
 #include "util/MatrixUtils.h"
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
 #include "levels/LevelHud.h"
+#include "levels/LevelCamera.h"
 #include "levels/LevelShots.h"
 #include "tests.h"
 
@@ -182,18 +183,24 @@ static bool SetOtherView( void* self )
 static void __fastcall RendSetView_Hook( void* self, void*, Matrix4f* m )
 {
 	if ( SetOtherView( self ) ) return;
+	Matrix4f camera, view;
+	if ( MatInverseAffine( *m, &camera ) && KeepCameraIn( (Vector3f*) &camera.data[3][0] ) && MatInverseAffine( camera, &view ) ) m = &view;
 	((RendSetMatrixFunc) 0x64A480)( self, m );
 	NoteRendererView( self );
 }
 static void __fastcall RendSetCamera_Hook( void* self, void*, Matrix4f* m )
 {
 	if ( SetOtherView( self ) ) return;
+	Matrix4f camera = *m;
+	if ( KeepCameraIn( (Vector3f*) &camera.data[3][0] ) ) m = &camera;
 	((RendSetMatrixFunc) 0x64A4C0)( self, m );
 	NoteRendererView( self );
 }
 static void __fastcall RendLookAt_Hook( void* self, void*, Vector3f* e, Vector3f* t, Vector3f* u )
 {
 	if ( SetOtherView( self ) ) return;
+	Vector3f eye = *e;
+	if ( KeepCameraIn( &eye ) ) e = &eye;
 	((RendLookAtFunc) 0x64A500)( self, e, t, u );
 	NoteRendererView( self );
 }

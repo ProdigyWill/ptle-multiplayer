@@ -59,6 +59,7 @@ GATE             = -130.0           # The pyramid's front.
 RAVINE_NEAR, RAVINE_FAR, RIVER = -318.0, -215.0, -62.0
 CANYON_END       = -578.0
 SPUR             = 289.0            # Where on the well's wall (degrees) one stands out over the upper ledge, with a doorway in it.
+CRACKED          = (-13.5, 174.5)   # The slab that the Smash Strike breaks : its middle, as the hall of blades is turned.
 GALLERY          = -114.5           # The way back from the crystal cavern : its middle, along Y, 11 to both sides.
 
 chance = random.Random( 1 )
@@ -88,6 +89,14 @@ def piece( name, x, y, z, turn = 0, *words ):
 def effect( kind, x, y, z, *words ):
 	"""One of the game's particle effects (those under here)."""
 	lines.append( 'effect  %08X %s %s' % (kind, numbers( kit.world( [(x, y, z)] )[0] ), ' '.join( words )) )
+
+
+def burst( signal, places, push, spread, up, floor, seed ):
+	"""What's left of a wall that's blown up : pieces (name, x, y, z) that fly that way, and fall to that height."""
+	wild = random.Random( seed )
+	for name, x, y, z in places:
+		way = move( push[0] + wild.uniform( -spread, spread ), push[1] + wild.uniform( -spread, spread ), wild.uniform( *up ) )
+		piece( name, x, y, max( z, floor + 0.1 ), wild.uniform( 0, 360 ), 'from %s flies %s %g aside' % (signal, way, floor) )
 
 
 def shot( signal, eye, target, seconds, *words ):
@@ -176,7 +185,10 @@ def flames( x, y, z, size, scale = 1.0 ):
 def torch( x, y, z, out, light = 1.0, reach = 58.0 ):
 	"""On a wall : out is where the wall faces (x, y)."""
 	ox, oy = out
-	kit.box( EDGE, (x + ox * 1.0 - 0.5, y + oy * 1.0 - 0.5, z - 2.4), (x + ox * 1.0 + 0.5, y + oy * 1.0 + 0.5, z - 0.4), faces = 'nsewb', solid = False, scale = 3 )
+	# (Its arm goes into the wall a little : a bent wall isn't quite where it's said to be.)
+	ends = [(x + ox * t + oy * w, y + oy * t + ox * w) for t, w in ((-0.4, -0.5), (1.5, 0.5))]
+	low, high = np.min( ends, axis = 0 ), np.max( ends, axis = 0 )
+	kit.box( EDGE, (*low, z - 2.4), (*high, z - 0.4), faces = 'nsewbt', solid = False, scale = 3 )
 	kit.box( GOLDTRIM, (x + ox * 1.75 - 1.1, y + oy * 1.75 - 1.1, z - 0.5), (x + ox * 1.75 + 1.1, y + oy * 1.75 + 1.1, z + 0.4), faces = 'nsewbt', solid = False, scale = 3 )
 	flames( x + ox * 1.75, y + oy * 1.75, z + 0.3, 1.9 )
 	kit.lamp( (x + ox * 2.6, y + oy * 2.6, z + 2.0), tuple( c * light for c in FIRELIGHT ), 0.7, reach )

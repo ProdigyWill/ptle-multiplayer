@@ -2,6 +2,7 @@
 
 #include "LevelClock.h"
 #include "LevelFile.h"
+#include "LevelHits.h"
 #include "LevelObjects.h"
 #include "LevelPieces.h"
 #include "LevelShots.h"
@@ -59,8 +60,22 @@ static bool IsNear( const LevelThrower& thrower, const Vector3f& at, float dista
 	return dx * dx + dy * dy + dz * dz < distance * distance;
 }
 
-// What breaks on his shield, held up, sometimes takes a heart all the same (seen : two in 5 seconds
-// under three throwers) : he gets it back.
+// Which way he came : back from where he's going. (Kept while he stands still.)
+static Vector3f CameFrom( const EIHarry* harry )
+{
+	static const float MOVED = 0.05F, FAR_OFF = 5.0F;     // In a tick. (Farther : he was put somewhere.)
+	static Vector3f last = harry->m_position, back = { 0.0F, -1.0F, 0.0F };
+
+	const Vector3f at = harry->m_position;
+	const float x = last.x - at.x, y = last.y - at.y, moved = sqrtf( x * x + y * y );
+	last = at;
+	// (Not while he's thrown back : that's the other way.)
+	if ( moved > MOVED && moved < FAR_OFF && !IsThrownBack( harry ) ) { back.x = x / moved; back.y = y / moved; }
+	return back;
+}
+
+// What comes down on him : on his shield it takes no heart (it sometimes did : two in 5 seconds under
+// three throwers), and without it it throws him back where he came from, so that he needs the shield.
 static void KeepShielded( const CustomLevel& level, EIHarry* harry )
 {
 	static const float UNDER_THEM = 50.0F;
@@ -68,12 +83,15 @@ static void KeepShielded( const CustomLevel& level, EIHarry* harry )
 	static auto had = harry->m_healthValue;
 
 	const bool up = ShieldIsUp( harry );
-	if ( up && wasUp && harry->m_healthValue > 0 && harry->m_healthValue < had ) {
-		for ( const LevelThrower& t : level.throwers ) {
-			if ( !IsNear( t, harry->m_position, UNDER_THEM ) ) continue;
-			harry->m_healthValue = had;
-			break;
-		}
+	const Vector3f back = CameFrom( harry );
+	const bool wasHit = harry->m_healthValue > 0 && harry->m_healthValue < had;
+	for ( const LevelThrower& t : level.throwers ) {
+		if ( !wasHit || !IsNear( t, harry->m_position, UNDER_THEM ) ) continue;
+		harry->m_healthValue = had;
+		if ( (up && wasUp) || IsThrownBack( harry ) ) break;    // (Down already : it costs him only one.)
+		LetHimBeHit( harry );
+		ThrowBack( harry, back );
+		break;
 	}
 	wasUp = up;
 	had   = harry->m_healthValue;

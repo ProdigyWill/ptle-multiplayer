@@ -1,5 +1,6 @@
 #include "FlagDraw.h"
 
+#include "LevelShots.h"
 #include "Multiplayer.h"
 #include "PieceMarks.h"
 #include "PuppetAnims.h"
@@ -224,6 +225,7 @@ void DrawFlags( IDirect3DDevice9* dev )
 {
 	static uint32_t drawnFrame = 0;
 	if ( drawnFrame == g_presentCount ) return;
+	if ( LevelShotShown() ) return;    // (They'd be seen through its walls, and it isn't about them.)
 
 	// What the game draws first (the sky) leaves the depth alone.
 	DWORD depth = 0, write = 0;

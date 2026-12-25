@@ -9,6 +9,7 @@
 #include "levels/LevelGear.h"
 #include "levels/LevelObjects.h"
 #include "levels/LevelSignals.h"
+#include "levels/LevelShots.h"
 #include "Idles.h"
 #include "Render.h"
 #include "menu.h"
@@ -134,6 +135,15 @@ static void StepOwnLevel( DWORD now )
 	Next( now );
 }
 
+// The doors on the way are open for who has come this far. (Their shots aren't wanted here.)
+static void OpenDoors( const CustomLevel& level )
+{
+	for ( const LevelPiece& p : level.pieces )
+		for ( int i = 0; p.Goes() && !p.Harms() && i < p.whens; i++ )
+			if ( !level.signals[p.when[i]].again ) GiveSignal( p.when[i] );
+	EndLevelShot();
+}
+
 // Every flag but the finish in turn (PTLE_MP_LEVELTEST=19) : brought back there, the camera is
 // behind him, at once and after a while.
 void StepLevelBack( EIHarry* harry, DWORD now )
@@ -146,6 +156,7 @@ void StepLevelBack( EIHarry* harry, DWORD now )
 		InterlockedExchange( &g_autotestDone, g_wrong ? 2 : 1 );
 		return;
 	}
+	OpenDoors( *level );
 	const int flag = g_step - 1;   // -1 : the start.
 	const LevelFlag& at = flag < 0 ? level->start : level->checkpoints[flag];
 	static const DWORD LOOKS_AT[] = { 400, 1500, 4000 };

@@ -293,7 +293,37 @@ bool PieceUnder( int index, EIHarry* harry, const float position[3] )
 
 static bool NotYetThere( const LevelPiece& p )
 {
-	return (p.from >= 0 && !SignalIsOn( p.from )) || (p.Waits() && !p.Goes() && !SignalsLetGo( p ));
+	const float after = p.whens || p.until >= 0 ? 0.0F : p.afterSeconds;
+	return (p.from >= 0 && (!SignalIsOn( p.from ) || SignalAge( p.from ) < after)) || (p.Waits() && !p.Goes() && !SignalsLetGo( p ));
+}
+
+// What's thrown : until it's down (seconds), then it lies there, sinks into the ground and is gone.
+static const float FALLS = 45.0F, LIES_SECONDS = 2.5F, SINKS_SECONDS = 1.2F;     // (FALLS : units a second, faster every second.)
+
+static float DownAfter( const LevelPiece& p )
+{
+	const float up = p.flight[2];
+	return (up + sqrtf( up * up + 2.0F * FALLS * (p.position[2] - p.floor) )) / FALLS;
+}
+
+static float SinceThrown( const LevelPiece& p )
+{
+	return SignalAge( p.from ) - p.afterSeconds;
+}
+
+static void FlownTo( const LevelPiece& p, int index, float position[3], float rotation[4] )
+{
+	static const float SINKS = 3.0F, TURNS = 260.0F;     // Units, and degrees a second.
+
+	const float since = max( 0.0F, SinceThrown( p ) ), down = DownAfter( p ), flown = min( since, down );
+	position[0] = p.position[0] + p.flight[0] * flown;
+	position[1] = p.position[1] + p.flight[1] * flown;
+	position[2] = p.position[2] + p.flight[2] * flown - FALLS / 2.0F * flown * flown;
+	const float sunk = (since - down - LIES_SECONDS) / SINKS_SECONDS;
+	if ( sunk > 0.0F ) position[2] -= SINKS * sunk;
+	// (Each its own way round.)
+	const float turned = TURNS * flown * (index % 2 ? 1.0F : -1.0F), share = (index % 5) / 4.0F;
+	Quaternion( p.turn + turned * 0.3F, p.pitch + turned * share, p.roll + turned * (1.0F - share), rotation );
 }
 
 // How long it's still there (0 : gone), in ms.
@@ -302,6 +332,7 @@ static uint32_t ThereFor( const LevelPiece& p, int index, EInstance* piece, EIHa
 	uint32_t left = 0xFFFFFFFF;
 	if ( g_taken[index] || g_stopped[index] || SignalsEnd( p ) ) return 0;
 	if ( NotYetThere( p ) ) return 0;
+	if ( p.flies && SinceThrown( p ) > DownAfter( p ) + LIES_SECONDS + SINKS_SECONDS ) return 0;
 	if ( p.goneSeconds ) {
 		const float at = IntoBlink( p, 0 );
 		if ( at >= p.thereSeconds ) return 0;
@@ -485,7 +516,8 @@ void MovePieces( const CustomLevel& level, EIHarry* harry )
 		float* const rotation = (float*) ((uint8_t*) piece + PLATFORM_ROTATION);
 		if ( p.Goes() ) WentPosition( p, (int) i, passed, position );
 		else if ( p.Travels() ) PiecePosition( p, 0, position );
-		if ( p.rollRadius ) RolledRotation( p, position, rotation );
+		if ( p.flies ) FlownTo( p, (int) i, position, rotation );
+		else if ( p.rollRadius ) RolledRotation( p, position, rotation );
 		else if ( p.spinSeconds || p.swingSeconds ) {
 			Quaternion( p.turn + Turned( p, 0 ), p.pitch, p.roll + Swung( p, 0 ), rotation );
 		}

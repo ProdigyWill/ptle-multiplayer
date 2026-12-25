@@ -13,7 +13,7 @@ title; players with another version are marked on its Players page.
 - A second custom level, Tower of the Lost, for the fearless : twelve floors up a column of stone
   and ice in the stadium of Kaboom, with a flag after each. Double jumps, Heroic Dashes and Rising
   Strikes nearly as far as Harry can go, past crumbling stones, pistons, a mill, spinning
-  crocodiles, snowballs that freeze you and porcupines.
+  crocodiles, snowballs and porcupines.
 - A third custom level, The Drowned Sun, and the first that isn't built inside one of the game's :
   a jungle canyon, a gorge between waterfalls and a temple sunk around a well, with its own sky and
   light. Open the eyes of the door with the slingshot, burn your way in, get past blades, presses
@@ -32,6 +32,9 @@ title; players with another version are marked on its Players page.
 - Flags make a sound when you grab them in a custom level, idols too, and the finish has a tune.
 - The camera is where it should be when you're brought back to a flag, even from far below.
 - Once you've reached the finish of a custom level, a fall takes you back to it, not to the last flag.
+- In The Drowned Sun walls that you blow up fly apart, the water comes pouring in when you take the
+  sun, the raft floats on top of the water, and the coconuts on the stairs throw you back up if you
+  come without your shield. The camera stays inside the walls, and nothing is in the way of its looks.
 - Torches and fires light Harry and the things around them in custom levels, and gold shines there.
 - Custom levels can bring their own ground, walls, sky, fog and music, doors and traps that wait for
   something to happen, and treasures to find.

@@ -246,6 +246,11 @@ static bool ReadPiece( Words& words, const std::vector<ModelName>& models, Custo
 			words.Take();
 			if ( !words.Number( piece.rollRadius ) || piece.rollRadius < 0.5F ) return false;
 		}
+		else if ( words.Is( "flies" ) ) {
+			words.Take();
+			piece.flies = true;
+			if ( !words.Numbers( piece.flight, 3 ) || !words.Number( piece.floor ) ) return false;
+		}
 		else if ( words.Is( "take" ) || words.Is( "treasure" ) ) {
 			piece.taken     = true;
 			piece.treasure |= words.Is( "treasure" );
@@ -263,6 +268,7 @@ static bool ReadPiece( Words& words, const std::vector<ModelName>& models, Custo
 	}
 	level.treasures += piece.treasure;
 	if ( piece.freezes ) level.freezes = true;
+	if ( piece.flies && (piece.from < 0 || piece.moveSeconds || piece.floor > piece.position[2]) ) return false;
 	return !piece.loops || (piece.moveSeconds && !piece.whens);
 }
 

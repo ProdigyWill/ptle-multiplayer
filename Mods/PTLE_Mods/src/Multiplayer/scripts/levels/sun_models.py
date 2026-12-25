@@ -161,6 +161,12 @@ def medallion( x, y, z, turn, hit ):
 	piece( 'target_hit', x, y, z, turn, 'from %s when %s move %s 0.5 aside' % (signal, signal, numbers( (dx, dy, 0) )) )
 
 
+def heap_places( wide, high, size ):
+	"""Where the rocks of a heap are, for when it's blown up."""
+	across, up = max( 2, round( wide / size ) ), max( 2, round( high / size ) )
+	return [('rock%d' % ((i + 2 * j) % 3), (-0.5 + (i + 0.5) / across) * wide * 0.9, 0, (j + 0.5) * high / up) for j in range( up ) for i in range( across )]
+
+
 def heap( wide, deep, high, seed, size = 4.2 ):
 	"""Rocks that came down : enough of them to shut a passage. Middle of its foot at 0, 0, 0."""
 	wild = random.Random( seed )
@@ -273,7 +279,21 @@ def shared_models():
 			fall( FOAM, (1.7, y + 0.5, -6.6 - 4), (1.7, y - 0.5, -6.6 - 4), (1.5, y - 0.3, z), (1.5, y + 0.3, z), scale = 3 )
 		kit.solid_box( (-1.6, -6.6, -6.8), (1.5, 6.6, 7.0) )
 	own( 'plug', number )
+	# And what they break into.
+	with kit.model( [(-50, 172, LOWER - 2, 90)] ) as number: kit.box( MOSS2, (-1.3, -1.9, -2.0), (1.3, 1.9, 2.0), faces = 'tbnsew', scale = 9, solid = False )
+	own( 'brick', number )
+	for i, (shader, r) in enumerate( ((GREYROCK, 3.1), (CAVEROCK, 2.5), (ROCK, 1.9)) ):
+		with kit.model( [(GALLERY, -186, DEEP + 6, 0), (*round_well( 50, SPUR )[:2], UPPER + 4, 0)] ) as number: kit.ball( shader, 0, 0, 0, r, sides = 7, rows = 5, lumps = 0.35, scale = 8, seed = 60 + i, solid = False )
+		own( 'rock%d' % i, number )
+	with kit.model( [(174.5, 13.5, LOWER - 3, 270)] ) as number: kit.box( BLOCK3, (-2.2, -1.9, -0.7), (2.2, 1.9, 0.7), top = FLOOR, faces = 'tbnsew', scale = 12, solid = False )
+	own( 'shard', number )
 	with kit.model( [(174.5, 13.5, LOWER, 270)] ) as number:       # The cracked slab.
-		kit.box( BLOCK3, (-5.5, -5.5, -1.4), (5.5, 5.5, 0), top = FLOOR, faces = 'tbnsew', scale = 12 )
-		kit.card( CRACKS, ((-5.4, -5.4, 0.15), (5.4, -5.4, 0.15), (5.4, 5.4, 0.15), (-5.4, 5.4, 0.15)), stops = 0, tint = (1.5, 1.5, 1.5), cell = 5 )
+		kit.box( BLOCK3, (-5.5, -5.5, -1.4), (5.5, 5.5, 0), faces = 'bnsew', scale = 12 )
+		# (Its picture goes on where the floor's stops, and the cracks run out over that : no edge to see.)
+		x, y = CRACKED
+		kit.quad( FLOOR, (-5.5, -5.5, 0), (5.5, -5.5, 0), (5.5, 5.5, 0), (-5.5, 5.5, 0), coords = ((x - 5.5) / 12, -(y + 5.5) / 12, (x + 5.5) / 12, -(y - 5.5) / 12), solid = False )
+		wide, n = 7.4, 8
+		points = [(wide * (2 * i / n - 1), wide * (2 * j / n - 1), 0.12) for j in range( n + 1 ) for i in range( n + 1 )]
+		fades  = [128 * smooth( 1.0, 0.55, math.hypot( px, py ) / wide ) for px, py, _ in points]
+		kit.add( CRACKS, points, [(i / n, 1 - j / n) for j in range( n + 1 ) for i in range( n + 1 )], [t for j in range( n ) for i in range( n ) for k in (j * (n + 1) + i,) for t in ((k, k + 1, k + n + 2), (k, k + n + 2, k + n + 1))], alpha = fades, stops = 0, solid = False, through = True, tint = (1.5, 1.5, 1.5) )
 	own( 'cracked', number )

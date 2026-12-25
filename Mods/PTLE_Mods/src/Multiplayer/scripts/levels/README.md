@@ -67,6 +67,10 @@ numpy and Visual Studio's compiler (for the light).
 - `finish ... fall <z>` : once he's finished, falling below that takes him back to the finish. Without it, it's the last flag's.
 - An `@` in what a piece says is how many with the same words have given their signal ("@ of 2 suns").
 - `from <signal>` : a piece that isn't there before that, and then does whatever else its line says (crumbles, falls).
+  `after` with it, and without a `when` or `until` : that long after.
+- `from <signal> flies x y z floor` : thrown that way (units a second), it turns over, falls to that height, lies there
+  a moment and sinks away. `burst()` in `temple.py` makes a few of them : what's left of a wall that's blown up, with a
+  puff of dust. (Seen from very far they stay in the air : the game lets things that far from Harry rest.)
 
 ## Showing things instead of telling them
 

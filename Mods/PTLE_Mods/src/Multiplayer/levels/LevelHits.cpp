@@ -9,6 +9,7 @@
 
 
 static const uint32_t THROWN = 0x2000, FROZEN = 0x400000;     // The kinds of hit : states 138 to 140 (hitknockback), and 125 to 128.
+static const uint16_t THROWN_FIRST = 138, THROWN_LAST = 140;  // hitknockback, until he's up.
 static const uint16_t FROZEN_FIRST = 125, FROZEN_LAST = 128;  // frozenintro, then two in the ice, then frozenexit.
 
 // So that the registers a caller expects kept really are (see CallHarryTick in main.cpp).
@@ -56,6 +57,20 @@ bool ThrowBack( EIHarry* harry, Vector3f away )
 	const Vector3f at = harry->m_position;
 	mp_log( "[LV] Thrown back at (%.1f, %.1f, %.1f), %d hearts left.\n", at.x, at.y, at.z, harry->m_healthValue - 1 );
 	return Hit( harry, THROWN, away );
+}
+
+bool IsThrownBack( const EIHarry* harry )
+{
+	return harry->m_stateID >= THROWN_FIRST && harry->m_stateID <= THROWN_LAST;
+}
+
+void LetHimBeHit( EIHarry* harry )
+{
+	// (As his OnHit does itself, at 0x4BA9AE, for hits that always count.)
+	static const uint32_t CANT_BE_HIT = 0x65C, CANT_BE_HIT_TOO = 0x18DA;
+
+	*((uint8_t*) harry + CANT_BE_HIT)     = 0;
+	*((uint8_t*) harry + CANT_BE_HIT_TOO) = 0;
 }
 
 bool Freeze( EIHarry* harry, const Vector3f& place )

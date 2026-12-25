@@ -2,7 +2,7 @@
 import math
 import random
 
-from kit import noise, rough, smooth
+from kit import HARRY_ONLY, noise, rough, smooth
 from sun_models import medallion
 from temple import *
 
@@ -342,11 +342,11 @@ def gatehouse():
 	front, back, high = GATE - 45, GATE, 36
 	bands = ((0, 4, MOSS, 12), (30, 36, GLYPH, 10))
 	kit.wall( (-34, front), (34, front), 0, high, BLOCK_OUT, [(25, 43, 0, 17)], bands = bands, scale = 14 )
-	for side in (-1, 1):   # (Back to the pyramid's third step, as far as its roof goes.)
-		a, b = ((34, front), (34, back + 24)) if side > 0 else ((-34, back + 24), (-34, front))
+	for side in (-1, 1):   # (Back to the pyramid's fourth step, as its roof.)
+		a, b = ((34, front), (34, back + 33)) if side > 0 else ((-34, back + 33), (-34, front))
 		kit.wall( a, b, 0, high, BLOCK_OUT, bands = bands, scale = 14 )
-		kit.solid_box( (side * 34 - 0.5, front, high), (side * 34 + 0.5, back + 24, 90) )
-	kit.quad( MOSS3, (-34, front, high), (34, front, high), (34, back + 24, high), (-34, back + 24, high), scale = 14 )
+		kit.solid_box( (side * 34 - 0.5, front, high), (side * 34 + 0.5, back + 33, 90) )
+	kit.quad( MOSS3, (-34, front, high), (34, front, high), (34, back + 33, high), (-34, back + 33, high), scale = 14 )
 	kit.box( BLOCK_OUT2, (-36, front - 2, high), (36, front + 1.5, high + 3.5), faces = 'tbnsew', scale = 11 )
 	kit.solid_box( (-36, front - 2, high), (36, front + 1.5, 90) )
 	# Stairs that nobody uses any more, from its roof to the summit.
@@ -385,10 +385,11 @@ def gatehouse():
 	for side in (-1, 1):
 		name = 'fire' + 'LR'[side > 0]
 		for y in (low + 9, far - 10): kit.column( side * 12.5, y, 0, top, 1.9, GLYPH, BLOCK2, band = GOLDTRIM )
-		kit.box( BLOCK2, (side * 23 - 5, low + 1, 0), (side * 23 + 5, low + 12, 4.4), top = FLOOR, scale = 11 )
-		kit.box( BLOCK3, (side * 23 - 5, low + 12, 0), (side * 23 + 5, low + 24, 9.0), top = FLOOR, scale = 11 )
+		kit.box( BLOCK2, (side * 23 - 5, low + 1, 0), (side * 23 + 5, low + 12, 4.4), top = FLOOR, scale = 11, camera = True )
+		kit.box( BLOCK3, (side * 23 - 5, low + 12, 0), (side * 23 + 5, low + 24, 9.0), top = FLOOR, scale = 11, camera = True )
 		kit.quad( MURAL if side < 0 else MURAL2, *(((-27.8, low + 6, 13), (-27.8, low + 30, 13), (-27.8, low + 30, 22), (-27.8, low + 6, 22)) if side < 0 else ((27.8, low + 30, 13), (27.8, low + 6, 13), (27.8, low + 6, 22), (27.8, low + 30, 22))), coords = (0, 0, 2, 1), solid = False )
 		bowl( side * 24, low + 19, 9.0, burns = False )
+		kit.solid_box( (side * 24 - 2.6, low + 16.4, 9.0), (side * 24 + 2.6, low + 21.6, top), HARRY_ONLY )      # (No rim for him to hang on.)
 		piece( 'cocoon', side * 24, low + 19, 9.0, 0, 'by torch gives %s until %s after 0.9 aside' % (name, name) )
 		piece( 'cocoon_burning', side * 24, low + 19, 9.0, 0, 'from %s until %s after 1.5 aside' % (name, name) )
 		for i, h in enumerate( (11.0, 15.0) ): effect( WEBFIRES[i], side * 24, low + 19, h, 'when %s for 1.2' % name )
@@ -401,7 +402,7 @@ def gatehouse():
 	piece( 'gate', 0, far + 2, 0, 0, 'when fireL when fireR after 1.8 move 0 0 -17.6 2.5' )
 	shot( 'fireL+fireR', (6, low + 5, 12), (0, far, 8), 2.8, 'after 1.4 to', numbers( (3, low + 9, 10) ) )
 
-	# Down to the well, and stones come down on who hasn't got his shield up.
+	# Down to the well, and coconuts come down, so thick that nobody gets through without his shield.
 	y0 = far
 	kit.tunnel( (-9, y0, 0), (9, y0 + 6, 17), floor = FLOOR, wall = BLOCK, ceiling = BLOCK2 )
 	kit.stairs( -9, 9, y0 + 6, -74, 0, UPPER, STEPS, 25 )
@@ -411,11 +412,11 @@ def gatehouse():
 	def stairs_z( y ): return -30 * (y - y0 - 6) / (-74 - y0 - 6)
 	for y in (-119, -80):
 		for side in (-1, 1): torch( side * 9, y, stairs_z( y ) + 9.5, (-side, 0), 0.8, 48 )
-	for i, y in enumerate( (-110, -102, -94, -86) ):
+	for i, y in enumerate( [-114 + 4.5 * k for k in range( 9 )] ):
 		z = stairs_z( y )
 		for j, x in enumerate( (-5.4, 0, 5.4) ):
-			kit.quad( WHITE, (x - 2.2, y + 2.2, z + 16.7 - 1.3), (x + 2.2, y + 2.2, z + 16.7 - 1.3), (x + 2.2, y - 2.2, z + 16.7 + 1.3), (x - 2.2, y - 2.2, z + 16.7 + 1.3), glow = (0.012, 0.01, 0.01), solid = False, stops = 0 )   # Where it comes out.
-			thrower( 'coconut', x, y, z + 16.2, (0, 0, -1), 2.0, (i * 0.31 + j * 0.37) % 1 )
+			kit.quad( WHITE, (x - 2.0, y + 1.6, z + 16.7 - 0.95), (x + 2.0, y + 1.6, z + 16.7 - 0.95), (x + 2.0, y - 1.6, z + 16.7 + 0.95), (x - 2.0, y - 1.6, z + 16.7 + 0.95), glow = (0.012, 0.01, 0.01), solid = False, stops = 0 )   # Where it comes out.
+			thrower( 'coconut', x, y, z + 16.2, (0, 0, -1), 0.9, (i * 0.41 + j * 0.34) % 1 )
 	kit.lamp( (0, -98, stairs_z( -98 ) + 9), (1.6, 0.9, 0.35), 1.0, 45 )
 
 
@@ -490,6 +491,7 @@ def summit():
 			kit.disc( EDGE, x, y, z + 5.6, 1.1, 8, solid = False, scale = 4 )
 			kit.disc( EDGE, x, y, z + 5.2, 1.1, 8, 0.7, solid = False, down = True, scale = 4 )
 			piece( 'idol', x, y, z + 5.5, 0, 'when idol%d aside' % (i + 1) )
+			for kind in SHINE: effect( kind, x, y, z + 6.3, 'when idol%d' % (i + 1) )
 			kit.lamp( (x, y - 3, z + 9), (0.7, 0.5, 0.2), 0.6, 14, harry = False )
 	zone( 'home', (56, -32, z - 1), (88, 32, z + 20) )
 	sun_ring( 77, z )

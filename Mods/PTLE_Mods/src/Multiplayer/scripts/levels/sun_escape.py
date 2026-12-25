@@ -8,7 +8,7 @@ import math
 
 from kit import CLIMBING
 from sun_inside import crystal_face
-from sun_models import medallion
+from sun_models import heap_places, medallion
 from temple import *
 
 
@@ -59,6 +59,9 @@ def climb():
 	# On the upper ledge a wall stands out over the well, with a doorway : rocks came down in it with the water.
 	x, y, _ = round_well( 55.2, SPUR )
 	piece( 'rocks', x, y, UPPER, SPUR - 90, 'by tnt from sun gives blasted until blasted aside' )
+	with kit.turned( 0, 0, 0, SPUR - 90 ):      # Down into the well.
+		burst( 'blasted', [(name, 0, 55.2 + along, UPPER + h) for name, along, _, h in heap_places( 11.4, 13, 3.8 )], (-4, -20), 6, (4, 15), UPPER - 62, 7 )
+		for h in (3, 9): effect( DUST, 0, 54, UPPER + h, 'when blasted for 0.6' )
 	with kit.turned( 0, 0, 0, SPUR - 90 ):
 		z, back = UPPER, WELL - 0.1
 		kit.box( BLOCK3, (-2.6, 40.5, z - 12), (2.6, 49.5, z + 24), faces = 'tbnsew', scale = 11 )                    # What's outside the ledge...
@@ -70,13 +73,13 @@ def climb():
 		kit.box( EDGE, (-3.1, 40.0, z - 13), (3.1, 50.0, z - 9), faces = 'tbnsew', scale = 5, solid = False )
 		for side in (-1, 1):
 			kit.box( FACEBLOCK, (side * 2.9 - 0.5, 41.0, z + 3), (side * 2.9 + 0.5, 49.0, z + 12), faces = 'tbnsew', fit = True, solid = False )
-			kit.box( GOLDTRIM, (side * 2.9 - 0.5, 49.0, z + 13), (side * 2.9 + 0.5, 61.4, z + 14.6), faces = 'tbnsew', scale = 4, solid = False )
+			kit.box( GOLDTRIM, (side * 2.9 - 0.5, 49.0, z + 12.6), (side * 2.9 + 0.5, 61.4, z + 14.6), faces = 'tbnsew', scale = 4, solid = False )
 
 
 # The water : from where, how far, in how many seconds. The first comes with his first step up; the others
 # as he gets to the next ledges, so that it's never far behind who's fast, and there at once for who's put
-# back at a flag.
-FLOODS = (('flood', DEEP - 3, 82, 31.0), ('flood2', LOWER - 50, 90, 37.0), ('flood3', UPPER - 62, 141, 44.0))
+# back at a flag. (Up to just under the rim : its foam was seen outside the wall round it.)
+FLOODS = (('flood', DEEP - 3, 82, 31.0), ('flood2', LOWER - 50, 90, 37.0), ('flood3', UPPER - 62, 138.8, 43.3))
 
 
 def flood():

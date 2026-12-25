@@ -5,8 +5,10 @@
 #include "Multiplayer.h"
 #include "PuppetAnims.h"
 
+#include "gizmod/Gizmod.h"
+#include "ptle/EIHarry.h"
+#include "ptle/EIPlayer.h"
 #include "ptle/math/Vector3f.h"
-
 #include "utils/func.h"
 
 #include <Windows.h>
@@ -18,6 +20,11 @@
 static void** const RENDERER = (void**) 0x90F0AC;
 GET_METHOD( 0x471830, void, Renderer_StartWideScreen, void* );
 GET_METHOD( 0x471930, void, Renderer_EndWideScreen, void*, bool );
+
+// While that's on the game draws neither hearts nor items. (Its own cutscenes set it.)
+static uint8_t* const HIDES_HUD = (uint8_t*) 0x910C1C;
+
+static EItemBase* g_aimedWith = 0;      // What he aimed with as the shot began.
 
 static bool g_was[MAX_SHOTS];       // Its signal was on at the last tick.
 static bool g_shown[MAX_SHOTS];     // He has seen it.
@@ -46,6 +53,24 @@ static void SetShot( const LevelShot* shot )
 	ReleaseSRWLockExclusive( &g_lock );
 }
 
+// The mark for aiming stands in the world, and is drawn for as long as he aims : in a shot too. So he
+// lowers what he aims with, and takes it up again afterwards.
+static void StopAiming()
+{
+	static const short SLING_AIM = 19, OTHER_AIM = 17;
+
+	EIHarry* harry = Gizmod::getHarry();
+	if ( !harry || g_aimedWith || (harry->m_stateID != SLING_AIM && harry->m_stateID != OTHER_AIM) ) return;
+	g_aimedWith = harry->m_inventory->m_itemInHandNext;
+	harry->m_inventory->m_itemInHandNext = 0;
+}
+
+static void AimAgain()
+{
+	EIHarry* harry = Gizmod::getHarry();
+	if ( harry && g_aimedWith && !harry->m_inventory->m_itemInHandNext ) harry->m_inventory->m_itemInHandNext = g_aimedWith;
+}
+
 static void BeginShot( const CustomLevel& level, int index )
 {
 	g_showing      = index;
@@ -53,6 +78,8 @@ static void BeginShot( const CustomLevel& level, int index )
 	g_waits[index] = false;
 	SetShot( &level.shots[index] );
 	Renderer_StartWideScreen( *RENDERER );
+	*HIDES_HUD = 1;
+	StopAiming();
 	mp_log( "[LV] Shot %d, for \"%s\".\n", index + 1, level.signals[level.shots[index].signal[0]].name.c_str() );
 }
 
@@ -62,6 +89,8 @@ void EndLevelShot()
 	g_showing = -1;
 	SetShot( 0 );
 	Renderer_EndWideScreen( *RENDERER, false );
+	*HIDES_HUD = 0;
+	g_aimedWith = 0;
 }
 
 static bool HasCome( const LevelShot& shot )
@@ -75,6 +104,7 @@ void LevelShotsTick( const CustomLevel& level )
 {
 	if ( g_showing >= 0 && GetTickCount() - g_since >= (uint32_t) (level.shots[g_showing].seconds * 1000.0F) ) {
 		const int then = level.shots[g_showing].then;
+		AimAgain();
 		EndLevelShot();
 		if ( then >= 0 ) GiveSignal( then );
 	}

@@ -1,6 +1,7 @@
 #include "CustomLevels.h"
 
 #include "FlagDraw.h"
+#include "LevelCamera.h"
 #include "LevelEffects.h"
 #include "LevelFile.h"
 #include "LevelGear.h"
@@ -202,11 +203,22 @@ const CustomLevel* CustomLevelAboutToLoad()
 	return g_playing && g_asked && Gizmod::getCurrentLevelCRC() == g_level.base ? &g_level : 0;
 }
 
+// The raft lies that deep under the top of its water. In the game's levels one still sees its ring, but
+// in a custom level's water there was nothing left of it but Harry's head and shoulders.
+static float* const RAFT_DEPTH = (float*) 0x8EE080;
+
+static void FloatRaft( bool higher )
+{
+	static const float GAMES_OWN = 0.7F, OURS = 0.1F;     // (Above the water he never gets off the ground with it.)
+	*RAFT_DEPTH = higher ? OURS : GAMES_OWN;
+}
+
 const CustomLevel* CustomLevelLoading( bool again )
 {
 	if ( !g_playing ) return 0;
 	HideFlags();
 	EndLevelShot();
+	ForgetCameraWalls();
 
 	// Again : Harry comes back to life. A first load that we didn't ask for is a door, or the
 	// game's own arena.
@@ -214,6 +226,7 @@ const CustomLevel* CustomLevelLoading( bool again )
 	g_asked  = false;
 	g_loaded = ours;
 	g_placed = false;
+	FloatRaft( ours );
 	if ( ours ) return &g_level;
 
 	mp_log( "[LV] Left \"%s\".\n", g_level.name );
@@ -288,7 +301,7 @@ void PutHarry( EIHarry* harry, const LevelFlag& at )
 		{ at.position[0], at.position[1], at.position[2], 1.0F } } };
 	EIHarry_Teleport( harry, &m, true, 1.0F );
 
-	ForgetRepeatedSignals( g_level );
+	if ( !g_finished ) ForgetRepeatedSignals( g_level );    // (The water stays where he left it.)
 	MendPieces( g_level );
 	PlaceCamera( at );
 	memcpy( &g_standsAt.x, at.position, sizeof(at.position) );
@@ -464,6 +477,7 @@ void CustomLevelTick( EIHarry* harry )
 	if ( LevelShotShown() ) g_backAt = g_hurtAt = GetTickCount();    // (Nothing touches him.)
 	LevelEffectsTick( g_level, harry );
 	KeepCameraClose( harry->m_position );
+	LevelCameraTick( g_level, harry );
 	MovePieces( g_level, harry );
 	if ( TreasuresFound() > treasures ) PlayLevelSound( harry, SOUND_TREASURE );
 	LevelLookTick( g_level, harry, cut );

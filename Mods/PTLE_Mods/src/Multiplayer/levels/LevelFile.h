@@ -44,7 +44,10 @@ struct LevelPlace;
 //	                                        move it isn't there before
 //	            from <signal>               it isn't there before that has happened, whatever else it does
 //	            until <signal>              it isn't there any more once that has happened
-//	            after seconds               that long after the signal (the when's, or the until's without one)
+//	            after seconds               that long after the signal (the when's, or the until's without one, or
+//	                                        the from's without either)
+//	            flies x y z floor           once its from has happened it's thrown that way (units a second), turns
+//	                                        over, falls to that height, lies there a moment and is gone
 //	            steady                      that move at one speed (or it's slower towards both ends)
 //	            rolls radius                turns over as it goes, like a ball that big
 //	            gives <signal>              stepping on it (or taking it) makes that happen
@@ -146,6 +149,8 @@ struct LevelPiece
 	float    afterSeconds;
 	bool     steady;
 	float    rollRadius;             // 0 : it doesn't.
+	bool     flies;                  // Thrown, once its from has happened.
+	float    flight[3], floor;       // How fast at first, and the height it falls to.
 	bool     taken, treasure;        // (A treasure is taken too.)
 	bool     grabbed;                // Taken by hand.
 	HitBy    by;                     // HIT_NOTHING : it's stepped on.
@@ -155,7 +160,7 @@ struct LevelPiece
 	bool Waits() const   { return whens > 0; }
 	bool Goes() const    { return Waits() && moveSeconds != 0.0F; }      // Once, when its signals say so.
 	bool Travels() const { return (moveSeconds != 0.0F && !Waits()) || circleSeconds != 0.0F; }
-	bool Moves() const   { return Travels() || Goes() || spinSeconds != 0.0F || swingSeconds != 0.0F; }
+	bool Moves() const   { return Travels() || Goes() || flies || spinSeconds != 0.0F || swingSeconds != 0.0F; }
 	bool Vanishes() const { return goneSeconds != 0.0F || holdsSeconds != 0.0F; }
 	bool Appears() const { return (Waits() && moveSeconds == 0.0F) || from >= 0 || until >= 0 || taken; }   // Or goes away, by the signals.
 };
