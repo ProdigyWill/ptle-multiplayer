@@ -49,6 +49,7 @@ struct LevelPlace;
 //	            flies x y z floor           once its from has happened it's thrown that way (units a second), turns
 //	                                        over, falls to that height, lies there a moment and is gone
 //	            steady                      that move at one speed (or it's slower towards both ends)
+//	            spent                       deadly only on its way there : once that move is over it's just solid
 //	            rolls radius                turns over as it goes, like a ball that big
 //	            gives <signal>              stepping on it (or taking it) makes that happen
 //	            by <what>                   only being hit by this does : sling, torch, tnt, smash (the
@@ -75,7 +76,8 @@ struct LevelPlace;
 //	                                        when <signal> (only from then on), say <text>
 //	signal      <signal>                    more about one, then :
 //	            lasts seconds               it's over that long after he left the plate or the box
-//	            again                       it's over when he's brought back to a flag
+//	            again                       it's over when he's brought back to a flag. Then maybe until <signal> :
+//	                                        not any more once that has happened
 //	fog         r g b distance              everything fades to that color, wholly so far away
 //	music       <CRC>                       what plays (one of the game's streams)
 //	water       x y z wide deep             the game's own water, its middle there : he swims in it, or
@@ -95,15 +97,21 @@ struct LevelPlace;
 //	            after seconds               that long after it
 //	            for seconds                 and only so long
 //	            until <signal>              not any more once that has happened
-//	shot        <signal> x y z x y z seconds   when that happens (one+another : both) the camera shows it, once : from there, looking
+//	shot        <signal> x y z x y z seconds   when that happens (one+another, up to 3 : all) the camera shows it, once : from there, looking
 //	                                        there. Harry stands still meanwhile, what's deadly and waited for a
 //	                                        signal does too, and nothing touches him. Then maybe :
 //	            after seconds               only that long after it
 //	            to x y z                    the camera goes there meanwhile
 //	            then <signal>               happens when it's over (at once, if he has seen it before)
 //	thrower     <what> x y z dx dy dz seconds   throws one of the game's things that way, every so often, for
-//	                                        his shield : melon or coconut. Then maybe phase 0..1. It takes no heart,
-//	                                        but throws him back if he hasn't the shield up
+//	                                        his shield : melon or coconut. It takes no heart, but throws him back if he
+//	                                        hasn't the shield up. Then maybe :
+//	            phase 0..1                  how far into that it is at first
+//	            uneven 0..1                 not like a clock : each up to that much of its time late (everyone's the same)
+//	            seeks high                  and one at the right time for him who runs under it without his shield (high :
+//	                                        how far over the floor it is)
+//	            when <signal>               only once that has happened (up to 3 of them : all have to)
+//	            after seconds               that long after it
 //	closeup     x y z x y z distance        in that box the camera follows him no farther off than that
 //	own         door 3                      a short name for the place's third model
 //	dome        sky                         the one that's the sky : seen from its middle, 400 away
@@ -157,6 +165,7 @@ struct LevelPiece
 	int      from, until, gives;            // -1 : none.
 	float    afterSeconds;
 	bool     steady;
+	bool     spent;                  // It harms nobody any more once its move is over.
 	float    rollRadius;             // 0 : it doesn't.
 	bool     flies;                  // Thrown, once its from has happened.
 	float    flight[3], floor;       // How fast at first, and the height it falls to.
@@ -191,6 +200,7 @@ struct LevelSignal
 	std::string name;
 	float lasts;             // Seconds. 0 : for good.
 	bool  again;
+	int   againUntil;        // A signal (-1 : none).
 };
 
 struct LevelZone
@@ -239,7 +249,7 @@ struct LevelEffect
 
 struct LevelShot
 {
-	int   signal[2], then;             // -1 : none.
+	int   signal[MAX_WHENS], then;     // -1 : none.
 	float eye[3], target[3], to[3];    // To : where the camera is in the end.
 	float seconds, afterSeconds;
 };
@@ -248,7 +258,10 @@ struct LevelThrower
 {
 	uint32_t type;                     // A projectile's.
 	float    position[3], way[3];
-	float    seconds, phase;
+	float    seconds, phase, uneven;
+	float    seeksFrom;                // How high over the floor it is. 0 : it doesn't seek him.
+	int      when[MAX_WHENS], whens;   // Signals.
+	float    afterSeconds;
 };
 
 struct LevelCloseup

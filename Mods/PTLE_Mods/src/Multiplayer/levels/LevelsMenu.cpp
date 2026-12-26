@@ -76,8 +76,11 @@ static ListedLevel OneOfOurs( const FoundLevel& found )
 	int ids[MAX_PEERS];
 	level.players = PlayersInLevel( found.hash, ids );
 	char contents[96];
-	sprintf_s( contents, "%d piece%s, %d checkpoint%s. ", found.pieces, found.pieces == 1 ? "" : "s", found.checkpoints, found.checkpoints == 1 ? "" : "s" );
+	sprintf_s( contents, "%d piece%s", found.pieces, found.pieces == 1 ? "" : "s" );
 	level.hint = contents;
+	sprintf_s( contents, ", %d checkpoint%s", found.checkpoints, found.checkpoints == 1 ? "" : "s" );
+	if ( found.checkpoints ) level.hint += contents;      // (Some levels keep theirs to themselves.)
+	level.hint += ". ";
 	LevelState mine;
 	if ( MyLevelState( mine ) && mine.hash == found.hash ) {
 		level.tag  = level.players ? "You and " + WhoIsIn( ids, level.players ) : "You're here";

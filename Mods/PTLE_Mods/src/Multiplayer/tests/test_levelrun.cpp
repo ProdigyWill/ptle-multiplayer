@@ -378,7 +378,8 @@ void StepLevelDuo( EIHarry* harry, DWORD now )
 // --------------------------------------------------------------------------------
 // The flags are in every frame (PTLE_MP_LEVELTEST=10) : from pieces all over the course,
 // facing a flag, standing and then with the camera turning. They blinked (one frame in 20)
-// when they waited for the camera the game's other thread sets. PTLE_MP_MODELFILM=1 films
+// when they waited for the camera the game's other thread sets, and in a level with a sky of its own
+// (tests/levels/proving.level) they were drawn with that one's camera. PTLE_MP_MODELFILM=1 films
 // consecutive frames of it too (flag_<step>_<frame>), to look at.
 // --------------------------------------------------------------------------------
 
@@ -393,8 +394,9 @@ void StepLevelFlags( EIHarry* harry, DWORD now )
 	const CustomLevel* level = PlayingLevel();
 	const DWORD elapsed = now - g_phaseStart;
 	if ( g_step >= 2 * PLACES ) {
-		mp_log( "[AT] FLAGS : in %d frames, missing in %d.\n", g_flagFrames, g_flagFramesMissed );
+		mp_log( "[AT] FLAGS : in %d frames, missing in %d, with another camera than the level's in %d.\n", g_flagFrames, g_flagFramesMissed, g_flagFramesWrong );
 		Check( "the flags are in every frame", g_flagFrames > 500 && g_flagFramesMissed == 0 );
+		Check( "and where they stand, not in the sky", g_flagFramesWrong == 0 );
 		InterlockedExchange( &g_autotestDone, g_wrong ? 2 : 1 );
 		return;
 	}
@@ -405,7 +407,7 @@ void StepLevelFlags( EIHarry* harry, DWORD now )
 		put = place;
 		int piece = place * (int) level->pieces.size() / PLACES;
 		while ( level->pieces[piece].deadly || level->pieces[piece].move[0] != 0.0F || level->pieces[piece].move[1] != 0.0F || level->pieces[piece].move[2] != 0.0F ) piece++;
-		const LevelFlag& flag = place % 3 == 2 ? level->finish : level->checkpoints[place % 3];
+		const LevelFlag& flag = place % 3 < 2 && place % 3 < (int) level->checkpoints.size() ? level->checkpoints[place % 3] : level->finish;
 		for ( HashMapEntry* e = Gizmod::getLevel()->m_entitiesByID.m_iterateFirst; e; e = e->m_iterateNext ) {
 			EInstance* instance = (EInstance*) e->m_ptr;
 			if ( !instance || instance->m_uniqueID != PieceID( piece ) ) continue;

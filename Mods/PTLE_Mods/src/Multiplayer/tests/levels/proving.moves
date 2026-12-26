@@ -26,3 +26,9 @@ frozen 480 5 0.2 0 9000 F@600+2500 want:state125 want:state126 want:state128 wan
 snow_hurts 520 5 0.2 0 4500 F@600+2500 want:hit want:state138 want:!state125
 vines        44 -565 40.2 270 9500 F@600+7500 J@1700+120 J@2050+120 J@3300+120 J@3650+120 J@5100+120 J@5450+120 want:state84 want:state57 want:over
 no_vines     44 -550 40.2 270 6500 F@600+5000 J@1700+120 J@2050+120 want:!state57 want:!over
+idols_home 88.4 28.4 0.2 0 7000 u@1000+1500 again@3500 want:home
+rolls 560 -4 0.2 0 9000 F@600+900 F@6200+2500 put@5500 want:!back want:rolls want:past22 want:!past28
+rolls_over 560 15 0.2 0 4000 F@600+3000 want:back
+rain_waits 600 2 0.2 0 6000 F@600+5000 want:past55 want:!state138
+rain_finds 600 -3 0.2 0 7000 F@2500+4000 want:!past55 want:state138
+rain_held 600 -3 0.2 0 14000 item@600+4 u@1500+12400 F@2500+11000 want:past55 want:unhurt

@@ -15,7 +15,7 @@ BAY    = 40.0     # From one to the next, along X.
 ICE    = 0x3D4DA720
 COBWEB = 0x94A1DA11
 
-BAYS = ['mine', 'press', 'grab', 'sling', 'torch', 'shield', 'water', 'ice', 'tnt', 'smash', 'crumble', 'chain', 'snow', 'snow2']
+BAYS = ['mine', 'press', 'grab', 'sling', 'torch', 'shield', 'water', 'ice', 'tnt', 'smash', 'crumble', 'chain', 'snow', 'snow2', 'roll', 'rain']
 
 
 def at( name ): return BAY * BAYS.index( name )
@@ -101,6 +101,22 @@ def things():
 	# One thing after the other : the shot door, only then the web.
 	piece( 'block', at( 'chain' ), 40, 8, 0, 'by sling when ready gives done' )
 	zone( 'ready', (at( 'chain' ) - 10, 0, -1), (at( 'chain' ) + 10, 10, 10) )
+	# A ball that rolls once he's in its way, and stays where it stops : from then on it's only in the way. (Without the
+	# until its signal would be over as he's put back, and the ball at its start again.)
+	x = at( 'roll' )
+	with kit.model( [(x, 40, 6, 0)] ) as number: kit.ball( BLOCK3, 0, 0, 0, 6, sides = 14, rows = 9 )
+	own( 'ball', number )
+	for side in (-1, 1): kit.box( BLOCK3, (x + side * 13 - 6, 21, 0), (x + side * 13 + 6, 60, 12), scale = 12 )
+	piece( 'ball', x, 62, 6.1, 0, 'when rolls move 0 -32 0 1.5 steady rolls 6 deadly spent' )
+	zone( 'rolls', (x - 10, 8, -1), (x + 10, 20, 10) )
+	zone( 'safe', (x - 10, -5, -1), (x + 10, 20, 10) )
+	lines.append( 'signal  rolls again until safe' )
+	# Coconuts at any moment, once he has asked for them : without his shield one always finds him.
+	x = at( 'rain' )
+	for i in range( 5 ):
+		for j in range( 5 ): lines.append( 'thrower coconut %s 0 0 -1 0.9 phase %.2f uneven 1 seeks 18 when rain after 1' % (numbers( (x - 7.2 + 3.6 * j, 30 + 4 * i, 18) ), (0.31 * i + 0.17 * j) % 1) )
+	for side in (-1, 1): kit.box( BLOCK3, (x + side * 13 - 4, 21, 0), (x + side * 13 + 4, 60, 12), scale = 12 )
+	zone( 'rain', (x - 10, -8, -1), (x + 10, -2, 10) )
 	# A shot, and what comes after it.
 	shot( 'burnt', (at( 'torch' ) + 8, 12, 9), (at( 'torch' ), 30, 6), 1.5, 'then seen' )
 	for kind in SHINE: effect( kind, at( 'grab' ), 34, 6 )
@@ -114,6 +130,7 @@ def write( path ):
 	ground()
 	things()
 	chasm()
+	sun.dome()      # (Its flag was once drawn with the sky's camera.)
 	flag( 'start', at( 'mine' ), 0, 0.2, 0 )
 	lines.append( 'fall    -30' )
 	flag( 'finish', at( 'chain' ), 60, 0.2, 0 )

@@ -36,4 +36,5 @@ void FlagsFrameEnds( IDirect3DDevice9* dev );
 
 #ifdef PTLE_MP_EMBEDTESTS
 extern volatile LONG g_flagFrames, g_flagFramesMissed;   // Frames with the flags, and without them in between.
+extern volatile LONG g_flagFramesWrong;                  // With another camera than the level's (its sky's).
 #endif

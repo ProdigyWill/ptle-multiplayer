@@ -247,20 +247,23 @@ void MendPieces( const CustomLevel& level )
 	memset( g_gone, 0, sizeof(g_gone) );
 	memset( g_steppedOn, 0, sizeof(g_steppedOn) );
 	memset( g_hitBy, 0, sizeof(g_hitBy) );
-	memset( g_inHand, 0, sizeof(g_inHand) );
 	memset( g_stopped, 0, sizeof(g_stopped) );
+	// (What he was just taking is his.)
+	for ( int i = 0; i < MAX_PIECES; i++ ) g_taken[i] |= g_inHand[i];
+	memset( g_inHand, 0, sizeof(g_inHand) );
 	LetGoOfPiece();
 	for ( size_t i = 0; i < level.pieces.size(); i++ ) {
 		const LevelPiece& p = level.pieces[i];
 		if ( p.Goes() && !SignalsLetGo( p ) ) g_went[i] = 0.0F;
 		// What gave a signal that's forgotten now has to be there to give it again.
-		if ( p.gives >= 0 && level.signals[p.gives].again && !p.treasure ) g_taken[i] = false;
+		if ( p.gives >= 0 && IsRepeated( level, p.gives ) && !p.treasure ) g_taken[i] = false;
 	}
 }
 
 void ForgetPieces()
 {
 	memset( g_taken, 0, sizeof(g_taken) );
+	memset( g_inHand, 0, sizeof(g_inHand) );
 	memset( g_went, 0, sizeof(g_went) );
 	g_treasures = 0;
 }
@@ -483,6 +486,16 @@ static void RolledRotation( const LevelPiece& p, const float position[3], float 
 	out[3] = cosf( half );
 }
 
+// The game only ticks what's near Harry, and goes by where it was seen last : a boulder that rolls to him
+// from far away would never get there. So those that go once are ticked here when the game left them behind.
+static bool WasLeftBehind( const LevelPiece& p, EInstance* piece, const float position[3] )
+{
+	static const float TOO_FAR = 0.01F;
+	if ( !p.Goes() && !p.flies ) return false;
+	const float* seen = ((EIStaticModel*) piece)->m_worldTransform.data[3];
+	return fabsf( seen[0] - position[0] ) + fabsf( seen[1] - position[1] ) + fabsf( seen[2] - position[2] ) > TOO_FAR;
+}
+
 void MovePieces( const CustomLevel& level, EIHarry* harry )
 {
 	ERLevel* world = Gizmod::getLevel();
@@ -514,13 +527,17 @@ void MovePieces( const CustomLevel& level, EIHarry* harry )
 		if ( g_inHand[i] ) continue;
 		float* const position = (float*) ((uint8_t*) piece + PLATFORM_POSITION);
 		float* const rotation = (float*) ((uint8_t*) piece + PLATFORM_ROTATION);
+		const bool behind = WasLeftBehind( p, piece, position );
 		if ( p.Goes() ) WentPosition( p, (int) i, passed, position );
 		else if ( p.Travels() ) PiecePosition( p, 0, position );
+		else if ( p.grabbed ) memcpy( position, p.position, sizeof(p.position) );   // (It was in his hand : if it's there again, it's in its own place.)
 		if ( p.flies ) FlownTo( p, (int) i, position, rotation );
 		else if ( p.rollRadius ) RolledRotation( p, position, rotation );
 		else if ( p.spinSeconds || p.swingSeconds ) {
 			Quaternion( p.turn + Turned( p, 0 ), p.pitch, p.roll + Swung( p, 0 ), rotation );
 		}
+		else if ( p.grabbed ) Quaternion( p.turn, p.pitch, p.roll, rotation );
+		if ( behind ) piece->Tick();
 		g_sinks[i]  = position[2] < g_height[i] - 0.001F;
 		g_height[i] = position[2];
 		const float away = p.Harms() ? -1.0F : TimeAway( p, (int) i );
@@ -640,6 +657,12 @@ bool ShieldIsUp( const EIHarry* harry )
 	return harry->m_stateID >= FIRST && harry->m_stateID <= LAST;
 }
 
+// It has done what it was deadly for (a boulder that has rolled out) : only something solid now.
+static bool IsSpent( const LevelPiece& p, int index )
+{
+	return p.spent && g_went[index] >= p.moveSeconds;
+}
+
 PieceTouch TouchesDanger( const CustomLevel& level, EIHarry* harry, Vector3f* away )
 {
 	ERLevel* world = Gizmod::getLevel();
@@ -648,7 +671,7 @@ PieceTouch TouchesDanger( const CustomLevel& level, EIHarry* harry, Vector3f* aw
 	PieceTouch touch = TOUCH_NOTHING;
 	for ( size_t i = 0; i < level.pieces.size(); i++ ) {
 		const LevelPiece& p = level.pieces[i];
-		if ( !(p.Harms() || p.crushes) || g_gone[i] ) continue;
+		if ( !(p.Harms() || p.crushes) || g_gone[i] || IsSpent( p, (int) i ) ) continue;
 		EInstance* piece = FindObject( world, PieceID( (int) i ) );
 		if ( !piece ) continue;
 		if ( p.crushes && Crushes( (int) i, piece, harry ) ) return TOUCH_DEADLY;

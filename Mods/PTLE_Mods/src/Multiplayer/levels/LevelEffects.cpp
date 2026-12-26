@@ -61,6 +61,12 @@ static bool IsNear( const LevelThrower& thrower, const Vector3f& at, float dista
 	return dx * dx + dy * dy + dz * dz < distance * distance;
 }
 
+// Whether it does by now.
+static bool Throws( const LevelThrower& thrower )
+{
+	return SignalsLetGo( thrower.when, thrower.whens, thrower.afterSeconds );
+}
+
 // Which way he came : back from where he's going. (Kept while he stands still.)
 static Vector3f CameFrom( const EIHarry* harry )
 {
@@ -97,7 +103,7 @@ Rain WhatRainsOnHim( EIHarry* harry, Vector3f* back )
 
 	const CustomLevel* level = PlayingLevel();
 	bool under = false;
-	if ( level ) for ( const LevelThrower& t : level->throwers ) under |= IsNear( t, harry->m_position, UNDER_THEM );
+	if ( level ) for ( const LevelThrower& t : level->throwers ) under |= Throws( t ) && IsNear( t, harry->m_position, UNDER_THEM );
 	if ( !under ) return RAIN_NONE;
 	if ( ShieldIsUp( harry ) ) return IsShakenAgain() ? RAIN_ON_SHIELD : RAIN_IGNORED;
 	if ( IsThrownBack( harry ) ) return RAIN_IGNORED;      // (Down already.)
@@ -105,23 +111,89 @@ Rain WhatRainsOnHim( EIHarry* harry, Vector3f* back )
 	return RAIN_THROWS_BACK;
 }
 
-// By the level's clock, so that they fall together for everyone. (Each player's own hit only him.)
+// How late one of its throws is, 0 to 1 : anything, but the same for everyone.
+static float HowLate( uint32_t thrower, uint32_t turn )
+{
+	uint32_t n = (turn * 0x9E3779B1) ^ (thrower * 0x85EBCA77);
+	n = (n ^ (n >> 15)) * 0x2C1B3C6D;
+	n = (n ^ (n >> 12)) * 0x297A2D39;
+	return ((n ^ (n >> 15)) & 0xFFFF) / 65536.0F;
+}
+
+// It throws once in each of its turns, at one moment of it or another.
+static bool IsItsTurn( const LevelThrower& t, uint32_t index, uint64_t before, uint64_t now )
+{
+	const uint64_t period = (uint64_t) (t.seconds * 1000.0F), ahead = (uint64_t) (t.phase * period);
+	for ( uint64_t turn = (before + ahead) / period; turn <= (now + ahead) / period; turn++ ) {
+		const uint64_t at = turn * period + (uint64_t) (t.uneven * HowLate( index, (uint32_t) turn ) * (period - 1));
+		if ( at > before + ahead && at <= now + ahead ) return true;
+	}
+	return false;
+}
+
+// How long what's thrown down takes to come down that far, in seconds (measured : a coconut).
+static float FallTime( float height )
+{
+	static const float IN_A_SECOND = 30.0F;
+	return height > 0.0F ? sqrtf( height / IN_A_SECOND ) : 0.0F;
+}
+
+// Those that seek him : he's on his way to where one thrown now would come down on his head, with no shield over it. So
+// the others can fall as they like, and nobody gets through between them.
+static bool FindsHim( const LevelThrower& t, uint32_t index, EIHarry* harry, const Vector3f& speed )
+{
+	static const float HALF_APART = 2.0F, HEAD = 5.0F;
+	static const uint32_t REST_MS = 120;    // (Dashing he isn't always as fast : then another, a little later.)
+	static uint32_t threwAt[MAX_THROWERS];
+
+	if ( t.seeksFrom == 0.0F || ShieldIsUp( harry ) || IsThrownBack( harry ) ) return false;
+	const Vector3f at = harry->m_position;
+	const float falls = FallTime( t.seeksFrom - HEAD );
+	if ( fabsf( at.x + speed.x * falls - t.position[0] ) > HALF_APART || fabsf( at.y + speed.y * falls - t.position[1] ) > HALF_APART ) return false;
+	if ( GetTickCount() - threwAt[index] < REST_MS ) return false;
+	threwAt[index] = GetTickCount();
+	return true;
+}
+
+// How fast he goes, a second.
+static Vector3f SpeedOf( const EIHarry* harry )
+{
+	static const uint32_t LONGEST_TICK = 100;
+	static const float    FASTEST = 100.0F;      // (He was put somewhere.)
+	static Vector3f last = harry->m_position;
+	static uint32_t lastTick = 0;
+
+	const uint32_t now = GetTickCount(), passed = now - lastTick;
+	const Vector3f at = harry->m_position;
+	Vector3f speed = { 0.0F, 0.0F, 0.0F };
+	if ( passed && passed < LONGEST_TICK ) {
+		speed.x = (at.x - last.x) * 1000.0F / passed;
+		speed.y = (at.y - last.y) * 1000.0F / passed;
+		if ( fabsf( speed.x ) + fabsf( speed.y ) > FASTEST ) speed.x = speed.y = 0.0F;
+	}
+	last     = at;
+	lastTick = now;
+	return speed;
+}
+
+// By the level's clock, so that they fall together for everyone, but for those that seek him. (Each player's own hit only him.)
 static void Throw( const CustomLevel& level, ERLevel* world, EIHarry* harry )
 {
 	static const float NEAR_ENOUGH = 130.0F;
 	static uint64_t lastMs = 0;
 
 	const uint64_t now = LevelClockMs(), before = lastMs;
+	const Vector3f speed = SpeedOf( harry );
 	lastMs = now;
 	if ( now <= before || now - before > 1000 || LevelShotShown() ) return;
 
 	// (It asks its thrower which level it's in, and never hits it : any piece will do.)
 	EInstance* thrower = FindObject( world, PieceID( 0 ) );
 	if ( !thrower ) return;
-	for ( const LevelThrower& t : level.throwers ) {
-		const uint64_t period = (uint64_t) (t.seconds * 1000.0F), ahead = (uint64_t) (t.phase * period);
-		if ( (now + ahead) / period == (before + ahead) / period ) continue;
-		if ( !IsNear( t, harry->m_position, NEAR_ENOUGH ) ) continue;
+	for ( size_t i = 0; i < level.throwers.size(); i++ ) {
+		const LevelThrower& t = level.throwers[i];
+		if ( !IsNear( t, harry->m_position, NEAR_ENOUGH ) || !Throws( t ) ) continue;
+		if ( !IsItsTurn( t, (uint32_t) i, before, now ) && !FindsHim( t, (uint32_t) i, harry, speed ) ) continue;
 		const Vector3f from = { t.position[0], t.position[1], t.position[2] }, way = { t.way[0], t.way[1], t.way[2] };
 		ThrowProjectile( t.type, from, way, thrower );
 	}

@@ -345,6 +345,15 @@ static void CheckBadLevels()
 	Check( "but not one that hangs nowhere", Refused( With( "vine 0 -120" ) ) );
 	Check( "nor one of a look there isn't", Refused( With( "vine 0 -120 40 look 9" ) ) );
 	Check( "nor half a jungle of them", Refused( With( Repeated( "vine 0 -120 40\n", MAX_VINES + 1 ).c_str() ) ) );
+	Check( "coconuts at any moment, once a signal says so, are fine", !Refused( With( "thrower coconut 0 -120 40 0 0 -1 0.8 phase 0.5 uneven 1 seeks 30 when a when b after 1" ) ) );
+	Check( "but not more uneven than that", Refused( With( "thrower coconut 0 -120 40 0 0 -1 0.8 uneven 2" ) ) );
+	Check( "nor waiting for more than there may be", Refused( With( "thrower coconut 0 -120 40 0 0 -1 0.8 when a when b when c when d" ) ) );
+	Check( "a signal that's for good in the end is fine", !Refused( With( "signal a again until b" ) ) );
+	Check( "but not until nothing", Refused( With( "signal a again until" ) ) );
+	Check( "what rolls out is fine", !Refused( With( "piece disc 0 0 0 0 when a move 0 9 0 2 deadly spent" ) ) );
+	Check( "but not what never goes", Refused( With( "piece disc 0 0 0 0 deadly spent" ) ) );
+	Check( "a shot for three signals is fine", !Refused( With( "shot a+b+c 0 0 9 0 9 9 2" ) ) );
+	Check( "but not for four, or for none after a plus", Refused( With( "shot a+b+c+d 0 0 9 0 9 9 2" ) ) );
 	Check( "a quiet flag is fine", !Refused( With( "checkpoint 0 -120 6.5 0 quiet" ) ) );
 	WriteText( g_library + "\\model.level", With( "model x 12345678\npiece x 0 0 0 0" ) );
 	Check( "not even from our own folder : the game would crash", !StartCustomLevel( (g_library + "\\model.level").c_str() ) );

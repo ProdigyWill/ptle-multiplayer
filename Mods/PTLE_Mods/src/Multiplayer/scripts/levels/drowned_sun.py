@@ -26,9 +26,9 @@ from temple import *
 # and with it the fall height of what comes next.
 # --------------------------------------------------------------------------------
 
-def checkpoint( x, y, z, turn, falls, low, high, when = '', quiet = False ):
-	"""quiet : he comes back to it, but there's no flag to see and no sound. For the places where a skip is stopped."""
-	flag( 'checkpoint', x, y, z, turn, 'fall %g%s%s room %s' % (falls, when and ' when ' + when, ' quiet' if quiet else '', box_of( low, high )) )
+def checkpoint( x, y, z, turn, falls, low, high, when = '' ):
+	"""All of them are quiet : no flag to see and no sound. The user found they were everywhere, and wants nobody to notice them here."""
+	flag( 'checkpoint', x, y, z, turn, 'fall %g%s quiet room %s' % (falls, when and ' when ' + when, box_of( low, high )) )
 
 
 def flags():
@@ -37,17 +37,17 @@ def flags():
 	checkpoint( 2, -327, 8.1, 0, -33, (-60, -336, 2), (60, -319, 60) )
 	checkpoint( 0, -204, 0.2, 0, -33, (-56, -213, -3), (56, -196, 60) )
 	# (Who drops from the upper ledge before he has crossed the hall of blades comes back to this one : he'd have
-	# left out all of it. The one behind the blades lets him down : a quiet one.)
+	# left out all of it. The one behind the blades lets him down.)
 	with kit.turned( 0, 0, 0, EAST - 90 ):
 		checkpoint( 0, 75, UPPER + 0.2, 0, UPPER - 14, (-DOOR, 62, UPPER - 2), (DOOR, 84, UPPER + 22) )
-		checkpoint( 0, 159, UPPER + 0.2, 0, LOWER - 30, (-DOOR, 147, UPPER - 2), (DOOR, 166, UPPER + 20), quiet = True )
+		checkpoint( 0, 159, UPPER + 0.2, 0, LOWER - 30, (-DOOR, 147, UPPER - 2), (DOOR, 166, UPPER + 20) )
 	# (On the ledges he looks along them : with the wall behind him the camera has no room.)
 	checkpoint( 55, 0, LOWER + 0.2, 0, LOWER - 30, (46, -13, LOWER - 2), (72, 13, LOWER + 20) )
 	checkpoint( -105, 110, LOWER + 0.2, 90, LOWER - 70, (-114, 97, LOWER - 6), (-66, 123, LOWER + 20) )
 	checkpoint( -115, 70, slope_z( 70 ) + 0.2, 180, CAVERN - 21, (-125, 34, SHELF - 12), (-105, 77, SHELF + 18) )
-	checkpoint( -121, -276, CAVERN + 0.2, 0, CAVERN - 21, (-168, -326, CAVERN - 2), (-84, -264, CAVERN + 30) )
+	checkpoint( -121, -276, CAVERN + 0.2, 0, CAVERN - 21, *CAVERN_ROOM )
 	with kit.turned( 0, 0, 0, SOUTHWEST + 90 ): x, y, z = kit.world( [(0, -56, DEEP + 0.2)] )[0]
-	checkpoint( x, y, z, 315, DEEP - 10, (-66, -66, DEEP - 2), (-28, -28, DEEP + 20), quiet = True )
+	checkpoint( x, y, z, 315, DEEP - 10, (-66, -66, DEEP - 2), (-28, -28, DEEP + 20) )
 	checkpoint( *round_well( 55, 14, LOWER + 0.2 ), 14, DEEP - 10, (44, -13, LOWER - 2), (72, 32, LOWER + 20), 'sun' )      # (He passes it on his way down.)
 	checkpoint( *round_well( 55, 266, UPPER + 0.2 ), 270 - 4, DEEP - 10, (-16, -64, UPPER - 2), (30, -44, UPPER + 16), 'bridge' )
 	flag( 'finish', 73, 0, RIM + 3.4, 270, 'fall %g when sun' % (RIM - 15) )
@@ -162,7 +162,9 @@ def way_inside():
 	note( 'take', 5 )
 	go( 'jump', (x, y, WHEELS[0]), (x, y, WHEELS[1]), (-175.6, 120, WHEELS[1]) )
 	go( 'grab', (-179.4, 120, WHEELS[1]) )
-	go( 'jump', (x, y, WHEELS[1]), (x, y, WHEELS[2]), (x, y, WHEELS[3]), (-140, 155.4, WHEELS[3]) )
+	go( 'jump', (x, y, WHEELS[1]), (x, y, WHEELS[2]), (*in_pillar( 1.5 ), WHEELS[2]) )
+	go( 'grab', (*in_pillar( -3.4 ), WHEELS[2]) )
+	go( 'jump', (x, y, WHEELS[2]), (x, y, WHEELS[3]), (-140, 155.4, WHEELS[3]) )
 	go( 'grab', (-140, 159.4, WHEELS[3]) )
 	go( 'jump', (x, y, WHEELS[3]), (x, y, WHEELS[4]), (-115, 87, SHELF) )
 	note( 'wait', 1 )

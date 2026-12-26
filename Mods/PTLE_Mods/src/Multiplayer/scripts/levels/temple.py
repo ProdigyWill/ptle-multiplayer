@@ -120,8 +120,8 @@ def shot( signal, eye, target, seconds, *words ):
 	lines.append( 'shot    %s %s %g %s' % (signal, numbers( [*kit.world( [eye] )[0], *kit.world( [target] )[0]] ), seconds, ' '.join( words )) )
 
 
-def thrower( what, x, y, z, way, seconds, phase ):
-	lines.append( 'thrower %s %s %s %g phase %.2f' % (what, numbers( kit.world( [(x, y, z)] )[0] ), move( *way ), seconds, phase) )
+def thrower( what, x, y, z, way, seconds, phase, *words ):
+	lines.append( ('thrower %s %s %s %g phase %.2f %s' % (what, numbers( kit.world( [(x, y, z)] )[0] ), move( *way ), seconds, phase, ' '.join( words ))).rstrip() )
 
 
 def vine( x, y, z, look = 0 ):

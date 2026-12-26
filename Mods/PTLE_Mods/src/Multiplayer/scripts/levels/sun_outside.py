@@ -727,9 +727,9 @@ def gatehouse():
 		z = stairs_z( y )
 		for j, x in enumerate( CHUTES ):
 			chute( x, y, z + 17, CHUTE_X, CHUTE_Y, (0.32, 0.6), stairs_z( 1 ) - stairs_z( 0 ) )
-			# (Each row a little before the one that comes first on the way : seen from who dashes through (53 a second),
-			# or runs (23), one or the other row's always coming down on him.)
-			thrower( 'coconut', x, y, z + 20.5, (0, 0, -1), 0.6, (i * 0.074 + j * 0.29) % 1 )
+			# (At any moment, not in waves as they once did, so what keeps him from running or dashing through between
+			# them is that they seek him : one's always on its way down to where he'll be. None before the door opens.)
+			thrower( 'coconut', x, y, z + 20.5, (0, 0, -1), 0.8, (i * 0.37 + j * 0.29) % 1, 'uneven 1 seeks 20.5 when fireL when fireR after 1.8' )
 	kit.lamp( (0, -98, stairs_z( -98 ) + 9), (1.6, 0.9, 0.35), 1.0, 45 )
 
 

@@ -63,15 +63,20 @@ def well():
 		if z == UPPER - 4 or z == LOWER - 4 or z == 10:   # (Not in front of the doors.)
 			if min( abs( (a - door + 180) % 360 - 180 ) for door in (0, 90, 180, 270) ) < 22: continue
 		if z == RIM and (148 < a < 212 or not 24 < a < 336): continue      # (Nor where he swings across at the end.)
-		r = 47.8 if z < 0 else WELL - 0.8
-		if z == RIM: r = WELL - 0.8
+		r = WELL - 0.8
 		# (Those on the rim come over the low wall there : all but the thin ones are cut off straight where they begin.)
 		lip, up = (WELL - 0.2, 2.75) if z == RIM else (r, 0.4)
+		w     = chance.uniform( 3, 7 )
+		plant = chance.choice( (HANGVINES, VINES, MOSSVINE) ) if z != 10 else VINES
+		if z < 0: continue      # (None from the ledges any more : they hung in the air where a ledge has a gap, and before its edge where it hasn't.)
+		with kit.turned( 0, 0, 0, a - 90 ): kit.hanging( plant, ((-w, r, z - long), (w, r, z - long), (w, lip, z + up), (-w, lip, z + up)), normal = (0, -1, 0.4) )
+	# (Each out of a mouth of stone, where nothing's in its way down : no ledge, and none of the steps that come out later. One
+	# went right through the upper ledge.)
+	for a, z, w in ((33.7, 6.0, 2.6), (311, UPPER - 8, 3.4)):
 		with kit.turned( 0, 0, 0, a - 90 ):
-			w = chance.uniform( 3, 7 )
-			kit.hanging( chance.choice( (HANGVINES, VINES, MOSSVINE) ) if z != 10 else VINES, ((-w, r, z - long), (w, r, z - long), (w, lip, z + up), (-w, lip, z + up)), normal = (0, -1, 0.4) )
-	for a in (152, 312):
-		with kit.turned( 0, 0, 0, a - 90 ): fall( WATERFALL, (-4, WELL - 5, DEEP), (4, WELL - 5, DEEP), (3, WELL - 1.3, 6), (-3, WELL - 1.3, 6), scale = 12, tint = (0.9, 1.0, 1.1) )
+			fall( WATERFALL, (-w, WELL - 5, DEEP), (w, WELL - 5, DEEP), (w * 0.85, WELL - 1.6, z + 0.3), (-w * 0.85, WELL - 1.6, z + 0.3), scale = 12, tint = (0.9, 1.0, 1.1) )
+			kit.box( FACEBLOCK, (-w - 1.2, WELL - 3.0, z + 0.8), (w + 1.2, WELL + 1, z + 4.0), faces = 'tbsew', scale = 7, solid = False )
+			kit.box( GOLDTRIM, (-w - 1.6, WELL - 3.4, z), (w + 1.6, WELL + 1, z + 0.8), faces = 'tbsew', scale = 4, solid = False )
 
 
 def sun_chamber():
@@ -359,9 +364,45 @@ CORNER  = -102.0              # Where the way back turns towards the well.
 BOULDER_SPEED = 36.0          # Who's good at it gets through in 8.4 s : it's there a second after him.
 
 
+IN_PILLAR, PILLAR = 216, 8.0      # Which way the pillar's opening looks (degrees) : one sees it only on the way round. And how thick the pillar is.
+
+
+def in_pillar( out ):
+	"""In the middle of what's in the pillar, that far towards its opening."""
+	x, y, _ = round_well( out, IN_PILLAR )
+	return WHEEL[0] + x, WHEEL[1] + y
+
+
+def pillar( x, y, low, top, floor, high ):
+	"""The wheel's pillar, and a room in it that's open on one side, four of its twenty stones wide."""
+	sides, first, inner = 20, 10, PILLAR - 1.5       # (The opening : from its tenth stone on.)
+	def shell( r, z0, z1, a, b, inside = False ):
+		rows   = max( 1, math.ceil( (z1 - z0) / 9 ) )
+		around = [2 * math.pi * i / sides for i in range( a, b + 1 )]
+		points = [(x + r * math.cos( t ), y + r * math.sin( t ), z0 + (z1 - z0) * j / rows) for j in range( rows + 1 ) for t in around]
+		places = [(i / 5, (z0 + (z1 - z0) * j / rows - low) / 14) for j in range( rows + 1 ) for i in range( a, b + 1 )]
+		ways   = [(math.cos( t ) * (-1 if inside else 1), math.sin( t ) * (-1 if inside else 1), 0) for j in range( rows + 1 ) for t in around]
+		n      = b - a + 1
+		faces  = [t for j in range( rows ) for i in range( b - a ) for k in (j * n + i,) for t in ((k, k + 1, k + n + 1), (k, k + n + 1, k + n))]
+		kit.add( BRICKS4, points, places, [(p, r, q) for p, q, r in faces] if inside else faces, normals = ways )
+	last = first + 4
+	shell( PILLAR, low, floor, 0, sides )
+	shell( PILLAR, floor, floor + high, last - sides, first )
+	shell( PILLAR, floor + high, top, 0, sides )
+	shell( inner, floor, floor + high, last - sides, first, inside = True )
+	for z, down, shader in ((floor, False, FLOOR), (floor + high, True, ASHLAR)):
+		kit.disc( shader, x, y, z, inner, sides, down = down, scale = 11 )
+		kit.disc( shader, x, y, z, PILLAR, 4, inner, 11, down, a0 = first * 18, a1 = last * 18 )
+	with kit.turned( x, y, floor, IN_PILLAR - 90 ):      # Its door frame, a plain one : from the front it's seen soon enough.
+		half, edge = PILLAR * math.sin( math.radians( 36 ) ), PILLAR * math.cos( math.radians( 36 ) )
+		for side in (-1, 1): cut_stone( ASHLAR, (min( side * (half - 0.7), side * (half + 1.0) ), edge - 1.9, 0), (max( side * (half - 0.7), side * (half + 1.0) ), edge + 0.7, high), 0.25, 'nsew', 6 )
+		cut_stone( GOLDTRIM, (-half - 1.4, edge - 0.4, high - 0.3), (half + 1.4, PILLAR + 0.6, high + 1.5), 0.25, 'tbnew', 4, solid = False )
+		cut_stone( ASHLAR, (-half - 0.6, edge - 0.4, -1.6), (half + 0.6, PILLAR + 0.5, -0.12), 0.25, 'tbnew', 6, solid = False )
+
+
 def wheel():
-	"""Down round a pillar, over thorns. The way out has two locks : their suns are on ledges of the
-	walls, for who gets off the slabs at the right time, and are taken by hand."""
+	"""Down round a pillar, over thorns. The way out has three locks : two of their suns are on ledges of the
+	walls, for who gets off the slabs at the right time, the third is in the pillar itself. They're taken by hand."""
 	x, y = WHEEL
 	z, low, top = LOWER, LOWER - 62, LOWER + 34
 	bands = ((z - 4, z - 1, ASHLAR, 9), (z - 30, z - 25, GLYPH, 11), (z + 14, z + 19, GLYPH, 11))
@@ -369,26 +410,30 @@ def wheel():
 	kit.room( (-182, 80, low), (-98, 162, top), CAVEFLOOR, ASHLAR, ASHLAR, { 'e' : [(98, 122, z, z + 20)], 's' : [(-124, -106, SHELF, SHELF + 17)] }, bands, 14 )
 	kit.box( ASHLAR, (-113, 98, z - 5), (-98, 122, z), top = FLOOR, faces = 'tbnsew', scale = 11 )
 	# The pillar it all goes round, broken off at the top.
-	kit.tube( BRICKS4, x, y, low, z + 4, 8, sides = 20, scale = 14 )
+	pillar( x, y, low, z + 4, WHEELS[2], 13.0 )      # (So high that he can jump in there.)
 	kit.disc( SUNSTONE, x, y, z + 4, 8, 20, whole = True )
-	for h in (z - 48, z - 32, z - 16): kit.tube( GOLDTRIM, x, y, h - 1.5, h + 1.5, 8.5, sides = 20, scale = 6, solid = False )
+	for h in (z - 48, z - 32, z - 4): kit.tube( GOLDTRIM, x, y, h - 1.5, h + 1.5, 8.5, sides = 20, scale = 6, solid = False )
 	idol( 5, x, y, z + 4 )
 	for i, h in enumerate( WHEELS ):
 		for k in range( 2 ): piece( 'slab', x, y, h, 0, 'orbit 21 %d phase %g' % (16 if i % 2 == 0 else -14, (0.5 * k + 0.13 * i) % 1) )
-	# The two locks' suns.
+	# The three locks' suns.
+	def key( name, sx, sy, h, turn, light = (1.6, 1.1, 0.4) ):
+		stand( sx, sy, h, h + 1.9 )
+		piece( 'key', sx, sy, h + 3.4, turn, 'spin 4 grab gives %s aside' % name )
+		kit.lamp( (sx, sy, h + 5), light, 0.8, 28, harry = False )
 	def ledge( name, a, b, c, d, h, sx, sy ):
 		kit.box( ASHLAR, (a, b, h - 4), (c, d, h), top = FLOOR, faces = 'tbnsew', scale = 11 )
 		kit.box( GOLDTRIM, (a - 0.3, b - 0.3, h - 3), (c + 0.3, d + 0.3, h - 1.6), faces = 'tbnsew', scale = 4, solid = False )
-		stand( sx, sy, h, h + 1.9 )
-		piece( 'key', sx, sy, h + 3.4, 0 if d - b < 12 else 90, 'spin 4 grab gives %s aside' % name )
-		kit.lamp( (sx, sy, h + 5), (1.6, 1.1, 0.4), 0.8, 28, harry = False )
+		key( name, sx, sy, h, 0 if d - b < 12 else 90 )
+	key( 'keyC', *in_pillar( -3.4 ), WHEELS[2], IN_PILLAR - 90, (0.75, 0.33, 0.08) )
+	kit.lamp( (*in_pillar( 1.0 ), WHEELS[2] + 8.5), (0.6, 0.25, 0.06), 1.0, 40 )      # (It shines out of there.)
 	ledge( 'keyA', -182, 112, -172, 128, WHEELS[1], -179.4, 120 )
 	ledge( 'keyB', -148, 152, -132, 162, WHEELS[3], -140, 159.4 )
 	for a, b, turn, h in ((-181.7, 120, 90, WHEELS[1]), (-140, 161.7, 0, WHEELS[3])):
 		with kit.turned( a, b, h, turn ): panel( SUNSTONE, (-5, 0), (5, 0), 7.5, 17.5 )
 	kit.box( ASHLAR, (-128, 80, SHELF - 5), (-102, 92, SHELF), top = FLOOR, faces = 'tbnsew', scale = 11 )
-	piece( 'gate', -115, 78.6, SHELF, 0, 'when keyA when keyB after 1 move 0 0 -17.6 2.5 aside' )
-	shot( 'keyA+keyB', (-108, 116, SHELF + 16), (-115, 80, SHELF + 7), 2.8, 'after 0.8 to', numbers( (-110, 110, SHELF + 14) ) )
+	piece( 'gate', -115, 78.6, SHELF, 0, 'when keyA when keyB when keyC after 1 move 0 0 -17.6 2.5 aside' )
+	shot( 'keyA+keyB+keyC', (-108, 116, SHELF + 16), (-115, 80, SHELF + 7), 2.8, 'after 0.8 to', numbers( (-110, 110, SHELF + 14) ) )
 	with kit.model( [(x, y, low, 0)] ) as number:
 		for i in range( 9 ):
 			for j in range( 9 ):
@@ -415,6 +460,8 @@ WALLS = ((-44, -151, -129, 3.4), (-104, -151, -137, 13), (-122, -143, -129, 13),
 
 
 BOULDER_FROM, BOULDER_WAITS = 60, 0.4       # Where it is as he can run again, and how long it stays there.
+BOULDER_TO  = RUN_END + 8.0                 # Where it's stuck in the end : against the two pillars it doesn't fit through.
+CAVERN_ROOM = ((-168, -326, CAVERN - 2), (-84, -264, CAVERN + 30))      # He's past it there.
 
 
 def boulder_at( y ):
@@ -483,8 +530,17 @@ def boulder():
 	# One sees it come out from behind it (shot), then it's after him.
 	out = BOULDER_FROM - 69
 	piece( 'boulder', x, 69, slope_z( 69 ) + 9.7, 0, 'until chase when run after 0.5 move 0 %g %g 1.6 rolls 9.4 aside' % (out, out * SLOPE) )
-	far = RUN_END - 4 - BOULDER_FROM
-	piece( 'boulder', x, BOULDER_FROM, slope_z( BOULDER_FROM ) + 9.7, 0, 'from chase when chase after %g move 0 %g %g %.2f steady rolls 9.4 deadly aside' % (BOULDER_WAITS, far, far * SLOPE, -far / BOULDER_SPEED) )
+	far = BOULDER_TO - BOULDER_FROM
+	piece( 'boulder', x, BOULDER_FROM, slope_z( BOULDER_FROM ) + 9.7, 0, 'from chase when chase after %g move 0 %g %g %.2f steady rolls 9.4 deadly spent aside' % (BOULDER_WAITS, far, far * SLOPE, -far / BOULDER_SPEED) )
+	# There it stays, for good once he's in the cavern : only a big stone in the way by then, and what it brought down with it
+	# shuts the corners it leaves. (Nobody gets back up.)
+	stops = BOULDER_WAITS - far / BOULDER_SPEED
+	with kit.model( [(x, BOULDER_TO, slope_z( BOULDER_TO ), 0)] ) as number:
+		for px, py, h, r in ((-9.3, 1.5, 1.2, 2.3), (-8.6, -3.6, 0.8, 1.6), (9.0, 0.6, 1.4, 2.6), (8.3, -4.2, 0.7, 1.5), (9.6, -2.6, 3.9, 1.5)): kit.ball( GREYROCK, px, py, h, r, sides = 7, rows = 5, lumps = 0.35, scale = 8, seed = int( px * 3 + 40 ), solid = False )
+		kit.solid_box( (-11, -1.5, -1), (11, 1.5, 24), HARRY_ONLY )
+	own( 'wedge', number )
+	piece( 'wedge', x, BOULDER_TO, slope_z( BOULDER_TO ), 0, 'from chase after %.2f aside' % stops )
+	for side_x, h in ((-7, 3), (7, 3), (0, 14)): effect( DUST, x + side_x, BOULDER_TO - 6, slope_z( BOULDER_TO ) + h, 'when chase after %.2f for 0.6' % stops )
 	shot( 'run', (-132, -2, slope_z( -2 ) + 9), (-140, 58, slope_z( 58 ) + 9), 2.1, 'to', numbers( (-133, 4, slope_z( 4 ) + 9) ), 'then chase' )
 	for side_x, h in ((-7, 4), (0, 12), (7, 6), (-5, 18), (6, 19)): effect( DUST, x + side_x, 57, slope_z( 58 ) + h, 'when run for 0.7' )
 	kit.lamp( (x, 44, slope_z( 44 ) + 17), (3.0, 1.6, 0.6), 2.0, 50 )
@@ -495,8 +551,9 @@ def boulder():
 	own( 'facade', number )
 	piece( 'facade', x, 58.3, slope_z( 58.3 ), 0, 'until run aside' )
 	zone( 'run', (-151, 6, -160), (-129, 33, -100) )
-	lines.append( 'signal  run again' )
-	lines.append( 'signal  chase again' )
+	# (Back at an earlier flag it all begins again. Not once he has got through.)
+	zone( 'safe', *CAVERN_ROOM )
+	for signal in ('run', 'chase'): lines.append( 'signal  %s again until safe' % signal )
 
 
 def crystal( x, y, z, long, r, lean, turn, color = (0.55, 0.85, 1.25), spin = 0.0 ):

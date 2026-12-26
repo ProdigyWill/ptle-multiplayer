@@ -82,6 +82,26 @@ def climb():
 			kit.box( GOLDTRIM, (side * 2.9 - 0.5, 49.0, z + 12.6), (side * 2.9 + 0.5, 61.4, z + 14.6), faces = 'tbnsew', scale = 4, solid = False )
 
 
+def rests( points, z ):
+	"""What holds one of the fallen trees : a stone on the well's low wall at both ends, hollowed out for it and tied to it, and
+	in the north its tip is in the foot of the ring of stone."""
+	points = np.array( points )
+	for y in (points[1][1], points[5][1]):
+		def at( along ): return [float( np.interp( along, points[:, 1], points[:, k] ) ) for k in (0, 2)]
+		x, _   = at( y )
+		out    = math.copysign( math.sqrt( (WELL + 1.65) ** 2 - x * x ), y )         # (Where the wall is, there.)
+		x, mid = at( out )
+		r      = 3.2 if y < 0 else 2.15
+		for wide, deep, low, high in ((r + 2.2, 3.0, RIM - 0.2, RIM + 2.0), (r + 1.4, 2.3, RIM + 2.0, mid - 0.35)):
+			cut_stone( BLOCK_OUT2, (x - wide, out - deep, low), (x + wide, out + deep, high), 0.35, 'tbnsew', 9 )
+		for along in (-1.1, 0.0, 1.1):      # The ropes : round the tree, and down into the stone.
+			cx, cz = at( out + along )
+			ring( ROOT, (cx, out + along, cz), r + 0.18, 0.3, 16, turn = 90 + 5 * along, round_as = 6 )
+	x = points[6][0] + (points[7][0] - points[6][0]) * 4 / 7
+	cut_stone( BLOCK_OUT2, (x - 3.2, 70.6, z - 3.3), (x + 3.2, 72.4, z + 2.5), 0.4, 'tbsew', 9 )
+	ring( GOLDTRIM, (x - 0.02, 70.6, z), 2.15, 0.35, 16, turn = 90, round_as = 6 )
+
+
 def crossing():
 	"""The last of the way out : right across the well on two vines, from the ledge in the west to one in the east,
 	where stairs go up to the altar. (Measured, proving_ground.py's chasm : from an edge he jumps to a vine some 19 away
@@ -100,8 +120,9 @@ def crossing():
 	# Two trees fell over the well, long ago. The vines hang from them.
 	for x, lean, seed in ((SWINGS[0], 1.4, 1), (SWINGS[1], -1.2, 2)):
 		z      = RIM + 5.3
-		points = [(x - 2.4 * lean, -81, z - 1.6), (x - 1.6 * lean, -62, z + 0.3), (x - 0.4 * lean, -30, z + 0.5), (x, 0, z), (x + 0.6 * lean, 32, z + 0.4), (x + 1.8 * lean, 60, z + 0.2), (x + 2.2 * lean, 67, z)]
-		limb( BARK, points, (3.6, 3.2, 2.8, 2.6, 2.4, 2.1, 1.7), 12, 5, scale = 11 )
+		points = [(x - 2.4 * lean, -81, z - 1.6), (x - 1.6 * lean, -62, z + 0.3), (x - 0.4 * lean, -30, z + 0.5), (x, 0, z), (x + 0.6 * lean, 32, z + 0.4), (x + 1.8 * lean, 60, z + 0.2), (x + 2.2 * lean, 67, z), (x + 2.6 * lean, 74, z - 0.1)]
+		limb( BARK, points, (3.6, 3.2, 2.8, 2.6, 2.4, 2.1, 1.9, 1.7), 12, 5, scale = 11 )
+		rests( points, z )
 		for i in range( 9 ):      # Its roots, in the air.
 			a = 2 * math.pi * (i + 0.3 * chance.random()) / 9
 			c, s, far = math.cos( a ), math.sin( a ), chance.uniform( 5, 8 )
@@ -116,7 +137,7 @@ def crossing():
 			w, long = chance.uniform( 2.0, 4.0 ), chance.uniform( 6, 15 )
 			edge = x + chance.choice( (-1.2, 1.2) )
 			kit.hanging( chance.choice( (MOSSVINE, VINES) ), ((edge, y - w, z - 1.5 - long), (edge, y + w, z - 1.5 - long), (edge, y + w, z - 1.2), (edge, y - w, z - 1.2)), normal = (0, 0, 0.7) )
-		for low, high in ((-84, -61), (61, 69)): kit.solid_box( (x - 3.4, low, RIM), (x + 3.4, high, RIM + 7.6) )      # (Not over the well : he swings up to it.)
+		for low, high in ((-84, -61), (61, 72)): kit.solid_box( (x - 3.4, low, RIM), (x + 3.4, high, RIM + 7.6) )      # (Not over the well : he swings up to it.)
 		vine( x, 0, SWING_FROM + 25 )
 
 

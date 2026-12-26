@@ -16,6 +16,9 @@ void ForgetSignals();
 	/// He's back at a flag : what's to happen again is forgotten.
 void ForgetRepeatedSignals( const CustomLevel& level );
 
+	/// Whether that's one of them (some are only until something else has happened).
+bool IsRepeated( const CustomLevel& level, int signal );
+
 	/// Every tick, before the pieces move : the boxes he's in, and what's over.
 void SignalsTick( const CustomLevel& level, EIHarry* harry );
 
@@ -32,3 +35,4 @@ bool SignalsEnd( const LevelPiece& piece );
 
 	/// All a piece waits for has happened, long enough ago.
 bool SignalsLetGo( const LevelPiece& piece );
+bool SignalsLetGo( const int* when, int whens, float afterSeconds );

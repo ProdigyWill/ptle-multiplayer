@@ -176,6 +176,27 @@ void FlagsFrameEnds( IDirect3DDevice9* dev )
 	if ( !known || memcmp( g_leftOver, g_drawnWith, sizeof(g_leftOver) ) == 0 ) memset( g_leftOver, 0, sizeof(g_leftOver) );
 }
 
+// How far before the camera these rows are of its near plane is : where it stands, the first two and the last are 0.
+static double NearPlane( const float rows[4][4] )
+{
+	const float* x = rows[0], * y = rows[1], * z = rows[2], * w = rows[3];
+	const auto minor = [&]( int i, int j ) { return (double) y[i] * w[j] - (double) y[j] * w[i]; };
+	const double all = x[0] * minor( 1, 2 ) - x[1] * minor( 0, 2 ) + x[2] * minor( 0, 1 );
+	if ( all == 0.0 ) return 0.0;
+	double near_ = z[3];
+	for ( int i = 0; i < 3; i++ ) {
+		double m[3][3];
+		for ( int j = 0; j < 3; j++ ) {
+			m[0][j] = j == i ? -x[3] : x[j];
+			m[1][j] = j == i ? -y[3] : y[j];
+			m[2][j] = j == i ? -w[3] : w[j];
+		}
+		const double eye = (m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0])) / all;
+		near_ += z[i] * eye;
+	}
+	return -near_;
+}
+
 // The camera the game draws this very thing with : its shaders keep the view times the
 // projection in c32 to c35 (transposed). Our own copies of the camera (Render.h) are written
 // by the game's thread, often a frame early or late : the flags blinked with those.
@@ -187,6 +208,12 @@ static bool DrawCamera( IDirect3DDevice9* dev, D3DMATRIX* camera )
 	// The last row is where the camera looks, one long. (Not so for something flat.)
 	const float* w = rows[3];
 	if ( fabsf( w[0] * w[0] + w[1] * w[1] + w[2] * w[2] - 1.0F ) > 0.01F ) return false;
+
+	// Nor is it the one a custom level's own sky is drawn with (LevelLook.cpp) : its near plane is a thousandth
+	// of the level's away, which is 1, or 0.04 at its nearest. With that the flags were as far off as the sky : they weren't seen at all,
+	// but for a green sheet in the sky now and then.
+	static const double SKYS_NEAR = 0.01;
+	if ( NearPlane( rows ) < SKYS_NEAR ) return false;
 
 	// The frame's first thing may still have what's left over from the frame before : the flags stood
 	// small in the middle of the screen, over everything, whenever Harry wasn't drawn first. (Left over
@@ -240,7 +267,19 @@ void ShowFlags( const std::vector<ShownFlag>& flags )
 }
 
 #ifdef PTLE_MP_EMBEDTESTS
-volatile LONG g_flagFrames = 0, g_flagFramesMissed = 0;
+volatile LONG g_flagFrames = 0, g_flagFramesMissed = 0, g_flagFramesWrong = 0;
+
+// Whether that's the camera the level itself is seen with : its near plane is that of the projection the game made last.
+static bool IsLevelsCamera( const D3DMATRIX& camera )
+{
+	const Matrix4f* level = CameraProjection();
+	if ( !level ) return true;
+	float rows[4][4];
+	for ( int i = 0; i < 4; i++ )
+		for ( int j = 0; j < 4; j++ ) rows[i][j] = camera.m[j][i];
+	const double its = -level->data[3][2], here = NearPlane( rows );
+	return fabs( here - its ) < its * 0.3;
+}
 #endif
 
 void DrawFlags( IDirect3DDevice9* dev )
@@ -266,6 +305,7 @@ void DrawFlags( IDirect3DDevice9* dev )
 	if ( before && !g_vertices.empty() ) g_flagFramesMissed += g_presentCount - drawnFrame - 1;
 	before = !g_vertices.empty();
 	if ( before ) g_flagFrames++;
+	if ( before && !IsLevelsCamera( camera ) ) g_flagFramesWrong++;
 #endif
 	drawnFrame = g_presentCount;
 	if ( !g_vertices.empty() ) DrawVertices( dev, camera );

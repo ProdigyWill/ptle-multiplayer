@@ -27,7 +27,13 @@ void ForgetSignals()
 void ForgetRepeatedSignals( const CustomLevel& level )
 {
 	for ( size_t i = 0; i < level.signals.size(); i++ )
-		if ( level.signals[i].again ) g_signals[i].on = false;
+		if ( IsRepeated( level, (int) i ) ) g_signals[i].on = false;
+}
+
+bool IsRepeated( const CustomLevel& level, int signal )
+{
+	const LevelSignal& s = level.signals[signal];
+	return s.again && (s.againUntil < 0 || !SignalIsOn( s.againUntil ));
 }
 
 bool GiveSignal( int signal )
@@ -62,9 +68,14 @@ bool SignalsEnd( const LevelPiece& piece )
 
 bool SignalsLetGo( const LevelPiece& piece )
 {
-	const uint32_t now = GetTickCount(), after = (uint32_t) (piece.afterSeconds * 1000.0F);
-	for ( int i = 0; i < piece.whens; i++ ) {
-		const SignalState& s = g_signals[piece.when[i]];
+	return SignalsLetGo( piece.when, piece.whens, piece.afterSeconds );
+}
+
+bool SignalsLetGo( const int* when, int whens, float afterSeconds )
+{
+	const uint32_t now = GetTickCount(), after = (uint32_t) (afterSeconds * 1000.0F);
+	for ( int i = 0; i < whens; i++ ) {
+		const SignalState& s = g_signals[when[i]];
 		if ( !s.on || now - s.since < after ) return false;
 	}
 	return true;

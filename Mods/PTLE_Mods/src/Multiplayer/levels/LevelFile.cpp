@@ -97,7 +97,7 @@ static int SignalNumber( const char* name, CustomLevel& level )
 	for ( size_t i = 0; i < level.signals.size(); i++ )
 		if ( _stricmp( level.signals[i].name.c_str(), name ) == 0 ) return (int) i;
 	if ( level.signals.size() >= MAX_SIGNALS ) return -1;
-	const LevelSignal signal = { name, 0.0F, false };
+	const LevelSignal signal = { name, 0.0F, false, -1 };
 	level.signals.push_back( signal );
 	return (int) level.signals.size() - 1;
 }
@@ -147,6 +147,16 @@ static bool ReadWaits( Words& words, CustomLevel& level, int& waits )
 	words.Take();
 	waits = SignalNumber( words.Take(), level );
 	return waits >= 0;
+}
+
+// One more of the signals something waits for.
+static bool ReadWhen( Words& words, CustomLevel& level, int when[MAX_WHENS], int& whens )
+{
+	words.Take();
+	const int signal = SignalNumber( words.Take(), level );
+	if ( signal < 0 || whens >= MAX_WHENS ) return false;
+	when[whens++] = signal;
+	return true;
 }
 
 static HitBy ReadHitBy( const char* word )
@@ -217,10 +227,7 @@ static bool ReadPiece( Words& words, const std::vector<ModelName>& models, Custo
 			if ( !words.Number( piece.swingDegrees ) || !words.Number( piece.swingSeconds ) || piece.swingSeconds < MIN_SECONDS ) return false;
 		}
 		else if ( words.Is( "when" ) ) {
-			words.Take();
-			const int signal = SignalNumber( words.Take(), level );
-			if ( signal < 0 || piece.whens >= MAX_WHENS ) return false;
-			piece.when[piece.whens++] = signal;
+			if ( !ReadWhen( words, level, piece.when, piece.whens ) ) return false;
 		}
 		else if ( words.Is( "from" ) ) {
 			words.Take();
@@ -241,6 +248,10 @@ static bool ReadPiece( Words& words, const std::vector<ModelName>& models, Custo
 		else if ( words.Is( "steady" ) ) {
 			words.Take();
 			piece.steady = true;
+		}
+		else if ( words.Is( "spent" ) ) {
+			words.Take();
+			piece.spent = true;
 		}
 		else if ( words.Is( "rolls" ) ) {
 			words.Take();
@@ -269,6 +280,7 @@ static bool ReadPiece( Words& words, const std::vector<ModelName>& models, Custo
 	level.treasures += piece.treasure;
 	if ( piece.freezes ) level.freezes = true;
 	if ( piece.flies && (piece.from < 0 || piece.moveSeconds || piece.floor > piece.position[2]) ) return false;
+	if ( piece.spent && !piece.Goes() ) return false;
 	return !piece.loops || (piece.moveSeconds && !piece.whens);
 }
 
@@ -328,12 +340,16 @@ static bool ReadShot( Words& words, CustomLevel& level, LevelShot& shot )
 	static const float SHORTEST = 0.5F, LONGEST = 10.0F;
 
 	shot = LevelShot();
-	shot.then = shot.signal[1] = -1;
-	const std::string both = words.Take();
-	const size_t plus = both.find( '+' );
-	shot.signal[0] = SignalNumber( both.substr( 0, plus ).c_str(), level );
-	if ( plus != std::string::npos && (shot.signal[1] = SignalNumber( both.substr( plus + 1 ).c_str(), level )) < 0 ) return false;
-	if ( shot.signal[0] < 0 || !words.Numbers( shot.eye, 3 ) || !words.Numbers( shot.target, 3 ) || !words.Number( shot.seconds ) ) return false;
+	shot.then = -1;
+	std::string all = words.Take();
+	for ( int& signal : shot.signal ) {
+		signal = -1;
+		if ( all.empty() ) continue;
+		const size_t plus = all.find( '+' );
+		if ( (signal = SignalNumber( all.substr( 0, plus ).c_str(), level )) < 0 ) return false;
+		all = plus == std::string::npos ? "" : all.substr( plus + 1 );
+	}
+	if ( shot.signal[0] < 0 || !all.empty() || !words.Numbers( shot.eye, 3 ) || !words.Numbers( shot.target, 3 ) || !words.Number( shot.seconds ) ) return false;
 	if ( shot.seconds < SHORTEST || shot.seconds > LONGEST ) return false;
 	memcpy( shot.to, shot.eye, sizeof(shot.to) );
 	if ( words.Is( "after" ) ) {
@@ -360,7 +376,7 @@ static uint32_t ReadThrown( const char* word )
 	return 0;
 }
 
-static bool ReadThrower( Words& words, LevelThrower& thrower )
+static bool ReadThrower( Words& words, CustomLevel& level, LevelThrower& thrower )
 {
 	static const float SHORTEST = 0.5F;
 
@@ -369,9 +385,17 @@ static bool ReadThrower( Words& words, LevelThrower& thrower )
 	if ( !thrower.type || !words.Numbers( thrower.position, 3 ) || !words.Numbers( thrower.way, 3 ) || !words.Number( thrower.seconds ) ) return false;
 	const float* const way = thrower.way;
 	if ( thrower.seconds < SHORTEST || way[0] * way[0] + way[1] * way[1] + way[2] * way[2] < 0.01F ) return false;
-	if ( words.Is( "phase" ) ) {
-		words.Take();
-		if ( !words.Number( thrower.phase ) || thrower.phase < 0.0F || thrower.phase > 1.0F ) return false;
+	while ( !words.Done() ) {
+		if ( words.Is( "when" ) ) {
+			if ( !ReadWhen( words, level, thrower.when, thrower.whens ) ) return false;
+			continue;
+		}
+		const std::string word = words.Take();
+		if ( word == "phase" )       { if ( !words.Number( thrower.phase ) || thrower.phase < 0.0F || thrower.phase > 1.0F ) return false; }
+		else if ( word == "uneven" ) { if ( !words.Number( thrower.uneven ) || thrower.uneven < 0.0F || thrower.uneven > 1.0F ) return false; }
+		else if ( word == "seeks" )  { if ( !words.Number( thrower.seeksFrom ) || thrower.seeksFrom <= 0.0F ) return false; }
+		else if ( word == "after" )  { if ( !words.Number( thrower.afterSeconds ) || thrower.afterSeconds < 0.0F ) return false; }
+		else return false;
 	}
 	return true;
 }
@@ -454,16 +478,21 @@ static bool ReadLine( Words& words, const char* what, CustomLevel& out, std::vec
 	if ( _stricmp( what, "signal" ) == 0 ) {
 		const int number = SignalNumber( words.Take(), out );
 		if ( number < 0 ) return false;
-		LevelSignal& signal = out.signals[number];
 		while ( !words.Done() ) {
 			if ( words.Is( "again" ) ) {
 				words.Take();
-				signal.again = true;
+				out.signals[number].again = true;
+				if ( words.Is( "until" ) ) {
+					words.Take();
+					const int until = SignalNumber( words.Take(), out );
+					if ( until < 0 ) return false;
+					out.signals[number].againUntil = until;
+				}
 				continue;
 			}
 			if ( !words.Is( "lasts" ) ) return false;
 			words.Take();
-			if ( !words.Number( signal.lasts ) || signal.lasts < MIN_BLINK ) return false;
+			if ( !words.Number( out.signals[number].lasts ) || out.signals[number].lasts < MIN_BLINK ) return false;
 		}
 		return true;
 	}
@@ -501,7 +530,7 @@ static bool ReadLine( Words& words, const char* what, CustomLevel& out, std::vec
 	}
 	if ( _stricmp( what, "thrower" ) == 0 ) {
 		LevelThrower thrower;
-		if ( !ReadThrower( words, thrower ) || out.throwers.size() >= MAX_THROWERS ) return false;
+		if ( !ReadThrower( words, out, thrower ) || out.throwers.size() >= MAX_THROWERS ) return false;
 		out.throwers.push_back( thrower );
 		return true;
 	}

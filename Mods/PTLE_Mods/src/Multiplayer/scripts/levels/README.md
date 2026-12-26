@@ -112,12 +112,18 @@ back when they leave, and the save never sees the level's.
 - `stonework.py` has what isn't a plain box : cut stones with bevelled edges, faces that stand out of a wall, turned
   pedestals, limbs, feathers and friezes. They cost triangles : a level may have 300000, its models counted each time.
 - `thrower` : a coconut or a melon every so often, that really hits his shield. It takes no heart : without the shield it
-  throws him back the way he came. `chute` in `stonework.py` is the shaft in the ceiling it falls out of. So that nobody
-  runs or dashes through without his shield : chutes at most 3.6 apart across the way, and the rows timed by how fast he
-  passes them (the stairs in `sun_outside.py`'s `gatehouse`). Try it in every lane, dashing.
+  throws him back the way he came. `chute` in `stonework.py` is the shaft in the ceiling it falls out of. `uneven 1` : at
+  any moment of its time, not like a clock. `when <signal>` : it waits for that (a door that opens).
+- So that nobody runs or dashes through without his shield : chutes at most 3.6 apart across the way, and `seeks <high>`,
+  how far over the floor they are. Then there's also one at the right time for him who comes without it (the stairs in
+  `sun_outside.py`'s `gatehouse`). Try it in every lane, dashing : only a rare one should get through.
 - `vine x y z [look 0..2]` : one of the game's vines, 25 long from there down. Its end should be about as high as the ledge
   he jumps from, and 18 to 20 away from it. A leap off one, with a double jump, goes 40 (`proving_ground.py`'s `chasm`).
-- `checkpoint ... quiet` : he comes back to it, but there's no flag and no sound. For where a skip has to be stopped.
+- `checkpoint ... quiet` : he comes back to it, but there's no flag and no sound, and the menu doesn't count it. For where a
+  skip has to be stopped, or for all of them, as in The Drowned Sun.
+- `deadly spent` : only deadly until its move is over (a boulder that has rolled out is a big stone in the way). So that it's
+  still there after he's brought back, `signal <name> again until <another>` : what it goes by is over at a flag only
+  as long as the other hasn't happened, say a `zone` he gets to once he's past it.
 - `proving_ground.py out.level` makes a small level with one place for each of these. The robot plays them :
   `TESTS="proving1 proving2 ... proving6"`. Try a new idea there before building a room round it.
 - `TESTS="way1-<name> way2-<name> ..."` : a robot goes from place to place as `<name>.way`, beside the

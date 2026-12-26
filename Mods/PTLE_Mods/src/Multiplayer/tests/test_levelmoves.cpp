@@ -8,17 +8,19 @@
 // D run (Heroic Dash when it's mashed), A attack, C crouch, I the item key, 0 1 6 7 9 those of the number pad,
 // u d l r his arm (the right stick) or the item in his hand.
 // item@at+n : he has item n in his hand from then on (sling, torch, pickaxes, TNT, shield, raft :
-// 0 to 5; none : 9), shot@at+0 : a picture then.
+// 0 to 5; none : 9), shot@at+0 : a picture then, put@at+0 : he's put back as at a flag, again@at+0 : the
+// menu's "Start again" (he's put back where the move began, not at the level's start).
 // hearts:n : how many he has as it begins (all of them, without it).
 // want:<what> : what must have come of it, or the test fails. A signal of the level's; back (he was
 // put back at a flag), hit (thrown back, a heart gone), unhurt, treasure, state<n>, up<z> (that
-// high) or past<y>, each with ! before it for the opposite.
+// high), past<y> or home (what's taken by hand is there, in its own place), each with ! before it for the opposite.
 // PTLE_MP_LEVELPART=n/count : only every count-th line.
 
 #include "tests/test_level.h"
 
 #include "levels/CustomLevels.h"
 #include "levels/LevelFile.h"
+#include "levels/LevelObjects.h"
 #include "levels/LevelPieces.h"
 #include "levels/LevelShots.h"
 #include "levels/LevelSignals.h"
@@ -37,7 +39,8 @@
 #ifdef PTLE_MP_EMBEDTESTS
 
 struct MoveKey { WORD key; int from, to; };
-struct MoveItem { int at, item; };   // Item -1 : a picture.
+enum { TAKE_PICTURE = -1, PUT_BACK = -2, START_AGAIN = -3 };
+struct MoveItem { int at, item; };   // An item, or one of those.
 
 struct Move
 {
@@ -96,13 +99,17 @@ static void ReadMoves( std::vector<Move>& moves )
 				continue;
 			}
 			if ( sscanf_s( word, "hearts:%d", &m.hearts ) == 1 ) continue;
-			const bool shot = strncmp( word, "shot@", 5 ) == 0;
-			if ( shot || strncmp( word, "item@", 5 ) == 0 ) {
-				if ( sscanf_s( word + 5, "%d+%d", &from, &length ) < 1 ) continue;
-				const MoveItem item = { from, shot ? -1 : length };
+			static const struct { const char* word; int item; } DOES[] = { { "item@", 0 }, { "shot@", TAKE_PICTURE }, { "put@", PUT_BACK }, { "again@", START_AGAIN } };
+			bool isItem = false;
+			for ( const auto& d : DOES ) {
+				const size_t size = strlen( d.word );
+				if ( strncmp( word, d.word, size ) != 0 ) continue;
+				isItem = true;
+				if ( sscanf_s( word + size, "%d+%d", &from, &length ) < 1 ) continue;
+				const MoveItem item = { from, d.item ? d.item : length };
 				m.items.push_back( item );
-				continue;
 			}
+			if ( isItem ) continue;
 			if ( word[1] == '@' && sscanf_s( word + 2, "%d+%d", &from, &length ) == 2 ) {
 				const MoveKey key = { KeyFor( word[0] ), from, from + length };
 				m.keys.push_back( key );
@@ -128,10 +135,30 @@ struct Outcome
 	bool  back, hit;
 	int   treasures;        // Before it.
 	bool  followed;
+	int   putAt;            // When he was last put somewhere by the move itself.
 	DWORD shotAt;           // When a shot began, and how long it was shown (0 : none has ended).
 	int   shotMs;
 	Vector3f lastAt;        // Where he was a tick ago.
 };
+
+// What he takes by hand is all there, in its place.
+static bool IsAllHome( const CustomLevel& level )
+{
+	static const float NEAR_IT = 0.5F;
+
+	for ( size_t i = 0; i < level.pieces.size(); i++ ) {
+		const LevelPiece& p = level.pieces[i];
+		if ( !p.grabbed ) continue;
+		const EInstance* piece = FindObject( Gizmod::getLevel(), PieceID( (int) i ) );
+		if ( !piece || !PieceIsThere( (int) i ) ) return false;
+		const AABB& b = piece->m_bounds;
+		const float off[3] = { (b.m_min.x + b.m_max.x) / 2.0F - p.position[0], (b.m_min.y + b.m_max.y) / 2.0F - p.position[1], (b.m_min.z + b.m_max.z) / 2.0F - p.position[2] };
+		mp_log( "[AT] HOME : piece %d is (%.2f, %.2f, %.2f) from its place.\n", (int) i + 1, off[0], off[1], off[2] );
+		for ( float o : off )
+			if ( fabsf( o ) > NEAR_IT ) return false;
+	}
+	return true;
+}
 
 static bool Came( const Outcome& o, const char* what )
 {
@@ -139,6 +166,7 @@ static bool Came( const Outcome& o, const char* what )
 	if ( what[0] == '!' ) return !Came( o, what + 1 );
 	if ( strcmp( what, "back" ) == 0 ) return o.back;
 	if ( strcmp( what, "hit" ) == 0 ) return o.hit;
+	if ( strcmp( what, "home" ) == 0 ) return level && IsAllHome( *level );
 	if ( strcmp( what, "unhurt" ) == 0 ) return !o.hit && !o.back;
 	if ( strcmp( what, "skipped" ) == 0 ) return o.shotMs > 0 && o.shotMs < 1000;      // (Each is longer.)
 	if ( strcmp( what, "treasure" ) == 0 ) return TreasuresFound() > o.treasures;
@@ -190,6 +218,11 @@ void StepLevelMoves( EIHarry* harry, DWORD now )
 		const MoveItem& item = m.items[itemsDone++];
 		if ( item.item >= 0 && item.item < 6 ) InventoryItem::setItemInHand( (InventoryItem::Item) item.item );
 		else if ( item.item >= 0 ) harry->m_inventory->m_itemInHandNext = 0;
+		else if ( item.item == PUT_BACK || item.item == START_AGAIN ) {
+			if ( item.item == START_AGAIN ) RestartCustomLevel();
+			PutHarry( harry, m.at );
+			outcome.putAt = elapsed;
+		}
 		else {
 			char name[64];
 			sprintf_s( name, "%s_%d", m.name, elapsed );
@@ -204,14 +237,15 @@ void StepLevelMoves( EIHarry* harry, DWORD now )
 	if ( LevelShotShown() && !outcome.shotAt ) outcome.shotAt = now;
 	if ( !LevelShotShown() && outcome.shotAt && !outcome.shotMs ) outcome.shotMs = (int) (now - outcome.shotAt);
 	outcome.hit |= harry->m_healthValue < (m.hearts ? m.hearts : harry->m_healthMax);
-	if ( elapsed > 60 ) {
-		if ( !outcome.followed ) {    // (He may be thrown back at once.)
+	if ( elapsed > outcome.putAt + 60 ) {
+		if ( !outcome.followed || outcome.putAt ) {    // (He may be thrown back at once.)
 			outcome.lastAt.x = m.at.position[0];
 			outcome.lastAt.y = m.at.position[1];
 		}
 		const float jump = fabsf( at.x - outcome.lastAt.x ) + fabsf( at.y - outcome.lastAt.y );
 		if ( jump > 15.0F ) outcome.back = true;
 		outcome.followed = true;
+		outcome.putAt    = 0;
 		outcome.lastAt   = at;
 		if ( at.y > outcome.farthest && !outcome.back ) outcome.farthest = at.y;
 	}
