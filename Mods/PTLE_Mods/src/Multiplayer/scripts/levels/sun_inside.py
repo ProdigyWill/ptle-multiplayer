@@ -62,11 +62,14 @@ def well():
 		if z != RIM and not (258 < a or a < 100): z = RIM
 		if z == UPPER - 4 or z == LOWER - 4 or z == 10:   # (Not in front of the doors.)
 			if min( abs( (a - door + 180) % 360 - 180 ) for door in (0, 90, 180, 270) ) < 22: continue
+		if z == RIM and (148 < a < 212 or not 24 < a < 336): continue      # (Nor where he swings across at the end.)
 		r = 47.8 if z < 0 else WELL - 0.8
 		if z == RIM: r = WELL - 0.8
+		# (Those on the rim come over the low wall there : all but the thin ones are cut off straight where they begin.)
+		lip, up = (WELL - 0.2, 2.75) if z == RIM else (r, 0.4)
 		with kit.turned( 0, 0, 0, a - 90 ):
 			w = chance.uniform( 3, 7 )
-			kit.card( chance.choice( (HANGVINES, VINES, MOSSVINE) ), ((-w, r, z - long), (w, r, z - long), (w, r, z + 0.4), (-w, r, z + 0.4)), normal = (0, -1, 0.4) )
+			kit.hanging( chance.choice( (HANGVINES, VINES, MOSSVINE) ) if z != 10 else VINES, ((-w, r, z - long), (w, r, z - long), (w, lip, z + up), (-w, lip, z + up)), normal = (0, -1, 0.4) )
 	for a in (152, 312):
 		with kit.turned( 0, 0, 0, a - 90 ): fall( WATERFALL, (-4, WELL - 5, DEEP), (4, WELL - 5, DEEP), (3, WELL - 1.3, 6), (-3, WELL - 1.3, 6), scale = 12, tint = (0.9, 1.0, 1.1) )
 
@@ -241,9 +244,17 @@ def cistern():
 		kit.quad( WHITE, (x0, y1, top + 14), (x1, y1, top + 14), (x1, y0, top + 14), (x0, y0, top + 14), glow = (0.55, 0.72, 0.95), solid = False, stops = 1, cell = 60 )
 		kit.lamp( (x, y, top + 8), (1.5, 2.1, 2.9), 7, 130 )
 		beam( (x, y, w), (x, y, top + 12), 14.4, 9, (0.10, 0.14, 0.18), (0.4, 1.45, 2.5) )
-		for i in range( 7 ):
-			vx, vy, wide = chance.choice( (x0 + 0.6, x1 - 0.6) ), chance.uniform( y0 + 3, y1 - 3 ), chance.uniform( 2.5, 5 )
-			kit.card( chance.choice( (HANGVINES, VINES) ), ((vx, vy - wide, top - 24), (vx, vy + wide, top - 24), (vx, vy + wide, top + 10), (vx, vy - wide, top + 10)), normal = (0, 0, 1) )
+		# What grows over its edges : from all four, some of it long and most of it short.
+		for i in range( 18 ):
+			long, wide = chance.choice( (8, 11, 15, 22, 28) ) * chance.uniform( 0.85, 1.15 ), chance.uniform( 1.6, 3.6 )
+			high = top + chance.uniform( 1, 9 )
+			if i % 3:
+				vx, vy = chance.choice( (x0 + 0.6, x1 - 0.6) ), chance.uniform( y0 + 4, y1 - 4 )
+				a, b   = (vx, vy - wide), (vx, vy + wide)
+			else:
+				vx, vy = chance.uniform( x0 + 4, x1 - 4 ), chance.choice( (y0 + 0.6, y1 - 0.6) )
+				a, b   = (vx - wide, vy), (vx + wide, vy)
+			kit.hanging( VINES, ((*a, high - long), (*b, high - long), (*b, high), (*a, high)), normal = (0, 0, 1) )
 	# The game draws and moves this itself, its waves and what floats on it too. It's of the kind that's under current :
 	# who falls in is thrown out again. Lightning runs over its face, and here and there it flashes.
 	lines.append( 'water   0 133 %g 128 126 deadly' % (w + 0.9) )
@@ -576,8 +587,8 @@ def gallery():
 	for y in (-240, -200, -164):
 		for px, out in ((left, 1), (right, -1)): torch( px, y, DEEP + 9, (out, 0), 0.8 )
 	for y in (-226, -180):
-		for px, a, b in ((left, y - 5, y + 5), (right, y + 5, y - 5)):
-			panel( MURAL2 if y > -200 else MURAL, (px, a), (px, b), DEEP + 3.9, DEEP + 12.7 )
+		for px, a, b in ((left, y - 4.5, y + 4.5), (right, y + 4.5, y - 4.5)):
+			panel( GOLDMONKEY if y > -200 else SUNSIGN, (px, a), (px, b), DEEP + 3.7, DEEP + 12.7 )
 	# The web first : it has no other way past it. Then the rubble.
 	piece( 'web', GALLERY, -226, DEEP, 0, 'by torch gives spun until spun after 0.9 aside' )
 	piece( 'web_burning', GALLERY, -226, DEEP, 0, 'from spun until spun after 1.6 aside' )

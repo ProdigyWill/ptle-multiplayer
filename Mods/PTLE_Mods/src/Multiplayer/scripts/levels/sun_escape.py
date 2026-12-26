@@ -2,7 +2,8 @@
 
 Up from its bottom in four stretches, one way only, by his items : the steps to the hanging ledge, and
 its face of crystal (pickaxes); over the lower ledges, where a stone from the sling across the well
-brings the next steps out; and by the upper ones, where rocks shut a doorway (TNT), to the rim.
+brings the next steps out; by the upper ones, where rocks shut a doorway (TNT); and from a last ledge in
+the west on two vines right across the well, to stairs that come up before the altar.
 """
 import math
 
@@ -17,6 +18,8 @@ HANG_LOW, HANG_HIGH = 198.75, 251.25          # The hanging ledges, over the sou
 HANG, PERCH = DEEP + 36.0, DEEP + 60.0         # How high they are : before the crystal, and on top of it.
 DISC = 172.0                                   # Where on the wall the disc is that brings steps out.
 OUT = 71.0                                     # Where a step waits in the wall.
+SWING_FROM, SWING_TO = 30.0, 38.0              # The ledges he swings from, in the west, and to, in the east.
+SWINGS = (-21.0, 18.0)                         # Where between them the vines are, along X.
 
 
 def rises():
@@ -24,7 +27,7 @@ def rises():
 	first  = [(118 + 23 * i, DEEP + 7.2 * (i + 1), 0.3 + 0.12 * i, 'sun', '') for i in range( 4 )]
 	inside = [(256 + 22 * i, PERCH + 3.5 * (i + 1), 0.6 + 0.12 * i, 'sun', '') for i in range( 5 )]                       # From the perch : they stay.
 	second = [(113.7 + 18.94 * i, LOWER + 4.4 * (i + 1), 0.2 + 0.18 * i, 'bridge', '') for i in range( 8 )]                # To the upper ledges.
-	last   = [(384 + 18.6 * i, UPPER + 6.9 * (i + 1), 0.3 + 0.12 * i, 'sun', 'crumble 1.4 4' if i % 3 == 1 else '') for i in range( 11 )]
+	last   = [(384 + 19.5 * i, UPPER + 7.5 * (i + 1), 0.3 + 0.12 * i, 'sun', 'crumble 1.4 4' if i % 3 == 1 else '') for i in range( 7 )]      # To the ledge in the west.
 	return first, inside, second, last
 
 
@@ -79,10 +82,48 @@ def climb():
 			kit.box( GOLDTRIM, (side * 2.9 - 0.5, 49.0, z + 12.6), (side * 2.9 + 0.5, 61.4, z + 14.6), faces = 'tbnsew', scale = 4, solid = False )
 
 
+def crossing():
+	"""The last of the way out : right across the well on two vines, from the ledge in the west to one in the east,
+	where stairs go up to the altar. (Measured, proving_ground.py's chasm : from an edge he jumps to a vine some 19 away
+	that ends at his feet, and a leap from one, with a double jump, goes 40.)"""
+	for middle, z, near, half in ((180, SWING_FROM, 40, 26.25), (0, SWING_TO, 37, 18.75)):
+		kit.ledge( near, WELL, z, 4, middle - half, middle + half, FLOOR, GLYPH, BLOCK2 )
+		for angle in (-0.72 * half, 0, 0.72 * half):      # What carries it.
+			with kit.turned( 0, 0, 0, middle + angle - 90 ):
+				cut_stone( ASHLAR, (-2.2, near + 4, z - 8), (2.2, WELL, z - 4), 0.4, 'bsew', 9, solid = False )
+				cut_stone( ASHLAR, (-1.8, near + 11, z - 13), (1.8, WELL, z - 8), 0.4, 'bsew', 9, solid = False )
+		with kit.turned( 0, 0, 0, middle - 90 ):
+			for side in (-1, 1):
+				with kit.turned( 0, 0, 0, side * 15 ): torch( 0, WELL * math.cos( math.radians( 3.75 ) ), z + 9.5, (0, -1), 1.0, 55 )
+	with kit.turned( 0, 0, 0, EAST - 90 ):
+		kit.stairs( -8, 8, 46.4, 61.9, SWING_TO, RIM, STEPS, 8, 9, cheeks = BLOCK_OUT2, foot = SWING_TO )
+	# Two trees fell over the well, long ago. The vines hang from them.
+	for x, lean, seed in ((SWINGS[0], 1.4, 1), (SWINGS[1], -1.2, 2)):
+		z      = RIM + 5.3
+		points = [(x - 2.4 * lean, -81, z - 1.6), (x - 1.6 * lean, -62, z + 0.3), (x - 0.4 * lean, -30, z + 0.5), (x, 0, z), (x + 0.6 * lean, 32, z + 0.4), (x + 1.8 * lean, 60, z + 0.2), (x + 2.2 * lean, 67, z)]
+		limb( BARK, points, (3.6, 3.2, 2.8, 2.6, 2.4, 2.1, 1.7), 12, 5, scale = 11 )
+		for i in range( 9 ):      # Its roots, in the air.
+			a = 2 * math.pi * (i + 0.3 * chance.random()) / 9
+			c, s, far = math.cos( a ), math.sin( a ), chance.uniform( 5, 8 )
+			foot = np.array( points[0] )
+			limb( ROOT, [foot + (c * 1.6, 1.5, s * 1.6), foot + (c * far * 0.6, -2.0, s * far * 0.6), foot + (c * far, -3.2 - chance.uniform( 0, 2 ), s * far - 0.8)], (1.1, 0.7, 0.12), 7, 3 )
+		for y, side, up in ((-44, 1, 0.8), (22, -1, 0.7), (47, 1, 0.9)):      # What's left of its branches.
+			limb( BARK, [(x, y, z), (x + side * 4.5, y + 2.0, z + 3.5 * up), (x + side * 7.5, y + 5.5, z + 8 * up)], (1.2, 0.8, 0.25), 8, 3, scale = 8 )
+		ring( ROOT, (x, 0, z), 2.75, 0.42, 16, turn = 90, round_as = 6 )                    # The vine, round it.
+		ring( ROOT, (x + 0.1, 0.8, z), 2.72, 0.36, 16, turn = 84, round_as = 6 )
+		for i in range( 9 ):
+			y = chance.choice( (-1, 1) ) * chance.uniform( 9, 52 )
+			w, long = chance.uniform( 2.0, 4.0 ), chance.uniform( 6, 15 )
+			edge = x + chance.choice( (-1.2, 1.2) )
+			kit.hanging( chance.choice( (MOSSVINE, VINES) ), ((edge, y - w, z - 1.5 - long), (edge, y + w, z - 1.5 - long), (edge, y + w, z - 1.2), (edge, y - w, z - 1.2)), normal = (0, 0, 0.7) )
+		for low, high in ((-84, -61), (61, 69)): kit.solid_box( (x - 3.4, low, RIM), (x + 3.4, high, RIM + 7.6) )      # (Not over the well : he swings up to it.)
+		vine( x, 0, SWING_FROM + 25 )
+
+
 # The water : from where, how far, in how many seconds. The first comes with his first step up; the others
 # as he gets to the next ledges, so that it's never far behind who's fast, and there at once for who's put
-# back at a flag. (Up to just under the rim : its foam was seen outside the wall round it.)
-FLOODS = (('flood', DEEP - 3, 82, 31.0), ('flood2', LOWER - 50, 90, 37.0), ('flood3', UPPER - 62, 138.8, 43.3))
+# back at a flag. (The last one stops under the ledge he swings from : he can take his time there.)
+FLOODS = (('flood', DEEP - 3, 82, 31.0), ('flood2', LOWER - 50, 90, 37.0), ('flood3', UPPER - 62, SWING_FROM - 8 - (UPPER - 62), 35.6))
 
 
 def flood():

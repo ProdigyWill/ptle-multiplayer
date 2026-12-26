@@ -77,6 +77,18 @@ static Vector3f CameFrom( const EIHarry* harry )
 
 static Vector3f g_cameFrom = { 0.0F, -1.0F, 0.0F };
 
+// Being shaken stops him for a good half second, so under many of them he hardly got anywhere : not again until
+// this long after the last time. The others burst on his shield all the same.
+static bool IsShakenAgain()
+{
+	static const ULONGLONG APART_MS = 1400;
+	static ULONGLONG shakenAt = 0;
+	const ULONGLONG now = GetTickCount64();
+	if ( now - shakenAt < APART_MS ) return false;
+	shakenAt = now;
+	return true;
+}
+
 // What the throwers throw takes no heart : on the shield it only shakes him, and without it it throws him back
 // where he came from. (As the game has it each took one, on the shield now and then too.)
 Rain WhatRainsOnHim( EIHarry* harry, Vector3f* back )
@@ -87,7 +99,7 @@ Rain WhatRainsOnHim( EIHarry* harry, Vector3f* back )
 	bool under = false;
 	if ( level ) for ( const LevelThrower& t : level->throwers ) under |= IsNear( t, harry->m_position, UNDER_THEM );
 	if ( !under ) return RAIN_NONE;
-	if ( ShieldIsUp( harry ) ) return RAIN_ON_SHIELD;
+	if ( ShieldIsUp( harry ) ) return IsShakenAgain() ? RAIN_ON_SHIELD : RAIN_IGNORED;
 	if ( IsThrownBack( harry ) ) return RAIN_IGNORED;      // (Down already.)
 	*back = g_cameFrom;
 	return RAIN_THROWS_BACK;

@@ -291,6 +291,19 @@ static bool ReadWater( Words& words, LevelWater& water )
 	return water.size[0] >= SMALLEST && water.size[1] >= SMALLEST;
 }
 
+static bool ReadVine( Words& words, LevelVine& vine )
+{
+	vine = LevelVine();
+	if ( !words.Numbers( vine.position, 3 ) ) return false;
+	if ( words.Is( "look" ) ) {
+		float look = 0.0F;
+		words.Take();
+		if ( !words.Number( look ) || look < 0.0F || look >= (float) VINE_LOOKS ) return false;
+		vine.look = (int) look;
+	}
+	return true;
+}
+
 static bool ReadEffect( Words& words, CustomLevel& level, LevelEffect& effect )
 {
 	effect = LevelEffect();
@@ -468,6 +481,12 @@ static bool ReadLine( Words& words, const char* what, CustomLevel& out, std::vec
 		out.waters.push_back( water );
 		return true;
 	}
+	if ( _stricmp( what, "vine" ) == 0 ) {
+		LevelVine vine;
+		if ( !ReadVine( words, vine ) || out.vines.size() >= MAX_VINES ) return false;
+		out.vines.push_back( vine );
+		return true;
+	}
 	if ( _stricmp( what, "effect" ) == 0 ) {
 		LevelEffect effect;
 		if ( !ReadEffect( words, out, effect ) || out.effects.size() >= MAX_EFFECTS ) return false;
@@ -525,11 +544,14 @@ static bool ReadLine( Words& words, const char* what, CustomLevel& out, std::vec
 		int waits  = -1;
 		if ( !ReadFlag( words, flag ) || out.checkpoints.size() >= MAX_CHECKPOINTS ) return false;
 		if ( !ReadFall( words, fall ) || !ReadWaits( words, out, waits ) ) return false;
+		const bool quiet = words.Is( "quiet" );
+		if ( quiet ) words.Take();
 		LevelBox room = { { 1.0F, 1.0F, 1.0F }, { 0.0F, 0.0F, 0.0F } };
 		if ( words.Is( "room" ) ) {
 			words.Take();
 			if ( !ReadBox( words, room ) ) return false;
 		}
+		out.quiet.push_back( quiet );
 		out.rooms.push_back( room );
 		out.checkpoints.push_back( flag );
 		out.falls.push_back( fall );

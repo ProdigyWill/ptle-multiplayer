@@ -78,7 +78,7 @@ def relic( r ):
 			for i in range( 24 ):
 				a = 2 * math.pi * i / 24
 				points.append( (d * r * math.cos( a ), y * r * face, d * r * math.sin( a )) )
-				places.append( (0.5 + 0.5 * d / 0.53 * math.cos( a ), 0.5 - 0.5 * d / 0.53 * math.sin( a )) )
+				places.append( (0.5 + 0.5 * d / 0.53 * math.cos( a ), 0.5 + 0.5 * d / 0.53 * math.sin( a )) )
 				colors.append( (1.0, 0.86, 0.5) if ring == 0 else (0.8, 0.55, 0.22) )
 		for i in range( 24 ):
 			k = (i + 1) % 24
@@ -159,7 +159,7 @@ def bent_gold( profile, part, times = 5, sides = 32, inward = False ):
 	"""A band round Y, between two of (radius, y), with that part of the picture on it. It looks along -Y, or outwards."""
 	(r0, y0), (r1, y1) = profile
 	points = [(r * math.cos( 2 * math.pi * i / sides ), y, r * math.sin( 2 * math.pi * i / sides )) for r, y in ((r0, y0), (r1, y1)) for i in range( sides + 1 )]
-	places = [(i / sides * times, v) for v in (part[1], part[0]) for i in range( sides + 1 )]
+	places = [(i / sides * times, v) for v in part for i in range( sides + 1 )]
 	faces  = [t for i in range( sides ) for t in ((i, i + 1, i + sides + 2), (i, i + sides + 2, i + sides + 1))]
 	normal = np.array( (y0 - y1, r1 - r0) ) / math.hypot( r1 - r0, y1 - y0 )
 	if normal[1] > 1e-6 or (abs( normal[1] ) < 1e-6 and (normal[0] < 0) != inward): normal = -normal
@@ -171,7 +171,7 @@ def round_face( shader, r, y, dome, glow, coords = True ):
 	"""A disc that looks along -Y, its middle out a little."""
 	ring   = [(math.cos( math.pi * i / 16 ), math.sin( math.pi * i / 16 )) for i in range( 32 )]
 	points = [(0, y - dome, 0)] + [(r * c, y, r * s) for c, s in ring]
-	places = [(0.5, 0.5)] + [(0.5 + 0.5 * c, 0.5 - 0.5 * s) for c, s in ring] if coords else [(0, 0)] * 33
+	places = [(0.5, 0.5)] + [(0.5 + 0.5 * c, 0.5 + 0.5 * s) for c, s in ring] if coords else [(0, 0)] * 33
 	kit.add( shader, points, places, [(0, 1 + i, 1 + (i + 1) % 32) for i in range( 32 )], glow = glow, both = True, solid = False, stops = 0 )
 
 
@@ -247,7 +247,7 @@ def shared_models():
 		for face in (-1, 1):
 			p = [(x, 0.45 * face if z > -17.5 else 0.05 * face, z) for x, _, z in blade]
 			t = [(5, 0, 1), (5, 1, 2), (5, 2, 3), (5, 3, 4)]
-			kit.add( GOLD, p, [(x / 8 + 1, -z / 8) for x, _, z in p], t if face < 0 else [(a, c, b) for a, b, c in t], tint = (1.1, 1.05, 1.0) )
+			kit.add( GOLD, p, [(x / 8 + 1, z / 8) for x, _, z in p], t if face < 0 else [(a, c, b) for a, b, c in t], tint = (1.1, 1.05, 1.0) )
 	own( 'blade', number )
 	with kit.model( [(110, 0, LOWER + 20, 90), (110, 0, LOWER + 6, 90)] ) as number:
 		# (Higher than it goes down : its top never comes out of the ceiling, so there's no edge to grab.)
@@ -262,10 +262,10 @@ def shared_models():
 		with kit.model( [(27, GATE - 47, 6, 0)] ) as number: disc_target( lit )
 		own( name, number )
 	with kit.model( [(17, -248, 0, 0), (0, 191, LOWER + 2, 0)] ) as number:
-		with kit.scaled( 0.37 ): figure()        # (The game's idols are 2.2 high.)
+		with kit.scaled( 0.37 ), detail( 0.8 ): figure()        # (The game's idols are 2.2 high.)
 	own( 'idol', number )
 	with kit.model( [(80, 0, RIM + 6, 270)] ) as number:                # The same, come home : it glows a little, as the sun does.
-		with kit.scaled( 0.37 ): figure()
+		with kit.scaled( 0.37 ), detail( 0.8 ): figure()
 		with kit.turned( 0, 0.12, 1.3, 0 ): halo( 2.1, (0.34, 0.19, 0.05) )
 	own( 'idol_home', number )
 	with kit.model( [(0, 0, DEEP + 12, 0)] ) as number:
@@ -352,7 +352,7 @@ def shared_models():
 		kit.box( BLOCK3, (-5.5, -5.5, -1.4), (5.5, 5.5, 0), faces = 'bnsew', scale = 12 )
 		# (Its picture goes on where the floor's stops, and the cracks run out over that : no edge to see.)
 		x, y = CRACKED
-		kit.quad( FLOOR, (-5.5, -5.5, 0), (5.5, -5.5, 0), (5.5, 5.5, 0), (-5.5, 5.5, 0), coords = ((x - 5.5) / 12, -(y + 5.5) / 12, (x + 5.5) / 12, -(y - 5.5) / 12), solid = False )
+		kit.quad( FLOOR, (-5.5, -5.5, 0), (5.5, -5.5, 0), (5.5, 5.5, 0), (-5.5, 5.5, 0), coords = ((x - 5.5) / 12, -(y - 5.5) / 12, (x + 5.5) / 12, -(y + 5.5) / 12), solid = False )
 		wide, n = 7.4, 8
 		points = [(wide * (2 * i / n - 1), wide * (2 * j / n - 1), 0.12) for j in range( n + 1 ) for i in range( n + 1 )]
 		fades  = [128 * smooth( 1.0, 0.55, math.hypot( px, py ) / wide ) for px, py, _ in points]

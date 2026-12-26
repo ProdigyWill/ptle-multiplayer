@@ -117,7 +117,7 @@ static void ReadFolder( const std::string& folder, std::vector<FoundLevel>& out 
 			found.author      = level.author;
 			found.hash        = level.hash;
 			found.pieces      = (int) level.pieces.size();
-			found.checkpoints = (int) level.checkpoints.size();
+			found.checkpoints = (int) std::count( level.quiet.begin(), level.quiet.end(), false );
 		}
 		else found.error = error;
 		if ( found.hash && !GameHasModels( level ) ) found.error = NO_MODEL;

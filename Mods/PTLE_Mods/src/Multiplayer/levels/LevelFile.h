@@ -62,6 +62,8 @@ struct LevelPlace;
 //	            fall z                      the fall height from this flag on (a tower : falling
 //	                                        onto the floors below counts too)
 //	            when <signal>               it's only there once that has happened
+//	            quiet                       no flag is seen and nothing is heard : for where a level goes on
+//	                                        in a way its next flag has to know of, as down a shaft
 //	            room x y z x y z            being anywhere in that box is as good as touching it. A
 //	                                        level that goes down needs it : who misses a flag would
 //	                                        still have the fall height of the one before
@@ -81,6 +83,8 @@ struct LevelPlace;
 //	            deadly                      it's under current : who swims in it is flipped up into the air
 //	                                        and lands at his last flag, a heart poorer
 //	            kind 0..9                   how it looks, as the game's own (0 : temple pools, 6 : jungle)
+//	vine        x y z                       one of the game's vines, hung up there : 25 long, he swings and climbs on it.
+//	                                        Then maybe look 0..2 : green, or two others of the game's
 //	mood        x y z x y z r g b distance  the fog in a box, then maybe the CRC of its music. The last
 //	                                        one he's in counts
 //	place       <base 64>                   the level's own ground and walls, instead of the base's :
@@ -118,6 +122,8 @@ static const int MAX_ZONES       = 200;
 static const int MAX_MOODS       = 100;
 static const int MAX_WHENS       = 3;
 static const int MAX_WATERS      = 16;
+static const int MAX_VINES       = 16;
+static const int VINE_LOOKS      = 3;
 static const int MAX_EFFECTS     = 200;
 static const int MAX_SHOTS       = 30;
 static const int MAX_THROWERS    = 60;
@@ -216,6 +222,12 @@ struct LevelWater
 	int   kind;              // The game's.
 };
 
+struct LevelVine
+{
+	float position[3];       // Its top.
+	int   look;
+};
+
 struct LevelEffect
 {
 	uint32_t type;
@@ -265,6 +277,7 @@ struct CustomLevel
 	std::vector<LevelFlag>  checkpoints;
 	std::vector<float>      falls;   // Each checkpoint's fall height, once it's the last one grabbed.
 	std::vector<int>        waits;   // The signal each is only there after (-1 : none).
+	std::vector<bool>       quiet;   // Those that aren't shown.
 	std::vector<LevelBox>   rooms;   // Where he counts as having touched it (nowhere : low above high).
 	bool      hasFinish;
 	LevelFlag finish;
@@ -281,6 +294,7 @@ struct CustomLevel
 	std::vector<LevelZone>   zones;
 	std::vector<LevelMood>   moods;
 	std::vector<LevelWater>  waters;
+	std::vector<LevelVine>   vines;
 	std::vector<LevelEffect>  effects;
 	std::vector<LevelShot>    shots;
 	std::vector<LevelThrower> throwers;

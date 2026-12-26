@@ -104,11 +104,20 @@ back when they leave, and the save never sees the level's.
   (`COLORS` in `temple.py`) : a slice of a frieze, or an orange stone among grey ones, looks like a patch.
 - On a big wall use `ASHLAR` or `MOSS`, which go on without an end : `BLOCK`, `BLOCK2` and `BLOCK3` are pictures of one stone
   with a dark edge, and made straight lines right round a room. Where one stone ends and another begins in `bands`, `kit.course`
-  stands out as a moulding by itself. `kit.flipped` is for a picture that's upside down in the game's file.
+  stands out as a moulding by itself.
+- **A picture's v goes up.** What an image program shows of the game's textures is upside down : v 0 is the bottom of a wall.
+  `kit.quad`'s `coords` are (u0, v0, u1, v1) with v0 at the foot. Of leaves some have their foot at the top all the same
+  (`kit.grows`), and what hangs comes from `kit.hanging`, which ends in points instead of a straight cut and never lies in
+  one plane with the next one.
 - `stonework.py` has what isn't a plain box : cut stones with bevelled edges, faces that stand out of a wall, turned
   pedestals, limbs, feathers and friezes. They cost triangles : a level may have 300000, its models counted each time.
 - `thrower` : a coconut or a melon every so often, that really hits his shield. It takes no heart : without the shield it
-  throws him back the way he came. `chute` in `stonework.py` is the shaft in the ceiling it falls out of.
+  throws him back the way he came. `chute` in `stonework.py` is the shaft in the ceiling it falls out of. So that nobody
+  runs or dashes through without his shield : chutes at most 3.6 apart across the way, and the rows timed by how fast he
+  passes them (the stairs in `sun_outside.py`'s `gatehouse`). Try it in every lane, dashing.
+- `vine x y z [look 0..2]` : one of the game's vines, 25 long from there down. Its end should be about as high as the ledge
+  he jumps from, and 18 to 20 away from it. A leap off one, with a double jump, goes 40 (`proving_ground.py`'s `chasm`).
+- `checkpoint ... quiet` : he comes back to it, but there's no flag and no sound. For where a skip has to be stopped.
 - `proving_ground.py out.level` makes a small level with one place for each of these. The robot plays them :
   `TESTS="proving1 proving2 ... proving6"`. Try a new idea there before building a room round it.
 - `TESTS="way1-<name> way2-<name> ..."` : a robot goes from place to place as `<name>.way`, beside the

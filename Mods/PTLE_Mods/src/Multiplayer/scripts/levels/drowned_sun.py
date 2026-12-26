@@ -26,8 +26,9 @@ from temple import *
 # and with it the fall height of what comes next.
 # --------------------------------------------------------------------------------
 
-def checkpoint( x, y, z, turn, falls, low, high, when = '' ):
-	flag( 'checkpoint', x, y, z, turn, 'fall %g%s room %s' % (falls, when and ' when ' + when, box_of( low, high )) )
+def checkpoint( x, y, z, turn, falls, low, high, when = '', quiet = False ):
+	"""quiet : he comes back to it, but there's no flag to see and no sound. For the places where a skip is stopped."""
+	flag( 'checkpoint', x, y, z, turn, 'fall %g%s%s room %s' % (falls, when and ' when ' + when, ' quiet' if quiet else '', box_of( low, high )) )
 
 
 def flags():
@@ -36,18 +37,17 @@ def flags():
 	checkpoint( 2, -327, 8.1, 0, -33, (-60, -336, 2), (60, -319, 60) )
 	checkpoint( 0, -204, 0.2, 0, -33, (-56, -213, -3), (56, -196, 60) )
 	# (Who drops from the upper ledge before he has crossed the hall of blades comes back to this one : he'd have
-	# left out all of it. The one behind the blades lets him down.)
+	# left out all of it. The one behind the blades lets him down : a quiet one.)
 	with kit.turned( 0, 0, 0, EAST - 90 ):
 		checkpoint( 0, 75, UPPER + 0.2, 0, UPPER - 14, (-DOOR, 62, UPPER - 2), (DOOR, 84, UPPER + 22) )
-		checkpoint( 0, 159, UPPER + 0.2, 0, LOWER - 30, (-DOOR, 147, UPPER - 2), (DOOR, 166, UPPER + 20) )
+		checkpoint( 0, 159, UPPER + 0.2, 0, LOWER - 30, (-DOOR, 147, UPPER - 2), (DOOR, 166, UPPER + 20), quiet = True )
 	# (On the ledges he looks along them : with the wall behind him the camera has no room.)
 	checkpoint( 55, 0, LOWER + 0.2, 0, LOWER - 30, (46, -13, LOWER - 2), (72, 13, LOWER + 20) )
-	checkpoint( 0, 72, LOWER + 0.2, 0, LOWER - 30, (-DOOR, 62, LOWER - 2), (DOOR, 77, LOWER + 24) )
 	checkpoint( -105, 110, LOWER + 0.2, 90, LOWER - 70, (-114, 97, LOWER - 6), (-66, 123, LOWER + 20) )
 	checkpoint( -115, 70, slope_z( 70 ) + 0.2, 180, CAVERN - 21, (-125, 34, SHELF - 12), (-105, 77, SHELF + 18) )
 	checkpoint( -121, -276, CAVERN + 0.2, 0, CAVERN - 21, (-168, -326, CAVERN - 2), (-84, -264, CAVERN + 30) )
 	with kit.turned( 0, 0, 0, SOUTHWEST + 90 ): x, y, z = kit.world( [(0, -56, DEEP + 0.2)] )[0]
-	checkpoint( x, y, z, 315, DEEP - 10, (-66, -66, DEEP - 2), (-28, -28, DEEP + 20) )
+	checkpoint( x, y, z, 315, DEEP - 10, (-66, -66, DEEP - 2), (-28, -28, DEEP + 20), quiet = True )
 	checkpoint( *round_well( 55, 14, LOWER + 0.2 ), 14, DEEP - 10, (44, -13, LOWER - 2), (72, 32, LOWER + 20), 'sun' )      # (He passes it on his way down.)
 	checkpoint( *round_well( 55, 266, UPPER + 0.2 ), 270 - 4, DEEP - 10, (-16, -64, UPPER - 2), (30, -44, UPPER + 16), 'bridge' )
 	flag( 'finish', 73, 0, RIM + 3.4, 270, 'fall %g when sun' % (RIM - 15) )
@@ -120,13 +120,14 @@ def way_inside():
 		go( 'jump', (0, 129.5, z) )
 		go( 'run', (0, 140.5, z) )
 		go( 'jump', (0, 149, z) )
+		section( 5 )
 		go( 'run', (0, 160, z), (-12, 161, z), (-16.5, 162, z - 17), (-13.5, 174.5, low) )
 		go( 'smash', (-13.5, 174.5, low) )
 		go( 'grab', (-16, 177, low - 9) )
 		note( 'take', 3 )
 		go( 'double', (-4.5, 173, low) )
 		go( 'run', (0, 160, low), (0, 147, low), (0, 122, low), (0, 98, low), (0, 76, low), (4, 55, low) )
-	section( 5 )
+	section( 6 )
 	round_to( 'run', 3, LOWER )
 	round_to( 'run', 22, LOWER )
 	round_to( 'double', 41, LOWER )
@@ -135,7 +136,6 @@ def way_inside():
 	round_to( 'jump', 76, LOWER )
 	round_to( 'run', 89, LOWER )
 	go( 'run', (4, 74, LOWER) )
-	section( 6 )
 	w = CISTERN_WATER - 0.5
 	dry = CISTERN_WATER + 4
 	go( 'run', (0, 74, LOWER), (2, 101, w) )
@@ -232,11 +232,8 @@ def way_out():
 	round_to( 'jump', 343.5, UPPER )
 	round_to( 'run', 367.5, UPPER )
 	for step in last: round_to( 'double', *step[:2] )
-	round_to( 'double', 215, RIM, 67 )
-	for angle in (240, 270, 300, 330): round_to( 'run', angle, RIM, 75 )
-	go( 'run', (75, -21, RIM) )
-	go( 'jump', (75, -13, RIM + 1.6), (73, -7, RIM + 3.2) )
-	go( 'run', (73, 0, RIM + 3.2) )
+	round_to( 'double', 158, SWING_FROM, 52 )
+	round_to( 'run', 180, SWING_FROM, 50 )      # (The robot can't swing on vines : its way ends here.)
 
 
 # --------------------------------------------------------------------------------
@@ -270,7 +267,7 @@ def write( path, rays ):
 	kit.suns   = [(-0.55, -0.45, 0.70, 0.26, 0.36, 0.62, 0.03), (*DAWN, 2.3, 1.25, 0.6, 0.02)]
 	kit.sky    = [(0.16, 0.22, 0.42), (0.34, 0.32, 0.42), (1.2, 0.65, 0.35), DAWN]
 	parts = (canyon, canyon_things, ravine, plaza, pyramid, gatehouse, well, sun_chamber, blades, cistern, wheel, boulder, cavern, gallery, last_passage,
-		climb, flood, summit, jungle_all_round, shared_models, dome, flags, moods, way_outside, way_inside, way_out)
+		climb, crossing, flood, summit, jungle_all_round, shared_models, dome, flags, moods, way_outside, way_inside, way_out)
 	for part in parts: part()
 	kit.finish( rays )
 	head = ['name    The Drowned Sun', 'author  ProdigyWill', 'base    E411440A', 'sky     20 32 46', 'far     1600']

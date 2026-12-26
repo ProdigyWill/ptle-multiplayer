@@ -28,7 +28,7 @@ PAVING, SCORPION        = 0xD2D50FB7, 0x14C37673
 ASHLAR                  = SCORPION         # What masons cut : big plain blocks.
 GOLD, GOLDWALL, GOLDWALL2, GOLDTRIM = 0x08F99654, 0x421A7FA8, 0xDB132E12, 0x62331D1C
 SUNSTONE, GOLDFACE      = 0x4491D64D, 0xFEC52033
-TOONGLYPHS, DECOR, FACEBLOCK, FACEPAINT, MURAL, MURAL2 = 0x98590A3B, 0x8B3C5881, 0x969F5979, 0x00F3F317, 0xC8B11F20, 0x21732FDA
+TOONGLYPHS, DECOR, FACEBLOCK, FACEPAINT = 0x98590A3B, 0x8B3C5881, 0x969F5979, 0x00F3F317
 IDOLGOLD                = 0x1B2C423C       # What the game's own idols are made of : it shines as one goes round it.
 STATUEFACE, FACE        = 0x0465F448, 0x1AE10F16
 ROCK, GREYROCK, CLIFF, CAVEROCK, CAVEFLOOR = 0x778530AD, 0x753FF291, 0xF0786EBE, 0x47D338A1, 0x67D0B5B4
@@ -42,6 +42,7 @@ CAUSTICS, CHARCOAL      = 0xC7BC71DA, 0xCC847109
 BEAM, GLOW, WHITE, MOON = 0xE10A0B72, 0xAC9D3355, 0xA5B5FFD9, 0x20E70857
 FIRE, LAVA              = 0x7B1A4C85, 0xCFB808E5
 TARGET                  = 0x994760C0       # What the sling is for in the Great Tree : a mask, and a ring under it.
+GOLDMONKEY, SUNSIGN     = 0xFEC52033, 0xFA05B890      # Signs of the temples, each a whole square picture.
 CLEARWEB                = 0xB1FDC08A       # The game's web that burns. It's only seen where it's bright.
 ARCS                    = 0x6A2A787C       # Lightning that runs over something : the eels'.
 ICE, WEB, CRACKS        = 0x3D4DA720, 0xB94ECFBA, 0x4B97FA02       # (The cracks are seen through between them : they go over a floor.)
@@ -56,7 +57,7 @@ for s in (TREELEAVES, TREELEAVES2, PLANTA, GRASS, FIGLEAF, ELEPHANT, FERN, FERN2
 STONE  = (51, 47, 35)
 COLORS = {
 	BLOCK_OUT : (57, 54, 31), BLOCK_OUT2 : (60, 57, 35), BRICKS3 : (37, 36, 28), BRICKS6 : (42, 39, 29), BRICKS7 : (59, 55, 32), FLOOR2 : (31, 29, 24),
-	STEPS : (28, 28, 25), EDGE : (44, 43, 22), GLYPH : (26, 25, 20), GLYPH2 : (34, 32, 24), GLYPHS_WARM : (36, 36, 22), TOONGLYPHS : (34, 30, 13), MURAL : (62, 65, 38), MURAL2 : (55, 57, 33),
+	STEPS : (28, 28, 25), EDGE : (44, 43, 22), GLYPH : (26, 25, 20), GLYPH2 : (34, 32, 24), GLYPHS_WARM : (36, 36, 22), TOONGLYPHS : (34, 30, 13),
 	MOSS : (70, 50, 21), MOSS2 : (54, 51, 36), MOSS3 : (70, 50, 21), FACE : (47, 41, 21), CAVEROCK : (43, 37, 26), CAVEFLOOR : (57, 46, 24) }
 
 # Heights and sizes that more than one part of it goes by.
@@ -76,7 +77,9 @@ place  = Place( ambient = (0.42, 0.44, 0.55) )
 kit    = Kit( place, ALBEDO )
 kit.carved = {**dict.fromkeys( (GLYPH, GLYPH2, GLYPHS_WARM, TOONGLYPHS, EDGE, EDGE2, SUNBLOCK), 1 ), **dict.fromkeys( (TRIM, GOLDWALL, GOLDWALL2, GOLDTRIM, FACEBLOCK), 2 ), GOLD : 1}
 kit.tones  = {s : tuple( (to / of) ** 0.8 for to, of in zip( STONE, color )) for s, color in COLORS.items()}
-kit.flipped, kit.course = (FACEBLOCK,), ASHLAR
+kit.course = ASHLAR
+kit.grows  = {ELEPHANT : 'down', PLANTA : 'down', FIGLEAF : 'down', FERN2 : 'along'}
+kit.hangs  = {VINES : 'along', HANGVINES : 'up', MOSSVINE : 'up'}
 kit.plain  = {GOLDTRIM : (0.58, 0.9), TRIM : (0.4, 0.62), GOLDWALL : (0.9, 0.99), GOLDWALL2 : (0.3, 0.36)}
 lines, pieces, own_names, way = [], [], [], []
 
@@ -119,6 +122,11 @@ def shot( signal, eye, target, seconds, *words ):
 
 def thrower( what, x, y, z, way, seconds, phase ):
 	lines.append( 'thrower %s %s %s %g phase %.2f' % (what, numbers( kit.world( [(x, y, z)] )[0] ), move( *way ), seconds, phase) )
+
+
+def vine( x, y, z, look = 0 ):
+	"""One of the game's vines, hung up there. It's 25 long."""
+	lines.append( 'vine    %s%s' % (numbers( kit.world( [(x, y, z)] )[0] ), look and ' look %d' % look or '') )
 
 
 def move( x, y, z ):
@@ -241,15 +249,15 @@ def bush( x, y, z, size = 4.0 ):
 	kit.plant( kind, x, y, z, size * chance.uniform( 0.75, 1.3 ), leaves = chance.choice( (4, 5, 6) ), lean = chance.uniform( 0.35, 0.75 ), turn = chance.uniform( 0, 6 ), high = chance.uniform( 0.6, 0.95 ) )
 
 
-def water( x0, y0, x1, y1, z, deep = (0.012, 0.05, 0.06), light = 0.30, scale = 30.0, cell = 60.0 ):
-	"""Deep water : a dark face, and the light that plays on it."""
+def water( x0, y0, x1, y1, z, deep = (0.012, 0.05, 0.06), light = 0.30, scale = 30.0, cell = 60.0, east = False ):
+	"""Deep water : a dark face, and the light that plays on it. That drifts along -X, slowly; east : along +X."""
 	kit.quad( WHITE, (x0, y0, z - 0.25), (x1, y0, z - 0.25), (x1, y1, z - 0.25), (x0, y1, z - 0.25), glow = deep, stops = 0, solid = False, cell = cell )
-	kit.quad( CAUSTICS, (x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z), scale = scale, glow = (light * 0.6, light * 0.95, light), stops = 0, solid = False, through = True, cell = cell )
+	kit.quad( CAUSTICS, (x0, y0, z), (x1, y0, z), (x1, y1, z), (x0, y1, z), coords = ((x1 - x0) / scale, 0, 0, (y1 - y0) / scale) if east else None, scale = scale, glow = (light * 0.6, light * 0.95, light), stops = 0, solid = False, through = True, cell = cell )
 
 
 def fall( shader, a, b, c, d, **more ):
 	"""Water that falls down a quad."""
-	kit.quad( shader, a, b, c, d, solid = False, through = True, both = True, stops = 0, falls = True, **more )
+	kit.quad( shader, a, b, c, d, solid = False, through = True, both = True, stops = 0, **more )
 
 
 def cascade( shader, x, wide, line, scale, seed, alpha = 128, soft = 0.22, **more ):

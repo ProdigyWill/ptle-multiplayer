@@ -13,6 +13,7 @@
 #include "net/transport.h"
 #include "util/MatrixUtils.h"
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
+#include "levels/FlagDraw.h"
 #include "levels/LevelHud.h"
 #include "levels/LevelCamera.h"
 #include "levels/LevelShots.h"
@@ -458,6 +459,7 @@ static HRESULT __stdcall Present_Hook( IDirect3DDevice9* dev, const RECT* src, c
 #ifdef PTLE_MP_EMBEDTESTS
 	if ( g_zoneTest ) TestZoneFrame();
 #endif
+	FlagsFrameEnds( dev );
 	DrawOverlay( dev );
 	g_presentCount++;
 	if ( g_tagDiagOn ) {

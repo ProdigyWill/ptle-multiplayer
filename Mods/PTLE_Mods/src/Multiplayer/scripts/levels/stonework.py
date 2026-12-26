@@ -1,11 +1,27 @@
 """Shapes without hard edges, for what one looks at closely in The Drowned Sun : limbs and heads of its
 idols, stone that was cut by masons (bevelled), carvings that stand out of their wall, turned pedestals.
 """
+import contextlib
 import math
 
 import numpy as np
 
 from temple import *
+
+
+_detail = 1.0
+
+
+@contextlib.contextmanager
+def detail( share ):
+	"""Round things made in here have that share of their sides and rows : for small ones, that there are many of."""
+	global _detail
+	before, _detail = _detail, share
+	try: yield
+	finally: _detail = before
+
+
+def _fewer( count, least = 3 ): return count if _detail == 1.0 else max( min( count, least ), round( count * _detail ) )
 
 
 def smooth_grid( shader, rows, closed = False, coords = None, scale = 3.0, **more ):
@@ -37,6 +53,7 @@ def _curve( t, power ):
 def blob( shader, middle, radii, power = 2.0, sides = 14, rows = 9, **more ):
 	"""A ball, wide radii, with corners as soft as one likes : 2 a ball, 4 a cushion, 8 nearly a box."""
 	(x, y, z), (rx, ry, rz) = middle, radii
+	sides, rows = _fewer( sides, 6 ), _fewer( rows, 4 )
 	grid = []
 	for j in range( rows + 1 ):
 		out, up = _curve( math.pi * (j / rows - 0.5), power )
@@ -48,6 +65,7 @@ def blob( shader, middle, radii, power = 2.0, sides = 14, rows = 9, **more ):
 def limb( shader, points, radii, sides = 10, steps = 4, ends = True, **more ):
 	"""A bent, round thing along those points, thick radii there. ends : they're round (or in something else, and not seen)."""
 	points, radii = np.asarray( points, float ), np.asarray( radii, float )
+	sides, steps  = _fewer( sides, 5 ), _fewer( steps, 2 )
 	path, wide = [], []
 	for i in range( len( points ) - 1 ):      # (Through all of them, smoothly.)
 		a, b = points[max( i - 1, 0 )], points[min( i + 2, len( points ) - 1 )]
@@ -75,6 +93,7 @@ def limb( shader, points, radii, sides = 10, steps = 4, ends = True, **more ):
 def leaf( shader, foot, tip, wide, thick, broad = 0.65, rows = 9, sides = 10, **more ):
 	"""A feather or a leaf that stands along X : narrow at its foot, broadest that far up, round at its tip."""
 	foot, tip = np.asarray( foot, float ), np.asarray( tip, float )
+	rows, sides = _fewer( rows, 4 ), _fewer( sides, 6 )
 	way       = (tip - foot) / np.linalg.norm( tip - foot )
 	across    = np.cross( (0, 1, 0), way )
 	other     = np.cross( way, across )
@@ -90,6 +109,7 @@ def ring( shader, middle, r, thick, sides = 16, turn = 0.0, flat = 1.0, round_as
 	"""A hoop that lies flat, or stands (turn, degrees : tipped over about X). flat : how deep its other way is.
 	round_as : how many sides what it's bent from has."""
 	c, s = math.cos( math.radians( turn ) ), math.sin( math.radians( turn ) )
+	sides, round_as = _fewer( sides, 8 ), _fewer( round_as, 5 )
 	grid = []
 	for j in range( round_as + 1 ):
 		a    = 2 * math.pi * (j % round_as) / round_as
@@ -114,12 +134,12 @@ def turned_stone( shader, x, y, profile, sides = 20, scale = 4.0, **more ):
 		normal = ((z1 - z0) / length, (r0 - r1) / length)
 		points, normals, places = [], [], []
 		turns = max( 1, round( 2 * math.pi * max( r0, r1 ) / scale ) )
-		for r, z, v in ((r0, z0, length / scale), (r1, z1, 0.0)):
+		for r, z, v in ((r0, z0, 0.0), (r1, z1, length / scale)):
 			for i in range( sides + 1 ):
 				a = 2 * math.pi * (i % sides) / sides
 				points.append( (x + r * math.cos( a ), y + r * math.sin( a ), z) )
 				normals.append( (normal[0] * math.cos( a ), normal[0] * math.sin( a ), normal[1]) )
-				if whole: places.append( (0.08 + 0.8 * fro( i / sides * 4 ), 0.07 + 0.35 * fro( (done - v * scale) / scale / 0.35 )) )
+				if whole: places.append( (0.08 + 0.8 * fro( i / sides * 4 ), 0.07 + 0.35 * fro( (done - length + v * scale) / scale / 0.35 )) )
 				else:     places.append( (i / sides * turns, v) )
 		faces = [t for i in range( sides ) for t in ((i, i + 1, i + sides + 2), (i, i + sides + 2, i + sides + 1))]
 		kit.add( shader, points, places, faces, normals = normals, solid = False, **more )
@@ -155,7 +175,7 @@ def cut_stone( shader, low, high, bevel = 0.35, faces = 'tsew', scale = 11.0, so
 			for r in 'bt':
 				if not all( f in faces for f in (p, q, r) ): continue
 				c = facing( [(ends[p][0], ends[q][1], ends[r][1]), (ends[p][1], ends[q][0], ends[r][1]), (ends[p][1], ends[q][1], ends[r][0])] )
-				kit.add( shader, c, [(v[0] / scale, -v[2] / scale) for v in c], [(0, 1, 2)], solid = False, **more )
+				kit.add( shader, c, [(v[0] / scale, v[2] / scale) for v in c], [(0, 1, 2)], solid = False, **more )
 	if solid: kit.solid_box( low, high )
 
 

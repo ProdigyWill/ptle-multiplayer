@@ -195,6 +195,55 @@ static void AddWaters( const CustomLevel& level, std::vector<Section>& sections 
 	if ( s.count ) sections.push_back( s );
 }
 
+// The game's vines, as its levels have them (EIHavokVine, version 5) : read by 0x4F9690. Every one
+// of its 99 is 25 long, and hangs from its place.
+#pragma pack( push, 1 )
+struct VineRecord
+{
+	uint32_t id;
+	float    position[3];         // Its top.
+	uint32_t length;
+	uint32_t skeleton, model;     // (The skeleton is in the characters' archive.)
+	uint32_t idle;                // The animation it has when nobody's on it.
+	uint32_t farModel;            // What's drawn of it from far away.
+	float    unknown0[3];         // 0.2 each.
+	float    unknown1;            // 15.
+	uint32_t unknown2;            // 0 in most of them.
+	uint32_t idle2;               // Another animation.
+};
+#pragma pack( pop )
+static_assert( sizeof(VineRecord) == 60, "EIHavokVine's record, version 5" );
+
+static const uint32_t FIRST_VINE_ID = 0x4C590000;
+static const uint16_t VINE_VERSION  = 5;
+
+static void AddVines( const CustomLevel& level, std::vector<Section>& sections )
+{
+	static const uint32_t MODELS[VINE_LOOKS]     = { 0xE0D5ADE1, 0xA5276118, 0xB442E0F3 };
+	static const uint32_t FAR_MODELS[VINE_LOOKS] = { 0x2EDC5943, 0x6D3B596A, 0xFE8851F4 };
+
+	Section s;
+	strcpy_s( s.name, "EIHavokVine" );
+	s.version = VINE_VERSION;
+	s.count   = 0;
+	for ( const LevelVine& v : level.vines ) {
+		VineRecord r;
+		memset( &r, 0, sizeof(r) );
+		r.id = FIRST_VINE_ID + s.count++;
+		memcpy( r.position, v.position, sizeof(r.position) );
+		r.length      = 25;
+		r.skeleton    = 0x211C5D5D;
+		r.model       = MODELS[v.look];
+		r.idle        = 0xD4C18ECD;
+		r.farModel    = FAR_MODELS[v.look];
+		r.unknown0[0] = r.unknown0[1] = r.unknown0[2] = 0.2F;
+		r.unknown1    = 15.0F;
+		r.idle2       = 0xE5293CAB;
+		s.data.insert( s.data.end(), (uint8_t*) &r, (uint8_t*) (&r + 1) );
+	}
+	if ( s.count ) sections.push_back( s );
+}
+
 // The game's particle effects, as its levels have them (EIParticleEmit, version 1) : read by 0x631930.
 #pragma pack( push, 1 )
 struct EffectRecord
@@ -319,6 +368,7 @@ static void ChangeSections( const CustomLevel& level, std::vector<Section>& sect
 	}
 	AddPieces( level, sections );
 	AddWaters( level, sections );
+	AddVines( level, sections );
 	AddEffects( level, sections );
 	mp_log( "[LV] \"%s\" : %u of the level's objects left out, %u pieces added.\n", level.name, removed, (unsigned) level.pieces.size() );
 }

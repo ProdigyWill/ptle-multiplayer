@@ -18,7 +18,7 @@ title; players with another version are marked on its Players page.
   a jungle canyon, a gorge between waterfalls and a temple sunk around a well, with its own sky and
   light. Open the eyes of the door with the slingshot, burn your way in, get past blades, presses
   and a boulder, cross the cistern on the raft, take the golden sun and climb out before the water
-  does. Eleven flags, and five hidden idols : those you found are on show at the top.
+  does, on two vines right across the well. Nine flags, and five hidden idols : those you found are on show at the top.
 - In a custom level everyone has the same things : the slingshot, torch, pickaxes, TNT, shield, raft
   and the rest, ten hearts, and the Heroic Dash, Rising Strike and Smash Strike. Your own come back
   when you leave, and your save isn't touched.

@@ -7,6 +7,7 @@
 #include "Render.h"
 
 #include <math.h>
+#include <string.h>
 
 #include <vector>
 
@@ -164,18 +165,39 @@ static bool DrawsOnScreen( IDirect3DDevice9* dev )
 	return same;
 }
 
+static const UINT VIEW_PROJECTION = 32;      // Where the game's shaders keep the camera.
+
+// What the last thing of the frame before was drawn with, if that wasn't the flags' camera : the HUD's, mostly.
+static float g_drawnWith[4][4], g_leftOver[4][4];
+
+void FlagsFrameEnds( IDirect3DDevice9* dev )
+{
+	const bool known = SUCCEEDED( dev->GetVertexShaderConstantF( VIEW_PROJECTION, g_leftOver[0], 4 ) );
+	if ( !known || memcmp( g_leftOver, g_drawnWith, sizeof(g_leftOver) ) == 0 ) memset( g_leftOver, 0, sizeof(g_leftOver) );
+}
+
 // The camera the game draws this very thing with : its shaders keep the view times the
 // projection in c32 to c35 (transposed). Our own copies of the camera (Render.h) are written
 // by the game's thread, often a frame early or late : the flags blinked with those.
 static bool DrawCamera( IDirect3DDevice9* dev, D3DMATRIX* camera )
 {
-	static const UINT VIEW_PROJECTION = 32;
 	float rows[4][4];
 	if ( FAILED( dev->GetVertexShaderConstantF( VIEW_PROJECTION, rows[0], 4 ) ) ) return false;
 
 	// The last row is where the camera looks, one long. (Not so for something flat.)
 	const float* w = rows[3];
 	if ( fabsf( w[0] * w[0] + w[1] * w[1] + w[2] * w[2] - 1.0F ) > 0.01F ) return false;
+
+	// The frame's first thing may still have what's left over from the frame before : the flags stood
+	// small in the middle of the screen, over everything, whenever Harry wasn't drawn first. (Left over
+	// and right, if nothing moved. And one that's far from ours is right when the view has just jumped.)
+	static const float FAR_OFF = 8.0F;
+	const float* eye = g_rendCam.data[3];
+	bool isFar = false;
+	for ( const auto& row : { rows[0], rows[1], rows[3] } )
+		isFar |= fabsf( row[0] * eye[0] + row[1] * eye[1] + row[2] * eye[2] + row[3] ) > FAR_OFF;
+	if ( isFar && memcmp( rows, g_leftOver, sizeof(rows) ) == 0 ) return false;
+	memcpy( g_drawnWith, rows, sizeof(rows) );
 	for ( int i = 0; i < 4; i++ )
 		for ( int j = 0; j < 4; j++ ) camera->m[i][j] = rows[j][i];
 	return true;

@@ -78,8 +78,9 @@ class Kit:
 		self.last    = ()                   # Shaders that are drawn after all others.
 		self.tones   = {}                   # What a shader's light is multiplied by, so that different stones look like one.
 		self.carved  = {}                   # Shaders whose picture is a carving : how much wider than high it is. Shown whole.
-		self.plain   = {}                   # The part of a carving's picture without any : (from, to), downwards. For its tops.
-		self.flipped = ()                   # Shaders whose picture is upside down in the game's file.
+		self.plain   = {}                   # The part of a carving's picture without any : (from, to), upwards. For its tops.
+		self.grows   = {}                   # Leaves whose foot is at the top of their picture ('down'), or at its left ('along').
+		self.hangs   = {}                   # Shaders of what hangs down, by how their picture has it : 'up' (it grows there), 'along' (it lies).
 		self.course  = None                 # What a wall has where one stone ends and another begins : a course of this one stands out there.
 
 	# ---- Where things go
@@ -151,10 +152,10 @@ class Kit:
 		q = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
 		self.solid( p, [t for a, b, c, d in q for t in ((a, b, c), (a, c, d))], shader )
 
-	def quad( self, shader, a, b, c, d, scale = 12.0, coords = None, cell = None, solid = True, shift = 0.0, falls = False, **more ):
+	def quad( self, shader, a, b, c, d, scale = 12.0, coords = None, cell = None, solid = True, shift = 0.0, **more ):
 		"""coords : None, the texture lies as on the world, scale units wide; or (u0, v0, u1, v1) of
-		its picture over the whole quad. falls : upside down. (The game's falling water runs up a wall
-		whose picture stands as usual.)"""
+		its picture over the whole quad, u0 and v0 at a : a picture's v goes up, not down, as on the game's own walls.
+		(It was the other way round here until the coins were seen to be on their heads.)"""
 		a, b, c, d = (np.asarray( p, float ) for p in (a, b, c, d))
 		normal = np.cross( b - a, d - a )
 		if np.linalg.norm( normal ) < 1e-6: normal = np.cross( c - b, d - c )
@@ -162,7 +163,7 @@ class Kit:
 		cell   = cell or self.cell
 		wide   = max( np.linalg.norm( b - a ), np.linalg.norm( c - d ) )
 		high   = max( np.linalg.norm( d - a ), np.linalg.norm( c - b ) )
-		if shader in self.carved and not coords and not falls:
+		if shader in self.carved and not coords:
 			if abs( normal[2] ) < 0.7:
 				along, up = self._carving( shader, wide, high, scale )
 				coords = (0, 0, along, up)
@@ -173,7 +174,6 @@ class Kit:
 					a, b, c, d = b, c, d, a
 					wide, high = high, wide
 					coords = (0, low, wide / scale, far)
-		if shader in self.flipped and coords: coords = (coords[0], coords[3], coords[2], coords[1])
 		nu, nv = max( 1, int( math.ceil( wide / cell - 0.01 ) ) ), max( 1, int( math.ceil( high / cell - 0.01 ) ) )
 		inset  = [min( 0.3, 0.4 / max( wide, 0.01 ) ), min( 0.3, 0.4 / max( high, 0.01 ) )]
 		def point( u, v ): return (a * (1 - u) + b * u) * (1 - v) + (d * (1 - u) + c * u) * v
@@ -187,11 +187,10 @@ class Kit:
 				p = point( u, v )
 				points.append( p )
 				lit.append( point( min( 1 - inset[0], max( inset[0], u ) ), min( 1 - inset[1], max( inset[1], v ) ) ) )
-				if coords:                  places.append( (coords[0] + (coords[2] - coords[0]) * u, coords[3] + (coords[1] - coords[3]) * v) )
+				if coords:                  places.append( (coords[0] + (coords[2] - coords[0]) * u, coords[1] + (coords[3] - coords[1]) * v) )
 				elif abs( normal[2] ) > 0.7: places.append( (p[0] / scale, -p[1] / scale) )
-				else:                       places.append( ((shift + p @ across) / scale, -p[2] / scale) )
+				else:                       places.append( ((shift + p @ across) / scale, p[2] / scale) )
 		places = np.array( places )
-		if falls: places[:, 1] = -places[:, 1]
 		places -= np.floor( places.min( 0 ) + 1e-6 )      # (The file holds no big ones.)
 		triangles = []
 		for j in range( nv ):
@@ -217,7 +216,7 @@ class Kit:
 			column = nu // 2
 			steps  = np.linalg.norm( np.diff( rows[:, column], axis = 0 ), axis = 1 )
 			up[:]  = np.concatenate( [[0], np.cumsum( steps )] )[:, None]
-			places = np.stack( [across.reshape( -1 ) / scale + shift[0], -up.reshape( -1 ) / scale + shift[1]], 1 )
+			places = np.stack( [across.reshape( -1 ) / scale + shift[0], up.reshape( -1 ) / scale + shift[1]], 1 )
 		places -= np.floor( places.min( 0 ) )
 		triangles = []
 		for j in range( nv - 1 ):
@@ -301,7 +300,7 @@ class Kit:
 				# (By all of the wall : a hole in it cuts a carving, but doesn't move it.)
 				whole, up = self._carving( picture, around or length, high - low, size )
 				each, base = (around or length) / whole, around and -more.get( 'shift', 0.0 ) - float( a @ along )
-				places = lambda u0, u1: ((u0 + base) / each, (high - v1) / (high - low) * up, (u1 + base) / each, (high - v0) / (high - low) * up)
+				places = lambda u0, u1: ((u0 + base) / each, (v0 - low) / (high - low) * up, (u1 + base) / each, (v1 - low) / (high - low) * up)
 			run = None
 			for u0, u1 in list( zip( us, us[1:] ) ) + [(length, length)]:
 				hole = u1 <= u0 or any( o[0] < (u0 + u1) / 2 < o[1] and o[2] < (v0 + v1) / 2 < o[3] for o in openings )
@@ -386,7 +385,7 @@ class Kit:
 				normals.append( (-c, -s, 0) if inside else (c, s, (r0 - r1) / (z1 - z0)) )
 				low = min( max( z, z0 + 0.4 ), z1 - 0.4 ) if z1 - z0 > 1 else z
 				lit.append( (x + r * c, y + r * s, low) )
-				places.append( (i / sides * turns, up * (1 - t) if shader in self.carved else -(z - z0) / scale + math.ceil( (z1 - z0) / scale )) )
+				places.append( (i / sides * turns, up * t if shader in self.carved else (z - z0) / scale) )
 		triangles = []
 		for j in range( rows ):
 			for i in range( sides ):
@@ -413,8 +412,8 @@ class Kit:
 				c, s  = math.cos( angle ), math.sin( angle )
 				points.append( (x + d * c, y + d * s, z) )
 				lit.append( (x + e * c, y + e * s, z) )
-				if whole:    places.append( (0.5 + 0.5 * c * d / r, 0.5 - 0.5 * s * d / r) )
-				elif coords: places.append( (i / sides * coords, 1 - j / rings) )
+				if whole:    places.append( (0.5 + 0.5 * c * d / r, 0.5 + 0.5 * s * d / r) )
+				elif coords: places.append( (i / sides * coords, j / rings) )
 				elif shader in self.plain: places.append( (i / sides * max( 1, round( 6.28 * r / scale ) ), self.plain[shader][0] + (self.plain[shader][1] - self.plain[shader][0]) * j / rings) )
 				else:        places.append( ((x + d * c) / scale, -(y + d * s) / scale) )
 		triangles = []
@@ -458,7 +457,7 @@ class Kit:
 				n = (math.sin( b ) * math.cos( a ), math.sin( b ) * math.sin( a ), -math.cos( b ))
 				d = r * (1 + lumps * rough( n[0] * 1.5 + 7, n[1] * 1.5, n[2] * 1.5, seed ))
 				points.append( (x + n[0] * d, y + n[1] * d, z + n[2] * d * flat) )
-				places.append( (i / sides * max( 1, round( 6.28 * r / scale ) ), -j / rows * max( 1, round( 3.14 * r / scale ) )) )
+				places.append( (i / sides * max( 1, round( 6.28 * r / scale ) ), j / rows * max( 1, round( 3.14 * r / scale ) )) )
 		triangles = []
 		for j in range( rows ):
 			for i in range( sides ):
@@ -493,11 +492,50 @@ class Kit:
 		a, b, c, d = (np.asarray( p, float ) for p in points)
 		n = np.cross( b - a, d - a ) if normal is None else np.asarray( normal, float )
 		u0, v0, u1, v1 = coords
-		self.add( shader, [a, b, c, d], [(u0, v1), (u1, v1), (u1, v0), (u0, v0)], [(0, 1, 2), (0, 2, 3)], normals = [n] * 4,
+		self.add( shader, [a, b, c, d], [(u0, v0), (u1, v0), (u1, v1), (u0, v1)], [(0, 1, 2), (0, 2, 3)], normals = [n] * 4,
 			lit = [p + (0, 0, 0.6) for p in (a, b, c, d)], stops = stops, tint = tint, through = True, solid = False, both = both, **more )
+
+	def hanging( self, shader, points, normal = None, **more ):
+		"""What hangs down from an edge, its corners as a card's : its picture is turned so that its strands end in
+		points, wherever that is, and none is cut off in a straight line. Each hangs a little farther out or in than
+		others there : two in one plane flicker."""
+		a, b, c, d = (np.asarray( p, float ) for p in points)
+		seed   = int( abs( a @ (17.3, 31.7, 11.1) + c @ (5.9, 13.3, 7.7) ) * 64 )
+		def any_of( k ): return ((seed * 7919 + k * 104729) % 9973) / 9973.0
+		wide, long = np.linalg.norm( c - d ), np.linalg.norm( d - a )
+		out    = np.cross( b - a, d - a )
+		out[2] = 0.0
+		out   *= any_of( 0 ) * 0.7 / (np.linalg.norm( out ) + 1e-9)
+		a, b, c, d = a + out, b + out, c + out, d + out
+		if self.hangs.get( shader ) == 'along':
+			# (Two strands in its picture, one over the other : each here is one of them, as long as it likes.)
+			count = max( 1, int( round( wide / (long / 4.0) ) ) )
+			for i in range( count ):
+				p, q  = (i - 0.12) / count, (i + 1.12) / count
+				far   = 1.0 if i == int( any_of( 1 ) * count ) else 0.55 + 0.4 * any_of( i + 2 )
+				left, right = d + (c - d) * p, d + (c - d) * q
+				low_l, low_r = left + (a - d) * far, right + (b - c) * far
+				v     = 0.5 * ((seed + i) % 2)
+				corners = [low_l, low_r, right, left]
+				self.add( shader, corners, [(0.97, v + 0.02), (0.97, v + 0.48), (0.04, v + 0.48), (0.04, v + 0.02)], [(0, 1, 2), (0, 2, 3)], normals = [np.cross( b - a, d - a ) if normal is None else np.asarray( normal, float )] * 4,
+					lit = [p + (0, 0, 0.6) for p in corners], stops = 0.5, through = True, solid = False, both = True, **more )
+			return
+		# (Longest somewhere in its middle and short at its sides, where it's only tips : else it's a green rectangle.)
+		count = max( 4, int( round( wide / 1.7 ) ) )
+		first, points, places, lean = any_of( 1 ), [], [], 0.35 + 0.3 * any_of( 2 )
+		for i in range( count + 1 ):
+			t   = i / count
+			far = 0.3 + 0.7 * math.sin( math.pi * t ** (math.log( 0.5 ) / math.log( lean )) ) * (0.75 + 0.25 * any_of( i + 3 ))
+			top = d + (c - d) * t
+			points += [top + ((a + (b - a) * t) - top) * far, top]
+			places += [(first + t * wide / long, 0.03), (first + t * wide / long, 0.03 + 0.94 * far)]
+		normal = np.cross( b - a, d - a ) if normal is None else np.asarray( normal, float )
+		self.add( shader, points, places, [t for i in range( 0, 2 * count, 2 ) for t in ((i, i + 2, i + 3), (i, i + 3, i + 1))], normals = [normal] * len( points ),
+			lit = [p + (0, 0, 0.6) for p in points], stops = 0.5, through = True, solid = False, both = True, **more )
 
 	def plant( self, shader, x, y, z, size, leaves = 4, lean = 0.45, turn = 0.0, tint = (1, 1, 1), high = 1.0, coords = (0, 0, 1, 1) ):
 		"""Leaves out of one point, leaning away from it."""
+		grows = self.grows.get( shader )
 		for i in range( leaves ):
 			angle = turn + math.pi * 2 * i / leaves
 			c, s  = math.cos( angle ), math.sin( angle )
@@ -505,7 +543,11 @@ class Kit:
 			foot = np.array( (x + c * size * 0.08, y + s * size * 0.08, z - size * 0.06) )
 			side = np.array( (-s * w, c * w, 0) )
 			tip  = foot + np.array( (c * out, s * out, h) )
-			self.card( shader, (foot - side, foot + side, tip + side, tip - side), coords, tint = tint, normal = (c * 0.5, s * 0.5, 1) )
+			points = (foot - side, foot + side, tip + side, tip - side)
+			# (Not every leaf stands in its picture as it grows : one hung from its tip looks cut off.)
+			if   grows == 'down':  points = (tip - side, tip + side, foot + side, foot - side)
+			elif grows == 'along': points = (foot + side, tip + side, tip - side, foot - side)
+			self.card( shader, points, coords, tint = tint, normal = (c * 0.5, s * 0.5, 1) )
 
 	def tree( self, x, y, z, high, r, bark, leaves, random, crown = 16.0, count = 9, tint = (1, 1, 1), vines = None, solid = True ):
 		lean = (random.uniform( -0.08, 0.08 ) * high, random.uniform( -0.08, 0.08 ) * high)
@@ -516,7 +558,7 @@ class Kit:
 				a = 2 * math.pi * (i % sides) / sides
 				w = r * (1 - 0.45 * t) * (1 + (0.9 + 0.5 * math.cos( a * 3 + x )) * math.exp( -t * 9 ))
 				points.append( (x + lean[0] * t + w * math.cos( a ), y + lean[1] * t + w * math.sin( a ), z - 2 + (high + 2) * t) )
-				places.append( (i / sides * 2, -t * high / (r * 5)) )
+				places.append( (i / sides * 2, t * high / (r * 5)) )
 		triangles = []
 		for j in range( rows ):
 			for i in range( sides ):
@@ -539,7 +581,7 @@ class Kit:
 				c, s, d, w = math.cos( a ), math.sin( a ), crown * 0.4, random.uniform( 2, 4 )
 				p = top + (c * d, s * d, 0)
 				side, drop = np.array( (-s * w, c * w, 0) ), np.array( (0, 0, -high * random.uniform( 0.35, 0.6 )) )
-				self.card( vines, (p + drop - side, p + drop + side, p + side, p - side), tint = tint, normal = (0, 0, 1) )
+				self.hanging( vines, (p + drop - side, p + drop + side, p + side, p - side), tint = tint, normal = (0, 0, 1) )
 
 	def lamp( self, at, color, size = 0.6, reach = 60.0, harry = True ):
 		"""Light only. harry : it falls on him and the pieces too."""

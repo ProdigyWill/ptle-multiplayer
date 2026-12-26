@@ -105,14 +105,18 @@ static int FlagsThere()
 static int g_flagsShown = 0;       // How many were there when they were last handed over.
 
 // Hands the flags, as they are now, to the thread that draws them. A level with rooms of its own
-// shows the last one and the next : they're seen through its walls.
+// shows the last one and the next. (Quiet ones never are, and the one after them is the next.)
 static void ShowLevelFlags()
 {
 	std::vector<ShownFlag> flags;
 	const size_t count = g_level.checkpoints.size();
+	const auto isQuiet = []( int i ) { return i >= 0 && i < (int) g_level.quiet.size() && g_level.quiet[i]; };
+	int last = g_checkpoint, next = g_checkpoint + 1;
+	while ( isQuiet( last ) ) last--;
+	while ( isQuiet( next ) ) next++;
 	for ( size_t i = 0; i <= count; i++ ) {
-		const bool isNear = (int) i == g_checkpoint || (int) i == g_checkpoint + 1;
-		if ( !FlagIsThere( i ) || (g_level.place && !isNear) ) continue;
+		const bool isNear = (int) i == last || (int) i == next;
+		if ( !FlagIsThere( i ) || isQuiet( (int) i ) || (g_level.place && !isNear) ) continue;
 		const ShownFlag shown = { i < count ? g_level.checkpoints[i] : g_level.finish, i == count, g_grabbedAt[i] };
 		flags.push_back( shown );
 	}
@@ -548,7 +552,7 @@ void CustomLevelTick( EIHarry* harry )
 		g_grabbedAt[i] = GetTickCount() | 1;
 		ShowLevelFlags();
 		mp_log( "[LV] Checkpoint %d of %u.\n", i + 1, (unsigned) g_level.checkpoints.size() );
-		PlayLevelSound( harry, SOUND_FLAG );
+		if ( !g_level.quiet[i] ) PlayLevelSound( harry, SOUND_FLAG );
 	}
 	// (After the flags : the next one may be lower than the last one's fall height.)
 	if ( at.z < FallHeight() ) {

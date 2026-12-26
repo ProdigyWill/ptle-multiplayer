@@ -56,6 +56,19 @@ def runway():
 	for x in range( 40, 460, 80 ): kit.lamp( (x, -150, 60), (3.0, 2.7, 2.2), 3.0, 110 )
 
 
+CHASM, CHASM_VINES = -635, (62, 64, 66, 68)
+
+
+def chasm():
+	"""Farther south : 80 across, as the well is between the ledges of its last way over, with two vines over it in each of four lanes."""
+	kit.room( (-40, -660, 0), (260, -500, 110), FLOOR, BLOCK, BLOCK2 )
+	for x0, x1 in ((-40, 70), (150, 260)): kit.box( BLOCK3, (x0, -660, 0), (x1, -500, 40), top = FLOOR, faces = 'tew' )
+	for x in (10, 110, 210): kit.lamp( (x, -580, 85), (3.0, 2.7, 2.2), 3.0, 160 )
+	for i, top in enumerate( CHASM_VINES ):
+		for x in (88, 132): vine( x, CHASM + 35 * i, top )
+	zone( 'over', (150, -660, 39), (260, -500, 70) )
+
+
 def things():
 	with kit.model( [(at( 'mine' ), 30, 3, 0)] ) as number: kit.box( BLOCK3, (-5, -5, -5), (5, 5, 5), faces = 'tbnsew' )
 	own( 'block', number )
@@ -100,6 +113,7 @@ def write( path ):
 	kit.last = (BEAM, GLOW)
 	ground()
 	things()
+	chasm()
 	flag( 'start', at( 'mine' ), 0, 0.2, 0 )
 	lines.append( 'fall    -30' )
 	flag( 'finish', at( 'chain' ), 60, 0.2, 0 )

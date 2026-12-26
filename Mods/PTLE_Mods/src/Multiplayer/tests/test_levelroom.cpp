@@ -150,6 +150,13 @@ static bool Sent( const std::string& text, uint32_t hash )
 	return !download.on && !download.error[0] && CountFiles( folder ) == before + 1;
 }
 
+static std::string Repeated( const char* line, int times )
+{
+	std::string all;
+	for ( int i = 0; i < times; i++ ) all += line;
+	return all;
+}
+
 static bool Refused( const std::string& text )
 {
 	const int before = CountFiles( g_library + "\\Downloaded" );
@@ -334,6 +341,11 @@ static void CheckBadLevels()
 	Check( "nor with a model the game doesn't have", Refused( With( "model x 12345678\npiece x 0 0 0 0" ) ) );
 	Check( "nor with a start he falls from for ever", Refused( With( "fall 50" ) ) );
 	Check( "nor with a flag he does", Refused( With( "checkpoint 0 0 -50 0" ) ) );
+	Check( "a vine is fine", !Refused( With( "vine 0 -120 40\nvine 0 -100 40 look 2" ) ) );
+	Check( "but not one that hangs nowhere", Refused( With( "vine 0 -120" ) ) );
+	Check( "nor one of a look there isn't", Refused( With( "vine 0 -120 40 look 9" ) ) );
+	Check( "nor half a jungle of them", Refused( With( Repeated( "vine 0 -120 40\n", MAX_VINES + 1 ).c_str() ) ) );
+	Check( "a quiet flag is fine", !Refused( With( "checkpoint 0 -120 6.5 0 quiet" ) ) );
 	WriteText( g_library + "\\model.level", With( "model x 12345678\npiece x 0 0 0 0" ) );
 	Check( "not even from our own folder : the game would crash", !StartCustomLevel( (g_library + "\\model.level").c_str() ) );
 	DeleteFileA( (g_library + "\\model.level").c_str() );
