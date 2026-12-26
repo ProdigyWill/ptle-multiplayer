@@ -15,7 +15,7 @@ BAY    = 40.0     # From one to the next, along X.
 ICE    = 0x3D4DA720
 COBWEB = 0x94A1DA11
 
-BAYS = ['mine', 'press', 'grab', 'sling', 'torch', 'shield', 'water', 'ice', 'tnt', 'smash', 'crumble', 'chain', 'snow', 'snow2', 'roll', 'rain']
+BAYS = ['mine', 'press', 'grab', 'sling', 'torch', 'shield', 'water', 'ice', 'tnt', 'smash', 'crumble', 'chain', 'snow', 'snow2', 'roll', 'rain', 'chase', 'chase2']
 
 
 def at( name ): return BAY * BAYS.index( name )
@@ -117,6 +117,11 @@ def things():
 		for j in range( 5 ): lines.append( 'thrower coconut %s 0 0 -1 0.9 phase %.2f uneven 1 seeks 18 when rain after 1' % (numbers( (x - 7.2 + 3.6 * j, 30 + 4 * i, 18) ), (0.31 * i + 0.17 * j) % 1) )
 	for side in (-1, 1): kit.box( BLOCK3, (x + side * 13 - 4, 21, 0), (x + side * 13 + 4, 60, 12), scale = 12 )
 	zone( 'rain', (x - 10, -8, -1), (x + 10, -2, 10) )
+	# What comes after him, at 5 a second : faster as he's far ahead of it, and the other only if he were farther than he can get.
+	for name, past in (('chase', 0), ('chase2', 70)):
+		x = at( name )
+		piece( 'block', x, -14, 5.1, 0, 'when %s move 0 70 0 14 steady chases 10 4 %g deadly' % (name, past) )
+		zone( name, (x - 10, 20, -1), (x + 10, 60, 10) )
 	# A shot, and what comes after it.
 	shot( 'burnt', (at( 'torch' ) + 8, 12, 9), (at( 'torch' ), 30, 6), 1.5, 'then seen' )
 	for kind in SHINE: effect( kind, at( 'grab' ), 34, 6 )

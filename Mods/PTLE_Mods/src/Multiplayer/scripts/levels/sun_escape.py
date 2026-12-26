@@ -83,20 +83,22 @@ def climb():
 
 
 def rests( points, z ):
-	"""What holds one of the fallen trees : a stone on the well's low wall at both ends, hollowed out for it and tied to it, and
-	in the north its tip is in the foot of the ring of stone."""
-	points = np.array( points )
+	"""What holds one of the fallen trees : at both ends a stone that was made for the well's low wall. It's bent as that is, goes
+	over it and stands on both its sides, and the tree lies in it, tied down. In the north its tip is in the foot of the ring of stone."""
+	points, WALL = np.array( points ), WELL + 1.65      # (Its middle.)
 	for y in (points[1][1], points[5][1]):
 		def at( along ): return [float( np.interp( along, points[:, 1], points[:, k] ) ) for k in (0, 2)]
 		x, _   = at( y )
-		out    = math.copysign( math.sqrt( (WELL + 1.65) ** 2 - x * x ), y )         # (Where the wall is, there.)
+		out    = math.copysign( math.sqrt( WALL ** 2 - x * x ), y )         # (Where the wall is, there.)
 		x, mid = at( out )
-		r      = 3.2 if y < 0 else 2.15
-		for wide, deep, low, high in ((r + 2.2, 3.0, RIM - 0.2, RIM + 2.0), (r + 1.4, 2.3, RIM + 2.0, mid - 0.35)):
-			cut_stone( BLOCK_OUT2, (x - wide, out - deep, low), (x + wide, out + deep, high), 0.35, 'tbnsew', 9 )
+		angle  = math.degrees( math.atan2( out, x ) )
+		wide   = (3.2 if y < 0 else 2.15) + 1.6
+		for more, r0, r1, low, high in ((1.9, WELL - 0.9, WELL + 4.4, RIM - 1.0, RIM + 3.2), (0.0, WELL - 0.2, WELL + 3.6, RIM + 3.2, mid - 0.3)):
+			half = math.degrees( (wide + more) / WALL )
+			arc_stone( BLOCK_OUT2, angle - half, angle + half, r0, r1, low, high )
 		for along in (-1.1, 0.0, 1.1):      # The ropes : round the tree, and down into the stone.
 			cx, cz = at( out + along )
-			ring( ROOT, (cx, out + along, cz), r + 0.18, 0.3, 16, turn = 90 + 5 * along, round_as = 6 )
+			ring( ROOT, (cx, out + along, cz), wide - 1.42, 0.3, 16, turn = 90 + 5 * along, round_as = 6 )
 	x = points[6][0] + (points[7][0] - points[6][0]) * 4 / 7
 	cut_stone( BLOCK_OUT2, (x - 3.2, 70.6, z - 3.3), (x + 3.2, 72.4, z + 2.5), 0.4, 'tbsew', 9 )
 	ring( GOLDTRIM, (x - 0.02, 70.6, z), 2.15, 0.35, 16, turn = 90, round_as = 6 )
@@ -117,19 +119,17 @@ def crossing():
 				with kit.turned( 0, 0, 0, side * 15 ): torch( 0, WELL * math.cos( math.radians( 3.75 ) ), z + 9.5, (0, -1), 1.0, 55 )
 	with kit.turned( 0, 0, 0, EAST - 90 ):
 		kit.stairs( -8, 8, 46.4, 61.9, SWING_TO, RIM, STEPS, 8, 9, cheeks = BLOCK_OUT2, foot = SWING_TO )
-	# Two trees fell over the well, long ago. The vines hang from them.
+	# Two trees fell over the well, long ago. The vines hang from them, and who's up there can run along them. In the south
+	# they were sawn off just behind the wall, so that one can walk by.
 	for x, lean, seed in ((SWINGS[0], 1.4, 1), (SWINGS[1], -1.2, 2)):
 		z      = RIM + 5.3
-		points = [(x - 2.4 * lean, -81, z - 1.6), (x - 1.6 * lean, -62, z + 0.3), (x - 0.4 * lean, -30, z + 0.5), (x, 0, z), (x + 0.6 * lean, 32, z + 0.4), (x + 1.8 * lean, 60, z + 0.2), (x + 2.2 * lean, 67, z), (x + 2.6 * lean, 74, z - 0.1)]
-		limb( BARK, points, (3.6, 3.2, 2.8, 2.6, 2.4, 2.1, 1.9, 1.7), 12, 5, scale = 11 )
+		points = [(x - 1.75 * lean, -66.6, z + 0.25), (x - 1.6 * lean, -62, z + 0.3), (x - 0.4 * lean, -30, z + 0.5), (x, 0, z), (x + 0.6 * lean, 32, z + 0.4), (x + 1.8 * lean, 60, z + 0.2), (x + 2.2 * lean, 67, z), (x + 2.6 * lean, 74, z - 0.1)]
+		thick  = (3.3, 3.2, 2.8, 2.6, 2.4, 2.1, 1.9, 1.7)
+		limb( BARK, points, thick, 12, 5, scale = 11, sawn = TREERINGS, stands = True )
 		rests( points, z )
-		for i in range( 9 ):      # Its roots, in the air.
-			a = 2 * math.pi * (i + 0.3 * chance.random()) / 9
-			c, s, far = math.cos( a ), math.sin( a ), chance.uniform( 5, 8 )
-			foot = np.array( points[0] )
-			limb( ROOT, [foot + (c * 1.6, 1.5, s * 1.6), foot + (c * far * 0.6, -2.0, s * far * 0.6), foot + (c * far, -3.2 - chance.uniform( 0, 2 ), s * far - 0.8)], (1.1, 0.7, 0.12), 7, 3 )
-		for y, side, up in ((-44, 1, 0.8), (22, -1, 0.7), (47, 1, 0.9)):      # What's left of its branches.
-			limb( BARK, [(x, y, z), (x + side * 4.5, y + 2.0, z + 3.5 * up), (x + side * 7.5, y + 5.5, z + 8 * up)], (1.2, 0.8, 0.25), 8, 3, scale = 8 )
+		for i in range( 27 ): chance.random()      # (Its roots took so many : without them every tree that comes later would stand somewhere else.)
+		for y, side, up in ((-44, 1, 0.8), (22, -1, 0.7), (47, 1, 0.9)):      # What's left of its branches : out to the sides, or they'd be in his way up there.
+			limb( BARK, [(x, y, z), (x + side * 4.4, y + 1.6, z + 0.5 * up), (x + side * 8.0, y + 5.0, z + 2.4 * up)], (1.2, 0.8, 0.25), 8, 3, scale = 8 )
 		ring( ROOT, (x, 0, z), 2.75, 0.42, 16, turn = 90, round_as = 6 )                    # The vine, round it.
 		ring( ROOT, (x + 0.1, 0.8, z), 2.72, 0.36, 16, turn = 84, round_as = 6 )
 		for i in range( 9 ):
@@ -137,14 +137,17 @@ def crossing():
 			w, long = chance.uniform( 2.0, 4.0 ), chance.uniform( 6, 15 )
 			edge = x + chance.choice( (-1.2, 1.2) )
 			kit.hanging( chance.choice( (MOSSVINE, VINES) ), ((edge, y - w, z - 1.5 - long), (edge, y + w, z - 1.5 - long), (edge, y + w, z - 1.2), (edge, y - w, z - 1.2)), normal = (0, 0, 0.7) )
-		for low, high in ((-84, -61), (61, 72)): kit.solid_box( (x - 3.4, low, RIM), (x + 3.4, high, RIM + 7.6) )      # (Not over the well : he swings up to it.)
 		vine( x, 0, SWING_FROM + 25 )
 
 
 # The water : from where, how far, in how many seconds. The first comes with his first step up; the others
-# as he gets to the next ledges, so that it's never far behind who's fast, and there at once for who's put
-# back at a flag. (The last one stops under the ledge he swings from : he can take his time there.)
-FLOODS = (('flood', DEEP - 3, 82, 31.0), ('flood2', LOWER - 50, 90, 37.0), ('flood3', UPPER - 62, SWING_FROM - 8 - (UPPER - 62), 35.6))
+# as he gets to the next ledges, and are there at once for who's put back at a flag. Who gets more than CLOSE over it has it
+# come faster, up to so many times as fast : but on the ledges they begin at only once he's on his way up again (the last
+# number : how far over where it began), as he runs round the well there, and has things to do. The last one stops over the
+# last of the steps and under the ends of the vines : he can take his time on the ledge he swings from.
+CLOSE  = 14.0
+LAST   = SWING_FROM - 6.5
+FLOODS = (('flood', DEEP - 3, 82, 31.0, 2.5, 0), ('flood2', LOWER - 50, 90, 37.0, 2.5, 53), ('flood3', UPPER - 62, LAST - (UPPER - 62), 36.1, 2.2, 65))
 
 
 def flood():
@@ -155,8 +158,8 @@ def flood():
 		for i in range( 8 ):   # Foam along the wall.
 			with kit.turned( 0, 0, 0, 45 * i ): kit.quad( FOAM, (-24, WELL - 8, 0.4), (24, WELL - 8, 0.4), (25, WELL + 1, 1.2), (-25, WELL + 1, 1.2), coords = (0, 0, 4, 1), glow = (0.8, 0.9, 0.95), solid = False, through = True )
 	own( 'flood', number )
-	for signal, z, high, seconds in FLOODS:
-		piece( 'flood', 0, 0, z, 0, 'from %s when %s move 0 0 %g %g steady deadly aside' % (signal, signal, high, seconds) )
+	for signal, z, high, seconds, times, past in FLOODS:
+		piece( 'flood', 0, 0, z, 0, 'from %s when %s move 0 0 %g %g steady chases %g %g %g deadly aside' % (signal, signal, high, seconds, CLOSE, times, past) )
 		lines.append( 'signal  %s again' % signal )
 	zone( 'flood', (-62, 18, DEEP + 5), (-18, 62, DEEP + 24), when = 'sun' )       # On the first steps.
 	zone( 'flood', (-62, -62, HANG - 2), (62, 0, HANG + 20), when = 'sun' )

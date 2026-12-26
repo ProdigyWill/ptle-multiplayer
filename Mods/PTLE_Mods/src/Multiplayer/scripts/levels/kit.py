@@ -470,15 +470,17 @@ class Kit:
 
 	# ---- What makes it a place
 
-	def column( self, x, y, z0, z1, r, shaft, block, sides = 10, collar = 1.35, solid = True, band = None ):
-		"""A shaft between a foot and a head."""
+	def column( self, x, y, z0, z1, r, shaft, block, sides = 10, collar = 1.35, solid = True, band = None, under = False ):
+		"""A shaft between a foot and a head. under : its head is under a ceiling or a roof, so nobody sees its top."""
 		w, h = r * collar, r * 0.9
 		self.box( block, (x - w, y - w, z0), (x + w, y + w, z0 + h), solid = False, scale = w * 2 )
 		self.box( block, (x - w, y - w, z1 - h), (x + w, y + w, z1), faces = 'bnsew', solid = False, scale = w * 2 )
+		if not under: self.quad( block, (x - w, y - w, z1), (x + w, y - w, z1), (x + w, y + w, z1), (x - w, y + w, z1), scale = w * 2, coords = None if block in self.carved else (0, 0, 1, 1), solid = False )
 		self.tube( shaft, x, y, z0 + h, z1 - h, r, sides = sides, solid = False, scale = r * 3 )
 		if band:
 			middle = (z0 + z1) / 2
 			self.tube( band, x, y, middle - r * 0.7, middle + r * 0.7, r * 1.14, sides = sides, solid = False, scale = r * 1.4 )
+			for z, down in ((middle + r * 0.7, False), (middle - r * 0.7, True)): self.disc( band, x, y, z, r * 1.14, sides, r * 0.95, r * 1.4, down, rings = 1, solid = False )
 		if solid: self.solid_box( (x - r, y - r, z0), (x + r, y + r, z1) )
 
 	def frame_door( self, x0, x1, z0, z1, y, shader, wide = 3.0, deep = 1.6, top = 4.0 ):

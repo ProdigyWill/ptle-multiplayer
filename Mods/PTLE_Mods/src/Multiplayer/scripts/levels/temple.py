@@ -37,6 +37,7 @@ PLANTWALL, LEAFCLUSTER, TREELEAVES, TREELEAVES2 = 0x26A79D56, 0x4BA1B1E9, 0x24E5
 PLANTA, GRASS, FIGLEAF, ELEPHANT, FERN, FERN2 = 0x2A8CFF38, 0x37B5BEBB, 0x004371B2, 0x2E5907F8, 0x158DAB71, 0x6FA0DB0A
 VINES, HANGVINES, MOSSVINE, FLOWER = 0x67124CF4, 0x94A1DA11, 0x5E09916A, 0x594898A4
 BARK, BARK2, ROOT       = 0x21FB340D, 0x7A338683, 0x6087A714
+TREERINGS               = 0x254B7CE0       # Where a trunk was sawn off : the picture's a whole one.
 WATERFALL, FOAM, WATER, WATER2 = 0x26DFA557, 0xD2AAF892, 0x97B84973, 0x53D74E1C
 CAUSTICS, CHARCOAL      = 0xC7BC71DA, 0xCC847109
 BEAM, GLOW, WHITE, MOON = 0xE10A0B72, 0xAC9D3355, 0xA5B5FFD9, 0x20E70857
@@ -149,8 +150,8 @@ def zone( signal, a, b, says = '', when = '' ):
 	lines.append( 'zone    %s %s%s%s' % (signal, box_of( a, b ), when and ' when ' + when, says and ' say ' + says) )
 
 
-def mood( a, b, color, distance, music = None ):
-	lines.append( 'mood    %s %s %g%s' % (box_of( a, b ), numbers( color ), distance, ' %08X' % music if music else '') )
+def mood( called, a, b, color, distance, music = None, when = '' ):
+	lines.append( 'mood    %s %s %g%s%s called %s' % (box_of( a, b ), numbers( color ), distance, ' %08X' % music if music else '', when and ' when ' + when, called) )
 
 
 def go( how, *points ):

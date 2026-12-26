@@ -49,6 +49,9 @@ struct LevelPlace;
 //	            flies x y z floor           once its from has happened it's thrown that way (units a second), turns
 //	                                        over, falls to that height, lies there a moment and is gone
 //	            steady                      that move at one speed (or it's slower towards both ends)
+//	            chases close times past     that move (a steady one) goes faster the farther he is ahead of it : up to so
+//	                                        many times as fast, once he's twice as far as close. Not before he's as far as
+//	                                        past from where it began
 //	            spent                       deadly only on its way there : once that move is over it's just solid
 //	            rolls radius                turns over as it goes, like a ball that big
 //	            gives <signal>              stepping on it (or taking it) makes that happen
@@ -79,7 +82,7 @@ struct LevelPlace;
 //	            again                       it's over when he's brought back to a flag. Then maybe until <signal> :
 //	                                        not any more once that has happened
 //	fog         r g b distance              everything fades to that color, wholly so far away
-//	music       <CRC>                       what plays (one of the game's streams)
+//	music       <CRC>                       what plays (one of the game's streams), then maybe called <text>, as a mood
 //	water       x y z wide deep             the game's own water, its middle there : he swims in it, or
 //	                                        crosses it on the raft. Then maybe :
 //	            deadly                      it's under current : who swims in it is flipped up into the air
@@ -87,8 +90,10 @@ struct LevelPlace;
 //	            kind 0..9                   how it looks, as the game's own (0 : temple pools, 6 : jungle)
 //	vine        x y z                       one of the game's vines, hung up there : 25 long, he swings and climbs on it.
 //	                                        Then maybe look 0..2 : green, or two others of the game's
-//	mood        x y z x y z r g b distance  the fog in a box, then maybe the CRC of its music. The last
-//	                                        one he's in counts
+//	mood        x y z x y z r g b distance  the fog in a box. The last one he's in counts. Then maybe :
+//	            <CRC>                       its music (first)
+//	            when <signal>               it's only there once that has happened
+//	            called <text>               its name, for the music tool (LevelMusic.h; the rest of the line)
 //	place       <base 64>                   the level's own ground and walls, instead of the base's :
 //	                                        LevelPlace.h, in as many lines as it takes, in order
 //	effect      <CRC> x y z                 one of the game's particle effects, there, then maybe :
@@ -165,6 +170,7 @@ struct LevelPiece
 	int      from, until, gives;            // -1 : none.
 	float    afterSeconds;
 	bool     steady;
+	float    chasesFrom, chasesTimes, chasesPast;   // It hurries once he's that far ahead, up to so many times as fast. Times 0 : it doesn't.
 	bool     spent;                  // It harms nobody any more once its move is over.
 	float    rollRadius;             // 0 : it doesn't.
 	bool     flies;                  // Thrown, once its from has happened.
@@ -222,6 +228,8 @@ struct LevelMood
 	LevelBox box;
 	LevelFog fog;
 	uint32_t music;          // 0 : whatever plays.
+	int      waits;          // It's only there once this has happened (-1 : always).
+	std::string called;
 };
 
 struct LevelWater
@@ -302,6 +310,7 @@ struct CustomLevel
 	float     farPlane;                        // 0 : the game's.
 	LevelFog  fog;
 	uint32_t  music;                           // 0 : none.
+	std::string musicCalled;                   // Where it plays : anywhere without a mood of its own.
 	int       dome;                            // Which of the place's models is the sky (from 1). 0 : none.
 	std::vector<LevelSignal> signals;
 	std::vector<LevelZone>   zones;

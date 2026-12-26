@@ -18,6 +18,7 @@ static const float MIN_SECONDS  = 0.5F;   // A move, a spin or a circle.
 static const float MIN_BLINK    = 0.1F;
 static const float MIN_FAR_PLANE = 50.0F;
 static const float MIN_FOG      = 20.0F;
+static const float MOST_HASTE   = 10.0F;
 
 uint32_t NameCRC( const char* name, int length )
 {
@@ -112,6 +113,16 @@ static std::string TakeText( Words& words )
 	return clean;
 }
 
+// A place's name, if it has one. It's the last thing on its line.
+static bool ReadCalled( Words& words, std::string& called )
+{
+	if ( words.Done() ) return true;
+	if ( !words.Is( "called" ) ) return false;
+	words.Take();
+	called = TakeText( words );
+	return !called.empty();
+}
+
 static bool ReadBox( Words& words, LevelBox& box )
 {
 	if ( !words.Numbers( box.low, 3 ) || !words.Numbers( box.high, 3 ) ) return false;
@@ -140,7 +151,7 @@ static bool ReadFlag( Words& words, LevelFlag& flag )
 	return words.Numbers( flag.position, 3 ) && words.Number( flag.turn );
 }
 
-// The signal a flag or a zone waits for, if there is one.
+// The signal a flag, a zone or a mood waits for, if there is one.
 static bool ReadWaits( Words& words, CustomLevel& level, int& waits )
 {
 	if ( !words.Is( "when" ) ) return true;
@@ -249,6 +260,11 @@ static bool ReadPiece( Words& words, const std::vector<ModelName>& models, Custo
 			words.Take();
 			piece.steady = true;
 		}
+		else if ( words.Is( "chases" ) ) {
+			words.Take();
+			if ( !words.Number( piece.chasesFrom ) || !words.Number( piece.chasesTimes ) || !words.Number( piece.chasesPast ) ) return false;
+			if ( piece.chasesFrom < 1.0F || piece.chasesTimes < 1.0F || piece.chasesTimes > MOST_HASTE ) return false;
+		}
 		else if ( words.Is( "spent" ) ) {
 			words.Take();
 			piece.spent = true;
@@ -281,6 +297,7 @@ static bool ReadPiece( Words& words, const std::vector<ModelName>& models, Custo
 	if ( piece.freezes ) level.freezes = true;
 	if ( piece.flies && (piece.from < 0 || piece.moveSeconds || piece.floor > piece.position[2]) ) return false;
 	if ( piece.spent && !piece.Goes() ) return false;
+	if ( piece.chasesTimes && (!piece.Goes() || !piece.steady) ) return false;
 	return !piece.loops || (piece.moveSeconds && !piece.whens);
 }
 
@@ -499,8 +516,10 @@ static bool ReadLine( Words& words, const char* what, CustomLevel& out, std::vec
 	if ( _stricmp( what, "mood" ) == 0 ) {
 		LevelMood mood;
 		mood.music = 0;
+		mood.waits = -1;
 		if ( !ReadBox( words, mood.box ) || !ReadFog( words, mood.fog ) || out.moods.size() >= MAX_MOODS ) return false;
-		if ( !words.Done() && !words.CRC( mood.music ) ) return false;
+		if ( !words.Done() && !words.Is( "when" ) && !words.Is( "called" ) && !words.CRC( mood.music ) ) return false;
+		if ( !ReadWaits( words, out, mood.waits ) || !ReadCalled( words, mood.called ) ) return false;
 		out.moods.push_back( mood );
 		return true;
 	}
@@ -542,7 +561,7 @@ static bool ReadLine( Words& words, const char* what, CustomLevel& out, std::vec
 		return true;
 	}
 	if ( _stricmp( what, "fog" ) == 0 )   return ReadFog( words, out.fog );
-	if ( _stricmp( what, "music" ) == 0 ) return words.CRC( out.music );
+	if ( _stricmp( what, "music" ) == 0 ) return words.CRC( out.music ) && ReadCalled( words, out.musicCalled );
 	if ( _stricmp( what, "sky" ) == 0 )   return out.hasSky = ReadColor( words, out.sky );
 	if ( _stricmp( what, "far" ) == 0 ) return words.Number( out.farPlane ) && out.farPlane >= MIN_FAR_PLANE;
 	if ( _stricmp( what, "base" ) == 0 ) return words.CRC( out.base );

@@ -32,3 +32,6 @@ rolls_over 560 15 0.2 0 4000 F@600+3000 want:back
 rain_waits 600 2 0.2 0 6000 F@600+5000 want:past55 want:!state138
 rain_finds 600 -3 0.2 0 7000 F@2500+4000 want:!past55 want:state138
 rain_held 600 -3 0.2 0 14000 item@600+4 u@1500+12400 F@2500+11000 want:past55 want:unhurt
+rain_out 600 -3 0.2 0 8000 item@600+4 F@2500+5000 want:!past55 want:state138 want:!state106
+chased 640 12 0.2 0 11000 F@600+2000 want:back
+chase_waits 680 12 0.2 0 11000 F@600+2000 want:!back

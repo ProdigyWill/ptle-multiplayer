@@ -15,6 +15,7 @@
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
 #include "levels/FlagDraw.h"
 #include "levels/LevelHud.h"
+#include "levels/MusicAreas.h"
 #include "levels/LevelCamera.h"
 #include "levels/LevelShots.h"
 #include "tests.h"
@@ -512,6 +513,31 @@ bool HookPresent()
 	return true;
 }
 
+bool GetScreenView( IDirect3DDevice9* dev, ScreenView& out )
+{
+	// The view the renderer drew this frame with (the last it was given : any
+	// reflection comes first), whichever camera mode built it. Choosing among the
+	// cameras' own look-ats instead left the tag behind when aiming the TNT, and
+	// jumping about while the camera swung into it.
+	if ( !g_haveProj || g_presentCount - g_rendFrame > 1 || !MatInverseAffine(g_rendCam, &out.view) ) return false;
+
+	IDirect3DSurface9* screen = 0;
+	D3DSURFACE_DESC d = { };
+	const bool ok = SUCCEEDED( dev->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &screen) ) && screen && SUCCEEDED( screen->GetDesc(&d) );
+	if ( screen ) screen->Release();
+	out.width  = (float) d.Width;
+	out.height = (float) d.Height;
+	return ok;
+}
+
+void ToClip( const ScreenView& view, const Vector3f& at, float clip[4] )
+{
+	const float* proj = &g_cameraProj.data[0][0];
+	float v[4];
+	for ( int j = 0; j < 4; j++ ) v[j] = at.x * view.view.data[0][j] + at.y * view.view.data[1][j] + at.z * view.view.data[2][j] + view.view.data[3][j];
+	for ( int j = 0; j < 4; j++ ) clip[j] = v[0] * proj[j] + v[1] * proj[4 + j] + v[2] * proj[8 + j] + v[3] * proj[12 + j];
+}
+
 // Where a puppet's tag goes on the screen now : the camera of this frame, the
 // puppet where it is. The game doesn't draw a puppet in every frame where it's seen
 // through a wall (St. Claire's camp at night : one frame in two or three) : a tag
@@ -524,31 +550,17 @@ bool PlaceNameTag( const Peer& peer, IDirect3DDevice9* dev, float* x, float* y, 
 	EIEvilHarryP* p = peer.puppet.beast;
 	if ( !p || !peer.puppet.tagFrame || g_presentCount - peer.puppet.tagFrame > TAG_GRACE_FRAMES || g_levelLeaving ) return false;
 
-	// The view the renderer drew this frame with (the last it was given : any
-	// reflection comes first), whichever camera mode built it. Choosing among the
-	// cameras' own look-ats instead left the tag behind when aiming the TNT, and
-	// jumping about while the camera swung into it.
-	if ( !g_haveProj || g_presentCount - g_rendFrame > 1 ) return false;
+	ScreenView view;
+	if ( !GetScreenView( dev, view ) ) return false;
 
-	Matrix4f view;
-	if ( !MatInverseAffine(g_rendCam, &view) ) return false;
-
-	IDirect3DSurface9* screen = 0;
-	D3DSURFACE_DESC d = { };
-	bool ok = SUCCEEDED( dev->GetBackBuffer(0, 0, D3DBACKBUFFER_TYPE_MONO, &screen) ) && screen && SUCCEEDED( screen->GetDesc(&d) );
-	if ( screen ) screen->Release();
-	if ( !ok ) return false;
-
-	const float* proj = &g_cameraProj.data[0][0];
 	const Matrix4f& m = p->m_transformMatrix;
-	float px = m.data[3][0], py = m.data[3][1], pz = m.data[3][2] + TAG_ABOVE_FEET;
-	float v[4], c[4];
-	for ( int j = 0; j < 4; j++ ) v[j] = px * view.data[0][j] + py * view.data[1][j] + pz * view.data[2][j] + view.data[3][j];
-	for ( int j = 0; j < 4; j++ ) c[j] = v[0] * proj[j] + v[1] * proj[4 + j] + v[2] * proj[8 + j] + v[3] * proj[12 + j];
+	const Vector3f over = { m.data[3][0], m.data[3][1], m.data[3][2] + TAG_ABOVE_FEET };
+	float c[4];
+	ToClip( view, over, c );
 	if ( c[3] < 0.1F ) return false;   // Behind the camera.
 
-	*x = (c[0] / c[3] + 1.0F) * 0.5F * d.Width;
-	*y = (1.0F - c[1] / c[3]) * 0.5F * d.Height;
+	*x = (c[0] / c[3] + 1.0F) * 0.5F * view.width;
+	*y = (1.0F - c[1] / c[3]) * 0.5F * view.height;
 	*depth = c[3];
 	return true;
 }
@@ -748,7 +760,7 @@ static void DrawOverlay( IDirect3DDevice9* dev )
 
 	uint32_t now = NetNowMs();
 	if ( InterlockedExchange(&g_reqMenu, 0) ) SetMenuOpen( !g_menu.IsOpen() );
-	bool any = g_showList || g_animViewer || g_menu.IsOpen() || PlayingHs() || EmoteWheelShown() || LevelHudShown();
+	bool any = g_showList || g_animViewer || g_menu.IsOpen() || PlayingHs() || EmoteWheelShown() || LevelHudShown() || MusicAreasShown();
 	for ( int i = 0; i < MAX_PEERS && !any; i++ ) any = g_peers[i].puppet.beast && g_peers[i].puppet.tagFrame && g_presentCount - g_peers[i].puppet.tagFrame <= TAG_GRACE_FRAMES;
 	for ( int i = 0; i < MAX_TOASTS && !any; i++ ) any = g_toasts[i].text[0] && now - g_toasts[i].time < TOAST_MS;
 	if ( !any ) return;
@@ -760,6 +772,7 @@ static void DrawOverlay( IDirect3DDevice9* dev )
 	if ( !OverlayBegin(dev, h) ) return;
 	float sw, sh;
 	OverlayScreenSize( &sw, &sh );
+	DrawMusicAreas( dev, sw, sh, h );
 	DrawNameTags( dev, h );
 	const float listEnd = DrawPlayerList( sw, h );
 	DrawHideAndSeekBox( sw, sh, h );

@@ -47,6 +47,7 @@ static bool g_gone[MAX_PIECES];              // Blinked away or crumbled.
 static uint32_t g_steppedOn[MAX_PIECES];     // The crumbling ones : when (GetTickCount, 0 : not yet).
 
 static float g_went[MAX_PIECES];             // Those that go once : seconds into their move.
+static float g_haste[MAX_PIECES];            // Those that chase him : how many times as fast they go now (less than 1 : they haven't begun).
 static bool  g_taken[MAX_PIECES];
 static bool  g_inHand[MAX_PIECES];           // He's taking it : it's in his hand, and nothing to bump into.
 static bool  g_passes[MAX_PIECES];           // What falls on him goes through him : he'd be carried up when it starts over.
@@ -255,6 +256,7 @@ void MendPieces( const CustomLevel& level )
 	for ( size_t i = 0; i < level.pieces.size(); i++ ) {
 		const LevelPiece& p = level.pieces[i];
 		if ( p.Goes() && !SignalsLetGo( p ) ) g_went[i] = 0.0F;
+		g_haste[i] = 0.0F;
 		// What gave a signal that's forgotten now has to be there to give it again.
 		if ( p.gives >= 0 && IsRepeated( level, p.gives ) && !p.treasure ) g_taken[i] = false;
 	}
@@ -265,6 +267,7 @@ void ForgetPieces()
 	memset( g_taken, 0, sizeof(g_taken) );
 	memset( g_inHand, 0, sizeof(g_inHand) );
 	memset( g_went, 0, sizeof(g_went) );
+	memset( g_haste, 0, sizeof(g_haste) );
 	g_treasures = 0;
 }
 
@@ -460,10 +463,28 @@ static void TouchPiece( const CustomLevel& level, const LevelPiece& p, int index
 	Happens( level, p, index, p.taken ? "taken" : "stepped on" );
 }
 
+// How many times as fast as its own speed something goes that chases him : more the farther he is ahead of it on
+// its way. It gets there within a second or so, or one would see it jerk.
+static float Haste( const LevelPiece& p, int index, float passed, const Vector3f& harry )
+{
+	static const float SECONDS = 0.5F;
+
+	if ( p.chasesTimes == 0.0F ) return 1.0F;
+	const float whole = sqrtf( p.move[0] * p.move[0] + p.move[1] * p.move[1] + p.move[2] * p.move[2] );
+	const float his   = ((harry.x - p.position[0]) * p.move[0] + (harry.y - p.position[1]) * p.move[1] + (harry.z - p.position[2]) * p.move[2]) / whole;
+	const float ahead = his - whole * g_went[index] / p.moveSeconds;
+	const float share = his < p.chasesPast ? 0.0F : min( 1.0F, max( 0.0F, ahead / p.chasesFrom - 1.0F ) );
+	float& haste = g_haste[index];
+	if ( haste < 1.0F ) haste = 1.0F;
+	haste += (1.0F + (p.chasesTimes - 1.0F) * share - haste) * (1.0F - expf( -passed / SECONDS ));
+	return haste;
+}
+
 // Where a piece is that goes once, when its signals say so.
-static void WentPosition( const LevelPiece& p, int index, float passed, float position[3] )
+static void WentPosition( const LevelPiece& p, int index, float passed, const Vector3f& harry, float position[3] )
 {
 	if ( p.Harms() && LevelShotShown() ) passed = 0.0F;    // (He's held, so it waits for him.)
+	passed *= Haste( p, index, passed, harry );
 	const bool on = SignalsLetGo( p );
 	float& went = g_went[index];
 	went += on ? passed : -passed;
@@ -528,7 +549,7 @@ void MovePieces( const CustomLevel& level, EIHarry* harry )
 		float* const position = (float*) ((uint8_t*) piece + PLATFORM_POSITION);
 		float* const rotation = (float*) ((uint8_t*) piece + PLATFORM_ROTATION);
 		const bool behind = WasLeftBehind( p, piece, position );
-		if ( p.Goes() ) WentPosition( p, (int) i, passed, position );
+		if ( p.Goes() ) WentPosition( p, (int) i, passed, harry->m_position, position );
 		else if ( p.Travels() ) PiecePosition( p, 0, position );
 		else if ( p.grabbed ) memcpy( position, p.position, sizeof(p.position) );   // (It was in his hand : if it's there again, it's in its own place.)
 		if ( p.flies ) FlownTo( p, (int) i, position, rotation );
@@ -653,8 +674,12 @@ static bool Crushes( int index, EInstance* piece, EIHarry* harry )
 
 bool ShieldIsUp( const EIHarry* harry )
 {
-	static const uint16_t FIRST = 100, LAST = 106;   // His states with the shield over his head : shieldwalk to shieldhit.
-	return harry->m_stateID >= FIRST && harry->m_stateID <= LAST;
+	// His states with the shield out, shieldwalk to shieldhit, are the same whether it's over his head or not : that's by
+	// how far up the right stick is, as those states take it (0x4CEBF0). They raise it from the half on.
+	static const uint16_t FIRST = 100, LAST = 106;
+	static const uint32_t STICK_UP = 0x155C;
+	static const float    RAISED   = 0.5F;
+	return harry->m_stateID >= FIRST && harry->m_stateID <= LAST && *(const float*) ((const uint8_t*) harry + STICK_UP) > RAISED;
 }
 
 // It has done what it was deadly for (a boulder that has rolled out) : only something solid now.

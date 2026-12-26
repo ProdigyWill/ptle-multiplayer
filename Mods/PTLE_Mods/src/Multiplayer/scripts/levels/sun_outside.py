@@ -685,7 +685,7 @@ def gatehouse():
 	sill( -9, 9, front + 0.6, 0 )
 	for side in (-1, 1):
 		name = 'fire' + 'LR'[side > 0]
-		for y in (low + 9, far - 10): kit.column( side * 12.5, y, 0, top, 1.9, GLYPH, BLOCK2, band = GOLDTRIM )
+		for y in (low + 9, far - 10): kit.column( side * 12.5, y, 0, top, 1.9, GLYPH, BLOCK2, band = GOLDTRIM, under = True )
 		kit.box( ASHLAR, (side * 23 - 5, low + 1, 0), (side * 23 + 5, low + 12, 4.4), top = FLOOR, scale = 11, camera = True )
 		kit.box( ASHLAR, (side * 23 - 5, low + 12, 0), (side * 23 + 5, low + 24, 9.0), top = FLOOR, scale = 11, camera = True )
 		for sign, y in ((GOLDMONKEY, low + 7.4), (SUNSIGN, low + 20.4)):
@@ -788,7 +788,7 @@ def summit():
 		kit.box( BLOCK_OUT2, (-15, 66.5, z), (15, 83, z + 1.6), top = FLOOR2, scale = 11 )
 		kit.box( BLOCK_OUT2, (-10.1, 69, z + 1.6), (10.1, 82.5, z + 3.2), top = SUNBLOCK, scale = 11 )
 		for x in (-12.5, 12.5):
-			for y in (68.7, 80.7): kit.column( x, y, z + 1.6, z + 21, 1.7, GOLDWALL2, GOLDTRIM, sides = 8 )
+			for y in (68.7, 80.7): kit.column( x, y, z + 1.6, z + 21, 1.7, GOLDWALL2, GOLDTRIM, sides = 8, under = True )
 		kit.box( GOLDWALL, (-15.5, 66.2, z + 21), (15.5, 83.4, z + 24), faces = 'tbnsew', scale = 10 )
 		kit.box( GOLDTRIM, (-12.5, 69, z + 24), (12.5, 80.6, z + 26), faces = 'tnsew', scale = 7 )
 		# The sun he brought comes home, on a pillar.

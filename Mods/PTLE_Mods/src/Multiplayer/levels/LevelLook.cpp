@@ -2,8 +2,10 @@
 
 #include "CustomLevels.h"
 #include "LevelFile.h"
+#include "LevelMusic.h"
 #include "LevelObjects.h"
 #include "LevelShots.h"
+#include "LevelSignals.h"
 #include "Multiplayer.h"
 #include "Render.h"
 #include "tests.h"
@@ -58,8 +60,10 @@ static void SetSky( const float color[3] )
 
 static const LevelMood* MoodAt( const CustomLevel& level, const float at[3] )
 {
-	for ( size_t i = level.moods.size(); i-- > 0; )
-		if ( level.moods[i].box.Has( at ) ) return &level.moods[i];
+	for ( size_t i = level.moods.size(); i-- > 0; ) {
+		const LevelMood& mood = level.moods[i];
+		if ( mood.box.Has( at ) && (mood.waits < 0 || SignalIsOn( mood.waits )) ) return &mood;
+	}
 	return 0;
 }
 
@@ -168,7 +172,7 @@ void LevelLookTick( const CustomLevel& level, EIHarry* harry, bool atOnce )
 		if ( level.hasSky ) SetSky( level.sky );
 	}
 
-	const uint32_t music = his && his->music ? his->music : level.music;
+	const uint32_t music = MusicHere( level, harry, his ? (int) (his - &level.moods[0]) : -1 );
 	if ( music && !g_ownMusic ) g_ownMusic = *MUSIC;
 	// Not before he has been there a second : the game crashed when it had to change twice in one
 	// (thrown back out of a room he had just come into).
@@ -187,6 +191,7 @@ void EndLevelLook()
 {
 	PutOwnLookBack();
 	PutFireBack();
+	ForgetMusicAreas();
 	g_ownMusic = 0;    // (The next level plays its own.)
 }
 

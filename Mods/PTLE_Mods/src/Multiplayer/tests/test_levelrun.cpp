@@ -406,7 +406,7 @@ void StepLevelFlags( EIHarry* harry, DWORD now )
 	if ( !turns && put != place ) {
 		put = place;
 		int piece = place * (int) level->pieces.size() / PLACES;
-		while ( level->pieces[piece].deadly || level->pieces[piece].move[0] != 0.0F || level->pieces[piece].move[1] != 0.0F || level->pieces[piece].move[2] != 0.0F ) piece++;
+		while ( level->pieces[piece].deadly || level->pieces[piece].move[0] != 0.0F || level->pieces[piece].move[1] != 0.0F || level->pieces[piece].move[2] != 0.0F ) piece = (piece + 1) % (int) level->pieces.size();
 		const LevelFlag& flag = place % 3 < 2 && place % 3 < (int) level->checkpoints.size() ? level->checkpoints[place % 3] : level->finish;
 		for ( HashMapEntry* e = Gizmod::getLevel()->m_entitiesByID.m_iterateFirst; e; e = e->m_iterateNext ) {
 			EInstance* instance = (EInstance*) e->m_ptr;

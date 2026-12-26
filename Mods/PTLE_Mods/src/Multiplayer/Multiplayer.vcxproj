@@ -90,6 +90,7 @@
     <ClCompile Include="levels\LevelHits.cpp" />
     <ClCompile Include="levels\LevelHud.cpp" />
     <ClCompile Include="levels\LevelLibrary.cpp" />
+    <ClCompile Include="levels\LevelMusic.cpp" />
     <ClCompile Include="levels\LevelObjects.cpp" />
     <ClCompile Include="levels\LevelPieces.cpp" />
     <ClCompile Include="levels\LevelPlace.cpp" />
@@ -102,6 +103,7 @@
     <ClCompile Include="levels\LevelSignals.cpp" />
     <ClCompile Include="levels\LevelSounds.cpp" />
     <ClCompile Include="levels\LevelsMenu.cpp" />
+    <ClCompile Include="levels\MusicAreas.cpp" />
     <ClCompile Include="levels\PieceGrab.cpp" />
     <ClCompile Include="levels\PieceMarks.cpp" />
     <ClCompile Include="levels\PlaceBuild.cpp" />
@@ -144,6 +146,7 @@
     <ClCompile Include="tests\test_level.cpp" />
     <ClCompile Include="tests\test_levelclimb.cpp" />
     <ClCompile Include="tests\test_levelway.cpp" />
+    <ClCompile Include="tests\test_levelmusic.cpp" />
     <ClCompile Include="tests\test_levelsignals.cpp" />
     <ClCompile Include="tests\test_levelmoves.cpp" />
     <ClCompile Include="tests\test_levelroom.cpp" />
@@ -182,6 +185,7 @@
     <ClInclude Include="levels\LevelShots.h" />
     <ClInclude Include="levels\LevelHud.h" />
     <ClInclude Include="levels\LevelLibrary.h" />
+    <ClInclude Include="levels\LevelMusic.h" />
     <ClInclude Include="levels\LevelObjects.h" />
     <ClInclude Include="levels\LevelPieces.h" />
     <ClInclude Include="levels\LevelPlace.h" />
@@ -192,6 +196,7 @@
     <ClInclude Include="levels\LevelSignals.h" />
     <ClInclude Include="levels\LevelSounds.h" />
     <ClInclude Include="levels\LevelsMenu.h" />
+    <ClInclude Include="levels\MusicAreas.h" />
     <ClInclude Include="levels\PieceGrab.h" />
     <ClInclude Include="levels\PieceMarks.h" />
     <ClInclude Include="levels\PlaceBuild.h" />

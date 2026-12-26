@@ -2,6 +2,7 @@
 
 #include "CustomLevels.h"
 #include "LevelLibrary.h"
+#include "LevelMusic.h"
 #include "LevelRace.h"
 #include "LevelRoom.h"
 #include "LevelShare.h"
@@ -240,6 +241,26 @@ static void RaceRow( const RaceView& race )
 	g_menu.Close();
 }
 
+// For whoever makes a level : which music plays where (LevelMusic.h).
+static float MusicRows()
+{
+	static const char* const TOOLS[NUM_MUSIC_TOOLS] = { "Off", "Your choices", "Shown" };
+	if ( !MusicToolOffered() ) return 0.0F;
+
+	int tool = GetMusicTool();
+	if ( g_menu.Choice( "Music areas", &tool, TOOLS, NUM_MUSIC_TOOLS, "Shown : every place with music of its own, and [ and ] try other tracks there. Your choices : they play, with nothing shown." ) )
+		SetMusicTool( (MusicTool) tool );
+	MusicView view;
+	if ( !GetMusicView( view ) ) return 1.0F;
+
+	std::vector<const char*> names;
+	for ( int i = 0; i < NumMusicTracks(); i++ ) names.push_back( GetMusicTrack( i ).name );
+	const MusicArea& here = view.areas[view.here];
+	int track = FindMusicTrack( here.Plays() );
+	if ( g_menu.Choice( here.name.c_str(), &track, &names[0], (int) names.size(), "What plays where you are. It's kept in config\\Multiplayer\\Music choices.ini." ) ) ChooseMusic( track );
+	return 2.0F;
+}
+
 static float Now()
 {
 	LevelState mine;
@@ -265,7 +286,7 @@ static float Now()
 		AskForLevel( LEVEL_LEAVE );
 		g_menu.Close();
 	}
-	return rows;
+	return rows + MusicRows();
 }
 
 void LevelsPage()

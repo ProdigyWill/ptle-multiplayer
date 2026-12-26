@@ -40,7 +40,7 @@ void InstallPieceHooks();
 
 enum PieceTouch { TOUCH_NOTHING, TOUCH_HURTS, TOUCH_FREEZES, TOUCH_DEADLY };
 
-	/// Whether he holds the shield over his head.
+	/// Whether he holds the shield over his head. (Not when it's only in his hand.)
 bool ShieldIsUp( const EIHarry* harry );
 
 	/// Is Harry touching a deadly piece, under one that comes down on him, or at one that only

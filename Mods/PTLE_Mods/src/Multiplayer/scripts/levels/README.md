@@ -61,6 +61,8 @@ numpy and Visual Studio's compiler (for the light).
 - A door, a trap or a treasure is a `piece` with a model of the place's own (`own`, then `piece`), and the words
   `when`, `until`, `gives`, `take`, `treasure`, `deadly`... `zone` boxes make things happen too, and `mood` boxes
   change the fog and the music. All of them are in `levels/LevelFile.h`.
+- `mood ... when <signal> called <name>` : a mood that's only there once something has happened, over the one that was there before
+  (the way out can have music of its own). Its name is for the music tool, as is that of `music <CRC> called <name>`.
 - A flag he can pass on his way somewhere else takes him on from there : have it wait (`when <signal>`).
 - Give each flag the room it stands in (`room`, a box) : being anywhere in it counts, so nobody who runs past
   the flag is put back a room too far. On a small piece, the box is all of its top (Pusca's climb). `PTLE_MP_NOFLAGS=1` has the robot play with only the boxes.
@@ -85,6 +87,14 @@ The Drowned Sun has no texts : its player didn't want them.
 - What the sling is for stands out of its wall as a button does, and goes in : `medallion` in `sun_models.py`. A piece that
   gives a signal can't also move by it, so it's two : one until the signal, one from it.
 
+## Which music plays where
+
+F1 > Custom levels > Music areas, while a level with music is played in a work-in-progress build (its version has a `-`).
+`Shown` draws each area's box and name in the level, a list of them all with their tracks, and which one he's in. `[` and `]`
+try another of the game's 68 tracks there, Backspace takes the level's own again, and the choice is kept in
+`config\Multiplayer\Music choices.ini` by the areas' names. `Your choices` : they play, without the boxes. `Off` : the level as it is.
+Nothing changes for anybody else : what's chosen has to be put in the level's own `mood` lines. `TESTS=music-<name>` tests it.
+
 ## Harry's items, skills and hands
 
 Everyone in a custom level has the slingshot, torch, pickaxes, TNT, shield, raft, canteen and gas mask, ten hearts,
@@ -96,7 +106,11 @@ back when they leave, and the save never sees the level's.
 - `grab` : taken with his hand (the right stick), as the game's idols are. Put it where he can stand 2 away.
 - `hurts` : knocks him back and takes a heart, instead of `deadly`, which sends him back to the flag. `freezes` : a heart
   too, and he's in a block of ice for 5 seconds, back where he stood a moment before. `crushes` : only
-  when it comes down on him. `shield` : his shield, held up, keeps it off.
+  when it comes down on him. `shield` : his shield, held up, keeps it off. Held up is with the right stick : the
+  shield only in his hand doesn't count.
+- `move ... steady chases <close> <times> <past>` : what comes after him (rising water) hurries when he's more than `close` ahead of
+  it, up to `times` as fast when he's twice that. `past` : how far over where it begins he has to be first, so that it doesn't hurry
+  while he's busy on the ledge it begins at.
 - `kit.py`'s `CLIMBING` is what he can climb with the pickaxes, and `water` (deadly to swim in, or not) is what the raft goes on.
   The game draws that water itself, with waves and rings : put no face of your own under it, it hides them (`kit.py`'s
   `water` is for ponds nobody gets to). `kind` picks its look. The raft's ground begins 0.9 under the box's top.
@@ -109,8 +123,9 @@ back when they leave, and the save never sees the level's.
   `kit.quad`'s `coords` are (u0, v0, u1, v1) with v0 at the foot. Of leaves some have their foot at the top all the same
   (`kit.grows`), and what hangs comes from `kit.hanging`, which ends in points instead of a straight cut and never lies in
   one plane with the next one.
-- `stonework.py` has what isn't a plain box : cut stones with bevelled edges, faces that stand out of a wall, turned
-  pedestals, limbs, feathers and friezes. They cost triangles : a level may have 300000, its models counted each time.
+- A box or a `column` without a top is seen through from above. `column( under = True )` : only for one whose head is in a ceiling.
+- `stonework.py` has what isn't a plain box : cut stones with bevelled edges (`arc_stone` : bent as a round wall is), faces that stand out of a wall, turned
+  pedestals, limbs, feathers and friezes. A `limb` can be cut off straight (`sawn`), and he can walk on one with `stands = True`, as round as it is. They cost triangles : a level may have 300000, its models counted each time.
 - `thrower` : a coconut or a melon every so often, that really hits his shield. It takes no heart : without the shield it
   throws him back the way he came. `chute` in `stonework.py` is the shaft in the ceiling it falls out of. `uneven 1` : at
   any moment of its time, not like a clock. `when <signal>` : it waits for that (a door that opens).

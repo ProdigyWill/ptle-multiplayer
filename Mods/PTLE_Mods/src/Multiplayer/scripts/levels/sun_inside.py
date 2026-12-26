@@ -266,7 +266,7 @@ def cistern():
 	kit.quad( ARCS, (-64, 70, w + 0.95), (64, 70, w + 0.95), (64, 196, w + 0.95), (-64, 196, w + 0.95), scale = 13, glow = (0.8, 0.8, 0.8), stops = 0, solid = False, through = True, cell = 60 )
 	for x, y in ((-34, 134), (22, 126), (36, 172), (-24, 164), (-4, 104), (48, 98)): effect( ELECTRIC, x, y, w + 1.4 )
 	for x, y in ((-14, 130), (14, 130), (-42, 190), (26, 168), (52, 180), (-52, 88), (52, 92)):
-		kit.column( x, y, low, top, 3.1, BRICKS5, ASHLAR, sides = 10, band = GLYPH )
+		kit.column( x, y, low, top, 3.1, BRICKS5, ASHLAR, sides = 10, band = GLYPH, under = y != 130 )      # (Those two are where the roof is open.)
 
 	def landing( x0, y0, x1, y1, z1, wade = 11 ):
 		"""Dry ground, its long side y0..y1 : steps go down from its front (-Y) into water he can stand in, that far."""
@@ -306,6 +306,7 @@ def cistern():
 		for i in range( 7 ): kit.box( GOLDTRIM, (-8.4 + 2.8 * i - 0.5, -0.5, -9), (-8.4 + 2.8 * i + 0.5, 0.5, 14), faces = 'tnsew', scale = 4, solid = False )
 		for h in (-1.5, 4, 9.5): kit.box( EDGE2, (-9, -0.8, h), (9, 0.8, h + 1.2), faces = 'tbns', scale = 4, solid = False )
 		kit.box( SUNSTONE, (-2.6, -1.1, 3), (2.6, 1.1, 8.2), faces = 'ns', fit = True, solid = False )
+		kit.box( GOLDTRIM, (-2.6, -1.1, 3), (2.6, 1.1, 8.2), faces = 'tbew', scale = 4, solid = False )
 		kit.solid_box( (-9, -0.8, -9), (9, 0.8, 14) )
 	own( 'sluice', number )
 	piece( 'sluice', 0, wall + 2, w, 0, 'when sluice move 0 0 -15.6 1.6 aside' )
@@ -395,7 +396,7 @@ def pillar( x, y, low, top, floor, high ):
 		kit.disc( shader, x, y, z, PILLAR, 4, inner, 11, down, a0 = first * 18, a1 = last * 18 )
 	with kit.turned( x, y, floor, IN_PILLAR - 90 ):      # Its door frame, a plain one : from the front it's seen soon enough.
 		half, edge = PILLAR * math.sin( math.radians( 36 ) ), PILLAR * math.cos( math.radians( 36 ) )
-		for side in (-1, 1): cut_stone( ASHLAR, (min( side * (half - 0.7), side * (half + 1.0) ), edge - 1.9, 0), (max( side * (half - 0.7), side * (half + 1.0) ), edge + 0.7, high), 0.25, 'nsew', 6 )
+		for side in (-1, 1): cut_stone( ASHLAR, (min( side * (half - 0.7), side * (half + 1.0) ), edge - 1.9, 0), (max( side * (half - 0.7), side * (half + 1.0) ), edge + 0.7, high), 0.25, 'tnsew', 6 )
 		cut_stone( GOLDTRIM, (-half - 1.4, edge - 0.4, high - 0.3), (half + 1.4, PILLAR + 0.6, high + 1.5), 0.25, 'tbnew', 4, solid = False )
 		cut_stone( ASHLAR, (-half - 0.6, edge - 0.4, -1.6), (half + 0.6, PILLAR + 0.5, -0.12), 0.25, 'tbnew', 6, solid = False )
 
@@ -412,7 +413,9 @@ def wheel():
 	# The pillar it all goes round, broken off at the top.
 	pillar( x, y, low, z + 4, WHEELS[2], 13.0 )      # (So high that he can jump in there.)
 	kit.disc( SUNSTONE, x, y, z + 4, 8, 20, whole = True )
-	for h in (z - 48, z - 32, z - 4): kit.tube( GOLDTRIM, x, y, h - 1.5, h + 1.5, 8.5, sides = 20, scale = 6, solid = False )
+	for h in (z - 48, z - 32, z - 4):
+		kit.tube( GOLDTRIM, x, y, h - 1.5, h + 1.5, 8.5, sides = 20, scale = 6, solid = False )
+		for rim, down in ((h + 1.5, False), (h - 1.5, True)): kit.disc( GOLDTRIM, x, y, rim, 8.5, 20, 7.8, 6, down, rings = 1, solid = False )
 	idol( 5, x, y, z + 4 )
 	for i, h in enumerate( WHEELS ):
 		for k in range( 2 ): piece( 'slab', x, y, h, 0, 'orbit 21 %d phase %g' % (16 if i % 2 == 0 else -14, (0.5 * k + 0.13 * i) % 1) )

@@ -56,6 +56,10 @@ title; players with another version are marked on its Players page.
 - The Drowned Sun's wheel has a third small sun to find, inside its pillar, and the door needs all three.
   The boulder stays where it ends up, a big stone in the way that hurts nobody any more. No more
   vines in mid-air or water through a ledge, and the logs with the swinging vines are tied down.
+- The Drowned Sun's rising water hurries when you get far ahead of it, and stops higher, under the vines. The finish is at the
+  foot of the last stairs, in view of the altar. You can run along the two logs over the well, and walk past their sawn-off
+  ends. No more pillars that are open at the top.
+- On The Drowned Sun's stairs only the shield held over your head keeps the coconuts off, not the shield in your hand.
 - Idols and other things you take with your hand are back in their places after Start again and at the
   start of a race, not where your hand had held them.
 - Checkpoint flags in a level with a sky of its own aren't drawn as far off as the sky any more : they

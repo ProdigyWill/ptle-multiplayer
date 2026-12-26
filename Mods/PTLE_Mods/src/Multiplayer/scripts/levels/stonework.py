@@ -62,8 +62,9 @@ def blob( shader, middle, radii, power = 2.0, sides = 14, rows = 9, **more ):
 	smooth_grid( shader, grid, closed = True, **more )
 
 
-def limb( shader, points, radii, sides = 10, steps = 4, ends = True, **more ):
-	"""A bent, round thing along those points, thick radii there. ends : they're round (or in something else, and not seen)."""
+def limb( shader, points, radii, sides = 10, steps = 4, ends = True, sawn = None, stands = False, **more ):
+	"""A bent, round thing along those points, thick radii there. ends : they're round (or in something else, and not seen).
+	sawn : its first end is cut off straight, and that's what one sees there. stands : he can walk on it, as round as it is."""
 	points, radii = np.asarray( points, float ), np.asarray( radii, float )
 	sides, steps  = _fewer( sides, 5 ), _fewer( steps, 2 )
 	path, wide = [], []
@@ -84,10 +85,20 @@ def limb( shader, points, radii, sides = 10, steps = 4, ends = True, **more ):
 		across /= np.linalg.norm( across )
 		other   = np.cross( way, across )
 		grid.append( [tuple( at + (across * math.cos( 2 * math.pi * i / sides ) + other * math.sin( 2 * math.pi * i / sides )) * r) for i in range( sides )] )
-	for b in (0.0, 0.6, 0.9) if ends else (): ring( path[0] - ways[0] * wide[0] * math.sqrt( 1 - b * b ), ways[0], wide[0] * b )
+	for b in (0.0, 0.6, 0.9) if ends and not sawn else (): ring( path[0] - ways[0] * wide[0] * math.sqrt( 1 - b * b ), ways[0], wide[0] * b )
 	for at, way, r in zip( path, ways, wide ): ring( at, way, r )
+	if sawn:
+		round_it = [2 * math.pi * i / sides for i in range( sides )]
+		kit.add( sawn, [tuple( path[0] )] + grid[0], [(0.5, 0.5)] + [(0.5 + 0.47 * math.cos( a ), 0.5 + 0.47 * math.sin( a )) for a in round_it], [(0, 1 + (i + 1) % sides, 1 + i) for i in range( sides )],
+			normals = [tuple( -ways[0] )] * (sides + 1), lit = [tuple( np.asarray( p ) - ways[0] * 0.4 ) for p in [path[0]] + grid[0]], solid = False )
 	for b in (0.9, 0.6, 0.0) if ends else (): ring( path[-1] + ways[-1] * wide[-1] * math.sqrt( 1 - b * b ), ways[-1], wide[-1] * b )
 	smooth_grid( shader, grid, closed = True, **more )
+	if stands:
+		count = len( grid )
+		faces = [t for j in range( count - 1 ) for i in range( sides ) for a, b in ((j * sides + i, j * sides + (i + 1) % sides),) for t in ((a, b, b + sides), (a, b + sides, a + sides))]
+		last  = sides * (count - 1)
+		faces += [(0, i + 1, i) for i in range( 1, sides - 1 )] + [(last, last + i, last + i + 1) for i in range( 1, sides - 1 )]
+		kit.solid( [p for row in grid for p in row], faces )
 
 
 def leaf( shader, foot, tip, wide, thick, broad = 0.65, rows = 9, sides = 10, **more ):
@@ -177,6 +188,34 @@ def cut_stone( shader, low, high, bevel = 0.35, faces = 'tsew', scale = 11.0, so
 				c = facing( [(ends[p][0], ends[q][1], ends[r][1]), (ends[p][1], ends[q][0], ends[r][1]), (ends[p][1], ends[q][1], ends[r][0])] )
 				kit.add( shader, c, [(v[0] / scale, v[2] / scale) for v in c], [(0, 1, 2)], solid = False, **more )
 	if solid: kit.solid_box( low, high )
+
+
+def arc_stone( shader, a0, a1, r0, r1, z0, z1, bevel = 0.35, scale = 9.0, side = 7.5 ):
+	"""A block that's bent as a round wall is (whose flat sides are side degrees wide, and r0 and r1 from the middle) :
+	from a0 to a1, degrees, with its upper edges and its ends' cut off."""
+	def at( angle, r, z ):
+		away = math.radians( angle - side * round( angle / side ) )
+		return round_well( r / math.cos( away ), angle, z )
+	b, cut = bevel, math.degrees( bevel / r0 )
+	whole  = [(r0, z0), (r0, z1 - b), (r0 + b, z1), (r1 - b, z1), (r1, z1 - b), (r1, z0)]
+	less   = [(r0 + b, z0), (r0 + b, z1 - b), (r0 + b, z1 - b), (r1 - b, z1 - b), (r1 - b, z1 - b), (r1 - b, z0)]
+	bends  = [side * (k + 0.5) for k in range( math.floor( a0 / side ) - 1, math.ceil( a1 / side ) + 1 ) if a0 + cut < side * (k + 0.5) < a1 - cut]
+	angles = [a0, a0 + cut, *bends, a1 - cut, a1]
+	shapes = [less] + [whole] * (len( angles ) - 2) + [less]
+	middle = np.array( at( (a0 + a1) / 2, (r0 + r1) / 2, (z0 + z1) / 2 ) )
+	def face( points ):      # (Seen from outside, and its lowest edge first : that's how a picture stands upright on it. Where the bevels meet, two of its corners are one.)
+		n = np.cross( np.subtract( points[2], points[0] ), np.subtract( points[3], points[1] ) )
+		if n @ (np.mean( points, 0 ) - middle) < 0: points = points[::-1]
+		turns = [points[i:] + points[:i] for i in range( 4 )]
+		kit.quad( shader, *min( (p for p in turns if math.dist( p[0], p[1] ) > 1e-6), key = lambda p: p[0][2] + p[1][2] ), scale = scale, solid = False )
+	for (a, one), (c, two) in zip( zip( angles, shapes ), zip( angles[1:], shapes[1:] ) ):
+		for i in range( len( whole ) ):
+			k = (i + 1) % len( whole )
+			face( [at( a, *one[i] ), at( a, *one[k] ), at( c, *two[k] ), at( c, *two[i] )] )
+	for a in (a0, a1): face( [at( a, *less[i] ) for i in (0, 5, 4, 1)] )
+	for a, c in zip( [a0, *bends], [*bends, a1] ):
+		p = [at( angle, r, z ) for angle in (a, c) for r, z in ((r0, z0), (r1, z0), (r1, z1), (r0, z1))]
+		kit.solid( p, [t for q in ((0, 1, 2, 3), (7, 6, 5, 4), (3, 2, 6, 7), (4, 5, 1, 0), (1, 5, 6, 2), (4, 0, 3, 7)) for t in ((q[0], q[1], q[2]), (q[0], q[2], q[3]))] )
 
 
 # What stands out of the game's carved face (the right half of FACEBLOCK), as its picture has it : where, how
