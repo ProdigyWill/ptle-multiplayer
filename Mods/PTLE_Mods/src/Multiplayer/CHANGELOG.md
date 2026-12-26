@@ -18,7 +18,8 @@ title; players with another version are marked on its Players page.
   a jungle canyon, a gorge between waterfalls and a temple sunk around a well, with its own sky and
   light. Open the eyes of the door with the slingshot, burn your way in, get past blades, presses
   and a boulder, cross the cistern on the raft, take the golden sun and climb out before the water
-  does, on two vines right across the well. Nine flags, and five hidden idols : those you found are on show at the top.
+  does, on two vines right across the well. Nine flags, and five hidden idols : those you found are
+  on show at the top.
 - In a custom level everyone has the same things : the slingshot, torch, pickaxes, TNT, shield, raft
   and the rest, ten hearts, and the Heroic Dash, Rising Strike and Smash Strike. Your own come back
   when you leave, and your save isn't touched.
@@ -48,6 +49,12 @@ title; players with another version are marked on its Players page.
   crossed it is brought back to its door. The great waterfalls come out of a hollow in the rock, the
   stone faces are the right way up, the coconuts fall out of real shafts, the targets are of old
   carved gold, and the walls' stones go on without hard lines.
+- Custom levels can have the game's own vines, to swing on.
+- The Drowned Sun's coconut stairs are shorter work with the shield, and can't be dashed through
+  without it. The path at the start is solid, its four statues are all different, the carvings and
+  gold coins are the right way up, and there are fewer flags in the temple.
+- A custom level's flags don't show up in the middle of the screen any more when the camera is
+  against a wall.
 - Torches and fires light Harry and the things around them in custom levels, and gold shines there.
 - Custom levels can bring their own ground, walls, sky, fog and music, doors and traps that wait for
   something to happen, and treasures to find.
