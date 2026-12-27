@@ -6,6 +6,7 @@
 #include "LevelObjects.h"
 #include "LevelShots.h"
 #include "LevelSignals.h"
+#include "LevelSky.h"
 #include "Multiplayer.h"
 #include "Render.h"
 #include "tests.h"
@@ -197,20 +198,15 @@ void EndLevelLook()
 
 
 // --------------------------------------------------------------------------------
-// The sky's model. A level's data has the CRCs of up to three, and of its music : 0x509490 has
-// them made and played as the level begins. For a place of our own there are none for as long as
-// that call takes, and then we add ours (it only takes models that are in the game's files). The
-// sky is drawn in the level's fog, as a frame can only have one (tested) : so ours is so small
-// that it's all in front of it (SKY_SCALE), and the near plane is moved closer for it.
+// As a level begins. Its data has the CRCs of up to three skies, and of its music : 0x509490 has
+// them made and played. For a place of our own there are none for as long as that call takes, and
+// then we add ours (LevelSky.cpp) : it only takes models that are in the game's files.
 // --------------------------------------------------------------------------------
 
 static void* const BEGIN_LEVEL = (void*) 0x509490;
-static void* const DRAW_SKY    = (void*) 0x40B560;
-static const uint32_t BEGIN_LEVEL_CALL = 0x5EC03D, DRAW_SKY_CALL = 0x5EC8D5;
+static const uint32_t BEGIN_LEVEL_CALL = 0x5EC03D;
 static const uint32_t LEVEL_SKIES = 0x28, LEVEL_MUSIC = 0x34;      // In the level's data.
 static const int      SKIES = 3;
-
-GET_METHOD( 0x40AD10, void, Backgrounds_Add, void*, uint32_t, uint32_t, uint32_t, void* );
 
 static void __fastcall BeginLevelHook( uint8_t* world, void*, void* context, void* backgrounds )
 {
@@ -233,35 +229,11 @@ static void __fastcall BeginLevelHook( uint8_t* world, void*, void* context, voi
 	((Func) BEGIN_LEVEL)( world, context, backgrounds );
 	memcpy( skies, ownSkies, sizeof(ownSkies) );
 	*music = ownMusic;
-	if ( level->dome ) Backgrounds_Add( backgrounds, PlaceModelCRC( level->hash, level->dome ), 0, 0, 0 );
-}
-
-static void __fastcall DrawSkyHook( void* backgrounds, void*, void* context )
-{
-	typedef void (__thiscall *Func)( void*, void* );
-	const CustomLevel* level = PlayingLevel();
-	if ( !level || !level->dome ) {
-		((Func) DRAW_SKY)( backgrounds, context );
-		return;
-	}
-	// The sky's near plane is to its far plane (20000) as the level's are. Its middle isn't the
-	// camera, but always the same place : (0, 0, -221).
-	static const float NEAR_ENOUGH = 2.0e7F;
-	static Vector3f* const SKY_MIDDLE = (Vector3f*) 0x90D28C;
-	float* const farPlane = (float*) (*RENDERER + FAR_PLANE);
-	const float    ownFarPlane = *farPlane;
-	const Vector3f ownMiddle   = *SKY_MIDDLE;
-	*farPlane = NEAR_ENOUGH;
-	*SKY_MIDDLE = *(const Vector3f*) &g_rendCam.data[3][0];
-	((Func) DRAW_SKY)( backgrounds, context );
-	*farPlane   = ownFarPlane;
-	*SKY_MIDDLE = ownMiddle;
-	Renderer_SetProjection( *RENDERER, 0 );
+	AddSkies( *level, backgrounds );
 }
 
 void InstallLookHooks()
 {
-	if ( !IsCallTo( BEGIN_LEVEL_CALL, BEGIN_LEVEL ) || !IsCallTo( DRAW_SKY_CALL, DRAW_SKY ) ) return;
+	if ( !IsCallTo( BEGIN_LEVEL_CALL, BEGIN_LEVEL ) || !InstallSkyHook() ) return;
 	injector::MakeCALL( BEGIN_LEVEL_CALL, &BeginLevelHook );
-	injector::MakeCALL( DRAW_SKY_CALL, &DrawSkyHook );
 }

@@ -39,6 +39,7 @@ static const int      MAX_PLACE_MODELS    = 100;
 static const uint32_t MAX_PLACE_VERTICES  = 250000;             // In all, the solids' too.
 static const uint32_t MAX_PLACE_TRIANGLES = 300000;             // Drawn : in all, and by all its pieces of its own models.
 static const uint32_t MAX_PLACE_MESHES    = 5000;               // The same.
+static const uint32_t MAX_SKY_TRIANGLES   = 60000;              // Drawn by all that's its sky, beside those.
 static const uint32_t MAX_SOLID_TRIANGLES = 60000;
 
 struct PlaceMesh

@@ -119,7 +119,12 @@ struct LevelPlace;
 //	            after seconds               that long after it
 //	closeup     x y z x y z distance        in that box the camera follows him no farther off than that
 //	own         door 3                      a short name for the place's third model
-//	dome        sky                         the one that's the sky : seen from its middle, 400 away
+//	dome        sky                         the one that's the sky : seen from its middle, 400 away. A sky can be made of
+//	                                        up to 12, each drawn over those before it. Then maybe one of :
+//	            sways degrees seconds       it turns that far to and fro, and is back in so long (clouds)
+//	            twinkles                    it's gone for a blink now and then (the light some stars have more than others)
+//	            falls seconds from to       a falling star, every so many seconds or so, between those two directions
+//	                                        (degrees, 0 : along X). Its head is at 400 0 0, and its tail goes along +Y
 //
 // A signal is a word, and happens for one player only (the others have their own doors).
 //
@@ -128,6 +133,7 @@ struct LevelPlace;
 
 static const int MAX_PIECES      = 1000;
 static const int MAX_MODELS      = 500;
+static const int MAX_SKIES       = 12;
 static const int MAX_CHECKPOINTS = 100;
 static const int MAX_REMOVED     = 200;
 static const int MAX_SIGNALS     = 100;
@@ -223,6 +229,14 @@ struct LevelFog
 	float distance;          // 0 : none.
 };
 
+struct LevelSky
+{
+	int   model;                     // Which of the place's (from 1).
+	float swaysBy, swaySeconds;      // Degrees. 0 : it doesn't.
+	bool  twinkles;
+	float fallsEvery, from, to;      // Seconds, and degrees. 0 : it isn't a falling star.
+};
+
 struct LevelMood
 {
 	LevelBox box;
@@ -311,7 +325,7 @@ struct CustomLevel
 	LevelFog  fog;
 	uint32_t  music;                           // 0 : none.
 	std::string musicCalled;                   // Where it plays : anywhere without a mood of its own.
-	int       dome;                            // Which of the place's models is the sky (from 1). 0 : none.
+	std::vector<LevelSky>    skies;            // The first is the farthest. None : the base's own.
 	std::vector<LevelSignal> signals;
 	std::vector<LevelZone>   zones;
 	std::vector<LevelMood>   moods;

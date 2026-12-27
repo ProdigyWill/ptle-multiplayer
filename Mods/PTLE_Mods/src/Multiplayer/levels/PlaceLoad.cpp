@@ -4,6 +4,7 @@
 #include "GameStream.h"
 #include "LevelFile.h"
 #include "LevelObjects.h"
+#include "LevelSky.h"
 #include "Multiplayer.h"
 #include "PlaceBuild.h"
 
@@ -98,12 +99,12 @@ static void ReleaseOwnModels()
 static void LoadOwnModels( const CustomLevel& level )
 {
 	// The game draws its skies 1500 times their size, all round the camera. Ours is made 400 in
-	// radius, and drawn 5 : it has to be in front of the fog (LevelLook.cpp).
+	// radius, and drawn 5 : it has to be in front of the fog (LevelSky.cpp).
 	static const float SKY_SCALE = 5.0F / 1500.0F / 400.0F;
 
 	const std::vector<PlaceShape>& models = level.place->models;
 	for ( size_t i = 0; i < models.size(); i++ ) {
-		void* loaded = LoadModel( models[i], PlaceModelCRC( level.hash, (int) i + 1 ), (int) i + 1 == level.dome ? SKY_SCALE : 1.0F );
+		void* loaded = LoadModel( models[i], PlaceModelCRC( level.hash, (int) i + 1 ), IsSky( level, (int) i + 1 ) ? SKY_SCALE : 1.0F );
 		if ( loaded ) g_ownModels.push_back( loaded );
 		else mp_log( "[LV] The place's model %u can't be made.\n", (unsigned) i + 1 );
 	}

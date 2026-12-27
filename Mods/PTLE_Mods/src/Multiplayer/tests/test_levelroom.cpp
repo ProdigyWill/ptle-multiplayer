@@ -273,6 +273,12 @@ static void CheckBadPlaces()
 	Check( "nor with one that isn't packed right", Refused( With( "place AAAAAAAA" ) ) );
 	Check( "nor with a piece of a model it doesn't have", Refused( WithPlace( good, "own thing 2\npiece thing 0 0 0 0\n" ) ) );
 	Check( "nor with a sky it doesn't have", Refused( WithPlace( good, "own thing 2\ndome thing\n" ) ) );
+	Check( "but with a sky that moves", !Refused( WithPlace( good, "own thing 1\ndome thing sways 9 900\ndome thing twinkles\ndome thing falls 24 95 265\n" ) ) );
+	Check( "not with one that falls all the time", Refused( WithPlace( good, "own thing 1\ndome thing falls 0 95 265\n" ) ) );
+	Check( "nor with one that spins", Refused( WithPlace( good, "own thing 1\ndome thing sways 9 0\n" ) ) );
+	std::string skies = "own thing 1\n";
+	for ( int i = 0; i <= MAX_SKIES; i++ ) skies += "dome thing\n";
+	Check( "nor with too many skies", Refused( WithPlace( good, skies.c_str() ) ) );
 	Check( "nor with a model of its own, but no place", Refused( With( "own thing 1\npiece thing 0 0 0 0" ) ) );
 
 	PlaceMaker bad = good;

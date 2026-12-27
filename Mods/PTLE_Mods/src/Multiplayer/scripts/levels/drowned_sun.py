@@ -6,7 +6,7 @@ Taking the sun lets the water in : up the inside of the well then, to the summit
 
 North is +Y. The well's middle is x 0, y 0. Heights : the jungle 0, the well's bottom -150, the
 summit 50. The wings are built as seen from the well, looking out : +Y is outwards (kit.turned).
-sun_outside.py, sun_inside.py, sun_escape.py and sun_models.py have its parts, temple.py what they're
+sun_outside.py, sun_inside.py, sun_escape.py, sun_sky.py and sun_models.py have its parts, temple.py what they're
 made with. Beside the level it writes <out>.way, the way through it for the robot in
 tests/test_levelway.cpp.
 """
@@ -18,6 +18,7 @@ from sun_escape import *
 from sun_inside import *
 from sun_models import *
 from sun_outside import *
+from sun_sky import *
 from temple import *
 
 

@@ -45,10 +45,14 @@ numpy and Visual Studio's compiler (for the light).
 
 - `drowned_sun.py out.level [rays]` makes The Drowned Sun, and its robot's route beside it. It's the example :
   copy what you need from it. Its rooms are in `sun_outside.py`, `sun_inside.py` and `sun_escape.py`, its moving
-  pieces in `sun_models.py`, and what they share (shaders, torches, falls, fires) in `temple.py`. 32 rays are enough while working on it (a few seconds), 128 for the last one.
+  pieces in `sun_models.py`, its sky in `sun_sky.py`, and what they share (shaders, torches, falls, fires) in `temple.py`. 32 rays are enough while working on it (a few seconds), 128 for the last one.
 - `kit.py` has the walls, floors, rooms, tunnels, columns, cliffs, trees, water and torches, and models for
   moving pieces. `place.py` writes them into the file (`levels/LevelPlace.h` has the format). `bake.cpp` works out
   the light at every corner, shadows and all : the game only draws what it's given.
+- The sky is a model too, seen from its middle, 400 away (`dome` lines; up to 12, each drawn over those before it). One can sway
+  (clouds), twinkle or fall (a star) : `levels/LevelFile.h` says how. Keep what's in front of something some 8 nearer, or it
+  shows through. For what fades there use the shader `17E7BC13` and the corners' alpha : `particle_dot_flare` and `white_light`
+  are drawn solid in a sky. All its models together : 60,000 triangles at most.
 - Everything is drawn with the game's own shaders, by their CRC : textures can't be added.
 - What's solid goes by its shader : `COLLISION` (the default) stops Harry but not the camera, `HARRY_ONLY` is a wall that only
   he bumps into, and what's drawn with the game's own stone stops both. Under stairs and thin floors the camera needs

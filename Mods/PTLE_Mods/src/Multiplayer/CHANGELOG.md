@@ -16,7 +16,7 @@ title; players with another version are marked on its Players page.
   crocodiles, snowballs and porcupines.
 - A third custom level, The Drowned Sun, and the first that isn't built inside one of the game's :
   a jungle canyon, a gorge between waterfalls and a temple sunk around a well, with its own sky and
-  light. Open the eyes of the door with the slingshot, burn your way in, get past blades, presses
+  light : a night full of stars in the west, the dawn in the east. Open the eyes of the door with the slingshot, burn your way in, get past blades, presses
   and a boulder, cross the cistern on the raft, take the golden sun and climb out before the water
   does, on two vines right across the well. Five hidden idols : those you found are on show at the
   top. It keeps where you'll be brought back to itself : no flags but the last one.

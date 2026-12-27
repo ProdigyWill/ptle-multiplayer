@@ -269,9 +269,8 @@ def shared_models():
 		with kit.turned( 0, 0.12, 1.3, 0 ): halo( 2.1, (0.34, 0.19, 0.05) )
 	own( 'idol_home', number )
 	with kit.model( [(0, 0, DEEP + 12, 0)] ) as number:
+		# (One glow, that stands as it does. Another lay flat, for who looks from above : from beside it that was a line right through it.)
 		relic( 0.95 )
-		# (One sees only its edge from above : the glow lies flat there as well.)
-		halo( 3.6, (0.5, 0.28, 0.08), flat = True )
 	own( 'sun', number )
 	with kit.model( [(-170, 120, LOWER - 10, 0)] ) as number, kit.scaled( 0.6 ):      # One of the two suns that open the wheel's door.
 		since = len( kit.batches )

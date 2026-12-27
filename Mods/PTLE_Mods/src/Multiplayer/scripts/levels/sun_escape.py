@@ -135,8 +135,10 @@ def crossing():
 		for i in range( 9 ):
 			y = chance.choice( (-1, 1) ) * chance.uniform( 9, 52 )
 			w, long = chance.uniform( 2.0, 4.0 ), chance.uniform( 6, 15 )
-			edge = x + chance.choice( (-1.2, 1.2) )
-			kit.hanging( chance.choice( (MOSSVINE, VINES) ), ((edge, y - w, z - 1.5 - long), (edge, y + w, z - 1.5 - long), (edge, y + w, z - 1.2), (edge, y - w, z - 1.2)), normal = (0, 0, 0.7) )
+			side  = chance.choice( (-1.2, 1.2) )
+			# (Out of the log's own side, at both its ends : it leans, and gets thinner.)
+			(xa, za), (xb, zb) = [[float( np.interp( at, [p[1] for p in points], [p[k] for p in points] ) ) for k in (0, 2)] for at in (y - w, y + w)]
+			kit.hanging( chance.choice( (MOSSVINE, VINES) ), ((xa + side, y - w, za - 1.5 - long), (xb + side, y + w, zb - 1.5 - long), (xb + 0.7 * side, y + w, zb - 0.9), (xa + 0.7 * side, y - w, za - 0.9)), normal = (0, 0, 0.7) )
 		vine( x, 0, SWING_FROM + 25 )
 
 

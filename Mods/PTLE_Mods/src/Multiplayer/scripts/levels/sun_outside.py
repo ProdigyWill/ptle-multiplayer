@@ -77,7 +77,10 @@ def canyon():
 				t   = j / 8
 				out = cliff_out( y, side, t )
 				column.append( (foot[0] + side * out, y + 2.5 * rough( y / 12, t * 5, side, seed = 14 ), foot[2] + high * t) )
-			for back in (14, 40): column.append( (foot[0] + side * (14 + back), y, foot[2] + high + 3 * noise( y / 15, back, seed = 2 )) )
+			# (Its top is rounded off over the ravine, as the cliff there.)
+			near = 11.0 * max( 0.0, 1 - (RAVINE_NEAR + 2 - y) / 17 ) ** 2
+			column[-1] = (*column[-1][:2], column[-1][2] - near)
+			for back in (14, 40): column.append( (foot[0] + side * (14 + back), y, foot[2] + high - near + 3 * noise( y / 15, back, seed = 2 )) )
 			walls[side].append( column )
 	kit.grid( GRASSGROUND, ground, flat = True, scale = 15 )
 	# Where it ends over the ravine its edge goes down in front of the cliff : from the plaza one looks up at it, and saw
@@ -243,7 +246,7 @@ def canyon_fall():
 	for x in (-9.6, -5.5, 6.2, 10.0): kit.ball( chance.choice( (CLIFF, GREYROCK) ), x, y - 3.6, -2.6, chance.uniform( 1.3, 2.1 ), sides = 8, rows = 6, lumps = 0.4, flat = 0.7, scale = 8, seed = int( 40 + x ), solid = False )
 	for x in (-20, -16.5, -13, 13.5, 17, 21):
 		w, long = chance.uniform( 1.5, 3.0 ), chance.uniform( 8, 17 )
-		kit.hanging( chance.choice( (VINES, VINES, MOSSVINE) ), ((x - w, lip( x ) - 0.6, 42 - long), (x + w, lip( x ) - 0.6, 42 - long), (x + w, lip( x ) + 0.4, 43), (x - w, lip( x ) + 0.4, 43)), normal = (0, -0.6, 0.6) )
+		kit.hanging( chance.choice( (VINES, VINES, MOSSVINE) ), ((x - w, lip( x ) - 0.6, 42 - long), (x + w, lip( x ) - 0.6, 42 - long), (x + w, lip( x + w ) + 1.0, 43), (x - w, lip( x - w ) + 1.0, 43)), normal = (0, -0.6, 0.6) )
 	for x in (-22, -17, -13, 12.5, 16, 20): bush( x, lip( x ) + 4, 46.5, chance.uniform( 4, 7 ) )
 
 
@@ -320,26 +323,47 @@ def canyon_things():
 		z = max( (canyon_floor( y ) + h for h in range( 26, 54, 3 )), key = lambda h: -side * cliff_x( y, side, h ) )
 		x = side * min( side * cliff_x( y + dy, side, h ) for dy in (-w, 0, w) for h in (z, z - long / 3, z - long * 0.7, z - long) ) - side * 0.3
 		a = (y - w, y + w)[::side]
-		kit.hanging( chance.choice( (HANGVINES, VINES, MOSSVINE) ), ((x, a[0], z - long), (x, a[1], z - long), (x + side * 2, a[1], z + 0.5), (x + side * 2, a[0], z + 0.5)), normal = (-side, 0, 0.6) )
+		# (Its top is in the rock, at both its ends : the rock goes in and out, and some hung in the air.)
+		b = [side * max( side * x, side * cliff_x( at, side, z + 0.5 ) + 0.9 ) for at in a]
+		kit.hanging( chance.choice( (HANGVINES, VINES, MOSSVINE) ), ((x, a[0], z - long), (x, a[1], z - long), (b[1], a[1], z + 0.5), (b[0], a[0], z + 0.5)), normal = (-side, 0, 0.6) )
 
 
 # --------------------------------------------------------------------------------
 # B. The ravine, and the causeway over it.
 # --------------------------------------------------------------------------------
 
-def cliff_face( y0, side, height, back ):
-	"""Along X. side 1 : it faces +Y (the near one), -1 : -Y. height( x ) : its top. back( x ) : how far that goes back."""
+BROW_HIGH = 0.8      # How high what's rounded off a cliff is, to how far it goes back.
+
+
+def brow_at( height, wide, a ):
+	"""The rounded top of a cliff, that angle over its edge (up to a quarter turn) : how far back, and how high."""
+	return wide * (1 - math.cos( a )), height - BROW_HIGH * wide * (1 - math.sin( a ))
+
+
+def cliff_face( y0, side, height, back, brow = None ):
+	"""Along X. side 1 : it faces +Y (the near one), -1 : -Y. height( x ) : its top. back( x ) : how far that goes back.
+	brow( x ) : how far back it's rounded off (0 : an edge)."""
 	xs   = [-230 + 9.2 * i for i in range( 51 )]
+	if brow: xs = sorted( xs + [(a + b) / 2 for a, b in zip( xs, xs[1:] ) if abs( a + b ) < 150] )
 	rows = []
 	for j in range( 11 ):
 		row = []
 		for x in xs:
-			top = height( x )
+			round_ = brow( x ) if brow else 0.0
+			top = height( x ) - BROW_HIGH * round_
 			t   = j / 10
 			z   = RIVER - 3 + (top - RIVER + 3) * t
-			out = side * (7.0 * (1 - t) + 7.0 * rough( x / 19, z / 17, seed = 30 + side ) * (1 - t ** 6))
+			out = side * (7.0 * (1 - t) + 7.0 * rough( x / 19, z / 17, seed = 30 + side ) * (1 - t ** 6 * (1 - 0.45 * min( 1.0, round_ / 8 ))))
 			row.append( (x, y0 + out, z) )
 		rows.append( row )
+	if brow:      # Over its edge : steeply at first, then flatter and flatter.
+		for a in (18, 36, 54, 72, 90):
+			row = []
+			for x in xs:
+				over = brow_at( height( x ), brow( x ), math.radians( a ) )
+				worn = 2.6 * rough( x / 13, a / 40, seed = 37 ) * min( 1.0, brow( x ) / 8 )
+				row.append( (x, y0 - side * (over[0] + worn - 3.1 * math.cos( math.radians( a ) ) * rough( x / 19, over[1] / 17, seed = 30 + side ) * min( 1.0, brow( x ) / 8 )), over[1] + 0.6 * worn) )
+			rows.append( row )
 	# (Its top goes down behind its edge, under the ground there.)
 	rows.append( [(x, y0 - side * back( x ), height( x ) - 2.5 + 2 * noise( x / 14, 3.0, seed = 4 ) * min( 1, abs( height( x ) - height( 0 ) ) / 9 )) for x in xs] )
 	if side > 0: rows = [row[::-1] for row in rows]
@@ -351,7 +375,26 @@ STONES = ((-296, 7.0), (-282, 6.2), (-268, 5.4))      # The slabs that give way.
 
 def near_top( x ):
 	left, right = canyon_middle( RAVINE_NEAR ) - canyon_half( RAVINE_NEAR, -1 ), canyon_middle( RAVINE_NEAR ) + canyon_half( RAVINE_NEAR, 1 )
-	return 7.3 + 56 * max( 1 - smooth( left - 11, left - 1, x ), smooth( right + 1, right + 11, x ) )
+	side, out = (-1, left - 1 - x) if x < 0 else (1, x - right - 1)
+	tall  = 1 - (1 - min( 1.0, max( 0.0, out / 16 ) )) ** 2.5      # (Rounded there as well.)
+	# Hills on it, but beside the way it's as high as the canyon's cliffs.
+	hills = 58 + 14 * noise( x / 38, 1.0, seed = 71 ) + 5.5 * noise( x / 14, 2.0, seed = 72 )
+	same  = 1 - smooth( 45, 75, out )
+	return 7.3 + tall * (hills + (cliff_high( RAVINE_NEAR, side ) + 1.0 - hills) * same)
+
+
+def near_back( x ): return 34 if x > 0 else 4 + 10 * smooth( 38, 46, -x ) + 20 * smooth( 50, 64, -x )      # (Not into the canyon : it stood there like a slab.)
+
+
+def near_brow( x ):
+	"""How far back its top is rounded off : not beside the way."""
+	return min( 14.0, 0.7 * near_back( x ) ) * smooth( 20, 56, near_top( x ) ) * (0.85 + 0.35 * noise( x / 27, 4.0, seed = 73 ))
+
+
+def near_ground( x, back ):
+	"""How high the rock is, that far behind its edge."""
+	wide = near_brow( x )
+	return near_top( x ) if back >= wide else brow_at( near_top( x ), wide, math.acos( 1 - back / wide ) )[1]
 
 
 def near_cliff_things():
@@ -366,12 +409,13 @@ def near_cliff_things():
 		back = [(x + wide * (i / 6 - 0.5), face - 6, z + 1.5) for i in range( 7 )]
 		kit.grid( GREYROCK, [low[::-1], lip[::-1]], scale = 16, solid = False, both = True )
 		kit.grid( MOSS3, [lip[::-1], back[::-1]], scale = 12, solid = False, both = True )
+		def on_lip( along ): return (along, *(float( np.interp( along, [p[0] for p in lip], [p[k] for p in lip] ) ) - 0.25 for k in (1, 2)))
 		for i in range( int( wide / 4 ) ):
 			bush( x + wide * wild.uniform( -0.42, 0.42 ), face + deep * wild.uniform( 0.0, 0.7 ), z + 0.6, wild.uniform( 3.5, 7.0 ) )
 		for i in range( int( wide / 5 ) ):
 			at, w, long = x + wide * wild.uniform( -0.42, 0.42 ), wild.uniform( 2, 4.5 ), wild.uniform( 9, 20 )
 			out = face + deep * 0.7 + 1.0 + 0.8 * i      # (Not all in one plane : they flickered.)
-			kit.hanging( wild.choice( (VINES, HANGVINES, MOSSVINE) ), ((at + w, out, z - long), (at - w, out, z - long), (at - w, out, z + 0.6), (at + w, out, z + 0.6)), normal = (0, 1, 0.5) )
+			kit.hanging( wild.choice( (VINES, HANGVINES, MOSSVINE) ), ((at + w, out, z - long), (at - w, out, z - long), on_lip( at - w ), on_lip( at + w )), normal = (0, 1, 0.5) )
 	for x, z, wide, deep in ((-104, 41, 34, 5), (-132, 19, 26, 5), (-154, 45, 30, 6), (-92, 12, 16, 4), (100, 45, 30, 5), (116, 20, 34, 6), (152, 38, 34, 6), (-190, 24, 40, 6), (188, 22, 36, 6)):
 		shelf( x, z, wide, deep )
 	# The guardians, cut out of the rock : a face as high as five men, its brow and its crown.
@@ -396,7 +440,8 @@ def near_cliff_things():
 				blob( BLOCK_OUT2, (side_ * 14.4, front - 0.4, 1.0), (1.1, 0.8, 1.1), 2.0, 14, 8 )
 			for i in range( 6 ):   # Roots over its brow, and leaves.
 				at, w, long = wild.choice( (-1, 1) ) * wild.uniform( 6, 14 ), wild.uniform( 1.5, 3.0 ), wild.uniform( 6, 11 )
-				kit.hanging( wild.choice( (VINES, MOSSVINE, HANGVINES) ), ((at - w, front - 3.2, 21 - long), (at + w, front - 3.2, 21 - long), (at + w, front - 2.9, 21.5), (at - w, front - 2.9, 21.5)), normal = (0, -1, 0.5) )
+				at = math.copysign( min( abs( at ), 13.0 - w ), at )      # (Not past the end of it.)
+				kit.hanging( wild.choice( (VINES, MOSSVINE, HANGVINES) ), ((at - w, front - 3.4, 21 - long), (at + w, front - 3.4, 21 - long), (at + w, front - 1.6, 21.4), (at - w, front - 1.6, 21.4)), normal = (0, -1, 0.5) )
 		for i in range( 6 ): bush( x + wild.uniform( -15, 15 ), face + 2.0, 20.6, wild.uniform( 3, 5 ) )
 		kit.lamp( (x, face + 24, 24), (2.2, 2.6, 3.4), 4.0, 70, harry = False )
 	# Roots of the trees on top, down the rock.
@@ -404,18 +449,23 @@ def near_cliff_things():
 		side = wild.choice( (-1, 1) )
 		x    = side * wild.uniform( 46, 170 ) + (4 if side > 0 else 0)
 		if min( abs( x + 60 ), abs( x - 68 ) ) < 19: continue
-		w, z, long = wild.uniform( 1.0, 2.4 ), near_top( x ) + 1, wild.uniform( 14, 38 )
-		rows, along = [], x
+		w, z, long = wild.uniform( 1.0, 2.4 ), near_ground( x, 1.5 ), wild.uniform( 14, 38 )
+		# (They come out of the ground up there, and go over the edge.)
+		rows, along = [[(x + side_ * w, RAVINE_NEAR - back, near_ground( x + side_ * w, back ) + up + (0.7 if side_ == 0 else 0.0)) for side_ in (1, 0, -1)] for back, up in ((9.0, -1.2), (4.5, 1.0))], x
 		for j in range( 7 ):
 			t = j / 6
 			along += wild.uniform( -1.6, 1.6 )
 			wide   = w * (1 - 0.75 * t)
 			rows.append( [(along + wide, face + 3.2 * (1 - t) + 2.4 * t, z - long * t), (along, face + 4.4 * (1 - t) + 3.0 * t, z - long * t), (along - wide, face + 3.2 * (1 - t) + 2.4 * t, z - long * t)] )
 		kit.grid( ROOT, rows[::-1], scale = 7, solid = False )
+	for i in range( 40 ):      # And bushes on its edge.
+		x, back = wild.choice( (-1, 1) ) * wild.uniform( 42, 200 ), wild.uniform( 1.5, 12 )
+		kit.plant( wild.choice( (FERN, FERN2, ELEPHANT, PLANTA, GRASS) ), x, RAVINE_NEAR - back, near_ground( x, back ) - 0.6, wild.uniform( 5, 10 ), leaves = 5, lean = wild.uniform( 0.35, 0.75 ), turn = wild.uniform( 0, 6 ), high = wild.uniform( 0.6, 0.95 ) )
 	for i in range( 16 ):
 		side = -1 if i % 2 else 1
 		x    = side * (50 + 7.5 * i + wild.uniform( -3, 3 )) + (6 if side > 0 else 0)
-		kit.tree( x, face - wild.uniform( 3, 10 ), near_top( x ) - 1, wild.uniform( 15, 30 ), 2.0, BARK, wild.choice( (TREELEAVES, TREELEAVES2) ), wild, crown = wild.uniform( 18, 26 ), count = 7, solid = False, vines = VINES if i % 3 == 0 else None )
+		back = wild.uniform( 3, 10 )
+		kit.tree( x, face - back, near_ground( x, back - 1 ) - 1.5, wild.uniform( 15, 30 ), 2.0, BARK, wild.choice( (TREELEAVES, TREELEAVES2) ), wild, crown = wild.uniform( 18, 26 ), count = 7, solid = False, vines = VINES if i % 3 == 0 else None )
 
 
 def post( x, y, z ):
@@ -493,12 +543,12 @@ def great_falls( bank, seed ):
 		if abs( x - 1 ) < 18: continue
 		w, long, far = wild.uniform( 2.5, 6 ), wild.uniform( 12, 30 ), 3.5
 		a, b = (x + ox * far - oy * w, y + oy * far + ox * w), (x + ox * far + oy * w, y + oy * far - ox * w)
-		kit.hanging( wild.choice( (VINES, HANGVINES, MOSSVINE) ), ((flip * a[0], a[1], z - long), (flip * b[0], b[1], z - long), (flip * (b[0] - ox * 3), b[1] - oy * 3, z + 1), (flip * (a[0] - ox * 3), a[1] - oy * 3, z + 1)), normal = (flip * ox, oy, 0.6) )
+		kit.hanging( wild.choice( (VINES, HANGVINES, MOSSVINE) ), ((flip * a[0], a[1], z - long), (flip * b[0], b[1], z - long), (flip * (b[0] - ox * 4.5), b[1] - oy * 4.5, z + 0.5), (flip * (a[0] - ox * 4.5), a[1] - oy * 4.5, z + 0.5)), normal = (flip * ox, oy, 0.6) )
 	kit.lamp( (0, -30, 4), (1.5, 2.0, 2.7), 6.0, 95, harry = False )
 
 
 def ravine():
-	cliff_face( RAVINE_NEAR, 1, near_top, lambda x: 34 if x > 0 else 4 + 30 * smooth( 50, 64, -x ) )      # (Not into the canyon : it stood there like a slab.)
+	cliff_face( RAVINE_NEAR, 1, near_top, near_back, near_brow )
 	near_cliff_things()
 	cliff_face( RAVINE_FAR, -1, lambda x: -0.6, lambda x: 9 )
 	# Its ends, far in the mist : the river comes down one and leaves under the other.
@@ -868,66 +918,3 @@ def jungle_all_round():
 		x, y = ((out, along), (along, out), (-out, along))[side]
 		bush( x, y, high( x, y ) - 0.5, chance.uniform( 7, 13 ) )
 	kit.cell = 7.0
-
-
-# --------------------------------------------------------------------------------
-# The sky : night in the west, dawn in the east.
-# --------------------------------------------------------------------------------
-
-DAWN = (math.cos( math.radians( 6 ) ), 0.0, math.sin( math.radians( 6 ) ))
-
-
-def sky_color( to ):
-	if to[2] < -0.12: return (0.02, 0.03, 0.045)            # Under the ground : what shows where two walls meet.
-	up, east = max( 0.0, to[2] ), sum( a * b for a, b in zip( to, DAWN ) )
-	flat  = to[0] / (math.hypot( to[0], to[1] ) + 1e-6) * 0.5 + 0.5       # 1 : east.
-	night, dusk = (0.035, 0.055, 0.15), (0.12, 0.16, 0.33)
-	low   = [n + (d - n) * flat for n, d in zip( (0.08, 0.11, 0.22), (0.72, 0.36, 0.18) )] if True else dusk
-	t     = up ** 0.55
-	color = [l * (1 - t) + (n * (1 - flat) + d * flat) * t for l, n, d in zip( low, night, dusk )]
-	rose  = max( 0.0, 1 - abs( up - 0.16 ) / 0.22 ) * flat ** 2
-	glow  = max( 0.0, east ) ** 24
-	disc  = max( 0.0, east ) ** 300
-	return [min( 1.0, c + rose * r + glow * g + disc * d ) for c, r, g, d in zip( color, (0.20, 0.07, 0.09), (0.30, 0.20, 0.08), (0.5, 0.5, 0.35) )]
-
-
-def dome():
-	with kit.model( [] ) as number:
-		def at( across, up, r = 400.0 ):
-			a, b = math.radians( across ), math.radians( up )
-			return (r * math.cos( b ) * math.cos( a ), r * math.cos( b ) * math.sin( a ), r * math.sin( b ))
-		ups = (-90, -30, -8, -3, 0, 2, 4, 6, 8, 10, 13, 16, 20, 25, 31, 38, 47, 58, 72, 90)
-		across = [-180 + 7.5 * i for i in range( 49 )]
-		for j in range( len( ups ) - 1 ):
-			for i in range( 48 ):
-				corners = [at( across[i + 1], ups[j] ), at( across[i], ups[j] ), at( across[i], ups[j + 1] ), at( across[i + 1], ups[j + 1] )]
-				if j == 0: corners[1] = corners[0] = at( 0, -90 )
-				colors  = [sky_color( [v / 400 for v in p] ) for p in corners]
-				for tri in ((0, 1, 2), (0, 2, 3)):
-					kit.add( WHITE, [corners[k] for k in tri], [(0, 0)] * 3, [(0, 1, 2)], solid = False, glow = None, stops = 0 )
-					kit.batches[-1].colors = [colors[k] for k in tri]
-		for i in range( 420 ):   # Stars, fewer towards the dawn.
-			a, b = chance.uniform( -180, 180 ), math.degrees( math.asin( chance.uniform( 0.06, 1 ) ) )
-			flat = math.cos( math.radians( a ) ) * 0.5 + 0.5
-			if chance.random() < flat * 1.15 - 0.1: continue
-			size, light = chance.uniform( 0.10, 0.27 ), chance.uniform( 0.35, 1.0 )
-			c = max( 0.2, math.cos( math.radians( b ) ) )
-			p = [at( a + size / c, b - size, 396 ), at( a - size / c, b - size, 396 ), at( a, b + size, 396 )]
-			kit.add( WHITE, p, [(0, 0)] * 3, [(0, 1, 2)], solid = False, stops = 0 )
-			kit.batches[-1].colors = [(light, light, light)] * 3
-		a, b, size = 205, 34, 6.5
-		# (Its picture is a square piece of the moon's ground.)
-		p, places, colors = [at( a, b, 390 )], [(0.5, 0.5)], [(0.62, 0.62, 0.60)]
-		for r, light in ((0.8, 0.6), (0.95, 0.5), (1.0, 0.3)):
-			for i in range( 28 ):
-				c, s = r * math.cos( 2 * math.pi * i / 28 ), r * math.sin( 2 * math.pi * i / 28 )
-				p.append( at( a - size * c / math.cos( math.radians( b ) ), b + size * s, 390 ) )
-				places.append( (0.5 + 0.48 * c, 0.5 - 0.48 * s) )
-				colors.append( (light, light, light * 0.97) )
-		around = [(i, (i + 1) % 28) for i in range( 28 )]
-		faces  = [(0, 1 + i, 1 + k) for i, k in around]
-		for j in (1, 29): faces += [t for i, k in around for t in ((j + i, j + 28 + i, j + 28 + k), (j + i, j + 28 + k, j + k))]
-		kit.add( MOON, p, places, faces, solid = False, through = True, both = True, stops = 0 )
-		kit.batches[-1].colors = colors
-	own( 'sky', number )
-	lines.append( 'dome    sky' )

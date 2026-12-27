@@ -457,6 +457,31 @@ static bool FlagsAboveFall( const CustomLevel& level )
 	return !level.hasFinish || level.finish.position[2] > level.finishFall;
 }
 
+static bool ReadSky( Words& words, const std::vector<ModelName>& models, CustomLevel& level )
+{
+	static const float MOST_SWAY = 180.0F, MIN_SWAY_SECONDS = 10.0F, MIN_FALL_SECONDS = 5.0F;
+
+	LevelSky sky = { };
+	const char* name = words.Take();
+	for ( const ModelName& m : models )
+		if ( _stricmp( m.name, name ) == 0 ) sky.model = m.own;
+	if ( sky.model <= 0 ) return false;
+	if ( words.Is( "sways" ) ) {
+		words.Take();
+		if ( !words.Number( sky.swaysBy ) || !words.Number( sky.swaySeconds ) || fabsf( sky.swaysBy ) > MOST_SWAY || sky.swaySeconds < MIN_SWAY_SECONDS ) return false;
+	}
+	else if ( words.Is( "twinkles" ) ) {
+		words.Take();
+		sky.twinkles = true;
+	}
+	else if ( words.Is( "falls" ) ) {
+		words.Take();
+		if ( !words.Number( sky.fallsEvery ) || !words.Number( sky.from ) || !words.Number( sky.to ) || sky.fallsEvery < MIN_FALL_SECONDS ) return false;
+	}
+	level.skies.push_back( sky );
+	return true;
+}
+
 static bool ReadLine( Words& words, const char* what, CustomLevel& out, std::vector<ModelName>& models, bool& hasStart, std::string& place )
 {
 	if ( _stricmp( what, "place" ) == 0 ) {
@@ -474,12 +499,7 @@ static bool ReadLine( Words& words, const char* what, CustomLevel& out, std::vec
 		models.push_back( m );
 		return true;
 	}
-	if ( _stricmp( what, "dome" ) == 0 ) {
-		const char* name = words.Take();
-		for ( const ModelName& m : models )
-			if ( _stricmp( m.name, name ) == 0 ) out.dome = m.own;
-		return out.dome > 0;
-	}
+	if ( _stricmp( what, "dome" ) == 0 ) return out.skies.size() < MAX_SKIES && ReadSky( words, models, out );
 	if ( _stricmp( what, "zone" ) == 0 ) {
 		LevelZone zone;
 		zone.signal = SignalNumber( words.Take(), out );
@@ -613,7 +633,8 @@ static bool ReadLine( Words& words, const char* what, CustomLevel& out, std::vec
 static bool HasItsModels( const CustomLevel& level )
 {
 	const int models = level.place ? (int) level.place->models.size() : 0;
-	if ( level.dome > models ) return false;
+	for ( const LevelSky& sky : level.skies )
+		if ( sky.model > models ) return false;
 	for ( const LevelPiece& piece : level.pieces )
 		if ( piece.own > models ) return false;
 	return true;
@@ -630,7 +651,9 @@ static bool CanBeDrawn( const CustomLevel& level )
 		all.meshes    += models[piece.own - 1].meshes;
 		all.triangles += models[piece.own - 1].triangles;
 	}
-	return all.meshes <= MAX_PLACE_MESHES && all.triangles <= MAX_PLACE_TRIANGLES;
+	uint32_t skyTriangles = 0;
+	for ( const LevelSky& sky : level.skies ) skyTriangles += models[sky.model - 1].triangles;
+	return all.meshes <= MAX_PLACE_MESHES && all.triangles <= MAX_PLACE_TRIANGLES && skyTriangles <= MAX_SKY_TRIANGLES;
 }
 
 bool ReadLevelText( const std::string& text, CustomLevel& out, char* error, int errorSize )
