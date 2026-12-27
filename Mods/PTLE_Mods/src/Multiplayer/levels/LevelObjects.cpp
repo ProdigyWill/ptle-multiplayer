@@ -160,8 +160,8 @@ struct WaterRecord
 	float    size[3];
 	float    position[3];
 	float    unknown0[3];
-	float    unknown1;            // 1.
-	uint8_t  unknown2;            // 1 in all of them.
+	float    unknown1;            // 1 in most. (Its corners' brightness. No difference to be seen.)
+	uint8_t  hasLightmap;         // 1 in all of them : the light on it is a picture (LevelLook.cpp).
 	uint32_t kind;                // 0 to 9 : its look, and whether it freezes him (2, 5, 7 to 9) or gives him a shock (3) : 0x8F7510.
 	char     data[53];            // The file that says what each kind looks like.
 };
@@ -169,6 +169,12 @@ struct WaterRecord
 
 static const uint32_t FIRST_WATER_ID = 0x4C570000;
 static const uint16_t WATER_VERSION  = 1;
+
+const LevelWater* FindWater( const CustomLevel& level, uint32_t id )
+{
+	const uint32_t index = id - FIRST_WATER_ID;
+	return index < level.waters.size() ? &level.waters[index] : 0;
+}
 
 static void AddWaters( const CustomLevel& level, std::vector<Section>& sections )
 {
@@ -184,9 +190,9 @@ static void AddWaters( const CustomLevel& level, std::vector<Section>& sections 
 		r.size[0]  = w.size[0];
 		r.size[1]  = w.size[1];
 		r.size[2]  = 1.0F;
-		r.unknown1 = 1.0F;
-		r.unknown2 = 1;
-		r.kind     = w.kind;
+		r.unknown1    = 1.0F;
+		r.hasLightmap = 1;
+		r.kind        = w.kind;
 		// (Its end, and an empty name after it. Not strcpy_s : in a Debug build it fills the rest with other bytes.)
 		static const char WATER_DATA[] = "\\eor_projects\\pitfall\\qdata\\waterdata\\waterdata.qdp";
 		static_assert( sizeof(WATER_DATA) + 1 == sizeof(r.data), "and one more zero" );

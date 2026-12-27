@@ -60,8 +60,8 @@ title; players with another version are marked on its Players page.
 - In The Drowned Sun the wall before the boulder slides down into the floor as a door does, Harry can hold on to
   the plaza's edge over the ravine, and the rays of the sun at the top are solid. Its vines don't flicker any more.
 - The Drowned Sun's cistern : falling into its water takes you back to its own door, getting off the raft beside the
-  steps doesn't drown you any more, and the water has its waves, its mirror images are where they should be and the
-  raft floats on top of it.
+  steps doesn't drown you any more. Its water is dark and green, with the waves and mirror images of the game's own
+  electric water, lightning flashes in it, and the raft floats on top of it.
 - Custom levels can have the game's levers.
 - The Drowned Sun's rising water hurries when you get far ahead of it, and stops higher, under the vines. The finish is at the
   foot of the last stairs, in view of the altar. You can run along the two logs over the well, and walk past their sawn-off

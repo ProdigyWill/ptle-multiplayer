@@ -361,6 +361,8 @@ static void CheckBadLevels()
 	Check( "nor waiting for more than there may be", Refused( With( "thrower coconut 0 -120 40 0 0 -1 0.8 when a when b when c when d" ) ) );
 	Check( "a signal that's for good in the end is fine", !Refused( With( "signal a again until b" ) ) );
 	Check( "but not until nothing", Refused( With( "signal a again until" ) ) );
+	Check( "water lit as one of the game's own is fine", !Refused( With( "water 0 -120 0 20 20 deadly lit 9D6149E1 DDF232AF" ) ) );
+	Check( "but not as half of one", Refused( With( "water 0 -120 0 20 20 deadly lit 9D6149E1" ) ) );
 	Check( "what rolls out is fine", !Refused( With( "piece disc 0 0 0 0 when a move 0 9 0 2 deadly spent" ) ) );
 	Check( "but not what never goes", Refused( With( "piece disc 0 0 0 0 deadly spent" ) ) );
 	Check( "a shot for three signals is fine", !Refused( With( "shot a+b+c 0 0 9 0 9 9 2" ) ) );

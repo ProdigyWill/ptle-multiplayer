@@ -238,6 +238,8 @@ def cistern():
 	a wall that TNT brings down : the water that was behind it is what opens the way out."""
 	low, top, z, w = LOWER - 22, LOWER + 38, LOWER, CISTERN_WATER
 	SHALLOW, DRY = w - 0.5, w + 4.0
+	FLASHES_UNDER = 0.7
+	LIT_AS        = '9D6149E1 DDF232AF'      # One of the waters of Underground Dam.
 	bands = ((z - 3, z - 0.5, ASHLAR, 9), (z + 14, z + 19, GLYPH, 11), (top - 5, top, TRIM, 9))
 	kit.room( (-64, 70, low), (64, 196, top), CAVEFLOOR, MOSS, None, { 's' : [(-DOOR, DOOR, z, z + 24)], 'w' : [(98, 122, z, z + 20), (166, 178, DRY, DRY + 13)] }, bands, 14 )
 	# Its roof has fallen in, in two places.
@@ -261,11 +263,10 @@ def cistern():
 				a, b   = (vx - wide, vy), (vx + wide, vy)
 			kit.hanging( VINES, ((*a, high - long), (*b, high - long), (*b, high), (*a, high)), normal = (0, 0, 1) )
 	# The game draws and moves this itself, its waves and what floats on it too. It's of the kind that's under current :
-	# who falls in is thrown out again. Lightning runs over its face, and here and there it flashes, a little way down :
-	# over the water the flashes were a white sheet.
-	lines.append( 'water   0 133 %g 128 126 deadly' % (w + 0.9) )
-	kit.quad( ARCS, (-64, 70, w + 0.95), (64, 70, w + 0.95), (64, 196, w + 0.95), (-64, 196, w + 0.95), scale = 13, glow = (0.8, 0.8, 0.8), stops = 0, solid = False, through = True, cell = 60 )
-	for x, y in ((-34, 134), (22, 126), (36, 172), (-24, 164), (-4, 104), (48, 98)): effect( ELECTRIC, x, y, w + 0.2 )
+	# who falls in is thrown out again. It looks as it does in Underground Dam, and here and there lightning lights it up
+	# from just under its face. (That's the eels' there, but some 6 down : from 2 on there's nothing of it to be seen.)
+	lines.append( 'water   0 133 %g 128 126 deadly lit %s' % (w + 0.9, LIT_AS) )
+	for x, y in ((-34, 134), (22, 126), (36, 172), (-24, 164), (-4, 104), (48, 98)): effect( ELECTRIC, x, y, w + 0.9 - FLASHES_UNDER )
 	for x, y in ((-14, 130), (14, 130), (-42, 190), (26, 168), (52, 180), (-52, 88), (52, 92)):
 		kit.column( x, y, low, top, 3.1, BRICKS5, ASHLAR, sides = 10, band = GLYPH, under = y != 130 )      # (Those two are where the roof is open.)
 

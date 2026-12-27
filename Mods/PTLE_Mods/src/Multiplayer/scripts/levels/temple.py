@@ -45,7 +45,6 @@ FIRE, LAVA              = 0x7B1A4C85, 0xCFB808E5
 TARGET                  = 0x994760C0       # What the sling is for in the Great Tree : a mask, and a ring under it.
 GOLDMONKEY, SUNSIGN     = 0xFEC52033, 0xFA05B890      # Signs of the temples, each a whole square picture.
 CLEARWEB                = 0xB1FDC08A       # The game's web that burns. It's only seen where it's bright.
-ARCS                    = 0x6A2A787C       # Lightning that runs over something : the eels'.
 ICE, WEB, CRACKS        = 0x3D4DA720, 0xB94ECFBA, 0x4B97FA02       # (The cracks are seen through between them : they go over a floor.)
 
 ALBEDO = {}

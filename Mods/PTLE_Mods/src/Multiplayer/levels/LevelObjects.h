@@ -5,6 +5,8 @@
 
 class EInstance;
 class ERLevel;
+struct CustomLevel;
+struct LevelWater;
 
 
 // A level's objects, as the game reads them while it loads the level. For a custom level
@@ -16,6 +18,9 @@ unsigned int PieceID( int index );
 
 	/// One of the level's objects, by its id. 0 : it isn't there.
 EInstance* FindObject( ERLevel* level, unsigned int id );
+
+	/// The level's own water that has this id in the game. 0 : it's none of them.
+const LevelWater* FindWater( const CustomLevel& level, uint32_t id );
 
 	/// A rotation as the game's objects keep it : about X (pitch), Y (roll), then Z (turn), degrees.
 void Quaternion( float turn, float pitch, float roll, float out[4] );

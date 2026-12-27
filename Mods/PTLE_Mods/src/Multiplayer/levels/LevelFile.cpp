@@ -317,6 +317,11 @@ static bool ReadWater( Words& words, LevelWater& water )
 		if ( !words.Number( kind ) || kind < 0.0F || kind >= KINDS ) return false;
 		water.kind = (int) kind;
 	}
+	water.litAs[0] = water.litAs[1] = 0;
+	if ( words.Is( "lit" ) ) {
+		words.Take();
+		if ( !words.CRC( water.litAs[0] ) || !words.CRC( water.litAs[1] ) ) return false;
+	}
 	return water.size[0] >= SMALLEST && water.size[1] >= SMALLEST;
 }
 

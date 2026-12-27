@@ -21,7 +21,6 @@
 #include <string.h>
 
 #include <Windows.h>
-#include <d3d9.h>
 
 
 // The game's fog begins at the near plane, and is whole at a quarter of the far one (0x648B20).
@@ -199,47 +198,49 @@ void EndLevelLook()
 
 
 // --------------------------------------------------------------------------------
-// Waves. The game works them out on the graphics card : it draws the height of each point of the
-// water into little pictures, red for high. With fog on, the fog's own color went into them too :
-// water without a wave, over a unit higher than where its mirror image and the raft are.
+// Water. The game works its waves out on the graphics card, as little pictures, and none of its
+// shaders for water says anything of fog. With fog on, all of it came out in the fog's own color : no
+// waves, water over a unit higher than where its mirror image and the raft are, and a face as even as
+// a plate. So a water is drawn with the fog off. (What's drawn goes in a list that another thread
+// works through, and fog on and fog off are things in that list.)
 // --------------------------------------------------------------------------------
 
-static void* const    MOVE_WAVES      = (void*) 0x682560;
-static const uint32_t MOVE_WAVES_CALL = 0x683F50;
-static void* const    COPY_WAVES      = (void*) 0x6816B0;     // To the picture the water takes its shape from.
-static const uint32_t COPY_WAVES_CALL = 0x68350F;
-static IDirect3DDevice9** const WAVES_DEVICE = (IDirect3DDevice9**) 0x92343C;
+static void* const    DRAW_WATER      = (void*) 0x65B740;
+static const uint32_t DRAW_WATER_CALL = 0x5E695B;
+static const uint32_t FOG_IS_ON       = 0x5E0C;     // In the renderer.
+static const int      FOG_ON = 0x11C, FOG_OFF = 0x120;
 
-static bool StopFog()
-{
-	if ( !PlayingLevel() ) return false;
-	DWORD fog = FALSE;
-	(*WAVES_DEVICE)->GetRenderState( D3DRS_FOGENABLE, &fog );
-	if ( fog ) (*WAVES_DEVICE)->SetRenderState( D3DRS_FOGENABLE, FALSE );
-	return fog != FALSE;
-}
-
-static void __fastcall MoveWavesHook( void* water, void* )
+static void Tell( void* list, int what )
 {
 	typedef void (__thiscall *Func)( void* );
-	const bool fog = StopFog();
-	((Func) MOVE_WAVES)( water );
-	if ( fog ) (*WAVES_DEVICE)->SetRenderState( D3DRS_FOGENABLE, TRUE );
+	(*(Func*) (*(uint8_t**) list + what))( list );
 }
 
-static void __fastcall CopyWavesHook( void* water, void*, void* from, void* to )
+static void __fastcall DrawWaterHook( void* water, void*, void* list )
 {
-	typedef void (__thiscall *Func)( void*, void*, void* );
-	const bool fog = StopFog();
-	((Func) COPY_WAVES)( water, from, to );
-	if ( fog ) (*WAVES_DEVICE)->SetRenderState( D3DRS_FOGENABLE, TRUE );
+	typedef void (__thiscall *Func)( void*, void* );
+	const bool fog = PlayingLevel() && (*RENDERER)[FOG_IS_ON];
+	if ( fog ) Tell( list, FOG_OFF );
+	((Func) DRAW_WATER)( water, list );
+	if ( fog ) Tell( list, FOG_ON );
 }
 
-static void InstallWavesHooks()
+// The light on a water is a picture in the game's files, called by its level and its id. A water of
+// ours has none, and without one it's drawn in full light, however dark the place is. So it can have
+// that of one of the game's own waters : it's looked for by that one's name.
+static void* const    WRITE_NAME          = (void*) 0x823D4D;     // sprintf.
+static const uint32_t WRITE_LIGHTMAP_NAME = 0x66B67C;
+
+static int __cdecl LightmapNameHook( char* out, const char* format, uint32_t levelCRC, uint32_t waterID )
 {
-	if ( !IsCallTo( MOVE_WAVES_CALL, MOVE_WAVES ) || !IsCallTo( COPY_WAVES_CALL, COPY_WAVES ) ) return;
-	injector::MakeCALL( MOVE_WAVES_CALL, &MoveWavesHook );
-	injector::MakeCALL( COPY_WAVES_CALL, &CopyWavesHook );
+	typedef int (__cdecl *Func)( char*, const char*, uint32_t, uint32_t );
+	const CustomLevel* level = PlayingLevel();
+	const LevelWater*  water = level ? FindWater( *level, waterID ) : 0;
+	if ( water && water->litAs[0] ) {
+		levelCRC = water->litAs[0];
+		waterID  = water->litAs[1];
+	}
+	return ((Func) WRITE_NAME)( out, format, levelCRC, waterID );
 }
 
 
@@ -282,5 +283,6 @@ void InstallLookHooks()
 {
 	if ( !IsCallTo( BEGIN_LEVEL_CALL, BEGIN_LEVEL ) || !InstallSkyHook() ) return;
 	injector::MakeCALL( BEGIN_LEVEL_CALL, &BeginLevelHook );
-	InstallWavesHooks();
+	if ( IsCallTo( DRAW_WATER_CALL, DRAW_WATER ) ) injector::MakeCALL( DRAW_WATER_CALL, &DrawWaterHook );
+	if ( IsCallTo( WRITE_LIGHTMAP_NAME, WRITE_NAME ) ) injector::MakeCALL( WRITE_LIGHTMAP_NAME, &LightmapNameHook );
 }

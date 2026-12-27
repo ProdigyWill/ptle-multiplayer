@@ -89,6 +89,8 @@ struct LevelPlace;
 //	            deadly                      it's under current : who swims in it is flipped up into the air
 //	                                        and lands at his last flag, a heart poorer
 //	            kind 0..9                   how it looks, as the game's own (0 : temple pools, 6 : jungle)
+//	            lit <level> <water>         the light on it is that of one of the game's own waters : its level's
+//	                                        CRC and its id (left out : full light everywhere)
 //	vine        x y z                       one of the game's vines, hung up there : 25 long, he swings and climbs on it.
 //	                                        Then maybe look 0..2 : green, or two others of the game's
 //	lever       x y z turn gives <signal>   one of the game's levers, its foot there : he goes up to it and flips it with
@@ -260,6 +262,7 @@ struct LevelWater
 	float size[2];           // Along X and Y.
 	bool  deadly;
 	int   kind;              // The game's.
+	uint32_t litAs[2];       // The game's level and water it has the light of (0 : none).
 };
 
 struct LevelVine

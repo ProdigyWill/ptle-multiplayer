@@ -128,7 +128,8 @@ back when they leave, and the save never sees the level's.
   while he's busy on the ledge it begins at.
 - `kit.py`'s `CLIMBING` is what he can climb with the pickaxes, and `water` (deadly to swim in, or not) is what the raft goes on.
   The game draws that water itself, with waves and rings : put no face of your own under it, it hides them (`kit.py`'s
-  `water` is for ponds nobody gets to). `kind` picks its look. The raft's ground begins 0.9 under the box's top.
+  `water` is for ponds nobody gets to). `kind` picks its look, and `lit <level> <water>` gives it the light of one of the game's
+  own waters (without it, it's as bright as by day, however dark the room is). The raft's ground begins 0.9 under the box's top.
 - Where the raft can land, have ground he can stand on go on under the water round the sides of the steps too, some 4.5 wide
   (`landing()` in `sun_inside.py`) : the raft catches on a corner, he gets off beside it, and over deep water he went under.
 - Pictures that are carvings (`kit.carved`) are shown whole, and stones of different colors are brought near each other
