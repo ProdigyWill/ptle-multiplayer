@@ -132,6 +132,7 @@ static void HideFlags()
 
 bool StartCustomLevel( const char* path, bool invite )
 {
+	if ( !CustomLevelsWork() ) return false;
 	EIHarry* harry = Gizmod::getHarry();
 	if ( !harry || harry->m_healthValue <= 0 ) return false;   // At the title, or dying.
 
@@ -184,6 +185,7 @@ static void StartOver( EIHarry* harry, const LevelFlag& at )
 	ForgetShown();
 	ShowLevelFlags();
 	PutHarry( harry, at );
+	Heal( harry );
 }
 
 void RestartCustomLevel()
@@ -395,7 +397,8 @@ static bool DoWhatWasAsked()
 	if ( request == LEVEL_RESTART ) RestartCustomLevel();
 	if ( request == LEVEL_LEAVE )   LeaveCustomLevel();
 	if ( request == LEVEL_START || request == LEVEL_JOIN )
-		if ( !StartCustomLevel( path.c_str(), request == LEVEL_START ) ) Toast( "That level can't be started now" );
+		if ( !StartCustomLevel( path.c_str(), request == LEVEL_START ) )
+			Toast( CustomLevelsWork() ? "That level can't be started now" : "Another mod is in the way of custom levels" );
 	if ( request == LEVEL_RACE && g_placed && !StartRace() ) Toast( "Not everyone is ready : try again in a moment" );
 	return request != LEVEL_NOTHING;
 }

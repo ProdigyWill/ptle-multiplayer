@@ -205,12 +205,13 @@ void WriteHisThings( EIHarry* harry, bool asTheGame )
 	CallKeepingRegisters( asTheGame ? (void*) injector::GetBranchDestination( SAVES_GAME ).as_int() : WRITE_HARRY, harry );
 }
 
-void InstallGearHooks()
+bool InstallGearHooks()
 {
 	for ( uint32_t at : WRITE_HARRY_CALLS )
-		if ( !IsCallTo( at, WRITE_HARRY ) ) return;
+		if ( !IsCallTo( at, WRITE_HARRY ) ) return false;
 	for ( uint32_t at : WRITE_OPTIONS_CALLS )
-		if ( !IsCallTo( at, WRITE_OPTIONS ) ) return;
+		if ( !IsCallTo( at, WRITE_OPTIONS ) ) return false;
 	for ( uint32_t at : WRITE_HARRY_CALLS )   injector::MakeCALL( at, &WriteHarryHook );
 	for ( uint32_t at : WRITE_OPTIONS_CALLS ) injector::MakeCALL( at, &WriteOptionsHook );
+	return true;
 }

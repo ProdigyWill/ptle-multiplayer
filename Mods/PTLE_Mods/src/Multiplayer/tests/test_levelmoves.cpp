@@ -14,7 +14,7 @@
 // want:<what> : what must have come of it, or the test fails. A signal of the level's; back (he was
 // put back at a flag), hit (thrown back, a heart gone), unhurt, treasure, state<n>, up<z> (that
 // high), past<y>, music<CRC> (it plays) or home (what's taken by hand is there, in its own place), each with ! before
-// it for the opposite.
+// it for the opposite. hearts<n> : he has that many as it ends.
 // PTLE_MP_LEVELPART=n/count : only every count-th line.
 
 #include "tests/test_level.h"
@@ -135,6 +135,7 @@ struct Outcome
 	bool  states[256];
 	float peak, farthest;   // Z, y.
 	bool  back, hit;
+	int   hearts;           // As it ends.
 	int   treasures;        // Before it.
 	bool  followed;
 	int   putAt;            // When he was last put somewhere by the move itself.
@@ -169,6 +170,7 @@ static bool Came( const Outcome& o, const char* what )
 	if ( strcmp( what, "back" ) == 0 ) return o.back;
 	if ( strcmp( what, "hit" ) == 0 ) return o.hit;
 	if ( strcmp( what, "home" ) == 0 ) return level && IsAllHome( *level );
+	if ( strncmp( what, "hearts", 6 ) == 0 ) return o.hearts == atoi( what + 6 );
 	if ( strcmp( what, "unhurt" ) == 0 ) return !o.hit && !o.back;
 	if ( strcmp( what, "skipped" ) == 0 ) return o.shotMs > 0 && o.shotMs < 1000;      // (Each is longer.)
 	if ( strcmp( what, "treasure" ) == 0 ) return TreasuresFound() > o.treasures;
@@ -239,6 +241,7 @@ void StepLevelMoves( EIHarry* harry, DWORD now )
 	outcome.states[state & 255] = true;
 	if ( LevelShotShown() && !outcome.shotAt ) outcome.shotAt = now;
 	if ( !LevelShotShown() && outcome.shotAt && !outcome.shotMs ) outcome.shotMs = (int) (now - outcome.shotAt);
+	outcome.hearts = harry->m_healthValue;
 	outcome.hit |= harry->m_healthValue < (m.hearts ? m.hearts : harry->m_healthMax);
 	if ( elapsed > outcome.putAt + 60 ) {
 		if ( !outcome.followed || outcome.putAt ) {    // (He may be thrown back at once.)

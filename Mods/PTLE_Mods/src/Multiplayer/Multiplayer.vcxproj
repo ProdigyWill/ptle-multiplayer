@@ -148,6 +148,7 @@
     <ClCompile Include="tests\test_level.cpp" />
     <ClCompile Include="tests\test_levelclimb.cpp" />
     <ClCompile Include="tests\test_levelway.cpp" />
+    <ClCompile Include="tests\test_levelblocked.cpp" />
     <ClCompile Include="tests\test_levelmusic.cpp" />
     <ClCompile Include="tests\test_levelsignals.cpp" />
     <ClCompile Include="tests\test_levelmoves.cpp" />

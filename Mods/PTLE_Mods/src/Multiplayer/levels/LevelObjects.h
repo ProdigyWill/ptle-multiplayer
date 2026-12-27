@@ -34,3 +34,7 @@ extern volatile long g_levelsLoaded;
 bool IsCallTo( uint32_t at, const void* function );
 
 void InstallLevelObjectHooks();
+
+	/// All that a custom level can't do without is there : its objects, its place, and what keeps its hearts
+	/// and items out of Harry's save. False : another mod is in the way, and there are no custom levels.
+bool CustomLevelsWork();

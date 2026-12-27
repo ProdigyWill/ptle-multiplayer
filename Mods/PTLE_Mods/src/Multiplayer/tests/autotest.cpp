@@ -859,7 +859,7 @@ void EnableTests()
 	}
 	if ( GetEnvironmentVariableA("PTLE_MP_LEVELTEST", env, sizeof(env)) && atoi( env ) > 0 ) {
 		g_levelTest = atoi( env );
-		AUTOTEST_LEVEL = g_levelTest == 7 ? 0x93F89D45 : 0xCFD2FE10;   // Gates of El Dorado (it starts from the menu), or Pusca's arena.
+		AUTOTEST_LEVEL = g_levelTest == 7 || g_levelTest == 21 ? 0x93F89D45 : 0xCFD2FE10;   // Gates of El Dorado (it starts from there, and nobody hurts him), or Pusca's arena.
 		char look[16];
 		if ( g_levelTest == 1 && GetEnvironmentVariableA( "PTLE_MP_LEVEL", look, sizeof(look) ) ) AUTOTEST_LEVEL = strtoul( look, 0, 16 );   // Another of the game's own, to look at (its CRC).
 		GetEnvironmentVariableA( g_levelTest == 8 || g_levelTest == 9 ? "PTLE_MP_COURSE" : "PTLE_MP_LEVELFILE", g_levelFile, sizeof(g_levelFile) );

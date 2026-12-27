@@ -379,6 +379,10 @@ void StepLevel( EIHarry* harry, DWORD now )
 		StepLevelBack( harry, now );
 		return;
 	}
+	if ( g_levelTest == 21 ) {
+		StepLevelBlocked( harry, now );
+		return;
+	}
 	if ( g_levelTest == 20 ) {
 		StepLevelMusic( harry, now );
 		return;

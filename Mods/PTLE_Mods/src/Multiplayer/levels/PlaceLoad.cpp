@@ -147,11 +147,12 @@ static void* __fastcall LevelModelHook( void* models, void*, uint32_t crc, GameF
 }
 
 
-void InstallPlaceHooks()
+bool InstallPlaceHooks()
 {
-	if ( !IsCallTo( LOAD_LEVEL_CALL, LOAD_LEVEL ) ) return;
+	if ( !IsCallTo( LOAD_LEVEL_CALL, LOAD_LEVEL ) ) return false;
 	for ( uint32_t at : LEVEL_MODEL_CALLS )
-		if ( !IsCallTo( at, GET_RESOURCE ) ) return;
+		if ( !IsCallTo( at, GET_RESOURCE ) ) return false;
 	injector::MakeCALL( LOAD_LEVEL_CALL, &LoadLevelHook );
 	for ( uint32_t at : LEVEL_MODEL_CALLS ) injector::MakeCALL( at, &LevelModelHook );
+	return true;
 }

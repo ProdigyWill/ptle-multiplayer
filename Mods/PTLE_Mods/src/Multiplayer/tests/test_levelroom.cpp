@@ -639,7 +639,10 @@ static bool BothInRace( EIHarry* harry, DWORD now, DWORD elapsed )
 	static bool pictured = false, wasHeld = false, walked = false;
 	RaceView race;
 	GetRace( race );
-	if ( !race.on || !race.startsAt ) return false;
+	if ( !race.on || !race.startsAt ) {
+		harry->m_healthValue = 3;      // (Hurt before it : they all start with all of their hearts.)
+		return false;
+	}
 
 	if ( HeldAtStart() ) {
 		if ( !wasHeld ) {
@@ -666,6 +669,8 @@ static bool BothInRace( EIHarry* harry, DWORD now, DWORD elapsed )
 	if ( !g_notes->letGo[g_me] ) {
 		InterlockedExchange64( &g_notes->letGo[g_me], ComputerMs() );
 		const Vector3f p = harry->m_position;
+		mp_log( "[AT] ROOM : %d of %d hearts.\n", harry->m_healthValue, harry->m_healthMax );
+		Check( "with all his hearts", harry->m_healthValue == harry->m_healthMax );
 		Check( "held there until then", fabsf( p.x - stood.x ) + fabsf( p.y - stood.y ) < 0.5F );
 		RequestSnapshot( "room_6_go" );
 	}

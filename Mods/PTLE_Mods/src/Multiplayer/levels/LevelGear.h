@@ -30,4 +30,5 @@ bool GearIsHisOwn( EIHarry* harry, bool inSave );
 	/// asTheGame : by the call the game makes, with our hook; else straight, as without the mod.
 void WriteHisThings( EIHarry* harry, bool asTheGame );
 
-void InstallGearHooks();
+	/// False : the save couldn't be kept from the level's things, and nothing was changed.
+bool InstallGearHooks();

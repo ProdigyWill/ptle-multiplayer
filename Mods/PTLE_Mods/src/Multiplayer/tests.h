@@ -76,6 +76,9 @@ DIJOYSTATE2* TestPollGamepad( int index, DIJOYSTATE2* state );
 void TestSawGamepad( const DIJOYSTATE2* state );
 bool TestMenuInput( MenuInput* in, char* pasted, size_t size );   // True : the test has the mouse.
 
+// As if another mod had changed one of the game's calls before us (PTLE_MP_BLOCKEDCALL : its address).
+void TestBlocksCall();
+
 // Hide and seek.
 void TestHsTick( EIHarry* harry );
 void TestHsHeardCatch( int hider, int seeker );
@@ -111,6 +114,8 @@ static inline void TestSawKeys( const uint8_t* ) { }
 static inline DIJOYSTATE2* TestPollGamepad( int, DIJOYSTATE2* state ) { return state; }
 static inline void TestSawGamepad( const DIJOYSTATE2* ) { }
 static inline bool TestMenuInput( MenuInput*, char*, size_t ) { return false; }
+
+static inline void TestBlocksCall() { }
 
 static inline void TestHsTick( EIHarry* ) { }
 static inline void TestHsHeardCatch( int, int ) { }

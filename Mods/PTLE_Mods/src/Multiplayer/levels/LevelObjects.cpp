@@ -10,6 +10,7 @@
 #include "LevelLook.h"
 #include "LevelSounds.h"
 #include "Multiplayer.h"
+#include "tests.h"
 #include "PlaceLoad.h"
 
 #include "injector/injector.hpp"
@@ -523,22 +524,39 @@ bool IsCallTo( uint32_t at, const void* function )
 {
 	const uint8_t* code = (const uint8_t*) at;
 	if ( code[0] == 0xE8 && at + 5 + *(const int32_t*) (code + 1) == (uint32_t) function ) return true;
-	mp_log( "[LV] The call at 0x%.8X isn't what we expect : no custom levels.\n", at );
+	mp_log( "[LV] The call at 0x%.8X isn't what we expect (another mod's ?).\n", at );
 	return false;
 }
 
-void InstallLevelObjectHooks()
+static bool g_work = false;
+
+bool CustomLevelsWork()
+{
+	return g_work;
+}
+
+// The calls the levels' objects are made by, if all of them are the game's own.
+static bool InstallObjectHooks()
 {
 	for ( uint32_t at : CREATE_CALLS )
-		if ( !IsCallTo( at, CREATE_OBJECTS ) ) return;
-	if ( !IsCallTo( RUN_LEVEL_SCRIPT_CALL, RUN_LEVEL_SCRIPT ) || !IsCallTo( CREATE_HUD_CALL, CREATE_HUD ) ) return;
+		if ( !IsCallTo( at, CREATE_OBJECTS ) ) return false;
+	if ( !IsCallTo( RUN_LEVEL_SCRIPT_CALL, RUN_LEVEL_SCRIPT ) || !IsCallTo( CREATE_HUD_CALL, CREATE_HUD ) ) return false;
 
 	for ( uint32_t at : CREATE_CALLS ) injector::MakeCALL( at, &CreateObjectsHook );
 	injector::MakeCALL( RUN_LEVEL_SCRIPT_CALL, &RunLevelScriptHook );
 	injector::MakeCALL( CREATE_HUD_CALL, &CreateHudHook );
-	InstallPlaceHooks();
+	return true;
+}
+
+void InstallLevelObjectHooks()
+{
+	TestBlocksCall();
+	g_work = InstallGearHooks() && InstallPlaceHooks() && InstallObjectHooks();
+	if ( !g_work ) {
+		mp_log( "[LV] No custom levels : Harry's save, or the level itself, wouldn't be safe.\n" );
+		return;
+	}
 	InstallLookHooks();
-	InstallGearHooks();
 	InstallSoundHooks();
 	InstallHitHooks();
 }
