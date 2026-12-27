@@ -2,6 +2,7 @@
 
 #include "CustomLevels.h"
 #include "LevelLibrary.h"
+#include "LevelMusic.h"
 #include "LevelRace.h"
 #include "LevelRoom.h"
 #include "LevelShare.h"
@@ -76,8 +77,11 @@ static ListedLevel OneOfOurs( const FoundLevel& found )
 	int ids[MAX_PEERS];
 	level.players = PlayersInLevel( found.hash, ids );
 	char contents[96];
-	sprintf_s( contents, "%d piece%s, %d checkpoint%s. ", found.pieces, found.pieces == 1 ? "" : "s", found.checkpoints, found.checkpoints == 1 ? "" : "s" );
+	sprintf_s( contents, "%d piece%s", found.pieces, found.pieces == 1 ? "" : "s" );
 	level.hint = contents;
+	sprintf_s( contents, ", %d checkpoint%s", found.checkpoints, found.checkpoints == 1 ? "" : "s" );
+	if ( found.checkpoints ) level.hint += contents;      // (Some levels keep theirs to themselves.)
+	level.hint += ". ";
 	LevelState mine;
 	if ( MyLevelState( mine ) && mine.hash == found.hash ) {
 		level.tag  = level.players ? "You and " + WhoIsIn( ids, level.players ) : "You're here";
@@ -237,6 +241,26 @@ static void RaceRow( const RaceView& race )
 	g_menu.Close();
 }
 
+// For whoever makes a level : which music plays where (LevelMusic.h).
+static float MusicRows()
+{
+	static const char* const TOOLS[NUM_MUSIC_TOOLS] = { "Off", "Your choices", "Shown" };
+	if ( !MusicToolOffered() ) return 0.0F;
+
+	int tool = GetMusicTool();
+	if ( g_menu.Choice( "Music areas", &tool, TOOLS, NUM_MUSIC_TOOLS, "Shown : every place with music of its own, and [ and ] try other tracks there. Your choices : they play, with nothing shown." ) )
+		SetMusicTool( (MusicTool) tool );
+	MusicView view;
+	if ( !GetMusicView( view ) ) return 1.0F;
+
+	std::vector<const char*> names;
+	for ( int i = 0; i < NumMusicTracks(); i++ ) names.push_back( GetMusicTrack( i ).name );
+	const MusicArea& here = view.areas[view.here];
+	int track = FindMusicTrack( here.Plays() );
+	if ( g_menu.Choice( here.name.c_str(), &track, &names[0], (int) names.size(), "What plays where you are. It's kept in config\\Multiplayer\\Music choices.ini." ) ) ChooseMusic( track );
+	return 2.0F;
+}
+
 static float Now()
 {
 	LevelState mine;
@@ -262,7 +286,7 @@ static float Now()
 		AskForLevel( LEVEL_LEAVE );
 		g_menu.Close();
 	}
-	return rows;
+	return rows + MusicRows();
 }
 
 void LevelsPage()

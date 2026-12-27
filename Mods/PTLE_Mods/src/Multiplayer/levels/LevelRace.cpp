@@ -3,6 +3,7 @@
 #include "LevelClock.h"
 #include "LevelFile.h"
 #include "LevelPieces.h"
+#include "LevelPlace.h"
 #include "LevelRoom.h"
 #include "Multiplayer.h"
 #include "Network.h"
@@ -221,7 +222,8 @@ void RaceStartPlace( const CustomLevel& level, EIHarry* harry, float position[3]
 	const float side  = ((before + 1) / 2) * (before % 2 ? SIDE_BY_SIDE : -SIDE_BY_SIDE);
 	const float angle = level.start.turn * MP_PI / 180.0F;
 	const float beside[3] = { position[0] + cosf( angle ) * side, position[1] + sinf( angle ) * side, position[2] };
-	if ( GroundBelow( level, harry, beside ) ) memcpy( position, beside, sizeof(beside) );
+	const float above[3] = { beside[0], beside[1], beside[2] + 2.0F };
+	if ( GroundBelow( level, harry, beside ) || (level.place && PlaceGroundBelow( *level.place, above, 10.0F )) ) memcpy( position, beside, sizeof(beside) );
 }
 
 void GetRace( RaceView& out )

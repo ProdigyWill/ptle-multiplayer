@@ -859,7 +859,9 @@ void EnableTests()
 	}
 	if ( GetEnvironmentVariableA("PTLE_MP_LEVELTEST", env, sizeof(env)) && atoi( env ) > 0 ) {
 		g_levelTest = atoi( env );
-		AUTOTEST_LEVEL = g_levelTest == 7 ? 0x93F89D45 : 0xCFD2FE10;   // Gates of El Dorado (it starts from the menu), or Pusca's arena.
+		AUTOTEST_LEVEL = g_levelTest == 7 || g_levelTest == 21 ? 0x93F89D45 : 0xCFD2FE10;   // Gates of El Dorado (it starts from there, and nobody hurts him), or Pusca's arena.
+		char look[16];
+		if ( g_levelTest == 1 && GetEnvironmentVariableA( "PTLE_MP_LEVEL", look, sizeof(look) ) ) AUTOTEST_LEVEL = strtoul( look, 0, 16 );   // Another of the game's own, to look at (its CRC).
 		GetEnvironmentVariableA( g_levelTest == 8 || g_levelTest == 9 ? "PTLE_MP_COURSE" : "PTLE_MP_LEVELFILE", g_levelFile, sizeof(g_levelFile) );
 		if ( GetEnvironmentVariableA( "PTLE_MP_CLOCKSHIFT", env, sizeof(env) ) ) g_testClockShift = atoi( env );   // As if this computer's clock were that far off (ms).
 		mp_log( "[AT] Custom level test %d (%s).\n", g_levelTest, g_levelFile[0] ? g_levelFile : "the game's own level" );
@@ -900,6 +902,7 @@ void EnableTests()
 		AUTOTEST_TOTAL_TIMEOUT_MS = 3600000;
 		mp_log( "[AT] Animation survey mode.\n" );
 	}
+	if ( GetEnvironmentVariableA("PTLE_MP_LEVELPART", env, sizeof(env)) && strcmp( env, "0" ) == 0 ) AUTOTEST_TOTAL_TIMEOUT_MS = 900000;   // A whole level.
 	if ( GetEnvironmentVariableA("PTLE_MP_ZONETEST", env, sizeof(env)) && env[0] == '1' ) {
 		g_survey = true;
 		g_zoneTest = true;

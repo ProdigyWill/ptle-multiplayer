@@ -2,7 +2,7 @@
 # The pieces are in the order of the route.
 
 name    Pusca's climb
-author  ProdigyWill
+author  Willster
 base    CFD2FE10
 remove  EIPusca EIPuscaMinion EIPuscaRigidBody EIProjectileGen EICinematic
 remove  EIParticleEmitDanger EICameraBossPenguin EICameraWatch
@@ -31,7 +31,7 @@ piece   tile     80  -84   12    0
 piece   pillar   84  -62    1.7  0
 piece   wheel    84  -40    6.5  0      move 0 40 0 7
 piece   tower    84   22    2    0
-checkpoint       84   25   18    0
+checkpoint       84   25   18    0      room 75 13 14 93 31 30      # All of the tower's top : nobody runs past it.
 
 # A mine to time (it sweeps straight across the way : both sides are safe), then up the column.
 piece   wheel    80   47    8.5  0
@@ -41,7 +41,7 @@ piece   tile     45   62   21    0
 piece   column   31   62   17.7  0
 piece   sand      9   62   18.5  0      move 0 0 14 6
 piece   ice     -14   62   34.4  0
-checkpoint      -17   65   42    180
+checkpoint      -17   65   42    180    room -23 53 38 -5 71 54     # All of the ice.
 
 # The turning bridge.
 piece   bridge  -14   24   40    0      spin 12

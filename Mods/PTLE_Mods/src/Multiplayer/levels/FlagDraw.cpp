@@ -1,10 +1,13 @@
 #include "FlagDraw.h"
 
+#include "LevelShots.h"
 #include "Multiplayer.h"
+#include "PieceMarks.h"
 #include "PuppetAnims.h"
 #include "Render.h"
 
 #include <math.h>
+#include <string.h>
 
 #include <vector>
 
@@ -102,6 +105,48 @@ static void AddFlag( const LevelFlag& flag, bool finish, uint32_t grabbedAt )
 	}
 }
 
+// A bar from one place to another : two flat ones crossed, so it's seen from everywhere.
+static void AddBar( const Vector3f& a, const Vector3f& b, float from, float to, float width, DWORD color )
+{
+	if ( to <= from ) return;
+	const float along[3] = { b.x - a.x, b.y - a.y, b.z - a.z };
+	const float length = sqrtf( along[0] * along[0] + along[1] * along[1] + along[2] * along[2] );
+	if ( length < 0.01F ) return;
+	// Two directions across it.
+	const float up[3] = { fabsf( along[2] ) > 0.7F * length ? 1.0F : 0.0F, 0.0F, fabsf( along[2] ) > 0.7F * length ? 0.0F : 1.0F };
+	float across[2][3];
+	for ( int k = 0; k < 3; k++ ) across[0][k] = along[(k + 1) % 3] * up[(k + 2) % 3] - along[(k + 2) % 3] * up[(k + 1) % 3];
+	for ( int k = 0; k < 3; k++ ) across[1][k] = (along[(k + 1) % 3] * across[0][(k + 2) % 3] - along[(k + 2) % 3] * across[0][(k + 1) % 3]) / length;
+	const float size = sqrtf( across[0][0] * across[0][0] + across[0][1] * across[0][1] + across[0][2] * across[0][2] );
+	for ( const auto& c : across ) {
+		const float half = width / 2.0F / size;
+		Vector3f p[4];
+		for ( int i = 0; i < 4; i++ ) {
+			const float at = (i == 0 || i == 3) ? from : to, side = i < 2 ? half : -half;
+			p[i].x = a.x + along[0] * at + c[0] * side;
+			p[i].y = a.y + along[1] * at + c[1] * side;
+			p[i].z = a.z + along[2] * at + c[2] * side;
+		}
+		AddQuad( p[0], p[1], p[2], p[3], color );
+	}
+}
+
+static void AddMark( const PieceMark& mark )
+{
+	static const float WIDTH = 0.16F, LIT_WIDTH = 0.34F;
+	static const DWORD DIM = 0xFF7C8CA0, LIT = 0xFFFFD25A;
+
+	for ( int i = 0; i < 8; i++ )
+		for ( int axis = 1; axis < 8; axis <<= 1 ) {
+			if ( i & axis ) continue;
+			const Vector3f& a = mark.corners[i], & b = mark.corners[i | axis];
+			const float lit = mark.away / 2.0F;
+			AddBar( a, b, lit, 1.0F - lit, WIDTH, DIM );
+			AddBar( a, b, 0.0F, lit, LIT_WIDTH, LIT );
+			AddBar( a, b, 1.0F - lit, 1.0F, LIT_WIDTH, LIT );
+		}
+}
+
 
 // --------------------------------------------------------------------------------
 // Drawing them.
@@ -120,18 +165,66 @@ static bool DrawsOnScreen( IDirect3DDevice9* dev )
 	return same;
 }
 
+static const UINT VIEW_PROJECTION = 32;      // Where the game's shaders keep the camera.
+
+// What the last thing of the frame before was drawn with, if that wasn't the flags' camera : the HUD's, mostly.
+static float g_drawnWith[4][4], g_leftOver[4][4];
+
+void FlagsFrameEnds( IDirect3DDevice9* dev )
+{
+	const bool known = SUCCEEDED( dev->GetVertexShaderConstantF( VIEW_PROJECTION, g_leftOver[0], 4 ) );
+	if ( !known || memcmp( g_leftOver, g_drawnWith, sizeof(g_leftOver) ) == 0 ) memset( g_leftOver, 0, sizeof(g_leftOver) );
+}
+
+// How far before the camera these rows are of its near plane is : where it stands, the first two and the last are 0.
+static double NearPlane( const float rows[4][4] )
+{
+	const float* x = rows[0], * y = rows[1], * z = rows[2], * w = rows[3];
+	const auto minor = [&]( int i, int j ) { return (double) y[i] * w[j] - (double) y[j] * w[i]; };
+	const double all = x[0] * minor( 1, 2 ) - x[1] * minor( 0, 2 ) + x[2] * minor( 0, 1 );
+	if ( all == 0.0 ) return 0.0;
+	double near_ = z[3];
+	for ( int i = 0; i < 3; i++ ) {
+		double m[3][3];
+		for ( int j = 0; j < 3; j++ ) {
+			m[0][j] = j == i ? -x[3] : x[j];
+			m[1][j] = j == i ? -y[3] : y[j];
+			m[2][j] = j == i ? -w[3] : w[j];
+		}
+		const double eye = (m[0][0] * (m[1][1] * m[2][2] - m[1][2] * m[2][1]) - m[0][1] * (m[1][0] * m[2][2] - m[1][2] * m[2][0]) + m[0][2] * (m[1][0] * m[2][1] - m[1][1] * m[2][0])) / all;
+		near_ += z[i] * eye;
+	}
+	return -near_;
+}
+
 // The camera the game draws this very thing with : its shaders keep the view times the
 // projection in c32 to c35 (transposed). Our own copies of the camera (Render.h) are written
 // by the game's thread, often a frame early or late : the flags blinked with those.
 static bool DrawCamera( IDirect3DDevice9* dev, D3DMATRIX* camera )
 {
-	static const UINT VIEW_PROJECTION = 32;
 	float rows[4][4];
 	if ( FAILED( dev->GetVertexShaderConstantF( VIEW_PROJECTION, rows[0], 4 ) ) ) return false;
 
 	// The last row is where the camera looks, one long. (Not so for something flat.)
 	const float* w = rows[3];
 	if ( fabsf( w[0] * w[0] + w[1] * w[1] + w[2] * w[2] - 1.0F ) > 0.01F ) return false;
+
+	// Nor is it the one a custom level's own sky is drawn with (LevelLook.cpp) : its near plane is a thousandth
+	// of the level's away, which is 1, or 0.04 at its nearest. With that the flags were as far off as the sky : they weren't seen at all,
+	// but for a green sheet in the sky now and then.
+	static const double SKYS_NEAR = 0.01;
+	if ( NearPlane( rows ) < SKYS_NEAR ) return false;
+
+	// The frame's first thing may still have what's left over from the frame before : the flags stood
+	// small in the middle of the screen, over everything, whenever Harry wasn't drawn first. (Left over
+	// and right, if nothing moved. And one that's far from ours is right when the view has just jumped.)
+	static const float FAR_OFF = 8.0F;
+	const float* eye = g_rendCam.data[3];
+	bool isFar = false;
+	for ( const auto& row : { rows[0], rows[1], rows[3] } )
+		isFar |= fabsf( row[0] * eye[0] + row[1] * eye[1] + row[2] * eye[2] + row[3] ) > FAR_OFF;
+	if ( isFar && memcmp( rows, g_leftOver, sizeof(rows) ) == 0 ) return false;
+	memcpy( g_drawnWith, rows, sizeof(rows) );
 	for ( int i = 0; i < 4; i++ )
 		for ( int j = 0; j < 4; j++ ) camera->m[i][j] = rows[j][i];
 	return true;
@@ -174,13 +267,26 @@ void ShowFlags( const std::vector<ShownFlag>& flags )
 }
 
 #ifdef PTLE_MP_EMBEDTESTS
-volatile LONG g_flagFrames = 0, g_flagFramesMissed = 0;
+volatile LONG g_flagFrames = 0, g_flagFramesMissed = 0, g_flagFramesWrong = 0;
+
+// Whether that's the camera the level itself is seen with : its near plane is that of the projection the game made last.
+static bool IsLevelsCamera( const D3DMATRIX& camera )
+{
+	const Matrix4f* level = CameraProjection();
+	if ( !level ) return true;
+	float rows[4][4];
+	for ( int i = 0; i < 4; i++ )
+		for ( int j = 0; j < 4; j++ ) rows[i][j] = camera.m[j][i];
+	const double its = -level->data[3][2], here = NearPlane( rows );
+	return fabs( here - its ) < its * 0.3;
+}
 #endif
 
 void DrawFlags( IDirect3DDevice9* dev )
 {
 	static uint32_t drawnFrame = 0;
 	if ( drawnFrame == g_presentCount ) return;
+	if ( LevelShotShown() ) return;    // (They'd be seen through its walls, and it isn't about them.)
 
 	// What the game draws first (the sky) leaves the depth alone.
 	DWORD depth = 0, write = 0;
@@ -193,11 +299,13 @@ void DrawFlags( IDirect3DDevice9* dev )
 	AcquireSRWLockShared( &g_shownLock );
 	for ( const ShownFlag& shown : g_shown ) AddFlag( shown.flag, shown.finish, shown.grabbedAt );
 	ReleaseSRWLockShared( &g_shownLock );
+	for ( const PieceMark& mark : MarksShown() ) AddMark( mark );
 #ifdef PTLE_MP_EMBEDTESTS
 	static bool before = false;
 	if ( before && !g_vertices.empty() ) g_flagFramesMissed += g_presentCount - drawnFrame - 1;
 	before = !g_vertices.empty();
 	if ( before ) g_flagFrames++;
+	if ( before && !IsLevelsCamera( camera ) ) g_flagFramesWrong++;
 #endif
 	drawnFrame = g_presentCount;
 	if ( !g_vertices.empty() ) DrawVertices( dev, camera );

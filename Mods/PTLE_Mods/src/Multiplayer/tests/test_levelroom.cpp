@@ -8,6 +8,7 @@
 #include "levels/LevelHud.h"
 #include "levels/LevelLibrary.h"
 #include "levels/LevelObjects.h"
+#include "levels/LevelPlace.h"
 #include "levels/LevelRace.h"
 #include "levels/LevelRoom.h"
 #include "levels/LevelShare.h"
@@ -18,6 +19,8 @@
 #include "MenuPages.h"
 
 #include "util/MemoryWriter.h"
+
+#include <limits>
 
 #ifdef PTLE_MP_EMBEDTESTS
 
@@ -111,6 +114,13 @@ static std::string With( const char* line )
 	return std::string( GOOD ) + line + "\n";
 }
 
+static std::string TooManySignals()
+{
+	std::string text = GOOD;
+	for ( int i = 0; i <= MAX_SIGNALS; i++ ) text += "signal s" + std::to_string( i ) + " again\n";
+	return text;
+}
+
 static void SendChunk( uint32_t hash, uint32_t size, int chunk, const char* bytes, int length )
 {
 	uint8_t data[1400];
@@ -140,11 +150,174 @@ static bool Sent( const std::string& text, uint32_t hash )
 	return !download.on && !download.error[0] && CountFiles( folder ) == before + 1;
 }
 
+static std::string Repeated( const char* line, int times )
+{
+	std::string all;
+	for ( int i = 0; i < times; i++ ) all += line;
+	return all;
+}
+
 static bool Refused( const std::string& text )
 {
 	const int before = CountFiles( g_library + "\\Downloaded" );
 	const bool taken = Sent( text, NameCRC( text.c_str(), (int) text.size() ) );
 	return !taken && CountFiles( g_library + "\\Downloaded" ) == before;
+}
+
+// A place of its own, made here : a square floor and one model like it, as LevelPlace.h has them.
+struct PlaceMaker
+{
+	std::string bytes;
+	uint32_t shader     = 0x1F0F3D51;   // "collision".
+	float    ambient    = 0.5F, reach = 50.0F;
+	uint8_t  material   = 0;
+	uint16_t lastCorner = 3, lights = 0;
+	int      models     = 1, meshes = 1, triangles = 1;   // (The triangles : of what's solid, over and over.)
+
+	template <typename T> void Put( T value ) { bytes.append( (const char*) &value, sizeof(value) ); }
+
+	// Lists of 16-bit numbers : the low bytes of how much each differs from the last, then the high ones.
+	void PutLists( const uint16_t* numbers, int lists, int count )
+	{
+		std::string high;
+		for ( int list = 0; list < lists; list++ ) {
+			uint16_t last = 0;
+			for ( int i = 0; i < count; i++ ) {
+				const uint16_t step = (uint16_t) (numbers[i * lists + list] - last);
+				last = numbers[i * lists + list];
+				bytes += (char) (step & 0xFF);
+				high  += (char) (step >> 8);
+			}
+		}
+		bytes += high;
+	}
+
+	void PutMesh( bool solid )
+	{
+		static const uint16_t CORNERS[] = { 0, 0, 0, 6400, 0, 0, 6400, 6400, 0, 0, 6400, 0 }, COORDS[] = { 0, 0, 512, 0, 512, 512, 0, 512 };
+		std::vector<uint16_t> list = { 0, 1, 2, 0, 2, lastCorner };
+		const int count = solid ? 2 * triangles : 2;
+		for ( int i = 2; i < count; i++ )
+			for ( int k = 0; k < 3; k++ ) list.push_back( list[k] );
+		Put<uint8_t>( material );
+		Put<uint16_t>( 4 );
+		Put<uint16_t>( (uint16_t) count );
+		Put( -reach );
+		Put( -120.0F - reach );
+		Put( 0.0F );
+		PutLists( CORNERS, 3, 4 );
+		if ( !solid ) {
+			PutLists( COORDS, 2, 4 );
+			bytes.append( 16, (char) 128 );
+		}
+		PutLists( &list[0], 3, count );
+	}
+
+	void PutShape()
+	{
+		Put<uint16_t>( 1 );
+		Put<uint8_t>( 0 );
+		Put<uint8_t>( (uint8_t) meshes );
+		for ( int i = 0; i < meshes; i++ ) PutMesh( false );
+		Put<uint16_t>( 1 );
+		PutMesh( true );
+	}
+
+	// The level's lines : base 64, of deflate data that isn't packed.
+	std::string Lines( const char* more = "", size_t cut = 0 )
+	{
+		static const char DIGITS[] = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+		bytes = "PLC1";
+		Put<uint16_t>( 1 );
+		Put( shader );
+		for ( int i = 0; i < 3; i++ ) Put( ambient );
+		Put( lights );
+		PutShape();
+		Put<uint16_t>( (uint16_t) models );
+		for ( int i = 0; i < models; i++ ) PutShape();
+		bytes.resize( bytes.size() - cut );
+
+		static const size_t BLOCK = 60000;
+		std::string packed;
+		for ( size_t at = 0; at < bytes.size(); at += BLOCK ) {
+			const std::string block = bytes.substr( at, BLOCK );
+			const uint16_t size = (uint16_t) block.size(), inverse = (uint16_t) ~size;
+			packed += (char) (at + BLOCK >= bytes.size());   // The last one ?
+			packed.append( (const char*) &size, 2 );
+			packed.append( (const char*) &inverse, 2 );
+			packed += block;
+		}
+		packed.resize( (packed.size() + 2) / 3 * 3 );   // (What's after the end isn't read.)
+		std::string line = "place ";
+		for ( size_t i = 0; i < packed.size(); i += 3 ) {
+			const uint32_t three = (uint8_t) packed[i] << 16 | (uint8_t) packed[i + 1] << 8 | (uint8_t) packed[i + 2];
+			for ( int shift = 18; shift >= 0; shift -= 6 ) line += DIGITS[three >> shift & 63];
+		}
+		return line + "\n" + more;
+	}
+};
+
+static std::string WithPlace( PlaceMaker maker, const char* more = "", size_t cut = 0 )
+{
+	return GOOD + maker.Lines( more, cut );
+}
+
+static void CheckBadPlaces()
+{
+	const PlaceMaker good;
+	const std::string fine = WithPlace( good, "own thing 1\npiece thing 0 0 0 0\n" );
+	Check( "a level with a place of its own is taken", Sent( fine, NameCRC( fine.c_str(), (int) fine.size() ) ) );
+	Check( "not cut short", Refused( WithPlace( good, "", 1 ) ) );
+	Check( "nor with text that isn't one", Refused( With( "place !!!!" ) ) );
+	Check( "nor with one that isn't packed right", Refused( With( "place AAAAAAAA" ) ) );
+	Check( "nor with a piece of a model it doesn't have", Refused( WithPlace( good, "own thing 2\npiece thing 0 0 0 0\n" ) ) );
+	Check( "nor with a sky it doesn't have", Refused( WithPlace( good, "own thing 2\ndome thing\n" ) ) );
+	Check( "but with a sky that moves", !Refused( WithPlace( good, "own thing 1\ndome thing sways 9 900\ndome thing twinkles\ndome thing falls 24 95 265\n" ) ) );
+	Check( "not with one that falls all the time", Refused( WithPlace( good, "own thing 1\ndome thing falls 0 95 265\n" ) ) );
+	Check( "nor with one that spins", Refused( WithPlace( good, "own thing 1\ndome thing sways 9 0\n" ) ) );
+	std::string skies = "own thing 1\n";
+	for ( int i = 0; i <= MAX_SKIES; i++ ) skies += "dome thing\n";
+	Check( "nor with too many skies", Refused( WithPlace( good, skies.c_str() ) ) );
+	Check( "nor with a model of its own, but no place", Refused( With( "own thing 1\npiece thing 0 0 0 0" ) ) );
+
+	PlaceMaker bad = good;
+	bad.shader = 0x12345678;
+	Check( "nor with a shader the game doesn't have", Refused( WithPlace( bad ) ) );
+	bad = good;
+	bad.material = 1;
+	Check( "nor with one that's not in its list", Refused( WithPlace( bad ) ) );
+	bad = good;
+	bad.lastCorner = 4;
+	Check( "nor with a corner that isn't there", Refused( WithPlace( bad ) ) );
+	bad = good;
+	bad.reach = std::numeric_limits<float>::quiet_NaN();
+	Check( "nor with a place that isn't a number", Refused( WithPlace( bad ) ) );
+	bad.reach = 1e30F;
+	Check( "nor with one too far away", Refused( WithPlace( bad ) ) );
+	bad = good;
+	bad.ambient = 1e30F;
+	Check( "nor with a blinding light", Refused( WithPlace( bad ) ) );
+	bad = good;
+	bad.lights = 0xFFFF;
+	Check( "nor with more lights than it says", Refused( WithPlace( bad ) ) );
+	bad = good;
+	bad.models = MAX_PLACE_MODELS + 1;
+	Check( "nor with too many models", Refused( WithPlace( bad ) ) );
+	bad = good;
+	bad.triangles = 14000;
+	Check( "nor with one wall ten thousand times over", Refused( WithPlace( bad ) ) );
+	bad = good;
+	bad.meshes = 200;
+	std::string many = "own thing 1\n";
+	for ( int i = 0; i < 30; i++ ) many += "piece thing 0 0 0 0\n";
+	Check( "nor with more to draw than the game can", Refused( WithPlace( bad, many.c_str() ) ) );
+	const std::string spoken = With( "zone all -900 -900 -900 900 900 900 say %s%s%s%s%s%s%s%s" );
+	Check( "but one that says strange things is", Sent( spoken, NameCRC( spoken.c_str() ) ) );
+	Check( "nor with music the game doesn't have", Refused( With( "music 12345678" ) ) );
+	Check( "nor in one of its rooms", Refused( With( "mood 0 0 0 9 9 9 0 0 0 100 12345678" ) ) );
+	Check( "nor with a flag that waits for nothing", Refused( With( "checkpoint 0 -120 6.5 0 when" ) ) );
+	Check( "nor with too many signals", Refused( TooManySignals() ) );
 }
 
 static void CheckBadLevels()
@@ -174,6 +347,33 @@ static void CheckBadLevels()
 	Check( "nor with a model the game doesn't have", Refused( With( "model x 12345678\npiece x 0 0 0 0" ) ) );
 	Check( "nor with a start he falls from for ever", Refused( With( "fall 50" ) ) );
 	Check( "nor with a flag he does", Refused( With( "checkpoint 0 0 -50 0" ) ) );
+	Check( "a vine is fine", !Refused( With( "vine 0 -120 40\nvine 0 -100 40 look 2" ) ) );
+	Check( "but not one that hangs nowhere", Refused( With( "vine 0 -120" ) ) );
+	Check( "nor one of a look there isn't", Refused( With( "vine 0 -120 40 look 9" ) ) );
+	Check( "nor half a jungle of them", Refused( With( Repeated( "vine 0 -120 40\n", MAX_VINES + 1 ).c_str() ) ) );
+	Check( "levers are fine, and what happens once both are flipped", !Refused( With( "lever 0 -120 0 90 gives a until c\nlever 9 -120 0 0 metal gives b\nsignal c when a when b" ) ) );
+	Check( "but not one that does nothing", Refused( With( "lever 0 -120 0 90" ) ) );
+	Check( "nor one on its head", Refused( With( "lever 0 -120 0 90 gives a tilt 180 0" ) ) );
+	Check( "nor a wall of them", Refused( With( Repeated( "lever 0 -120 0 90 gives a\n", MAX_LEVERS + 1 ).c_str() ) ) );
+	Check( "nor a signal that waits for more than there may be", Refused( With( "signal e when a when b when c when d" ) ) );
+	Check( "coconuts at any moment, once a signal says so, are fine", !Refused( With( "thrower coconut 0 -120 40 0 0 -1 0.8 phase 0.5 uneven 1 seeks 30 when a when b after 1" ) ) );
+	Check( "but not more uneven than that", Refused( With( "thrower coconut 0 -120 40 0 0 -1 0.8 uneven 2" ) ) );
+	Check( "nor waiting for more than there may be", Refused( With( "thrower coconut 0 -120 40 0 0 -1 0.8 when a when b when c when d" ) ) );
+	Check( "a signal that's for good in the end is fine", !Refused( With( "signal a again until b" ) ) );
+	Check( "but not until nothing", Refused( With( "signal a again until" ) ) );
+	Check( "water lit as one of the game's own is fine", !Refused( With( "water 0 -120 0 20 20 deadly lit 9D6149E1 DDF232AF" ) ) );
+	Check( "but not as half of one", Refused( With( "water 0 -120 0 20 20 deadly lit 9D6149E1" ) ) );
+	Check( "what rolls out is fine", !Refused( With( "piece disc 0 0 0 0 when a move 0 9 0 2 deadly spent" ) ) );
+	Check( "but not what never goes", Refused( With( "piece disc 0 0 0 0 deadly spent" ) ) );
+	Check( "nor what begins to roll and isn't steady", Refused( With( "piece disc 0 0 0 0 when a move 0 9 0 2 gathers 0.5 1" ) ) );
+	Check( "nor what gathers speed for longer than it goes", Refused( With( "piece disc 0 0 0 0 when a move 0 9 0 2 steady gathers 0.5 3" ) ) );
+	Check( "nor what begins faster than it goes", Refused( With( "piece disc 0 0 0 0 when a move 0 9 0 2 steady gathers 1.5 1" ) ) );
+	Check( "but one that does it right is fine", !Refused( With( "piece disc 0 0 0 0 when a move 0 9 0 2 steady gathers 0.5 1" ) ) );
+	Check( "a finish that gives a signal is fine", !Refused( With( "finish 0 -120 6.5 0 gives done" ) ) );
+	Check( "but not one that gives nothing", Refused( With( "finish 0 -120 6.5 0 gives" ) ) );
+	Check( "a shot for three signals is fine", !Refused( With( "shot a+b+c 0 0 9 0 9 9 2" ) ) );
+	Check( "but not for four, or for none after a plus", Refused( With( "shot a+b+c+d 0 0 9 0 9 9 2" ) ) );
+	Check( "a quiet flag is fine", !Refused( With( "checkpoint 0 -120 6.5 0 quiet" ) ) );
 	WriteText( g_library + "\\model.level", With( "model x 12345678\npiece x 0 0 0 0" ) );
 	Check( "not even from our own folder : the game would crash", !StartCustomLevel( (g_library + "\\model.level").c_str() ) );
 	DeleteFileA( (g_library + "\\model.level").c_str() );
@@ -271,6 +471,7 @@ static void StepRefuse( DWORD now )
 		if ( !checked ) {
 			MakeLibrary();
 			CheckBadLevels();
+			CheckBadPlaces();
 			CheckBadChunks();
 			CheckFirstInLevel();
 			CheckAskedDuringUpdate();
@@ -400,6 +601,7 @@ static bool There( const char* name )
 static uint32_t g_courseHash = 0;
 static std::string g_ownCourse;    // The guest's : another version, by the same file name.
 static LONGLONG g_hostClock = 0;
+static const char BIG_LEVEL[] = "The Drowned Sun";
 
 static void PrepareLibraries()
 {
@@ -415,9 +617,10 @@ static void PrepareLibraries()
 	g_ownCourse = g_me == 0 ? text : text + "\n# Another version.\n";
 	WriteText( g_library + "\\puscas-climb.level", g_ownCourse );
 	if ( g_me != 0 ) return;
-	std::string big = GOOD;   // Only the host has this one : 80 chunks.
-	big.replace( big.find( "../../../evil" ), 13, "Big one" );
-	while ( big.size() < 100000 ) big += "# Nothing to see here, it only has to be long.\n";
+	// Only the host has this one : a place of its own, in 500 chunks or more.
+	const std::string folder( course, strrchr( course, '\\' ) + 1 );
+	const std::string big = ReadText( folder + "the-drowned-sun.level" );
+	Check( "the big level can be read", ReadLevelText( big, level, error, sizeof(error) ) && level.place && strcmp( level.name, BIG_LEVEL ) == 0 );
 	WriteText( g_library + "\\big.level", big );
 }
 
@@ -436,7 +639,10 @@ static bool BothInRace( EIHarry* harry, DWORD now, DWORD elapsed )
 	static bool pictured = false, wasHeld = false, walked = false;
 	RaceView race;
 	GetRace( race );
-	if ( !race.on || !race.startsAt ) return false;
+	if ( !race.on || !race.startsAt ) {
+		harry->m_healthValue = 3;      // (Hurt before it : they all start with all of their hearts.)
+		return false;
+	}
 
 	if ( HeldAtStart() ) {
 		if ( !wasHeld ) {
@@ -463,6 +669,8 @@ static bool BothInRace( EIHarry* harry, DWORD now, DWORD elapsed )
 	if ( !g_notes->letGo[g_me] ) {
 		InterlockedExchange64( &g_notes->letGo[g_me], ComputerMs() );
 		const Vector3f p = harry->m_position;
+		mp_log( "[AT] ROOM : %d of %d hearts.\n", harry->m_healthValue, harry->m_healthMax );
+		Check( "with all his hearts", harry->m_healthValue == harry->m_healthMax );
 		Check( "held there until then", fabsf( p.x - stood.x ) + fabsf( p.y - stood.y ) < 0.5F );
 		RequestSnapshot( "room_6_go" );
 	}
@@ -534,7 +742,7 @@ static void StepHost( EIHarry* harry, DWORD now, DWORD elapsed )
 		Go( 10, now );
 		break;
 	case 10:
-		if ( !OtherReached( 12 ) ) { TooLong( "the guest came along", elapsed, 60000 ); return; }
+		if ( !OtherReached( 12 ) ) { TooLong( "the guest came along", elapsed, 110000 ); return; }
 		Go( 12, now );
 		break;
 	default:
@@ -640,7 +848,7 @@ static void StepGuest( EIHarry* harry, DWORD now, DWORD elapsed )
 		Go( 9, now );
 		break;
 	case 9:   // One we don't have at all, from a level we're in.
-		if ( !LevelInvitation( invitation ) || strcmp( invitation.level.name, "Big one" ) != 0 ) { TooLong( "invited again", elapsed, 30000 ); return; }
+		if ( !LevelInvitation( invitation ) || strcmp( invitation.level.name, BIG_LEVEL ) != 0 ) { TooLong( "invited again", elapsed, 30000 ); return; }
 		if ( elapsed < 1000 ) return;
 		InterlockedExchange( &g_reqMenu, 1 );
 		Go( 10, now );
@@ -654,12 +862,16 @@ static void StepGuest( EIHarry* harry, DWORD now, DWORD elapsed )
 		break;
 	}
 	case 11:
-		if ( elapsed > 1300 && Once() ) {
+		if ( elapsed > 4000 && Once() ) {
 			mp_log( "[AT] ROOM : %d%% of it.\n", download.percent );
 			Check( "it's on its way", download.on && download.percent > 0 && download.percent < 100 );
 			RequestSnapshot( "room_8_getting" );
 		}
-		if ( !There( "Big one" ) || !SeesOther() ) { TooLong( "in the other level with the host", elapsed, 40000 ); return; }
+		if ( !There( BIG_LEVEL ) || !SeesOther() ) { TooLong( "in the other level with the host", elapsed, 90000 ); return; }
+		if ( elapsed < 1300 ) return;
+		mp_log( "[AT] ROOM : there %.1f s after asking.\n", elapsed / 1000.0F );
+		Check( "in its own place", PlayingLevel()->place && CountPieces() == (int) PlayingLevel()->pieces.size() );
+		RequestSnapshot( "room_9_together" );
 		Check( "both levels are kept", CountFiles( g_library + "\\Downloaded" ) == 2 );
 		Go( 12, now );
 		break;

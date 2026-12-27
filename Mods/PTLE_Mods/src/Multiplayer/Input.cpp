@@ -5,6 +5,7 @@
 #include "Render.h"
 
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
+#include "levels/LevelMusic.h"
 #include "levels/LevelRace.h"
 #include "tests.h"
 
@@ -273,6 +274,8 @@ static void Keydown( int vk, bool repeat )
 {
 	if ( !repeat )   // Held, F1 would open and close the menu over and over.
 		ProcessHotkey( vk );
+	if ( !repeat && !IsMenuOpen() && GameHasFocus() )
+		MusicToolKey( vk );
 	ProcessMenuKey( vk, repeat );
 	PollTyping( vk );
 }

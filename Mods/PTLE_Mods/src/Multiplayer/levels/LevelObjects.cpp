@@ -1,12 +1,25 @@
 #include "LevelObjects.h"
 
 #include "CustomLevels.h"
+#include "GameStream.h"
+#include "LevelEffects.h"
+#include "LevelGear.h"
 #include "LevelFile.h"
+#include "LevelHits.h"
+#include "LevelLevers.h"
+#include "LevelLook.h"
+#include "LevelSounds.h"
 #include "Multiplayer.h"
+#include "tests.h"
+#include "PlaceLoad.h"
 
 #include "injector/injector.hpp"
 
 #include "gizmod/Gizmod.h"
+
+#include "ptle/EInstance.h"
+#include "ptle/ERLevel.h"
+#include "ptle/containers/HashMap/HashMap.h"
 
 #include "utils/func.h"
 
@@ -37,44 +50,6 @@ static const uint32_t SECTION_END = 0x900DBEEF;
 
 static const CustomLevel* g_level = 0;   // The one being loaded, or shown (0 : the game's own).
 
-// The game's stream (vtable 0x89A1E4 and others). Reading into 0 skips.
-class LevelStream
-{
-public:
-	virtual ~LevelStream() { }
-	virtual void Unknown1() { }
-	virtual void Read( void* out, int size ) = 0;
-	virtual void Write( const void*, int ) { }
-	virtual int  Unknown4() { return 0; }
-};
-
-class ListStream : public LevelStream
-{
-public:
-	std::vector<uint8_t> m_data;
-	size_t m_at;
-
-	ListStream() : m_at( 0 ) { }
-
-	virtual void Read( void* out, int size )
-	{
-		const size_t left = m_data.size() - m_at;
-		const size_t n = (size_t) size < left ? size : left;
-		if ( out ) {
-			memset( out, 0, size );
-			if ( n ) memcpy( out, &m_data[m_at], n );
-		}
-		m_at += n;
-	}
-
-	void Add( const void* what, size_t size )
-	{
-		m_data.insert( m_data.end(), (const uint8_t*) what, (const uint8_t*) what + size );
-	}
-
-	template<typename T> void Add( const T& value ) { Add( &value, sizeof(T) ); }
-};
-
 struct Section
 {
 	char     name[128];
@@ -93,6 +68,15 @@ static const uint32_t FIRST_PIECE_ID = 0x4C560000;
 unsigned int PieceID( int index )
 {
 	return FIRST_PIECE_ID + index;
+}
+
+EInstance* FindObject( ERLevel* level, unsigned int id )
+{
+	for ( HashMapEntry* e = level->m_entitiesByID.m_iterateFirst; e; e = e->m_iterateNext ) {
+		EInstance* instance = (EInstance*) e->m_ptr;
+		if ( instance && instance->m_uniqueID == id ) return instance;
+	}
+	return 0;
 }
 
 // A still, solid EIGamePlatform, as the game's levels have them (version 5) : read by 0x48D590.
@@ -167,6 +151,186 @@ static void AddPieces( const CustomLevel& level, std::vector<Section>& sections 
 	if ( s.count ) sections.push_back( s );
 }
 
+// The game's water, as its levels have it (EIWaterType, version 1) : read by 0x5E6970. Its place
+// is the middle of its surface. Harry swims where he's under it. (How far down it goes wasn't
+// tried : he has swum 11 units under it.)
+#pragma pack( push, 1 )
+struct WaterRecord
+{
+	uint32_t id;
+	float    size[3];
+	float    position[3];
+	float    unknown0[3];
+	float    unknown1;            // 1 in most. (Its corners' brightness. No difference to be seen.)
+	uint8_t  hasLightmap;         // 1 in all of them : the light on it is a picture (LevelLook.cpp).
+	uint32_t kind;                // 0 to 9 : its look, and whether it freezes him (2, 5, 7 to 9) or gives him a shock (3) : 0x8F7510.
+	char     data[53];            // The file that says what each kind looks like.
+};
+#pragma pack( pop )
+
+static const uint32_t FIRST_WATER_ID = 0x4C570000;
+static const uint16_t WATER_VERSION  = 1;
+
+const LevelWater* FindWater( const CustomLevel& level, uint32_t id )
+{
+	const uint32_t index = id - FIRST_WATER_ID;
+	return index < level.waters.size() ? &level.waters[index] : 0;
+}
+
+static void AddWaters( const CustomLevel& level, std::vector<Section>& sections )
+{
+	Section s;
+	strcpy_s( s.name, "EIWaterType" );
+	s.version = WATER_VERSION;
+	s.count   = 0;
+	for ( const LevelWater& w : level.waters ) {
+		WaterRecord r;
+		memset( &r, 0, sizeof(r) );
+		r.id = FIRST_WATER_ID + s.count++;
+		memcpy( r.position, w.position, sizeof(r.position) );
+		r.size[0]  = w.size[0];
+		r.size[1]  = w.size[1];
+		r.size[2]  = 1.0F;
+		r.unknown1    = 1.0F;
+		r.hasLightmap = 1;
+		r.kind        = w.kind;
+		// (Its end, and an empty name after it. Not strcpy_s : in a Debug build it fills the rest with other bytes.)
+		static const char WATER_DATA[] = "\\eor_projects\\pitfall\\qdata\\waterdata\\waterdata.qdp";
+		static_assert( sizeof(WATER_DATA) + 1 == sizeof(r.data), "and one more zero" );
+		memcpy( r.data, WATER_DATA, sizeof(WATER_DATA) );
+		s.data.insert( s.data.end(), (uint8_t*) &r, (uint8_t*) (&r + 1) );
+	}
+	if ( s.count ) sections.push_back( s );
+}
+
+// The game's vines, as its levels have them (EIHavokVine, version 5) : read by 0x4F9690. Every one
+// of its 99 is 25 long, and hangs from its place.
+#pragma pack( push, 1 )
+struct VineRecord
+{
+	uint32_t id;
+	float    position[3];         // Its top.
+	uint32_t length;
+	uint32_t skeleton, model;     // (The skeleton is in the characters' archive.)
+	uint32_t idle;                // The animation it has when nobody's on it.
+	uint32_t farModel;            // What's drawn of it from far away.
+	float    unknown0[3];         // 0.2 each.
+	float    unknown1;            // 15.
+	uint32_t unknown2;            // 0 in most of them.
+	uint32_t idle2;               // Another animation.
+};
+#pragma pack( pop )
+static_assert( sizeof(VineRecord) == 60, "EIHavokVine's record, version 5" );
+
+static const uint32_t FIRST_VINE_ID = 0x4C590000;
+static const uint16_t VINE_VERSION  = 5;
+
+static void AddVines( const CustomLevel& level, std::vector<Section>& sections )
+{
+	static const uint32_t MODELS[VINE_LOOKS]     = { 0xE0D5ADE1, 0xA5276118, 0xB442E0F3 };
+	static const uint32_t FAR_MODELS[VINE_LOOKS] = { 0x2EDC5943, 0x6D3B596A, 0xFE8851F4 };
+
+	Section s;
+	strcpy_s( s.name, "EIHavokVine" );
+	s.version = VINE_VERSION;
+	s.count   = 0;
+	for ( const LevelVine& v : level.vines ) {
+		VineRecord r;
+		memset( &r, 0, sizeof(r) );
+		r.id = FIRST_VINE_ID + s.count++;
+		memcpy( r.position, v.position, sizeof(r.position) );
+		r.length      = 25;
+		r.skeleton    = 0x211C5D5D;
+		r.model       = MODELS[v.look];
+		r.idle        = 0xD4C18ECD;
+		r.farModel    = FAR_MODELS[v.look];
+		r.unknown0[0] = r.unknown0[1] = r.unknown0[2] = 0.2F;
+		r.unknown1    = 15.0F;
+		r.idle2       = 0xE5293CAB;
+		s.data.insert( s.data.end(), (uint8_t*) &r, (uint8_t*) (&r + 1) );
+	}
+	if ( s.count ) sections.push_back( s );
+}
+
+// The game's levers, as its levels have them (EILever, version 2) : read by 0x50B010.
+#pragma pack( push, 1 )
+struct LeverRecord
+{
+	uint32_t id;
+	uint32_t model;
+	float    rotation[4];         // Its place is its foot.
+	float    position[3];
+	float    scale[3];
+	uint32_t skeleton;            // (In the characters' archive.)
+	uint32_t backAnim, overAnim;  // It goes back, and it goes over.
+	uint32_t side;                // Where Harry can stand.
+};
+#pragma pack( pop )
+static_assert( sizeof(LeverRecord) == 64, "EILever's record, version 2" );
+
+static const uint16_t LEVER_VERSION = 2;
+
+static void AddLevers( const CustomLevel& level, std::vector<Section>& sections )
+{
+	static const uint32_t WOOD = 0xD1D68707, METAL = 0x2CB93F9D;
+	static const uint32_t EITHER_SIDE = 0xCD4FD4A5;
+
+	Section s;
+	strcpy_s( s.name, "EILever" );
+	s.version = LEVER_VERSION;
+	s.count   = 0;
+	for ( const LevelLever& l : level.levers ) {
+		LeverRecord r;
+		memset( &r, 0, sizeof(r) );
+		r.id    = LeverID( s.count++ );
+		r.model = l.metal ? METAL : WOOD;
+		Quaternion( l.turn, 0.0F, 0.0F, r.rotation );
+		memcpy( r.position, l.position, sizeof(r.position) );
+		r.scale[0] = r.scale[1] = r.scale[2] = 1.0F;
+		r.skeleton = 0x97B133C0;
+		r.backAnim = 0xF59BD942;
+		r.overAnim = 0x9D19D35D;
+		r.side     = EITHER_SIDE;
+		s.data.insert( s.data.end(), (uint8_t*) &r, (uint8_t*) (&r + 1) );
+	}
+	if ( s.count ) sections.push_back( s );
+}
+
+// The game's particle effects, as its levels have them (EIParticleEmit, version 1) : read by 0x631930.
+#pragma pack( push, 1 )
+struct EffectRecord
+{
+	uint32_t id;
+	float    position[3];
+	float    rotation[4];
+	uint32_t type;
+	uint8_t  on;
+	uint32_t unknown0[3];         // 0 in most of them.
+};
+#pragma pack( pop )
+static_assert( sizeof(EffectRecord) == 49, "EIParticleEmit's record, version 1" );
+
+static const uint16_t EFFECT_VERSION = 1;
+
+static void AddEffects( const CustomLevel& level, std::vector<Section>& sections )
+{
+	Section s;
+	strcpy_s( s.name, "EIParticleEmit" );
+	s.version = EFFECT_VERSION;
+	s.count   = 0;
+	for ( const LevelEffect& e : level.effects ) {
+		EffectRecord r;
+		memset( &r, 0, sizeof(r) );
+		r.id = EffectID( s.count++ );
+		memcpy( r.position, e.position, sizeof(r.position) );
+		Quaternion( e.turn, e.pitch, e.roll, r.rotation );
+		r.type = e.type;
+		r.on   = e.when < 0;
+		s.data.insert( s.data.end(), (uint8_t*) &r, (uint8_t*) (&r + 1) );
+	}
+	if ( s.count ) sections.push_back( s );
+}
+
 // The level's own start (EIPlayerStart : id, position, rotation...), moved.
 static void MoveStart( const CustomLevel& level, Section& s )
 {
@@ -187,7 +351,7 @@ static void MoveStart( const CustomLevel& level, Section& s )
 // Changing the list.
 // --------------------------------------------------------------------------------
 
-static bool ReadSections( LevelStream* stream, std::vector<Section>& sections )
+static bool ReadSections( GameStream* stream, std::vector<Section>& sections )
 {
 	uint32_t left = 0;
 	stream->Read( &left, 4 );
@@ -216,7 +380,7 @@ static bool ReadSections( LevelStream* stream, std::vector<Section>& sections )
 	return true;
 }
 
-static void WriteSections( const std::vector<Section>& sections, ListStream& out )
+static void WriteSections( const std::vector<Section>& sections, MemoryStream& out )
 {
 	uint32_t total = 0;
 	for ( const Section& s : sections ) total += s.count;
@@ -231,11 +395,19 @@ static void WriteSections( const std::vector<Section>& sections, ListStream& out
 	}
 }
 
+// All a level with a place of its own keeps : where Harry starts, and the lists that say what
+// its sounds and dust are. (The rest was put where the base has its ground, and some of it
+// follows paths that are in the half of the file it doesn't have : PlaceLoad.h.)
+static bool KeptInAPlace( const char* name )
+{
+	return strcmp( name, "EIPlayerStart" ) == 0 || strcmp( name, "EIDatasetHelper" ) == 0;
+}
+
 static void ChangeSections( const CustomLevel& level, std::vector<Section>& sections )
 {
 	uint32_t removed = 0;
 	for ( size_t i = 0; i < sections.size(); ) {
-		bool remove = false;
+		bool remove = level.place && !KeptInAPlace( sections[i].name );
 		const uint32_t crc = NameCRC( sections[i].name );
 		for ( uint32_t r : level.removed ) remove |= r == crc;
 		if ( remove ) {
@@ -247,12 +419,16 @@ static void ChangeSections( const CustomLevel& level, std::vector<Section>& sect
 		i++;
 	}
 	AddPieces( level, sections );
+	AddWaters( level, sections );
+	AddVines( level, sections );
+	AddLevers( level, sections );
+	AddEffects( level, sections );
 	mp_log( "[LV] \"%s\" : %u of the level's objects left out, %u pieces added.\n", level.name, removed, (unsigned) level.pieces.size() );
 }
 
 // The game's function, called so that the registers a caller expects kept really are (see
 // CallHarryTick in main.cpp : other mods' hooks run inside it).
-static __declspec(naked) void __stdcall CallCreateObjects( void* function, void* level, LevelStream* stream, bool again, void* made )
+static __declspec(naked) void __stdcall CallCreateObjects( void* function, void* level, GameStream* stream, bool again, void* made )
 {
 	__asm {
 		push ebp
@@ -273,7 +449,7 @@ static __declspec(naked) void __stdcall CallCreateObjects( void* function, void*
 	}
 }
 
-static void __stdcall CreateObjects( void* world, LevelStream* stream, bool again, void* made )
+static void __stdcall CreateObjects( void* world, GameStream* stream, bool again, void* made )
 {
 	g_level = CustomLevelLoading( again );
 	if ( !g_level ) {
@@ -284,7 +460,7 @@ static void __stdcall CreateObjects( void* world, LevelStream* stream, bool agai
 	std::vector<Section> sections;
 	if ( !ReadSections( stream, sections ) ) mp_log( "[LV] The level's object list isn't what we expect.\n" );
 	ChangeSections( *g_level, sections );
-	ListStream list;
+	MemoryStream list;
 	WriteSections( sections, list );
 	CallCreateObjects( CREATE_OBJECTS, world, &list, again, made );
 	mp_log( "[LV] The game made the objects (%s, %u of %u bytes read).\n", again ? "again" : "first time", (unsigned) list.m_at, (unsigned) list.m_data.size() );
@@ -344,21 +520,43 @@ static void __fastcall CreateHudHook( uint8_t* world, void*, void* context )
 }
 
 
-static bool IsCallTo( uint32_t at, const void* function )
+bool IsCallTo( uint32_t at, const void* function )
 {
 	const uint8_t* code = (const uint8_t*) at;
 	if ( code[0] == 0xE8 && at + 5 + *(const int32_t*) (code + 1) == (uint32_t) function ) return true;
-	mp_log( "[LV] The call at 0x%.8X isn't what we expect : no custom levels.\n", at );
+	mp_log( "[LV] The call at 0x%.8X isn't what we expect (another mod's ?).\n", at );
 	return false;
 }
 
-void InstallLevelObjectHooks()
+static bool g_work = false;
+
+bool CustomLevelsWork()
+{
+	return g_work;
+}
+
+// The calls the levels' objects are made by, if all of them are the game's own.
+static bool InstallObjectHooks()
 {
 	for ( uint32_t at : CREATE_CALLS )
-		if ( !IsCallTo( at, CREATE_OBJECTS ) ) return;
-	if ( !IsCallTo( RUN_LEVEL_SCRIPT_CALL, RUN_LEVEL_SCRIPT ) || !IsCallTo( CREATE_HUD_CALL, CREATE_HUD ) ) return;
+		if ( !IsCallTo( at, CREATE_OBJECTS ) ) return false;
+	if ( !IsCallTo( RUN_LEVEL_SCRIPT_CALL, RUN_LEVEL_SCRIPT ) || !IsCallTo( CREATE_HUD_CALL, CREATE_HUD ) ) return false;
 
 	for ( uint32_t at : CREATE_CALLS ) injector::MakeCALL( at, &CreateObjectsHook );
 	injector::MakeCALL( RUN_LEVEL_SCRIPT_CALL, &RunLevelScriptHook );
 	injector::MakeCALL( CREATE_HUD_CALL, &CreateHudHook );
+	return true;
+}
+
+void InstallLevelObjectHooks()
+{
+	TestBlocksCall();
+	g_work = InstallGearHooks() && InstallPlaceHooks() && InstallObjectHooks();
+	if ( !g_work ) {
+		mp_log( "[LV] No custom levels : Harry's save, or the level itself, wouldn't be safe.\n" );
+		return;
+	}
+	InstallLookHooks();
+	InstallSoundHooks();
+	InstallHitHooks();
 }

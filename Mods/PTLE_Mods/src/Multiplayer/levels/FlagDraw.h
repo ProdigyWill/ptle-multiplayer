@@ -31,6 +31,10 @@ void ShowFlags( const std::vector<ShownFlag>& flags );
 	/// Before each thing the game draws in the world : draws them, once a frame.
 void DrawFlags( IDirect3DDevice9* dev );
 
+	/// As a frame ends, before it's shown.
+void FlagsFrameEnds( IDirect3DDevice9* dev );
+
 #ifdef PTLE_MP_EMBEDTESTS
 extern volatile LONG g_flagFrames, g_flagFramesMissed;   // Frames with the flags, and without them in between.
+extern volatile LONG g_flagFramesWrong;                  // With another camera than the level's (its sky's).
 #endif

@@ -22,6 +22,15 @@ extern uint32_t g_presentCount;
 extern Matrix4f g_rendCam;     // The camera it was set up with.
 extern uint32_t g_rendFrame;   // Last frame the renderer set up a world view.
 const Matrix4f* CameraProjection();
+
+// The way from the world onto the screen, as this frame was drawn.
+struct ScreenView
+{
+	Matrix4f view;
+	float width, height;   // The back buffer's.
+};
+bool GetScreenView( IDirect3DDevice9* dev, ScreenView& out );   // False : there's none this frame.
+void ToClip( const ScreenView& view, const Vector3f& at, float clip[4] );
 extern Matrix4f g_cameraWorld;
 extern bool g_haveCamera;
 

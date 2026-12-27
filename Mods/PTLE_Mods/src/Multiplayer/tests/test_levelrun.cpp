@@ -6,7 +6,10 @@
 #include "levels/CustomLevels.h"
 #include "levels/FlagDraw.h"
 #include "levels/LevelFile.h"
+#include "levels/LevelGear.h"
 #include "levels/LevelObjects.h"
+#include "levels/LevelSignals.h"
+#include "levels/LevelShots.h"
 #include "Idles.h"
 #include "Render.h"
 #include "menu.h"
@@ -86,6 +89,7 @@ static uint32_t LevelHud()
 // The world as it's drawn : the camera near him, looking the flag's way.
 static bool CameraBehind( EIHarry* harry, const LevelFlag& flag )
 {
+	const float least = PlayingLevel() && PlayingLevel()->place ? 4.0F : 15.0F;   // (Walls all round, in one of those.)
 	const Vector3f p = harry->m_position;
 	const float* c = g_rendCam.data[3];
 	const float dx = p.x - c[0], dy = p.y - c[1], dz = p.z - c[2];
@@ -93,7 +97,7 @@ static bool CameraBehind( EIHarry* harry, const LevelFlag& flag )
 	const short state = *(short*) ((uint8_t*) harry + HARRY_STATE);
 	mp_log( "[AT] RUN : the camera is at (%.1f, %.1f, %.1f), %.1f away; Harry's state %d %s.\n", c[0], c[1], c[2], away, state, *(const char**) (0x8EAB38 + state * 0x30 + 4) );
 	const float angle = flag.turn * MP_PI / 180.0F, along = dx * -sinf( angle ) + dy * cosf( angle );   // How far ahead of it he is, his way.
-	return away < 40.0F && along > 15.0F;   // (34 as a rule : closer with a wall behind him, as at the tower's start.)
+	return away < 40.0F && along > least;   // (34 as a rule : closer with a wall behind him, as at the tower's start.)
 }
 
 static void Next( DWORD now )
@@ -131,6 +135,58 @@ static void StepOwnLevel( DWORD now )
 	Next( now );
 }
 
+// The doors on the way are open for who has come this far. (Their shots aren't wanted here.)
+static void OpenDoors( const CustomLevel& level )
+{
+	for ( const LevelPiece& p : level.pieces )
+		for ( int i = 0; p.Goes() && !p.Harms() && i < p.whens; i++ )
+			if ( !level.signals[p.when[i]].again ) GiveSignal( p.when[i] );
+	EndLevelShot();
+}
+
+// Every flag but the finish in turn (PTLE_MP_LEVELTEST=19) : brought back there, the camera is
+// behind him, at once and after a while.
+void StepLevelBack( EIHarry* harry, DWORD now )
+{
+	const DWORD elapsed = now - g_phaseStart;
+	const CustomLevel* level = PlayingLevel();
+	if ( !level || g_step > (int) level->checkpoints.size() ) {
+		Check( "a level", level != 0 );
+		mp_log( "[AT] RUN : %d wrong.\n", g_wrong );
+		InterlockedExchange( &g_autotestDone, g_wrong ? 2 : 1 );
+		return;
+	}
+	OpenDoors( *level );
+	const int flag = g_step - 1;   // -1 : the start.
+	const LevelFlag& at = flag < 0 ? level->start : level->checkpoints[flag];
+	static const DWORD LOOKS_AT[] = { 400, 1500, 4000 };
+	static const char* const LOOKS[] = { "back", "later", "still" };
+	static bool put = false;
+	static int looked = 0;
+	if ( !put ) {
+		PutHarry( harry, at );
+		put    = true;
+		looked = 0;
+		g_phaseStart = now;
+		return;
+	}
+	if ( looked == _countof(LOOKS) && elapsed > LOOKS_AT[looked - 1] + 300 ) {   // (The picture has been taken.)
+		put = false;
+		g_step++;
+		return;
+	}
+	if ( looked == _countof(LOOKS) || elapsed < LOOKS_AT[looked] ) return;
+	const Vector3f p = harry->m_position;
+	const float* c = g_rendCam.data[3];
+	const float angle = at.turn * MP_PI / 180.0F, along = (p.x - c[0]) * -sinf( angle ) + (p.y - c[1]) * cosf( angle );
+	mp_log( "[AT] RUN : flag %d : the camera is %.1f behind him, at (%.1f, %.1f, %.1f).\n", flag + 1, along, c[0], c[1], c[2] );
+	Check( "the camera is behind him", along > 4.0F );
+	char name[32];
+	sprintf_s( name, "level_%02d_%s", flag + 1, LOOKS[looked] );
+	RequestSnapshot( name );
+	looked++;
+}
+
 void StepLevelRun( EIHarry* harry, DWORD now )
 {
 	const DWORD elapsed = now - g_phaseStart;
@@ -148,6 +204,7 @@ void StepLevelRun( EIHarry* harry, DWORD now )
 		Check( "he begins at the start", At( harry, level->start ) );
 		Check( "with the camera behind him", CameraBehind( harry, level->start ) );
 		Check( "every piece is there", CountPieces() == (int) level->pieces.size() );
+		Check( "he has the level's items and skills", HasGear() && harry->m_healthValue == 10 && harry->m_heroicDash && harry->m_risingStrike && harry->m_smashStrike );
 		Check( "the ordinary HUD", g_base != KABOOM || LevelHud() == 0xEBE9B2CA );
 		DropHarry( harry, level->fall );
 		Next( now );
@@ -192,6 +249,13 @@ void StepLevelRun( EIHarry* harry, DWORD now )
 		if ( elapsed < 12000 ) return;
 		Check( "alive again", harry->m_healthValue > 0 );
 		Check( "dying takes him back to his flag", At( harry, level->checkpoints[1] ) );
+		Check( "with the level's items and skills", HasGear() && harry->m_healthValue == 10 && harry->m_heroicDash );
+		Check( "which aren't in what the game saved", GearIsHisOwn( harry, true ) );
+		WriteHisThings( harry, false );
+		Check( "(without the mod they would be)", !GearIsHisOwn( harry, true ) );
+		WriteHisThings( harry, true );
+		Check( "nor when he saves in the level", GearIsHisOwn( harry, true ) );
+		Check( "and he keeps them", HasGear() && harry->m_healthValue == 10 && harry->m_heroicDash );
 		Check( "the pieces are still there", CountPieces() == (int) level->pieces.size() );
 		Check( "and no pillars", CountObjects( "EIPuscaRigidBody" ) == 0 );
 		Check( "the camera is with him", CameraBehind( harry, level->checkpoints[1] ) );
@@ -204,6 +268,7 @@ void StepLevelRun( EIHarry* harry, DWORD now )
 	case 20:
 		if ( elapsed < 700 ) return;
 		Check( "he walks again", !At( harry, level->checkpoints[1] ) );
+		if ( level->finishWaits >= 0 ) GiveSignal( level->finishWaits );
 		PutHarry( harry, level->finish );
 		g_phaseStart = now;
 		g_step = 8;
@@ -212,7 +277,15 @@ void StepLevelRun( EIHarry* harry, DWORD now )
 		if ( elapsed < 1500 ) return;
 		Check( "the finish is seen", LevelFinished() );
 		RequestSnapshot( "level_3_finish" );
+		DropHarry( harry, level->finishFall );
+		g_phaseStart = now;
+		g_step = 21;
+		break;
+	case 21:
+		if ( elapsed < 1500 ) return;
+		Check( "a fall after it takes him back to the finish", At( harry, level->finish ) );
 		ScheduleWorldLoad( WORLD_LOADER, OTHER_LEVEL, false );
+		g_step = 8;
 		Next( now );
 		break;
 	case 9:
@@ -221,6 +294,8 @@ void StepLevelRun( EIHarry* harry, DWORD now )
 			Check( "in the next level", false );
 		}
 		Check( "leaving ends the custom level", !level );
+		Check( "he has his own things back", GearIsHisOwn( harry, false ) );
+		Check( "and so has the save", GearIsHisOwn( harry, true ) );
 		Check( "no pieces in another level", CountPieces() == 0 );
 		ScheduleWorldLoad( WORLD_LOADER, g_base, false );
 		Next( now );
@@ -303,7 +378,8 @@ void StepLevelDuo( EIHarry* harry, DWORD now )
 // --------------------------------------------------------------------------------
 // The flags are in every frame (PTLE_MP_LEVELTEST=10) : from pieces all over the course,
 // facing a flag, standing and then with the camera turning. They blinked (one frame in 20)
-// when they waited for the camera the game's other thread sets. PTLE_MP_MODELFILM=1 films
+// when they waited for the camera the game's other thread sets, and in a level with a sky of its own
+// (tests/levels/proving.level) they were drawn with that one's camera. PTLE_MP_MODELFILM=1 films
 // consecutive frames of it too (flag_<step>_<frame>), to look at.
 // --------------------------------------------------------------------------------
 
@@ -318,8 +394,9 @@ void StepLevelFlags( EIHarry* harry, DWORD now )
 	const CustomLevel* level = PlayingLevel();
 	const DWORD elapsed = now - g_phaseStart;
 	if ( g_step >= 2 * PLACES ) {
-		mp_log( "[AT] FLAGS : in %d frames, missing in %d.\n", g_flagFrames, g_flagFramesMissed );
+		mp_log( "[AT] FLAGS : in %d frames, missing in %d, with another camera than the level's in %d.\n", g_flagFrames, g_flagFramesMissed, g_flagFramesWrong );
 		Check( "the flags are in every frame", g_flagFrames > 500 && g_flagFramesMissed == 0 );
+		Check( "and where they stand, not in the sky", g_flagFramesWrong == 0 );
 		InterlockedExchange( &g_autotestDone, g_wrong ? 2 : 1 );
 		return;
 	}
@@ -329,8 +406,8 @@ void StepLevelFlags( EIHarry* harry, DWORD now )
 	if ( !turns && put != place ) {
 		put = place;
 		int piece = place * (int) level->pieces.size() / PLACES;
-		while ( level->pieces[piece].deadly || level->pieces[piece].move[0] != 0.0F || level->pieces[piece].move[1] != 0.0F || level->pieces[piece].move[2] != 0.0F ) piece++;
-		const LevelFlag& flag = place % 3 == 2 ? level->finish : level->checkpoints[place % 3];
+		while ( level->pieces[piece].deadly || level->pieces[piece].move[0] != 0.0F || level->pieces[piece].move[1] != 0.0F || level->pieces[piece].move[2] != 0.0F ) piece = (piece + 1) % (int) level->pieces.size();
+		const LevelFlag& flag = place % 3 < 2 && place % 3 < (int) level->checkpoints.size() ? level->checkpoints[place % 3] : level->finish;
 		for ( HashMapEntry* e = Gizmod::getLevel()->m_entitiesByID.m_iterateFirst; e; e = e->m_iterateNext ) {
 			EInstance* instance = (EInstance*) e->m_ptr;
 			if ( !instance || instance->m_uniqueID != PieceID( piece ) ) continue;

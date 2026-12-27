@@ -19,8 +19,8 @@ their own enemies, pickups and story progress.
 - An emote wheel with nearly all of Harry's animations: hold **L1 / LB** (or
   **T** on the keyboard) and pick one.
 - A **hide and seek** mode: seekers catch hiders by touching them.
-- **Custom levels** to race through together: an obstacle course in Pusca's arena
-  and a very hard tower to climb.
+- **Custom levels** to race through together: an obstacle course in Pusca's arena,
+  a very hard tower to climb, and a whole new jungle temple.
 - An in-game menu on **F1** for all the settings.
 
 ## Install
@@ -30,14 +30,16 @@ their own enemies, pickups and story progress.
    This mod doesn't work with Gizmod 0.2.
 2. Download the zip from the [releases](https://github.com/ProdigyWill/ptle-multiplayer/releases)
    and unzip it into the game's `Game` folder (the one with
-   `PITFALL The Lost Expedition.exe`). `Multiplayer.asi` goes in `Game\mods` and
-   `Multiplayer.ini` in `Game\config\Multiplayer`.
+   `PITFALL The Lost Expedition.exe`). `Multiplayer.asi` goes in `Game\mods`,
+   `Multiplayer.ini` in `Game\config\Multiplayer` and the custom levels in
+   `Game\config\Multiplayer\Levels`.
 3. Start the game. **F1** opens the multiplayer menu. On its **Connection** page,
    type your name and the same room name as your friends, then **Join**. (They're
    also `Name` and `Room` in `Game\config\Multiplayer\Multiplayer.ini`.)
 
-Updating? Replace only `mods\Multiplayer.asi` and keep your own
-`Multiplayer.ini` (it has your name, room and emotes). What changed in each
+Updating? Replace `mods\Multiplayer.asi` and the files in
+`config\Multiplayer\Levels`, and keep your own `Multiplayer.ini` (it has your
+name, room and emotes). What changed in each
 version is in [CHANGELOG.md](Mods/PTLE_Mods/src/Multiplayer/CHANGELOG.md).
 
 ## Custom skins
@@ -106,9 +108,25 @@ outfit stays visible.
 
 Open **F1 > Custom levels** and pick one. The first, *Pusca's climb*, is an
 obstacle course in Pusca's arena, without the fight. *Tower of the Lost* is
-twelve floors of double jumps, made for speedrunners. Touch a flag and falling
-or hitting a hazard takes you back to it. **Leave**, on the same page, goes
-back to where you were.
+twelve floors of double jumps, Heroic Dashes and Rising Strikes, made for
+speedrunners. *The Drowned Sun* is a place of its own: a sunken jungle temple
+with traps, puzzles for Harry's items, five hidden idols and a flood at the end.
+
+Touch a flag, and falling or hitting a hazard takes you back to it. *The Drowned
+Sun* has no flags on the way: it remembers how far you got by itself. The button
+that skips the game's cutscenes skips the ones in a level too. **Start again** and
+**Leave** are on the same page. Leaving takes you back to where you were.
+
+In a custom level everyone has all of Harry's items, ten hearts and his skills,
+whatever their save has. Your own things come back when you leave, and your save
+isn't touched. You may need:
+
+- **Heroic Dash**: mash the run button, then jump. It goes much farther.
+- **Rising Strike**: attack, then jump right after. It goes higher.
+- **Smash Strike**: jump, jump again, then attack. It breaks cracked floors.
+- **His arm**: the right stick (or the arrow keys) grabs idols, shoots the
+  slingshot, holds up the shield and climbs with the pickaxes.
+- **The raft**: each stick is an oar. Both together go straight.
 
 When you pick a level, the others in your room get an invitation: they press
 **F1** and choose **Join**, or carry on with what they were doing. The list
@@ -121,8 +139,8 @@ game says who finishes 1st, 2nd and so on. There's no timer.
 
 Levels are `.level` files in `config\Multiplayer\Levels`. The ones you get from
 other players go in its `Downloaded` folder and never replace your own. They're
-small text files that only place the game's own models, and the mod checks each
-one before using it.
+text files that only use the game's own models, textures and music, or shapes
+of their own, and the mod checks each one before using it.
 [How to make one](Mods/PTLE_Mods/src/Multiplayer/scripts/levels/README.md).
 
 ## Privacy and the relay server

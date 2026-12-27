@@ -51,9 +51,11 @@ uint8_t g_myColors[RETRO_PARTS][3];          // Multiplayer.ini, [Appearance] Re
 // --------------------------------------------------------------------------------
 typedef HRESULT (__stdcall *SetTextureFunc)( IDirect3DDevice9*, DWORD, IDirect3DBaseTexture9* );
 typedef HRESULT (__stdcall *DrawPrimFunc)( IDirect3DDevice9*, D3DPRIMITIVETYPE, UINT, UINT );
-static const int VTABLE_SLOT_SETTEXTURE = 65, VTABLE_SLOT_DRAWPRIMITIVE = 81;
+typedef HRESULT (__stdcall *DrawIndexedFunc)( IDirect3DDevice9*, D3DPRIMITIVETYPE, INT, UINT, UINT, UINT, UINT );
+static const int VTABLE_SLOT_SETTEXTURE = 65, VTABLE_SLOT_DRAWPRIMITIVE = 81, VTABLE_SLOT_DRAWINDEXED = 82;
 static SetTextureFunc g_origSetTexture = 0;
 static DrawPrimFunc g_origDrawPrim = 0;
+static DrawIndexedFunc g_origDrawIndexed = 0;
 static IDirect3DBaseTexture9* g_stage0 = 0;   // The texture the game has set.
 static bool g_stage0Retro = false;            // It's the Retro palette.
 int g_retroSwaps = 0;                         // Pieces drawn with a player's palette (for the autotest).
@@ -231,10 +233,23 @@ bool SetModelTexture( IDirect3DDevice9* dev, IDirect3DTexture9* texture )
 	return SUCCEEDED( g_origSetTexture(dev, 0, texture) );
 }
 
+// The load event clears the local snapshot before the last few frames of the old world.
+static bool DrawsWorld()
+{
+	return g_levelLeaving ? g_rendFrame == g_presentCount : g_haveLocal;
+}
+
+// The ground and walls. Only the flags need them : characters and the HUD come through DrawPrim_Hook, and
+// in a frame without Harry (the camera against a wall) that's the HUD alone.
+static HRESULT __stdcall DrawIndexed_Hook( IDirect3DDevice9* dev, D3DPRIMITIVETYPE type, INT base, UINT least, UINT count, UINT start, UINT prims )
+{
+	if ( DrawsWorld() ) DrawFlags( dev );
+	return g_origDrawIndexed( dev, type, base, least, count, start, prims );
+}
+
 static HRESULT __stdcall DrawPrim_Hook( IDirect3DDevice9* dev, D3DPRIMITIVETYPE type, UINT start, UINT prims )
 {
-	// The load event clears the local snapshot before the last few frames of the old world.
-	bool inWorld = g_levelLeaving ? g_rendFrame == g_presentCount : g_haveLocal;
+	const bool inWorld = DrawsWorld();
 	if ( inWorld ) DrawFlags( dev );
 	if ( inWorld && DrawCharacter(dev) ) return D3D_OK;
 	IDirect3DTexture9* own = g_stage0Retro ? RetroTextureHere( dev ) : 0;
@@ -246,13 +261,15 @@ static HRESULT __stdcall DrawPrim_Hook( IDirect3DDevice9* dev, D3DPRIMITIVETYPE 
 	return hr;
 }
 
-// The device's SetTexture and DrawPrimitive (see HookPresent).
+// The device's SetTexture, DrawPrimitive and DrawIndexedPrimitive (see HookPresent).
 void HookRetroPalette( void** vtable )
 {
 	g_origSetTexture = (SetTextureFunc) vtable[VTABLE_SLOT_SETTEXTURE];
 	injector::WriteMemory( &vtable[VTABLE_SLOT_SETTEXTURE], &SetTexture_Hook, true );
 	g_origDrawPrim = (DrawPrimFunc) vtable[VTABLE_SLOT_DRAWPRIMITIVE];
 	injector::WriteMemory( &vtable[VTABLE_SLOT_DRAWPRIMITIVE], &DrawPrim_Hook, true );
+	g_origDrawIndexed = (DrawIndexedFunc) vtable[VTABLE_SLOT_DRAWINDEXED];
+	injector::WriteMemory( &vtable[VTABLE_SLOT_DRAWINDEXED], &DrawIndexed_Hook, true );
 }
 
 

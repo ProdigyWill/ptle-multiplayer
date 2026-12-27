@@ -22,6 +22,12 @@ MARGIN    = 1.5     # Kept in hand : nobody jumps at the very edge.
 DOUBLE_RISE = 16.4
 DOUBLE_JUMP = [(-10.0, 35.0), (0.0, 31.0), (4.0, 29.0), (6.0, 28.0), (8.0, 27.0), (10.0, 25.5), (12.0, 23.5), (14.0, 22.0), (DOUBLE_RISE, 14.0)]
 HARD        = 0.8   # Of that : more takes good timing.
+
+# The skills everyone has in a custom level (Multiplayer findings.md : Harry's hands, items and skills).
+DASH_MORE   = 13.0  # The Heroic Dash takes a double jump that much further : 44 instead of 31, on the flat.
+STRIKE_RISE = 20.0  # The Rising Strike, with the edge grabbed. It goes 13 across at half of that...
+STRIKE_FAR  = 13.0
+STRIKE_NEAR = 6.0   # ...and at least this far at the top (not measured closer).
 HERE      = os.path.dirname(os.path.abspath(__file__))
 
 
@@ -52,11 +58,11 @@ def read(path):
             level[key] = [float(v) for v in rest]
         elif key == "checkpoint":
             level["checkpoints"].append([float(v) for v in rest[:4]])
-            level["falls"].append(float(rest[5]) if len(rest) > 5 else level["fall"])
+            level["falls"].append(float(rest[rest.index("fall") + 1]) if "fall" in rest else level["fall"])
         elif key == "piece":
             words = rest[5:]   # What comes after its place. (A model's short name can be one of these words.)
             piece = {"line": number, "model": rest[0], "at": [float(v) for v in rest[1:4]], "turn": float(rest[4]),
-                     "move": None, "circle": None, "upright": "wheel" in words, "spin": 0.0, "deadly": "deadly" in words, "aside": "aside" in words, "tilt": "tilt" in words}
+                     "move": None, "circle": None, "upright": "wheel" in words, "spin": 0.0, "deadly": any(word in words for word in ("deadly", "hurts", "freezes")), "aside": "aside" in words, "tilt": "tilt" in words}
             if "move" in words:
                 piece["move"] = [float(v) for v in words[words.index("move") + 1:][:4]]
             for word in ("orbit", "wheel"):
@@ -115,12 +121,22 @@ def verdict(distance, rise):
     if bad < 2:
         return text, bad
     reach = double_jump(rise)
-    if not reach:
-        return "TOO HIGH", 2
     if distance > reach:
-        return "TOO FAR (%.1f at most, jumping twice)" % reach, 2
+        return with_skills(distance, rise)
     share = distance / reach
     return "double jump, %d%% of the furthest%s" % (share * 100, " : hard" if share > HARD else ""), 1 if share > HARD else 0
+
+
+def with_skills(distance, rise):
+    if rise > STRIKE_RISE:
+        return "TOO HIGH", 2
+    dash = double_jump(rise) + DASH_MORE if rise <= DOUBLE_RISE else 0.0
+    strike = STRIKE_FAR if rise <= STRIKE_RISE / 2 else STRIKE_NEAR + (STRIKE_FAR - STRIKE_NEAR) * (STRIKE_RISE - rise) / (STRIKE_RISE / 2)
+    if distance <= strike:
+        return "Rising Strike", 1
+    if distance <= dash:
+        return "Heroic Dash, %d%% of the furthest" % (distance / dash * 100), 1
+    return "TOO FAR (%.1f at most)" % max(dash, strike), 2
 
 
 def one_jump(distance, rise):
