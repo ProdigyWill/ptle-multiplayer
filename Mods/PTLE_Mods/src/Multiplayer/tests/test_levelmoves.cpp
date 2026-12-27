@@ -13,7 +13,8 @@
 // hearts:n : how many he has as it begins (all of them, without it).
 // want:<what> : what must have come of it, or the test fails. A signal of the level's; back (he was
 // put back at a flag), hit (thrown back, a heart gone), unhurt, treasure, state<n>, up<z> (that
-// high), past<y> or home (what's taken by hand is there, in its own place), each with ! before it for the opposite.
+// high), past<y>, music<CRC> (it plays) or home (what's taken by hand is there, in its own place), each with ! before
+// it for the opposite.
 // PTLE_MP_LEVELPART=n/count : only every count-th line.
 
 #include "tests/test_level.h"
@@ -31,6 +32,7 @@
 
 #include <math.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include <string>
@@ -172,6 +174,7 @@ static bool Came( const Outcome& o, const char* what )
 	if ( strcmp( what, "treasure" ) == 0 ) return TreasuresFound() > o.treasures;
 	if ( strncmp( what, "state", 5 ) == 0 ) return o.states[atoi( what + 5 ) & 255];
 	if ( strncmp( what, "up", 2 ) == 0 ) return o.peak >= atof( what + 2 );
+	if ( strncmp( what, "music", 5 ) == 0 ) return *(const uint32_t*) 0x910850 == strtoul( what + 5, 0, 16 );
 	if ( strncmp( what, "past", 4 ) == 0 ) return o.farthest >= atof( what + 4 );
 	for ( size_t i = 0; level && i < level->signals.size(); i++ )
 		if ( strcmp( level->signals[i].name.c_str(), what ) == 0 ) return SignalIsOn( (int) i );

@@ -365,6 +365,12 @@ static void CheckBadLevels()
 	Check( "but not as half of one", Refused( With( "water 0 -120 0 20 20 deadly lit 9D6149E1" ) ) );
 	Check( "what rolls out is fine", !Refused( With( "piece disc 0 0 0 0 when a move 0 9 0 2 deadly spent" ) ) );
 	Check( "but not what never goes", Refused( With( "piece disc 0 0 0 0 deadly spent" ) ) );
+	Check( "nor what begins to roll and isn't steady", Refused( With( "piece disc 0 0 0 0 when a move 0 9 0 2 gathers 0.5 1" ) ) );
+	Check( "nor what gathers speed for longer than it goes", Refused( With( "piece disc 0 0 0 0 when a move 0 9 0 2 steady gathers 0.5 3" ) ) );
+	Check( "nor what begins faster than it goes", Refused( With( "piece disc 0 0 0 0 when a move 0 9 0 2 steady gathers 1.5 1" ) ) );
+	Check( "but one that does it right is fine", !Refused( With( "piece disc 0 0 0 0 when a move 0 9 0 2 steady gathers 0.5 1" ) ) );
+	Check( "a finish that gives a signal is fine", !Refused( With( "finish 0 -120 6.5 0 gives done" ) ) );
+	Check( "but not one that gives nothing", Refused( With( "finish 0 -120 6.5 0 gives" ) ) );
 	Check( "a shot for three signals is fine", !Refused( With( "shot a+b+c 0 0 9 0 9 9 2" ) ) );
 	Check( "but not for four, or for none after a plus", Refused( With( "shot a+b+c+d 0 0 9 0 9 9 2" ) ) );
 	Check( "a quiet flag is fine", !Refused( With( "checkpoint 0 -120 6.5 0 quiet" ) ) );

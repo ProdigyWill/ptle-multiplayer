@@ -81,6 +81,7 @@ numpy and Visual Studio's compiler (for the light).
 - Give each flag the room it stands in (`room`, a box) : being anywhere in it counts, so nobody who runs past
   the flag is put back a room too far. On a small piece, the box is all of its top (Pusca's climb). `PTLE_MP_NOFLAGS=1` has the robot play with only the boxes.
 - `finish ... fall <z>` : once he's finished, falling below that takes him back to the finish. Without it, it's the last flag's.
+- `finish ... gives <signal>` : that happens as he reaches it. A `mood` that waits for it has the music for after the level.
 - An `@` in what a piece says is how many with the same words have given their signal ("@ of 2 suns").
 - `from <signal>` : a piece that isn't there before that, and then does whatever else its line says (crumbles, falls).
   `after` with it, and without a `when` or `until` : that long after.
@@ -123,6 +124,9 @@ back when they leave, and the save never sees the level's.
   too, and he's in a block of ice for 5 seconds, back where he stood a moment before. `crushes` : only
   when it comes down on him. `shield` : his shield, held up, keeps it off. Held up is with the right stick : the
   shield only in his hand doesn't count.
+- `move ... steady gathers <share> <seconds>` : begins at that share of its speed and is only up to it after so many seconds, as what
+  begins to roll does. Two pieces can take over from each other at a cut without it being seen : the second begins where the first
+  is, at the speed the first has (The Drowned Sun's boulder).
 - `move ... steady chases <close> <times> <past>` : what comes after him (rising water) hurries when he's more than `close` ahead of
   it, up to `times` as fast when he's twice that. `past` : how far over where it begins he has to be first, so that it doesn't hurry
   while he's busy on the ledge it begins at.

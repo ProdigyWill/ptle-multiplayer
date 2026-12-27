@@ -260,6 +260,11 @@ static bool ReadPiece( Words& words, const std::vector<ModelName>& models, Custo
 			words.Take();
 			piece.steady = true;
 		}
+		else if ( words.Is( "gathers" ) ) {
+			words.Take();
+			if ( !words.Number( piece.gathersFrom ) || !words.Number( piece.gathersSeconds ) ) return false;
+			if ( piece.gathersFrom < 0.0F || piece.gathersFrom > 1.0F || piece.gathersSeconds <= 0.0F ) return false;
+		}
 		else if ( words.Is( "chases" ) ) {
 			words.Take();
 			if ( !words.Number( piece.chasesFrom ) || !words.Number( piece.chasesTimes ) || !words.Number( piece.chasesPast ) ) return false;
@@ -298,6 +303,7 @@ static bool ReadPiece( Words& words, const std::vector<ModelName>& models, Custo
 	if ( piece.flies && (piece.from < 0 || piece.moveSeconds || piece.floor > piece.position[2]) ) return false;
 	if ( piece.spent && !piece.Goes() ) return false;
 	if ( piece.chasesTimes && (!piece.Goes() || !piece.steady) ) return false;
+	if ( piece.gathersSeconds && (!piece.Goes() || !piece.steady || piece.gathersSeconds > piece.moveSeconds) ) return false;
 	return !piece.loops || (piece.moveSeconds && !piece.whens);
 }
 
@@ -660,7 +666,14 @@ static bool ReadLine( Words& words, const char* what, CustomLevel& out, std::vec
 		out.waits.push_back( waits );
 		return true;
 	}
-	if ( _stricmp( what, "finish" ) == 0 ) return out.hasFinish = ReadFlag( words, out.finish ) && ReadFall( words, out.finishFall ) && ReadWaits( words, out, out.finishWaits );
+	if ( _stricmp( what, "finish" ) == 0 ) {
+		if ( !ReadFlag( words, out.finish ) || !ReadFall( words, out.finishFall ) || !ReadWaits( words, out, out.finishWaits ) ) return false;
+		if ( words.Is( "gives" ) ) {
+			words.Take();
+			if ( (out.finishGives = SignalNumber( words.Take(), out )) < 0 ) return false;
+		}
+		return out.hasFinish = true;
+	}
 	return false;
 }
 
@@ -694,7 +707,7 @@ bool ReadLevelText( const std::string& text, CustomLevel& out, char* error, int 
 {
 	out = CustomLevel();
 	out.fall = -MAX_DISTANCE;
-	out.finishWaits = -1;
+	out.finishWaits = out.finishGives = -1;
 	out.finishFall  = UNSET;
 	if ( text.empty() || text.size() > MAX_LEVEL_SIZE ) {
 		sprintf_s( error, errorSize, text.empty() ? "it's empty" : "it's too big (over %u KB)", MAX_LEVEL_SIZE / 1024 );

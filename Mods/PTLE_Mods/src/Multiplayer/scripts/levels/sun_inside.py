@@ -485,7 +485,10 @@ WALLS = ((-44, -151, -129, 3.4), (-104, -151, -137, 13), (-122, -143, -129, 13),
 
 
 DOOR_WAITS, DOOR_TAKES = 0.4, 1.7            # The stone face before it : how long until it goes down, and how long that takes.
-BOULDER_FROM, BOULDER_WAITS = 60, 0.4       # Where it is as he can run again, and how long it stays there.
+SHOT_LASTS = DOOR_WAITS + DOOR_TAKES + 1.5   # The look at it, and at the ball that comes out.
+BOULDER_FROM, BOULDER_WAITS = 60, 0.4       # When it's where : as if it had stood there that long as he can run again, and then gone at its speed.
+BOULDER_CUT, BOULDER_ROLLS  = 61.4, 10.0    # Where it really is then, and how fast it's rolling already. It has caught up with that by
+BOULDER_GATHERS = 1.0                       # so many seconds : before it could get to anyone.
 BOULDER_TO  = RUN_END + 8.0                 # Where it's stuck in the end : against the two pillars it doesn't fit through.
 CAVERN_ROOM = ((-168, -326, CAVERN - 2), (-84, -264, CAVERN + 30))      # He's past it there.
 
@@ -555,20 +558,25 @@ def boulder():
 		kit.ball( GREYROCK, 0, 0, 0, 9.4, sides = 16, rows = 10, lumps = 0.05, scale = 10 )
 	own( 'boulder', number )
 	# One sees the face go down into the floor and the ball come out from behind it (shot), then it's after him.
-	out = BOULDER_FROM - 69
-	piece( 'boulder', x, 69, slope_z( 69 ) + 9.7, 0, 'until chase when run after %g move 0 %g %g 1.6 rolls 9.4 aside' % (DOOR_WAITS + DOOR_TAKES - 0.2, out, out * SLOPE) )
-	far = BOULDER_TO - BOULDER_FROM
-	piece( 'boulder', x, BOULDER_FROM, slope_z( BOULDER_FROM ) + 9.7, 0, 'from chase when chase after %g move 0 %g %g %.2f steady rolls 9.4 deadly spent aside' % (BOULDER_WAITS, far, far * SLOPE, -far / BOULDER_SPEED) )
+	# (It gathers speed all through the shot, and goes on at the same speed from the same place after it : it never stops.)
+	seconds = 2 * (69 - BOULDER_CUT) / BOULDER_ROLLS                 # From rest to the cut.
+	longer  = 0.4                                                    # (Its move goes on past the cut : no tick is without one.)
+	out     = BOULDER_CUT - 69 - longer * BOULDER_ROLLS
+	piece( 'boulder', x, 69, slope_z( 69 ) + 9.7, 0, 'until chase when run after %.3f move 0 %g %.4f %.3f steady gathers 0 %.3f rolls 9.4 aside' % (SHOT_LASTS - seconds, out, out * SLOPE, seconds + longer, seconds) )
+	far  = BOULDER_TO - BOULDER_CUT
+	late = boulder_at( BOULDER_TO )
+	assert abs( boulder_at( BOULDER_CUT - BOULDER_GATHERS * (BOULDER_ROLLS + BOULDER_SPEED) / 2 ) - BOULDER_GATHERS ) < 0.001
+	piece( 'boulder', x, BOULDER_CUT, slope_z( BOULDER_CUT ) + 9.7, 0, 'from chase when chase move 0 %g %.4f %.3f steady gathers %.4f %g rolls 9.4 deadly spent aside' % (far, far * SLOPE, late, BOULDER_ROLLS / BOULDER_SPEED, BOULDER_GATHERS) )
 	# There it stays, for good once he's in the cavern : only a big stone in the way by then, and what it brought down with it
 	# shuts the corners it leaves. (Nobody gets back up.)
-	stops = BOULDER_WAITS - far / BOULDER_SPEED
+	stops = late
 	with kit.model( [(x, BOULDER_TO, slope_z( BOULDER_TO ), 0)] ) as number:
 		for px, py, h, r in ((-9.3, 1.5, 1.2, 2.3), (-8.6, -3.6, 0.8, 1.6), (9.0, 0.6, 1.4, 2.6), (8.3, -4.2, 0.7, 1.5), (9.6, -2.6, 3.9, 1.5)): kit.ball( GREYROCK, px, py, h, r, sides = 7, rows = 5, lumps = 0.35, scale = 8, seed = int( px * 3 + 40 ), solid = False )
 		kit.solid_box( (-11, -1.5, -1), (11, 1.5, 24), HARRY_ONLY )
 	own( 'wedge', number )
 	piece( 'wedge', x, BOULDER_TO, slope_z( BOULDER_TO ), 0, 'from chase after %.2f aside' % stops )
 	for side_x, h in ((-7, 3), (7, 3), (0, 14)): effect( DUST, x + side_x, BOULDER_TO - 6, slope_z( BOULDER_TO ) + h, 'when chase after %.2f for 0.6' % stops )
-	shot( 'run', (-132, -2, slope_z( -2 ) + 9), (-140, 58, slope_z( 58 ) + 9), DOOR_WAITS + DOOR_TAKES + 1.5, 'to', numbers( (-133, 4, slope_z( 4 ) + 9) ), 'then chase' )
+	shot( 'run', (-132, -2, slope_z( -2 ) + 9), (-140, 58, slope_z( 58 ) + 9), SHOT_LASTS, 'to', numbers( (-133, 4, slope_z( 4 ) + 9) ), 'then chase' )
 	for side_x in (-9, 9): effect( DUST, x + side_x, 56.5, slope_z( 56.5 ) + 0.5, 'when run after %g for 0.4' % DOOR_WAITS )
 	kit.lamp( (x, 44, slope_z( 44 ) + 17), (3.0, 1.6, 0.6), 2.0, 50 )
 	# (It's nearer to him than the camera likes to be.)

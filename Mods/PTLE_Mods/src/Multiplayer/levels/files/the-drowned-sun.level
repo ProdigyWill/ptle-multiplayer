@@ -197,23 +197,26 @@ checkpoint -121 -276 -173.8 0 fall -195 quiet room -168 -326 -176 -84 -264 -144
 checkpoint -39.6 -39.6 -149.8 315 fall -160 quiet room -66 -66 -152 -28 -28 -130
 checkpoint 53.37 13.31 -69.8 14 fall -160 when sun quiet room 44 -13 -72 72 32 -50
 checkpoint -3.84 -54.87 -29.8 266 fall -160 when bridge quiet room -16 -64 -32 30 -44 -14
-finish     42 0 38.2 270 fall 22 when sun
+finish     42 0 38.2 270 fall 22 when sun gives done
 fog     20 32 46 330
 music   B968A56C called The canyon
 mood    -300 -322 -100 300 -176 200 34 48 68 420 called The bridge and the plaza
 mood    -34 -175 -1 34 -60 34 22 17 14 210 6AA55FE2 called The dark hall and the coconuts
 mood    -66 -66 -110 66 66 12 18 32 44 300 6AA55FE2 called The well, on the way down
-mood    -66 -66 -110 66 66 12 18 32 44 300 6AA55FE2 when sun called The well, with the water rising
+mood    -66 -66 -110 66 66 12 18 32 44 300 B05ADA8F when sun called The well, with the water rising
 mood    66 -24 -82 200 24 0 26 15 10 190 6AA55FE2 called The hall of blades
 mood    -66 66 -100 66 200 0 10 40 46 200 6AA55FE2 called The cistern
 mood    -190 76 -140 -66 166 0 38 20 8 220 6AA55FE2 called The wheel
-mood    -152 -262 -194 -104 79 -98 34 12 5 230 0739EF59 called The boulder
+mood    -152 -262 -194 -104 79 -98 34 12 5 230 6AA55FE2 called The boulder
 mood    -170 -330 -184 -82 -262 -114 12 24 48 190 6AA55FE2 called The crystal cavern
 mood    -128 -262 -154 -101 -101 -118 30 22 14 210 6AA55FE2 called The way back to the well
-mood    -66 -66 -160 66 66 -110 52 36 14 260 0739EF59 called The golden sun
-mood    -66 -66 -160 66 66 -110 52 36 14 260 0739EF59 when sun called The golden sun, once he has it
-mood    -66 -66 12 66 66 50 70 58 66 420 0739EF59 called The last ledges and the vines
-mood    -130 -130 49 130 130 200 176 118 92 1100 921DC91E called The summit
+mood    -66 -66 -160 66 66 -110 52 36 14 260 6AA55FE2 called The golden sun
+mood    -66 -66 -160 66 66 -110 52 36 14 260 B05ADA8F when sun called The golden sun, once he has it
+mood    -66 -66 12 66 66 50 70 58 66 420 6AA55FE2 called The last ledges, before the sun
+mood    -66 -66 12 66 66 50 70 58 66 420 B05ADA8F when sun called The last ledges and the vines
+mood    -66 -66 12 66 66 50 70 58 66 420 486AD460 when done called The last ledges, once he has the flag
+mood    -130 -130 49 130 130 200 176 118 92 1100 B05ADA8F called The summit, before the flag
+mood    -130 -130 49 130 130 200 176 118 92 1100 486AD460 when done called The summit
 piece   idol -50.63 -444 3.15 0 spin 5 treasure grab gives idol1 aside
 piece   river 0 -266 -62 0 deadly aside
 piece   slab 0 -296 7 0 crumble 0.9 3
@@ -329,8 +332,8 @@ piece   block1 -144 -104 -146.67 0 until chase after 4.69
 piece   block1 -136 -122 -149.67 0 until chase after 5.19
 piece   block2 -144.5 -182 -159.67 0 until chase after 6.86
 piece   block2 -144.5 -242 -169.67 0 until chase after 8.53
-piece   boulder -140 69 -108.13 0 until chase when run after 1.9 move 0 -9 -1.5 1.6 rolls 9.4 aside
-piece   boulder -140 60 -109.63 0 from chase when chase after 0.4 move 0 -314 -52.3333 8.72 steady rolls 9.4 deadly spent aside
+piece   boulder -140 69 -108.13 0 until chase when run after 2.080 move 0 -11.6 -1.9333 1.920 steady gathers 0 1.520 rolls 9.4 aside
+piece   boulder -140 61.4 -109.4 0 from chase when chase move 0 -315.4 -52.5667 9.122 steady gathers 0.2778 1 rolls 9.4 deadly spent aside
 piece   wedge -140 -254 -171.67 0 from chase after 9.12 aside
 piece   facade -140 58.3 -119.62 0 when run after 0.4 until chase move 0 0 -25.8 1.7 aside
 piece   web -114.5 -226 -150 0 by torch gives spun until spun after 0.9 aside

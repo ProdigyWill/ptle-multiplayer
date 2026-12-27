@@ -40,7 +40,7 @@ title; players with another version are marked on its Players page.
   gold disc and a fire bowl on each side. Its idols, stone heads and guardians are sculpted anew, and
   its walls and floors go together from room to room.
 - Electric water in a custom level does what it does in the game : it flings Harry into the air, and he
-  lands at his last flag. The cistern's water has the game's own waves, and the raft makes rings in it.
+  lands at his last flag. The cistern's water has the game's own waves.
 - Coconuts that hit the ground on the stairs aren't a drum roll any more, and the door after the
   swinging blades is gone, with the look at it.
 - The camera's looks in a custom level can be skipped, with the button that skips the game's own
@@ -62,6 +62,10 @@ title; players with another version are marked on its Players page.
 - The Drowned Sun's cistern : falling into its water takes you back to its own door, getting off the raft beside the
   steps doesn't drown you any more. Its water is dark and green, with the waves and mirror images of the game's own
   electric water, lightning flashes in it, and the raft floats on top of it.
+- The raft makes rings in the cistern's water, as in the jungle's, and so do its oars.
+- The Drowned Sun's boulder keeps rolling as the look at it ends. It doesn't stop and set off again any more.
+- The Drowned Sun has its music : one track up to the temple, one inside it, one for the way out with the
+  golden sun, and Pitfall Harry's own theme once you've reached the finish.
 - Custom levels can have the game's levers.
 - The Drowned Sun's rising water hurries when you get far ahead of it, and stops higher, under the vines. The finish is at the
   foot of the last stairs, in view of the altar. You can run along the two logs over the well, and walk past their sawn-off

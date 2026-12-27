@@ -55,7 +55,7 @@ def flags():
 	checkpoint( *round_well( 55, 266, UPPER + 0.2 ), 270 - 4, DEEP - 10, (-16, -64, UPPER - 2), (30, -44, UPPER + 16), 'bridge' )
 	# (At the foot of the last stairs, not before the altar : nothing's in the way of the idols there. Only falling into the
 	# water brings him back to it : he can swing over the well as often as he likes.)
-	flag( 'finish', 42, 0, SWING_TO + 0.2, 270, 'fall %g when sun' % (LAST - 1.5) )
+	flag( 'finish', 42, 0, SWING_TO + 0.2, 270, 'fall %g when sun gives done' % (LAST - 1.5) )
 
 
 # --------------------------------------------------------------------------------
@@ -249,29 +249,34 @@ def way_out():
 # All of it.
 # --------------------------------------------------------------------------------
 
-NIGHT, TEMPLE, ESCAPE, DAWNING = 0xB968A56C, 0x6AA55FE2, 0x0739EF59, 0x921DC91E
+# The user's choice : jungle go, jungle 3 explore, Penguin Boss, Pitfall Harry Theme.
+NIGHT, TEMPLE, ESCAPE, DONE = 0xB968A56C, 0x6AA55FE2, 0xB05ADA8F, 0x486AD460
 
 
 def moods():
-	"""The fog and the music of each place. (Their names are for the music tool, levels/LevelMusic.h. The two that wait for the sun
-	have what the place has before it : they're there so that the way out can have music of its own.)"""
-	shaft, bottom = ((-WELL - 4, -WELL - 4, -110), (WELL + 4, WELL + 4, 12), (18, 32, 44), 300, TEMPLE), ((-WELL - 4, -WELL - 4, DEEP - 10), (WELL + 4, WELL + 4, -110), (52, 36, 14), 260, ESCAPE)
+	"""The fog and the music of each place. (Their names are for the music tool, levels/LevelMusic.h.) The last that fits is the one :
+	from the sun on the well has the music of the way out (its doors are shut by then), and from the flag on that of the end."""
+	shaft, bottom = ((-WELL - 4, -WELL - 4, -110), (WELL + 4, WELL + 4, 12), (18, 32, 44), 300), ((-WELL - 4, -WELL - 4, DEEP - 10), (WELL + 4, WELL + 4, -110), (52, 36, 14), 260)
+	ledges, top   = ((-WELL - 4, -WELL - 4, 12), (WELL + 4, WELL + 4, RIM), (70, 58, 66), 420), ((-130, -130, RIM - 1), (130, 130, 200), (176, 118, 92), 1100)
 	lines.append( 'fog     20 32 46 330' )
 	lines.append( 'music   %08X called The canyon' % NIGHT )
 	mood( 'The bridge and the plaza', (-300, RAVINE_NEAR - 4, -100), (300, -176, 200), (34, 48, 68), 420 )
 	mood( 'The dark hall and the coconuts', (-34, -175, -1), (34, -60, 34), (22, 17, 14), 210, TEMPLE )
-	mood( 'The well, on the way down', *shaft )
-	mood( 'The well, with the water rising', *shaft, when = 'sun' )
+	mood( 'The well, on the way down', *shaft, TEMPLE )
+	mood( 'The well, with the water rising', *shaft, ESCAPE, when = 'sun' )
 	mood( 'The hall of blades', (66, -24, LOWER - 12), (200, 24, 0), (26, 15, 10), 190, TEMPLE )
 	mood( 'The cistern', (-66, 66, LOWER - 30), (66, 200, 0), (10, 40, 46), 200, TEMPLE )
 	mood( 'The wheel', (-190, 76, -140), (-66, 166, 0), (38, 20, 8), 220, TEMPLE )
-	mood( 'The boulder', (-152, RUN_END, CAVERN - 20), (-104, 79, -98), (34, 12, 5), 230, ESCAPE )
+	mood( 'The boulder', (-152, RUN_END, CAVERN - 20), (-104, 79, -98), (34, 12, 5), 230, TEMPLE )
 	mood( 'The crystal cavern', (-170, -330, CAVERN - 10), (-82, RUN_END, CAVERN + 60), (12, 24, 48), 190, TEMPLE )
 	mood( 'The way back to the well', (-128, RUN_END, DEEP - 4), (-101, -101, DEEP + 32), (30, 22, 14), 210, TEMPLE )
-	mood( 'The golden sun', *bottom )
-	mood( 'The golden sun, once he has it', *bottom, when = 'sun' )
-	mood( 'The last ledges and the vines', (-WELL - 4, -WELL - 4, 12), (WELL + 4, WELL + 4, RIM), (70, 58, 66), 420, ESCAPE )
-	mood( 'The summit', (-130, -130, RIM - 1), (130, 130, 200), (176, 118, 92), 1100, DAWNING )
+	mood( 'The golden sun', *bottom, TEMPLE )
+	mood( 'The golden sun, once he has it', *bottom, ESCAPE, when = 'sun' )
+	mood( 'The last ledges, before the sun', *ledges, TEMPLE )
+	mood( 'The last ledges and the vines', *ledges, ESCAPE, when = 'sun' )
+	mood( 'The last ledges, once he has the flag', *ledges, DONE, when = 'done' )
+	mood( 'The summit, before the flag', *top, ESCAPE )
+	mood( 'The summit', *top, DONE, when = 'done' )
 
 
 def write( path, rays ):

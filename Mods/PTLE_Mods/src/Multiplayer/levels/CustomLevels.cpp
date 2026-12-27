@@ -219,6 +219,17 @@ static void FloatRaft( bool higher )
 	*RAFT_DEPTH = higher ? OURS : GAMES_OWN;
 }
 
+// The rings a raft and its oars make, and the splashes, are drawn before a water one sees through : the water
+// goes over them, and they're gone. The electric kind is one of those (0.5). Whole (1) it looks the same, and is drawn
+// before them, as the jungle's is.
+static float* const ELECTRIC_WATER_WHOLE = (float*) (0x8F7510 + 3 * 0x34 + 0xC);     // In the game's table of kinds.
+
+static void ShowRings( bool onElectricWater )
+{
+	static const float GAMES_OWN = 0.5F, WHOLE = 1.0F;
+	*ELECTRIC_WATER_WHOLE = onElectricWater ? WHOLE : GAMES_OWN;
+}
+
 const CustomLevel* CustomLevelLoading( bool again )
 {
 	if ( !g_playing ) return 0;
@@ -234,6 +245,7 @@ const CustomLevel* CustomLevelLoading( bool again )
 	g_loaded = ours;
 	g_placed = false;
 	FloatRaft( ours );
+	ShowRings( ours );
 	if ( ours ) return &g_level;
 
 	mp_log( "[LV] Left \"%s\".\n", g_level.name );
@@ -567,6 +579,7 @@ void CustomLevelTick( EIHarry* harry )
 	if ( FlagIsThere( g_level.checkpoints.size() ) && !g_finished && Reached( at, g_level.finish ) ) {
 		g_finished = true;
 		g_grabbedAt.back() = GetTickCount() | 1;
+		if ( g_level.finishGives >= 0 ) GiveSignal( g_level.finishGives );
 		ShowLevelFlags();
 		mp_log( "[LV] Finished \"%s\".\n", g_level.name );
 		PlayLevelSound( harry, SOUND_FINISH );

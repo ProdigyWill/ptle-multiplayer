@@ -480,6 +480,15 @@ static float Haste( const LevelPiece& p, int index, float passed, const Vector3f
 	return haste;
 }
 
+// How much of its way something has behind it that long into its move, 0 to 1, if it gathers speed at first.
+static float Gathered( const LevelPiece& p, float went )
+{
+	const float first = p.gathersFrom, seconds = p.gathersSeconds;
+	const float early = went < seconds ? went : seconds;
+	const float way   = first * early + (1.0F - first) * early * early / (2.0F * seconds) + (went - early);
+	return way / (p.moveSeconds - seconds * (1.0F - first) / 2.0F);
+}
+
 // Where a piece is that goes once, when its signals say so.
 static void WentPosition( const LevelPiece& p, int index, float passed, const Vector3f& harry, float position[3] )
 {
@@ -491,7 +500,7 @@ static void WentPosition( const LevelPiece& p, int index, float passed, const Ve
 	if ( went < 0.0F ) went = 0.0F;
 	if ( went > p.moveSeconds ) went = p.moveSeconds;
 	const float share = went / p.moveSeconds;
-	const float along = p.steady ? share : 0.5F - 0.5F * cosf( share * MP_PI );
+	const float along = p.gathersSeconds ? Gathered( p, went ) : p.steady ? share : 0.5F - 0.5F * cosf( share * MP_PI );
 	for ( int k = 0; k < 3; k++ ) position[k] = p.position[k] + p.move[k] * along;
 }
 

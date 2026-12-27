@@ -49,6 +49,8 @@ struct LevelPlace;
 //	            flies x y z floor           once its from has happened it's thrown that way (units a second), turns
 //	                                        over, falls to that height, lies there a moment and is gone
 //	            steady                      that move at one speed (or it's slower towards both ends)
+//	            gathers share seconds       a steady one that begins at that share of its speed (0 to 1), and is only up
+//	                                        to it after so many seconds : something that begins to roll
 //	            chases close times past     that move (a steady one) goes faster the farther he is ahead of it : up to so
 //	                                        many times as fast, once he's twice as far as close. Not before he's as far as
 //	                                        past from where it began
@@ -71,8 +73,9 @@ struct LevelPlace;
 //	            room x y z x y z            being anywhere in that box is as good as touching it. A
 //	                                        level that goes down needs it : who misses a flag would
 //	                                        still have the fall height of the one before
-//	finish      x y z turn                  the last flag, then maybe fall z and when <signal>, as above.
-//	                                        Once he has reached it, that's where falling brings him back
+//	finish      x y z turn                  the last flag, then maybe fall z and when <signal>, as above,
+//	                                        and gives <signal> : reaching it makes that happen (other music,
+//	                                        for instance). Once he has, that's where falling brings him back
 //	sky         r g b                       the color behind everything (0 to 255 each)
 //	far         distance                    how far one sees
 //	zone        <signal> x y z x y z        a box : being in it makes that happen, then maybe
@@ -185,6 +188,7 @@ struct LevelPiece
 	int      from, until, gives;            // -1 : none.
 	float    afterSeconds;
 	bool     steady;
+	float    gathersFrom, gathersSeconds;   // The share of its speed it begins at, and how long until it has all of it. 0 seconds : at once.
 	float    chasesFrom, chasesTimes, chasesPast;   // It hurries once he's that far ahead, up to so many times as fast. Times 0 : it doesn't.
 	bool     spent;                  // It harms nobody any more once its move is over.
 	float    rollRadius;             // 0 : it doesn't.
@@ -336,6 +340,7 @@ struct CustomLevel
 	bool      hasFinish;
 	LevelFlag finish;
 	int       finishWaits;                     // The same for the finish...
+	int       finishGives;                     // ...the signal it gives (-1 : none)...
 	float     finishFall;                      // ...and its fall height.
 	std::shared_ptr<const LevelPlace> place;   // None : the base's own.
 	bool      hasSky;
