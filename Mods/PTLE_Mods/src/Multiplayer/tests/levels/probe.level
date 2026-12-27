@@ -1,0 +1,17 @@
+# Crates of rising height, for the physics test (PTLE_MP_LEVELTEST=2).
+name    Probe
+base    CFD2FE10
+remove  EIPusca EIPuscaMinion EIPuscaRigidBody EIProjectileGen EICinematic
+remove  EIParticleEmitDanger EICameraBossPenguin EICameraWatch
+start   0 -112 0.1 0
+model   cube 042B3759
+piece   cube 0 -90 4.5 0
+checkpoint -15 -100 0 0
+finish     -30 -100 0 0
+piece cube -60 -40 -1.8 0
+piece cube -40 -40 -0.3 0
+piece cube -20 -40 1.2 0
+piece cube 0 -40 2.7 0
+piece cube 20 -40 4.5 0
+piece cube 40 -40 6.2 0
+piece cube 60 -40 7.7 0

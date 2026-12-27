@@ -34,6 +34,10 @@ uint32_t ShotsFired();
 	/// Whether a projectile is one we fired for another player (it hits nothing).
 bool IsShownShot( const EIProjectile* projectile );
 
+	/// One of the game's projectiles, thrown at Harry by something in a custom level : it's real,
+	/// and hits him or his shield. The thrower only says which level it's in.
+void ThrowProjectile( uint32_t type, const Vector3f& position, const Vector3f& direction, EInstance* thrower );
+
 	/// Keeps the shown shots from hitting, blasting or pushing anything, and lets them through
 	/// Harry and the puppets (as their thrower's real one goes through puppets).
 void InstallShotHooks();

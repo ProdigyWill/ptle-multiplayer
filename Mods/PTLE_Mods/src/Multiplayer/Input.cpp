@@ -7,6 +7,8 @@
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
 #include "gamemodes/PropHunt/PropHunt.h"
 #include "gamemodes/PropHunt/Placement.h"
+#include "levels/LevelMusic.h"
+#include "levels/LevelRace.h"
 #include "tests.h"
 
 #include "injector/injector.hpp"
@@ -275,6 +277,8 @@ static void Keydown( int vk, bool repeat )
 {
 	if ( !repeat )   // Held, F1 would open and close the menu over and over.
 		ProcessHotkey( vk );
+	if ( !repeat && !IsMenuOpen() && GameHasFocus() )
+		MusicToolKey( vk );
 	ProcessMenuKey( vk, repeat );
 	PollTyping( vk );
 }
@@ -359,6 +363,8 @@ static void PollKeyboard_Hook()
 	}
 	else {
 		CustomGameInput_Keyboard( g_directInputKeysCurrent );
+		// (Not through HideHeldKeys : forward held at "Go!" has to count.)
+		if ( HeldAtStart() ) memset( g_directInputKeysCurrent, 0, DIRECTINPUT_NUM_KEYS );
 	}
 
 	TestSawKeys( g_directInputKeysCurrent );
@@ -382,7 +388,7 @@ static DIJOYSTATE2* __cdecl PollGamepad_Hook( int index )
 	else {
 		CustomGameInput_Gamepad( state );   // The game's (g_gamepadSeen stays as the controller is).
 		TestSawGamepad( state );
-		return state;
+		return HeldAtStart() ? 0 : state;
 	}
 }
 

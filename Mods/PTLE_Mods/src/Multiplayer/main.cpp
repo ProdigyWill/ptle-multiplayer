@@ -72,6 +72,9 @@ Do NOT remove them, I use these to Ctrl+F locations that require my attention.
 #include "gamemodes/PropHunt/Disguises.h"
 #include "gamemodes/PropHunt/Hits.h"
 #include "gamemodes/PropHunt/DisguiseBrowser.h"
+#include "levels/CustomLevels.h"
+#include "levels/LevelObjects.h"
+#include "levels/LevelPieces.h"
 
 
 
@@ -347,9 +350,11 @@ static void __stdcall _EIHarry_Tick_Hook( EIHarry* self )
 	// TODO: Gizmod 0.4 gotta get on top of this.
 	static ERLevel* currentWorld = 0;
 	static uint32_t currentCRC = 0;
-	if ( currentWorld != world || currentCRC != Gizmod::getCurrentLevelCRC() ) {
+	static long loads = 0;   // From the arena to a custom level built on it, the other two stay the same.
+	if ( currentWorld != world || currentCRC != Gizmod::getCurrentLevelCRC() || loads != g_levelsLoaded ) {
 		currentWorld = world;   // So this change isn't seen again.
 		currentCRC = Gizmod::getCurrentLevelCRC();
+		loads = g_levelsLoaded;
 
 		ForgetPuppets();
 		CheckMyOutfit();
@@ -370,6 +375,7 @@ static void __stdcall _EIHarry_Tick_Hook( EIHarry* self )
 	FireShots( NetNowMs() );   // Other players' shots, as their puppets fire them.
 	HsUpdate( self );
 	PhUpdate( self );
+	CustomLevelTick( self );
 	// Another player in this level : show them (Evil Harry appears on his own).
 	// (The autotest spawns the main peer's itself, when its steps need it.)
 	if ( g_networked ) {
@@ -497,6 +503,8 @@ public:
 		InstallFadeHooks();
 		InstallNoIdleVariations();
 		HookCamera();
+		InstallLevelObjectHooks();
+		InstallPieceHooks();
 
 		Gizmod::getInstance()->getEventListener()->registerEvent<LoadLevelEvent>( this );
 		Gizmod::getInstance()->getEventListener()->registerEvent<LevelLoadedEvent>( this );

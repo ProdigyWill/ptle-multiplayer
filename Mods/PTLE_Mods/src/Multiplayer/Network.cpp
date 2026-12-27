@@ -21,6 +21,8 @@
 #include "gamemodes/PropHunt/PropHunt.h"
 #include "gamemodes/PropHunt/Disguises.h"
 #include "gamemodes/PropHunt/Hits.h"
+#include "levels/CustomLevels.h"
+#include "levels/LevelRoom.h"
 #include "tests.h"
 
 #include "gizmod/Gizmod.h"
@@ -89,9 +91,10 @@ uint32_t g_tickLevel = 0;          // The level's CRC at Harry's last tick (the 
 // Monument : Harry running in the middle of the level, nowhere near the loadzone);
 // saying we were still in the old one showed the game pulling Harry about in the
 // loadzone (rubber-banding). So none : we're hidden until we're in the new one.
+// A custom level counts as one of its own (LevelForTheOthers).
 uint32_t ShownLevel()
 {
-	return g_levelLeaving ? 0 : Gizmod::getCurrentLevelCRC();
+	return g_levelLeaving ? 0 : LevelForTheOthers( Gizmod::getCurrentLevelCRC() );
 }
 
 PlayerSnapshot g_local;                        // Static storage keeps Matrix4f 16-byte aligned.
@@ -144,6 +147,7 @@ int CleanName( const char* in, int length, char* out )
 const char* LevelName( uint32_t crc )
 {
 	if ( !crc ) return "loading";
+	if ( const char* custom = CustomLevelName( crc ) ) return custom;
 	uint32_t id = level_get_by_crc( crc );
 	return id == (uint32_t) -1 ? "somewhere" : level_get_name( id );
 }
@@ -273,6 +277,7 @@ void JoinRoom( const char* server, const char* room, const char* name, bool echo
 	// The room we were in : the others there see us leave; we forget them (their
 	// puppets stay, hidden, for whoever has their place in the next room).
 	ResetSharing();
+	ResetLevelRoom();
 	Transport* left = g_transport;   // Replaced below, never 0 in between : the other thread reads it.
 	if ( left ) Retire( left );
 	for ( int i = 0; i < MAX_PEERS; i++ ) {
@@ -435,6 +440,7 @@ static void ReceiveLeave( const Arrival& a )
 		ResetPeer( &g_peers[player], player );   // Their puppet stays hidden (no target).
 	}
 	ForgetTransfer( player );
+	ForgetLevelPlayer( player );
 	g_players[player].present = false;
 	g_players[player].name[0] = 0;
 }
@@ -624,6 +630,9 @@ static void ReceivePackets( uint32_t now, bool timely, int me )
 		case PACKET_INFO:     ReceiveInfo( a );     break;
 		case PACKET_SNAPSHOT: ReceiveSnapshot( a ); break;
 		case PACKET_SHOT:     ReceiveShotPacket( a ); break;
+		case PACKET_LEVEL:
+			ReceiveLevelPacket( a.me, a.header.player, packet + PACKET_HEADER_SIZE, length - PACKET_HEADER_SIZE, now );
+			break;
 		}
 	}
 }
@@ -741,6 +750,7 @@ static void ForgetLostPlayers( uint32_t now )
 			Toast( "%s left (connection lost)", info.name );
 			info.present = false;
 			info.name[0] = 0;
+			ForgetLevelPlayer( i );
 		}
 	}
 }
@@ -770,7 +780,7 @@ static void UpdatePlayback( uint32_t now, uint32_t level )
 		const int autoMs = peer->remote.AutoDelayMs( now );   // Followed even when not chosen : ready when it is.
 		peer->delayMs = g_delayIndex == DELAY_AUTO ? autoMs : DELAY_CHOICES[g_delayIndex];
 		peer->target = peer->remote.Update( now, peer->delayMs );
-		if ( peer->target && peer->target->level != level ) peer->target = 0;   // Another level : not shown.
+		if ( peer->target && (!level || peer->target->level != level) ) peer->target = 0;   // Another level : not shown.
 	}
 }
 
@@ -796,6 +806,7 @@ void NetUpdate()
 	const uint32_t level = ShownLevel();
 	ForgetLostPlayers( now );
 	UpdateTransfers( me, now );
+	UpdateLevelRoom( me, now );
 	SendCaught( me, now );
 	SendHits( me, now );
 	SendShots( me, now );

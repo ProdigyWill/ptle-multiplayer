@@ -44,11 +44,41 @@ title; players with another version are marked on its Players page.
   crates, vases, snowmen...); the F1 page says how many the level you're in
   has. Hunters find props by hitting them with any attack (not torch fire) : a
   hit prop dies and comes back as a hunter, and everyone hears who found whom.
-  A prop can't be hit for 3 seconds after arriving.
+  A prop can't be hit for 3 seconds after arriving. Custom levels have no disguises, and a
+  prop can't lock itself in place there.
 - Prop hunt : place a locked prop precisely. Left and right (the d-pad or the arrows)
   turn it, a tap for about a degree, up and down raise and lower it, and L1 + the left
   stick (or Left Shift + the movement keys) moves it a little. It can go into the ground
   and through walls. Everyone sees it, and hits and ledges follow it.
+- Custom levels : F1, Custom levels lists the .level files in config\Multiplayer\Levels and starts
+  one. In a level you see the players who are in the same one, and what moves in it is at the same
+  place for everyone. Leave takes you back to where you were.
+- Pusca's climb : an obstacle course in Pusca's arena, without him or his pillars.
+- Tower of the Lost, for the fearless : twelve floors up a column of stone and ice in the stadium of
+  Kaboom. Double jumps, Heroic Dashes and Rising Strikes nearly as far as Harry can go, past
+  crumbling stones, pistons, a mill, spinning crocodiles, snowballs and porcupines.
+- The Drowned Sun : a place of its own, not built inside one of the game's levels. Cross a jungle
+  canyon and a gorge between waterfalls to a temple sunk around a well. Open its door with the
+  slingshot, burn your way in, get past coconuts, blades, presses and a boulder, cross electric water
+  on the raft, take the golden sun and climb out before the water does. Five hidden idols : those you
+  found are on show at the top.
+- Invitations : when you pick a level, the others in the room are asked to join you, and nobody is
+  taken along. The list shows who made each level and who's playing it. If you don't have a level, or
+  have another version of it, joining gets it from the players in it. Your own files are never
+  replaced : theirs go in Levels\Downloaded.
+- Race : press Race on the same page and everyone in the level is put at the start for 3, 2, 1, Go!
+  You see who finishes 1st, 2nd... There's no timer.
+- In a custom level everyone has the same things : the slingshot, torch, pickaxes, TNT, shield, raft
+  and the rest, ten hearts, and the Heroic Dash, Rising Strike and Smash Strike. Your own come back
+  when you leave, and your save isn't touched.
+- Touch a flag, and falling or touching a hazard takes you back to it. The Drowned Sun remembers how
+  far you got by itself : its only flag is the finish.
+- When something opens far off, the camera has a quick look at it. The button that skips the game's
+  own cutscenes skips these too.
+- For those who make levels : a level is a text file. It can use the game's models, or bring its own
+  ground, walls, sky, light, fog and music, with pieces that move, crumble or hurt, levers, vines,
+  water, things to shoot, burn, blow up, smash and climb, and treasures to find. How to make one is
+  in Mods/PTLE_Mods/src/Multiplayer/scripts/levels/README.md.
 
 ### Fixed
 

@@ -1,0 +1,19 @@
+# The signals test (test_levelsignals.cpp) goes by the order of these pieces.
+name    Signals
+base    CFD2FE10
+remove  EIPusca EIPuscaMinion EIPuscaRigidBody EIProjectileGen EICinematic
+remove  EIParticleEmitDanger EICameraBossPenguin EICameraWatch
+start   0 -112 0.1 0
+model   cube 042B3759
+# A trap whose zone he's in at the start.
+piece   cube 0 -40 4.5 0 when trap move 0 0 40 4 steady aside
+# A key, and the door it opens. Both go back with him.
+piece   cube -40 -90 4.5 0 take gives door aside
+piece   cube -40 -50 4.5 0 until door aside
+# One that's never there, where he starts.
+piece   cube 0 -112 4.5 0 when never take gives early aside
+zone    trap -10 -122 -5 10 -100 20
+signal  trap again
+signal  door again
+mood    30 -120 -5 60 -60 40 60 30 60 100
+fall    -5

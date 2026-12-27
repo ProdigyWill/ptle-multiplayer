@@ -10,6 +10,7 @@
 #include "Render.h"   // The camera.
 #include "tests.h"
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
+#include "levels/CustomLevels.h"
 
 #include "gizmod/Gizmod.h"
 
@@ -85,6 +86,12 @@ void PhToggleLock( const char* how )
 {
 	if ( !PhIsProp() ) return;
 
+	// A custom level moves him itself (its flags, hazards, races), and a locked one would hang
+	// where he is. It has no disguises to hide in anyway.
+	if ( PlayingLevel() ) {
+		Toast( "No locking in a custom level" );
+		return;
+	}
 	SetLocked( !g_phLocked, how );
 }
 

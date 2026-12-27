@@ -271,6 +271,12 @@ bool Menu::Page( const char* name, const char* description, int icon )
 	CloseCard();
 	int index = m_declPage++;
 	bool inGroup = m_group >= 0;
+	if ( m_goTo && strcmp( m_goTo, name ) == 0 ) {
+		m_goTo = 0;
+		m_page = index;
+		m_row = m_rowCount = 0;
+		m_snap = true;
+	}
 	if ( !inGroup || m_groupShown[m_group] ) {   // (In a closed group : no tab.)
 		Rect tab = NextTab();
 		if ( m_in.mouseClicked && Hit( tab ) && index != m_page ) {

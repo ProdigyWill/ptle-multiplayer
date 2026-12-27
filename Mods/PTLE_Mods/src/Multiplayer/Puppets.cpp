@@ -83,6 +83,9 @@ void SpawnPuppet( Peer* peer )
 	ERLevel_SetupEntity( world, p, 0 );
 	p->Init();
 	p->m_beastTypeName = GAME_EMPTY_STRING;
+	// The game only sets this as it first poses him. It can draw him before that (seen in a
+	// small level), and ApplyPuppetPose would write to whatever was there.
+	p->m_animController.m_pose = 0;
 
 	peer->puppet.beast = p;
 	peer->puppet.shownOutfit = -1;

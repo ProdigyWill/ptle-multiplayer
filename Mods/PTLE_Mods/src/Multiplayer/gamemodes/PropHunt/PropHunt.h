@@ -37,7 +37,7 @@ void PhToggleRole( const char* how );
 	/// The next disguise in this level's list (step 1) or the one before (-1), past
 	/// either end back to Harry. Props only. how : what did it, for the log.
 void PhCycleDisguise( int step, const char* how );
-	/// Locked in place, or free again. Props only.
+	/// Locked in place, or free again. Props only, and not in a custom level.
 void PhToggleLock( const char* how );
 
 	/// Our disguise now (the test's, if it set one), or 0.
