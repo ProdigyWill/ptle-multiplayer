@@ -255,12 +255,17 @@ NIGHT, TEMPLE, ESCAPE, DONE = 0xB968A56C, 0x6AA55FE2, 0xB05ADA8F, 0x486AD460
 
 def moods():
 	"""The fog and the music of each place. (Their names are for the music tool, levels/LevelMusic.h.) The last that fits is the one :
-	from the sun on the well has the music of the way out (its doors are shut by then), and from the flag on that of the end."""
+	from the sun on the well has the music of the way out (its doors are shut by then), and from the flag on that of the end.
+	So the first ones are all there is on this side of the ravine : what's between two rooms, as the stairs are, is still the temple."""
 	shaft, bottom = ((-WELL - 4, -WELL - 4, -110), (WELL + 4, WELL + 4, 12), (18, 32, 44), 300), ((-WELL - 4, -WELL - 4, DEEP - 10), (WELL + 4, WELL + 4, -110), (52, 36, 14), 260)
 	ledges, top   = ((-WELL - 4, -WELL - 4, 12), (WELL + 4, WELL + 4, RIM), (70, 58, 66), 420), ((-130, -130, RIM - 1), (130, 130, 200), (176, 118, 92), 1100)
 	lines.append( 'fog     20 32 46 330' )
 	lines.append( 'music   %08X called The canyon' % NIGHT )
-	mood( 'The bridge and the plaza', (-300, RAVINE_NEAR - 4, -100), (300, -176, 200), (34, 48, 68), 420 )
+	for called, a, b in (('Between the rooms', (-300, RAVINE_FAR, -250), (300, 300, 200)), ('Under the canyon', (-300, -340, -250), (300, RAVINE_FAR, -105))):
+		for music, when in ((TEMPLE, ''), (ESCAPE, 'sun'), (DONE, 'done')):
+			mood( called + {'' : '', 'sun' : ', once he has the sun', 'done' : ', once he has the flag'}[when], a, b, (20, 32, 46), 330, music, when )
+	mood( 'The bridge', (-300, RAVINE_NEAR - 4, -100), (300, RAVINE_FAR, 200), (34, 48, 68), 420 )
+	mood( 'The plaza', (-300, RAVINE_FAR, -100), (300, -176, 200), (34, 48, 68), 420, TEMPLE )
 	mood( 'The dark hall and the coconuts', (-34, -175, -1), (34, -60, 34), (22, 17, 14), 210, TEMPLE )
 	mood( 'The well, on the way down', *shaft, TEMPLE )
 	mood( 'The well, with the water rising', *shaft, ESCAPE, when = 'sun' )

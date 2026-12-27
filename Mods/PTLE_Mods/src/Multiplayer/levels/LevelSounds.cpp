@@ -24,7 +24,8 @@ static ESfxManager** const SFX = (ESfxManager**) 0x90F0C4;
 static void* const SOUND_RESOURCES = (void*) 0x920F48;    // (An EResourceManager.)
 static void* const GET_RESOURCE    = (void*) 0x621120;    // Loads it, if it isn't. Once more in use.
 static void* const RELEASE         = (void*) 0x6180B0;
-static void* const PLAY_SOUND      = (void*) 0x473480;    // Does nothing for a sound that isn't loaded.
+static void* const PLAY_SOUND      = (void*) 0x473480;    // Somewhere in the level. Does nothing for a sound that isn't loaded.
+static void* const PLAY_AS_IT_IS   = (void*) 0x4733C0;    // Nowhere : as loud as it was made, wherever the camera is.
 
 static void* g_loaded[_countof( SOUNDS )];
 
@@ -75,11 +76,17 @@ void ReleaseLevelSounds()
 
 void PlayLevelSound( EIHarry* harry, LevelSound sound )
 {
-	static const float AS_LOUD_AS_IT_IS = -1.0F;
+	static const float ITS_OWN_RANGE = -1.0F;
 
 	if ( !*SFX ) return;
-	const void* const what[] = { (void*) SOUNDS[sound], &harry->m_position, *(void* const*) &AS_LOUD_AS_IT_IS, harry };
-	void* playing = CallGame( PLAY_SOUND, *SFX, 4, what );
+	const void* const what[] = { (void*) SOUNDS[sound], &harry->m_position, *(void* const*) &ITS_OWN_RANGE, harry };
+	void* playing = 0;
+	if ( sound == SOUND_TREASURE ) {
+		// It's only heard for 60 around him : where the camera is, a fifth of it was left. And one time in 256 the
+		// game picks none of its three.
+		for ( int tries = 0; tries < 3 && !playing; tries++ ) playing = CallGame( PLAY_AS_IT_IS, *SFX, 1, what );
+	}
+	else playing = CallGame( PLAY_SOUND, *SFX, 4, what );
 	mp_log( "[LV] Sound %d%s.\n", sound, playing ? "" : " can't be heard" );
 }
 

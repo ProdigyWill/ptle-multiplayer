@@ -64,8 +64,9 @@ title; players with another version are marked on its Players page.
   electric water, lightning flashes in it, and the raft floats on top of it.
 - The raft makes rings in the cistern's water, as in the jungle's, and so do its oars.
 - The Drowned Sun's boulder keeps rolling as the look at it ends. It doesn't stop and set off again any more.
-- The Drowned Sun has its music : one track up to the temple, one inside it, one for the way out with the
-  golden sun, and Pitfall Harry's own theme once you've reached the finish.
+- The Drowned Sun has its music : one track up to the bridge, one from the temple's plaza on and all through
+  the temple, one for the way out with the golden sun, and Pitfall Harry's own theme once you've reached the finish.
+- The sound of an idol picked up in a custom level is as loud as it should be, wherever the camera is.
 - Custom levels can have the game's levers.
 - The Drowned Sun's rising water hurries when you get far ahead of it, and stops higher, under the vines. The finish is at the
   foot of the last stairs, in view of the altar. You can run along the two logs over the well, and walk past their sawn-off
