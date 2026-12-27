@@ -130,6 +130,12 @@ def vine( x, y, z, look = 0 ):
 	lines.append( 'vine    %s%s' % (numbers( kit.world( [(x, y, z)] )[0] ), look and ' look %d' % look or '') )
 
 
+def lever( x, y, z, turn, gives, *words ):
+	"""One of the game's levers, its foot there. He stands before it (its -Y) or behind it."""
+	turn += math.degrees( math.atan2( kit.frame[1, 0], kit.frame[0, 0] ) )
+	lines.append( ('lever   %s gives %s %s' % (numbers( [*kit.world( [(x, y, z)] )[0], turn % 360] ), gives, ' '.join( words ))).rstrip() )
+
+
 def move( x, y, z ):
 	"""A move, as it is in the world."""
 	return numbers( kit.frame[:3, :3] @ (x, y, z) )
@@ -229,7 +235,7 @@ def bowl( x, y, z, burns = True ):
 	kit.tube( GOLDTRIM, x, y, z + 4.2, z + 4.7, 2.4, sides = 8, scale = 4, solid = False )
 	kit.disc( GOLDTRIM, x, y, z + 4.2, 2.4, 8, 2.1, down = True, solid = False )
 	kit.disc( GOLDTRIM, x, y, z + 4.7, 2.4, 8, 1.8, solid = False )
-	coals( x, y, z + 4.45, 1.95, 8, burns )
+	coals( x, y, z + 4.45, 2.4, 8, burns )
 
 
 def brazier( x, y, z, light = 1.3, reach = 75.0 ):

@@ -6,6 +6,7 @@
 #include "LevelGear.h"
 #include "LevelFile.h"
 #include "LevelHits.h"
+#include "LevelLevers.h"
 #include "LevelLook.h"
 #include "LevelSounds.h"
 #include "Multiplayer.h"
@@ -244,6 +245,50 @@ static void AddVines( const CustomLevel& level, std::vector<Section>& sections )
 	if ( s.count ) sections.push_back( s );
 }
 
+// The game's levers, as its levels have them (EILever, version 2) : read by 0x50B010.
+#pragma pack( push, 1 )
+struct LeverRecord
+{
+	uint32_t id;
+	uint32_t model;
+	float    rotation[4];         // Its place is its foot.
+	float    position[3];
+	float    scale[3];
+	uint32_t skeleton;            // (In the characters' archive.)
+	uint32_t backAnim, overAnim;  // It goes back, and it goes over.
+	uint32_t side;                // Where Harry can stand.
+};
+#pragma pack( pop )
+static_assert( sizeof(LeverRecord) == 64, "EILever's record, version 2" );
+
+static const uint16_t LEVER_VERSION = 2;
+
+static void AddLevers( const CustomLevel& level, std::vector<Section>& sections )
+{
+	static const uint32_t WOOD = 0xD1D68707, METAL = 0x2CB93F9D;
+	static const uint32_t EITHER_SIDE = 0xCD4FD4A5;
+
+	Section s;
+	strcpy_s( s.name, "EILever" );
+	s.version = LEVER_VERSION;
+	s.count   = 0;
+	for ( const LevelLever& l : level.levers ) {
+		LeverRecord r;
+		memset( &r, 0, sizeof(r) );
+		r.id    = LeverID( s.count++ );
+		r.model = l.metal ? METAL : WOOD;
+		Quaternion( l.turn, 0.0F, 0.0F, r.rotation );
+		memcpy( r.position, l.position, sizeof(r.position) );
+		r.scale[0] = r.scale[1] = r.scale[2] = 1.0F;
+		r.skeleton = 0x97B133C0;
+		r.backAnim = 0xF59BD942;
+		r.overAnim = 0x9D19D35D;
+		r.side     = EITHER_SIDE;
+		s.data.insert( s.data.end(), (uint8_t*) &r, (uint8_t*) (&r + 1) );
+	}
+	if ( s.count ) sections.push_back( s );
+}
+
 // The game's particle effects, as its levels have them (EIParticleEmit, version 1) : read by 0x631930.
 #pragma pack( push, 1 )
 struct EffectRecord
@@ -369,6 +414,7 @@ static void ChangeSections( const CustomLevel& level, std::vector<Section>& sect
 	AddPieces( level, sections );
 	AddWaters( level, sections );
 	AddVines( level, sections );
+	AddLevers( level, sections );
 	AddEffects( level, sections );
 	mp_log( "[LV] \"%s\" : %u of the level's objects left out, %u pieces added.\n", level.name, removed, (unsigned) level.pieces.size() );
 }

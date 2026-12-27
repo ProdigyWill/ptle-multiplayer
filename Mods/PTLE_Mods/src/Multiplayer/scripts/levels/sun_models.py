@@ -11,6 +11,8 @@ from temple import *
 
 TURQUOISE, RUBY = (0.10, 0.85, 0.80), (0.95, 0.12, 0.08)
 
+SUNS, SUNS_HIGH = (-5.8, 0.0, 5.8), 16.3      # Over the wheel's door, one for each lever : where in its frame (from the room, from left to right), and how high over the floor.
+
 
 def gild( since ):
 	"""What was made since then is gold, that of the game's idols : the plain part of its picture."""
@@ -272,17 +274,22 @@ def shared_models():
 		# (One glow, that stands as it does. Another lay flat, for who looks from above : from beside it that was a line right through it.)
 		relic( 0.95 )
 	own( 'sun', number )
-	with kit.model( [(-170, 120, LOWER - 10, 0)] ) as number, kit.scaled( 0.6 ):      # One of the two suns that open the wheel's door.
-		since = len( kit.batches )
-		lathe( GOLD, [(0.55, -0.2), (0.7, -0.32), (1.0, -0.32), (1.15, 0.0), (1.0, 0.32), (0.7, 0.32), (0.55, 0.2), (0.55, -0.2)], sides = 16 )
-		for i in range( 8 ):
-			a = 2 * math.pi * i / 8
-			c, s = math.cos( a ), math.sin( a )
-			for face in (-1, 1): kit.add( GOLD, [(c * 1.05 - s * 0.32, 0, s * 1.05 + c * 0.32), (c * 1.05 + s * 0.32, 0, s * 1.05 - c * 0.32), (c * 1.9, 0, s * 1.9), (c * 1.25, 0.25 * face, s * 1.25)], [(0, 1), (1, 1), (0.5, 0), (0.5, 0.5)], [(0, 3, 2), (3, 1, 2), (0, 1, 3)], both = True, solid = False )
-		gild( since )
-		for face in (-1, 1): gem( 0, 0.05 * face, 0, 0.55, RUBY, face )
-		halo( 3.4, (0.5, 0.26, 0.06) )
-	own( 'key', number )
+
+	# The suns over the wheel's door : a ring of old gold, and what's in it, dark or shining.
+	at = [(-115 - x, 81.0, LOWER - 46 + SUNS_HIGH, 180) for x in SUNS]
+	with kit.model( at ) as number:
+		bent_gold( [(1.64, 0.0), (1.64, -0.55)], PLAIN_GOLD, inward = True )
+		bent_gold( [(1.64, -0.55), (1.72, -0.75)], PLAIN_GOLD )
+		bent_gold( [(1.72, -0.75), (2.2, -0.75)], CARVED_GOLD )
+		bent_gold( [(2.2, -0.75), (2.28, 0.0)], PLAIN_GOLD )
+	own( 'sunring', number )
+	with kit.model( at ) as number: round_face( SUNSTONE, 1.68, -0.15, 0.2, (0.20, 0.175, 0.15) )
+	own( 'sundark', number )
+	with kit.model( at ) as number:
+		round_face( SUNSTONE, 1.68, -0.15, 0.2, (1.6, 1.15, 0.55) )
+		with kit.turned( 0, -0.4, 0, 0 ):  halo( 3.2, (0.75, 0.42, 0.10), 95 )
+		with kit.turned( 0, -0.45, 0, 0 ): halo( 1.7, (0.55, 0.36, 0.12), 80 )
+	own( 'sunlit', number )
 
 	# Fires that take.
 	with kit.model( [(0, 0, 0, 0)] ) as number:

@@ -8,6 +8,7 @@
 #include "LevelHits.h"
 #include "LevelLibrary.h"
 #include "LevelLook.h"
+#include "LevelLevers.h"
 #include "LevelObjects.h"
 #include "LevelPieces.h"
 #include "LevelRace.h"
@@ -208,7 +209,8 @@ const CustomLevel* CustomLevelAboutToLoad()
 }
 
 // The raft lies that deep under the top of its water. In the game's levels one still sees its ring, but
-// in a custom level's water there was nothing left of it but Harry's head and shoulders.
+// in a custom level's water there was nothing left of it but Harry's head and shoulders. (Mostly the fog's doing :
+// LevelLook.cpp, the waves.)
 static float* const RAFT_DEPTH = (float*) 0x8EE080;
 
 static void FloatRaft( bool higher )
@@ -298,6 +300,7 @@ void PlaceCamera( const LevelFlag& at )
 
 void PutHarry( EIHarry* harry, const LevelFlag& at )
 {
+	LetGoOfLever( harry );
 	const float angle = at.turn * MP_PI / 180.0F;
 	Matrix4f m = { {
 		{  cosf( angle ), sinf( angle ), 0.0F, 0.0F },
@@ -494,6 +497,7 @@ void CustomLevelTick( EIHarry* harry )
 
 	if ( !g_placed ) {
 		g_placed = true;
+		LeversAreNew();
 		PutHarry( harry, LastFlag() );
 		GiveGear( harry );
 		LevelLookTick( g_level, harry, true );
@@ -508,6 +512,7 @@ void CustomLevelTick( EIHarry* harry )
 
 	const int treasures = TreasuresFound();
 	const bool shown = LevelShotShown();
+	LeversTick( g_level );
 	SignalsTick( g_level, harry );
 	LevelShotsTick( g_level );
 	const bool cut = LevelShotShown() != shown;    // To another place at once : its fog too.

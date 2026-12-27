@@ -269,7 +269,7 @@ def canyon_things():
 	kit.box( MOSS, (m - 34, y - 3, -2), (m - 8, y + 3, 13), scale = 13 )
 	kit.box( MOSS2, (m - 8, y - 3, -2), (m + 6, y + 3, 4.6), scale = 13 )
 	kit.box( MOSS, (m + 6, y - 3, -2), (m + 34, y + 3, 10), scale = 13 )
-	kit.box( BLOCK_OUT, (m - 24, y - 3.6, 13), (m - 9, y + 3.6, 16), scale = 12 )
+	kit.box( BLOCK_OUT, (m - 24, y - 3.6, 13), (m - 9, y + 3.6, 16), faces = 'tbnsew', scale = 12 )
 	for x, dy, size in ((-5, -7, 3.4), (3, -9.8, 2.6), (7, 7, 4.0), (-9, 8, 3.0), (12, -7, 4.4)): rubble( m + x, y + dy, 0, size )
 	# Heads of stone beside the way.
 	for (y, side), statue in zip( HEADS, (stone_head, stone_bird, stone_jaguar, stone_totem) ):
@@ -482,11 +482,11 @@ def near_cliff_things():
 
 def post( x, y, z ):
 	"""Where a way begins or ends : a short pillar with a foot, a head and a point."""
-	cut_stone( ASHLAR, (x - 1.15, y - 1.15, z), (x + 1.15, y + 1.15, z + 0.9), 0.18, scale = 6, solid = False )
+	cut_stone( ASHLAR, (x - 1.15, y - 1.15, z), (x + 1.15, y + 1.15, z + 0.9), 0.18, 'tnsew', scale = 6, solid = False )
 	cut_stone( ASHLAR, (x - 0.8, y - 0.8, z + 0.9), (x + 0.8, y + 0.8, z + 4.5), 0.18, 'nsew', scale = 6, solid = False )
 	cut_stone( ASHLAR, (x - 1.15, y - 1.15, z + 4.5), (x + 1.15, y + 1.15, z + 5.2), 0.18, 'tbnsew', scale = 6, solid = False )
 	kit.tube( ASHLAR, x, y, z + 5.2, z + 6.2, 1.2, 0.08, sides = 4, a0 = math.pi / 4, solid = False, scale = 6 )
-	kit.solid_box( (x - 1.0, y - 1.0, z), (x + 1.0, y + 1.0, z + 5.5) )
+	kit.solid_box( (x - 1.15, y - 1.15, z), (x + 1.15, y + 1.15, z + 5.5) )
 
 
 def great_falls( bank, seed ):
@@ -617,7 +617,7 @@ def cornice( a, b, z, deep = 4.0, corners = False ):
 
 def broken_column( x, y, high ):
 	"""What's left of a round one : a square foot, a round one on it, drums, and none of its head."""
-	cut_stone( ASHLAR, (x - 3.6, y - 3.6, -0.5), (x + 3.6, y + 3.6, 1.3), 0.3, scale = 8 )
+	cut_stone( ASHLAR, (x - 3.6, y - 3.6, -0.5), (x + 3.6, y + 3.6, 1.3), 0.3, 'tnsew', scale = 8 )
 	turned_stone( ASHLAR, x, y, [(3.1, 1.3), (3.3, 1.8), (3.1, 2.4), (2.6, 2.7)], scale = 8 )
 	drums = max( 2, round( high / 5.5 ) )
 	for i in range( drums ):
@@ -714,7 +714,7 @@ def gatehouse():
 	cornice( (-34, front), (34, front), high, corners = True )
 	for i in range( 7 ):      # Its battlements : stepped, as the pyramid is.
 		x = (i - 3) * 11.0
-		for wide, z0, z1 in ((3.2, 0.0, 1.9), (1.7, 1.9, 3.5)): cut_stone( ASHLAR, (x - wide, front - 1.6, high + 3.6 + z0), (x + wide, front + 1.2, high + 3.6 + z1), 0.25, scale = 8, solid = False )
+		for wide, z0, z1 in ((3.2, 0.0, 1.9), (1.7, 1.9, 3.5)): cut_stone( ASHLAR, (x - wide, front - 1.6, high + 3.6 + z0), (x + wide, front + 1.2, high + 3.6 + z1), 0.25, 'tnsew', scale = 8, solid = False )
 	kit.solid_box( (-36, front - 2, high), (36, front + 1.5, 90) )
 	# Stairs that nobody uses any more, from its roof to the summit.
 	kit.stairs( -15, 15, -110, -86, high - 6, RIM, STEPS, 12, 9, cheeks = BLOCK_OUT2 )

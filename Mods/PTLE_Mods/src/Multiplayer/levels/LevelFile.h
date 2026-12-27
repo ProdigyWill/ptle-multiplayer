@@ -79,6 +79,7 @@ struct LevelPlace;
 //	                                        when <signal> (only from then on), say <text>
 //	signal      <signal>                    more about one, then :
 //	            lasts seconds               it's over that long after he left the plate or the box
+//	            when <signal>               it happens by itself once that has, and stays (up to 3 of them : all at once)
 //	            again                       it's over when he's brought back to a flag. Then maybe until <signal> :
 //	                                        not any more once that has happened
 //	fog         r g b distance              everything fades to that color, wholly so far away
@@ -90,6 +91,11 @@ struct LevelPlace;
 //	            kind 0..9                   how it looks, as the game's own (0 : temple pools, 6 : jungle)
 //	vine        x y z                       one of the game's vines, hung up there : 25 long, he swings and climbs on it.
 //	                                        Then maybe look 0..2 : green, or two others of the game's
+//	lever       x y z turn gives <signal>   one of the game's levers, its foot there : he goes up to it and flips it with
+//	                                        the right stick. The signal is there as long as it's flipped, and he can flip
+//	                                        it back. (Turn 0 : he stands south of it or north of it.) Then maybe :
+//	            until <signal>              it can't be flipped any more once that has happened
+//	            metal                       the other one the game has
 //	mood        x y z x y z r g b distance  the fog in a box. The last one he's in counts. Then maybe :
 //	            <CRC>                       its music (first)
 //	            when <signal>               it's only there once that has happened
@@ -143,6 +149,7 @@ static const int MAX_WHENS       = 3;
 static const int MAX_WATERS      = 16;
 static const int MAX_VINES       = 16;
 static const int VINE_LOOKS      = 3;
+static const int MAX_LEVERS      = 16;
 static const int MAX_EFFECTS     = 200;
 static const int MAX_SHOTS       = 30;
 static const int MAX_THROWERS    = 60;
@@ -213,6 +220,7 @@ struct LevelSignal
 	float lasts;             // Seconds. 0 : for good.
 	bool  again;
 	int   againUntil;        // A signal (-1 : none).
+	int   when[MAX_WHENS], whens;   // It happens by itself once these all have.
 };
 
 struct LevelZone
@@ -258,6 +266,14 @@ struct LevelVine
 {
 	float position[3];       // Its top.
 	int   look;
+};
+
+struct LevelLever
+{
+	float position[3];       // Its foot.
+	float turn;              // Degrees.
+	int   gives, until;      // Signals (until -1 : none).
+	bool  metal;
 };
 
 struct LevelEffect
@@ -331,6 +347,7 @@ struct CustomLevel
 	std::vector<LevelMood>   moods;
 	std::vector<LevelWater>  waters;
 	std::vector<LevelVine>   vines;
+	std::vector<LevelLever>  levers;
 	std::vector<LevelEffect>  effects;
 	std::vector<LevelShot>    shots;
 	std::vector<LevelThrower> throwers;

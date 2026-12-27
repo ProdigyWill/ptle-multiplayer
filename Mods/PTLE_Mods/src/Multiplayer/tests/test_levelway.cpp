@@ -22,6 +22,7 @@
 //	climb   x y z             up the crystal with the pickaxes : where he is at its top
 //	raft    x y z             over the water
 //	shield  x y z             there with the shield over him, whatever comes down
+//	lever   x y z             goes up to the lever there and flips it over
 //
 // PTLE_MP_NOFLAGS=1 : no flag counts when it's touched, only the box round it does (room).
 //
@@ -55,10 +56,10 @@ static const float JUMP_GAP = 9.0F, DOUBLE_GAP = 18.0F, MOVING_HALF = 4.6F;
 static const int   MOST_MISSES = 8;
 static const DWORD LEG_MS = 45000, SECTION_MS = 200000, WAY_MS = 840000;
 
-static const WORD KEY_FORWARD = 'W', KEY_JUMP = VK_NUMPAD2, KEY_RUN = VK_NUMPAD6, KEY_ATTACK = VK_NUMPAD4, KEY_ITEM = VK_NUMPAD5, KEY_ARM = VK_UP, KEY_BACK = 'S', KEY_ARM_DOWN = VK_DOWN;
-static const WORD KEYS[] = { KEY_FORWARD, KEY_JUMP, KEY_RUN, KEY_ATTACK, KEY_ITEM, KEY_ARM, KEY_BACK, KEY_ARM_DOWN };
+static const WORD KEY_FORWARD = 'W', KEY_JUMP = VK_NUMPAD2, KEY_RUN = VK_NUMPAD6, KEY_ATTACK = VK_NUMPAD4, KEY_ITEM = VK_NUMPAD5, KEY_ARM = VK_UP, KEY_BACK = 'S', KEY_ARM_DOWN = VK_DOWN, KEY_ARM_LEFT = VK_LEFT, KEY_ARM_RIGHT = VK_RIGHT;
+static const WORD KEYS[] = { KEY_FORWARD, KEY_JUMP, KEY_RUN, KEY_ATTACK, KEY_ITEM, KEY_ARM, KEY_BACK, KEY_ARM_DOWN, KEY_ARM_LEFT, KEY_ARM_RIGHT };
 
-enum LegKind { LEG_SECTION, LEG_GIVE, LEG_RUN, LEG_JUMP, LEG_DOUBLE, LEG_WAIT, LEG_TAKE, LEG_MASH, LEG_GRAB, LEG_SLING, LEG_TNT, LEG_TORCH, LEG_SMASH, LEG_CLIMB, LEG_RAFT, LEG_SHIELD };
+enum LegKind { LEG_SECTION, LEG_GIVE, LEG_RUN, LEG_JUMP, LEG_DOUBLE, LEG_WAIT, LEG_TAKE, LEG_MASH, LEG_GRAB, LEG_SLING, LEG_TNT, LEG_TORCH, LEG_SMASH, LEG_CLIMB, LEG_RAFT, LEG_SHIELD, LEG_LEVER };
 
 struct Leg
 {
@@ -67,7 +68,7 @@ struct Leg
 	int      number;                 // A section, how many treasures, a signal.
 	float    seconds;
 	std::vector<int> pieces;         // The moving ones that are there in the file.
-	int      thing;                  // What his hands are for. -1 : none.
+	int      thing;                  // What his hands are for : a piece, or a lever. -1 : none.
 
 	bool Goes() const  { return kind == LEG_RUN || kind == LEG_JUMP || kind == LEG_DOUBLE; }
 	bool Deed() const  { return kind >= LEG_GRAB; }
@@ -97,9 +98,19 @@ static int ThingAt( const CustomLevel& level, const Leg& leg )
 	return best;
 }
 
+static int LeverAt( const CustomLevel& level, const Leg& leg )
+{
+	for ( size_t i = 0; i < level.levers.size(); i++ ) {
+		const float* const p = level.levers[i].position;
+		const Vector3f place = { p[0], p[1], p[2] };
+		if ( Flat( place, leg.to ) + fabsf( place.z - leg.to.z ) < 2.0F ) return (int) i;
+	}
+	return -1;
+}
+
 static void ReadWay( const CustomLevel& level )
 {
-	static const char* const KINDS[] = { "section", "give", "run", "jump", "double", "wait", "take", "mash", "grab", "sling", "tnt", "torch", "smash", "climb", "raft", "shield" };
+	static const char* const KINDS[] = { "section", "give", "run", "jump", "double", "wait", "take", "mash", "grab", "sling", "tnt", "torch", "smash", "climb", "raft", "shield", "lever" };
 	char path[MAX_PATH] = { 0, }, line[256];
 	GetEnvironmentVariableA( "PTLE_MP_WAYFILE", path, sizeof(path) );
 	FILE* f = 0;
@@ -122,7 +133,7 @@ static void ReadWay( const CustomLevel& level )
 		leg.thing = -1;
 		if ( leg.Goes() || leg.Deed() ) {
 			if ( sscanf_s( line, "%*s %f %f %f", &leg.to.x, &leg.to.y, &leg.to.z ) != 3 ) continue;
-			leg.thing = leg.Deed() ? ThingAt( level, leg ) : -1;
+			if ( leg.Deed() ) leg.thing = leg.kind == LEG_LEVER ? LeverAt( level, leg ) : ThingAt( level, leg );
 			for ( size_t i = 0; leg.Goes() && i < level.pieces.size(); i++ ) {
 				const LevelPiece& p = level.pieces[i];
 				const Vector3f place = { p.position[0], p.position[1], p.position[2] };
@@ -263,17 +274,20 @@ static void Paddle( EIHarry* harry, float dirX, float dirY, DWORD ms )
 // What he does with his hands. True : it's done. since : when he began, outAlready : he did the same just before.
 static bool Deed( const Leg& l, EIHarry* harry, DWORD now, DWORD since, bool outAlready )
 {
-	static const int ITEMS[] = { -1, 0, 3, 1, -1, 2, 5, 4 };   // From LEG_GRAB on.
+	static const int ITEMS[] = { -1, 0, 3, 1, -1, 2, 5, 4, -1 };   // From LEG_GRAB on.
 	static const DWORD OUT_MS = 1100, WET_MS = 2200, BEAT_MS = 450, TURN_MS = 900;
 	const Vector3f at = harry->m_position;
 	const float flat  = Flat( l.to, at ), dirX = (l.to.x - at.x) / (flat + 0.001F), dirY = (l.to.y - at.y) / (flat + 0.001F);
 	const DWORD ms    = now - since;
-	if ( l.thing >= 0 ) {
+	if ( l.kind == LEG_LEVER && l.thing >= 0 ) {
+		if ( harry->m_stateID == 0 && SignalIsOn( PlayingLevel()->levers[l.thing].gives ) ) return true;
+	}
+	else if ( l.thing >= 0 ) {
 		// (One that stays there, to be hit again : done as long as what it gives is on.)
 		const LevelPiece& p = PlayingLevel()->pieces[l.thing];
 		if ( !PieceIsThere( l.thing ) || (p.gives >= 0 && p.until < 0 && SignalIsOn( p.gives )) ) return true;
 	}
-	if ( l.thing < 0 && l.kind < LEG_CLIMB ) {
+	if ( l.thing < 0 && (l.kind < LEG_CLIMB || l.kind == LEG_LEVER) ) {
 		mp_log( "[AT] WAY : nothing at (%.1f, %.1f, %.1f) for that : WRONG\n", l.to.x, l.to.y, l.to.z );
 		return true;
 	}
@@ -295,6 +309,15 @@ static bool Deed( const Leg& l, EIHarry* harry, DWORD now, DWORD since, bool out
 		const bool closer = flat > 2.0F && ms % (REACH_MS * 2) < REACH_MS;
 		Press( KEY_FORWARD, closer && (flat > 5.0F || ms / 60 % 4 == 0) );   // (Small steps, or he runs past it.)
 		Press( KEY_ARM, !closer );
+		return false;
+	}
+	if ( l.kind == LEG_LEVER ) {
+		// (Which way it goes over depends on where the camera is : one, then the other.)
+		static const DWORD WALK_MS = 1200, PULL_MS = 2200;
+		const DWORD t = ms % (WALK_MS + 2 * PULL_MS);
+		Press( KEY_FORWARD, t < WALK_MS && flat > 2.5F && (flat > 5.0F || ms / 60 % 4 == 0) );
+		Press( KEY_ARM_RIGHT, t >= WALK_MS && t < WALK_MS + PULL_MS );
+		Press( KEY_ARM_LEFT, t >= WALK_MS + PULL_MS );
 		return false;
 	}
 	if ( l.kind == LEG_SLING ) {
@@ -458,7 +481,7 @@ void StepLevelWay( EIHarry* harry, DWORD now )
 		ReleaseAll();
 		// (The raft and the shield stay out if they're needed again at once.)
 		const bool more = leg + 1 < last && g_legs[leg + 1].kind == l.kind;
-		if ( !more && l.kind != LEG_GRAB && l.kind != LEG_SMASH ) { Hold( harry, -1 ); standsUntil = now + 700; }
+		if ( !more && l.kind != LEG_GRAB && l.kind != LEG_SMASH && l.kind != LEG_LEVER ) { Hold( harry, -1 ); standsUntil = now + 700; }
 		next();
 		return;
 	}

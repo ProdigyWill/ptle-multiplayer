@@ -351,6 +351,11 @@ static void CheckBadLevels()
 	Check( "but not one that hangs nowhere", Refused( With( "vine 0 -120" ) ) );
 	Check( "nor one of a look there isn't", Refused( With( "vine 0 -120 40 look 9" ) ) );
 	Check( "nor half a jungle of them", Refused( With( Repeated( "vine 0 -120 40\n", MAX_VINES + 1 ).c_str() ) ) );
+	Check( "levers are fine, and what happens once both are flipped", !Refused( With( "lever 0 -120 0 90 gives a until c\nlever 9 -120 0 0 metal gives b\nsignal c when a when b" ) ) );
+	Check( "but not one that does nothing", Refused( With( "lever 0 -120 0 90" ) ) );
+	Check( "nor one on its head", Refused( With( "lever 0 -120 0 90 gives a tilt 180 0" ) ) );
+	Check( "nor a wall of them", Refused( With( Repeated( "lever 0 -120 0 90 gives a\n", MAX_LEVERS + 1 ).c_str() ) ) );
+	Check( "nor a signal that waits for more than there may be", Refused( With( "signal e when a when b when c when d" ) ) );
 	Check( "coconuts at any moment, once a signal says so, are fine", !Refused( With( "thrower coconut 0 -120 40 0 0 -1 0.8 phase 0.5 uneven 1 seeks 30 when a when b after 1" ) ) );
 	Check( "but not more uneven than that", Refused( With( "thrower coconut 0 -120 40 0 0 -1 0.8 uneven 2" ) ) );
 	Check( "nor waiting for more than there may be", Refused( With( "thrower coconut 0 -120 40 0 0 -1 0.8 when a when b when c when d" ) ) );

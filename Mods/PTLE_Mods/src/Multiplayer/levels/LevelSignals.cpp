@@ -47,6 +47,11 @@ bool GiveSignal( int signal )
 	return isNew;
 }
 
+void TakeSignalBack( int signal )
+{
+	g_signals[signal].on = false;
+}
+
 bool SignalIsOn( int signal )
 {
 	return g_signals[signal].on;
@@ -87,6 +92,9 @@ void SignalsTick( const CustomLevel& level, EIHarry* harry )
 	for ( size_t i = 0; i < level.signals.size(); i++ ) {
 		const uint32_t lasts = (uint32_t) (level.signals[i].lasts * 1000.0F);
 		if ( lasts && now - g_signals[i].last > lasts ) g_signals[i].on = false;
+		const LevelSignal& s = level.signals[i];
+		if ( !s.whens || !SignalsLetGo( s.when, s.whens, 0.0F ) || !GiveSignal( (int) i ) ) continue;
+		mp_log( "[LV] Signal \"%s\" : all it waits for has happened.\n", s.name.c_str() );
 	}
 	for ( const LevelZone& zone : level.zones ) {
 		if ( zone.waits >= 0 && !SignalIsOn( zone.waits ) ) continue;

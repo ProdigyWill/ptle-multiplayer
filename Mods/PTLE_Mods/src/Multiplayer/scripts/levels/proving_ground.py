@@ -15,7 +15,7 @@ BAY    = 40.0     # From one to the next, along X.
 ICE    = 0x3D4DA720
 COBWEB = 0x94A1DA11
 
-BAYS = ['mine', 'press', 'grab', 'sling', 'torch', 'shield', 'water', 'ice', 'tnt', 'smash', 'crumble', 'chain', 'snow', 'snow2', 'roll', 'rain', 'chase', 'chase2']
+BAYS = ['mine', 'press', 'grab', 'sling', 'torch', 'shield', 'water', 'ice', 'tnt', 'smash', 'crumble', 'chain', 'snow', 'snow2', 'roll', 'rain', 'chase', 'chase2', 'lever']
 
 
 def at( name ): return BAY * BAYS.index( name )
@@ -122,6 +122,12 @@ def things():
 		x = at( name )
 		piece( 'block', x, -14, 5.1, 0, 'when %s move 0 70 0 14 steady chases 10 4 %g deadly' % (name, past) )
 		zone( name, (x - 10, 20, -1), (x + 10, 60, 10) )
+	# Two levers and a gate that only goes down once both are over : from then on they stay as they are.
+	x = at( 'lever' )
+	lever( x - 7, 28, 0, 0, 'leverA', 'until levers' )
+	lever( x + 7, 28, 0, 0, 'leverB', 'until levers metal' )
+	lines.append( 'signal  levers when leverA when leverB' )
+	piece( 'block', x, 50, 5, 0, 'when levers move 0 0 -11 1' )
 	# A shot, and what comes after it.
 	shot( 'burnt', (at( 'torch' ) + 8, 12, 9), (at( 'torch' ), 30, 6), 1.5, 'then seen' )
 	for kind in SHINE: effect( kind, at( 'grab' ), 34, 6 )

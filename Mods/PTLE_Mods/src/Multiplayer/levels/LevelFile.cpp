@@ -333,6 +333,21 @@ static bool ReadVine( Words& words, LevelVine& vine )
 	return true;
 }
 
+static bool ReadLever( Words& words, CustomLevel& level, LevelLever& lever )
+{
+	lever = LevelLever();
+	lever.gives = lever.until = -1;
+	if ( !words.Numbers( lever.position, 3 ) || !words.Number( lever.turn ) ) return false;
+	while ( !words.Done() ) {
+		const std::string word = words.Take();
+		if ( word == "gives" )      { if ( (lever.gives = SignalNumber( words.Take(), level )) < 0 ) return false; }
+		else if ( word == "until" ) { if ( (lever.until = SignalNumber( words.Take(), level )) < 0 ) return false; }
+		else if ( word == "metal" ) lever.metal = true;
+		else return false;
+	}
+	return lever.gives >= 0;
+}
+
 static bool ReadEffect( Words& words, CustomLevel& level, LevelEffect& effect )
 {
 	effect = LevelEffect();
@@ -527,6 +542,14 @@ static bool ReadLine( Words& words, const char* what, CustomLevel& out, std::vec
 				}
 				continue;
 			}
+			if ( words.Is( "when" ) ) {
+				int when[MAX_WHENS], whens = out.signals[number].whens;
+				memcpy( when, out.signals[number].when, sizeof(when) );
+				if ( !ReadWhen( words, out, when, whens ) ) return false;
+				memcpy( out.signals[number].when, when, sizeof(when) );    // (The list may have grown, and moved, meanwhile.)
+				out.signals[number].whens = whens;
+				continue;
+			}
 			if ( !words.Is( "lasts" ) ) return false;
 			words.Take();
 			if ( !words.Number( out.signals[number].lasts ) || out.signals[number].lasts < MIN_BLINK ) return false;
@@ -553,6 +576,12 @@ static bool ReadLine( Words& words, const char* what, CustomLevel& out, std::vec
 		LevelVine vine;
 		if ( !ReadVine( words, vine ) || out.vines.size() >= MAX_VINES ) return false;
 		out.vines.push_back( vine );
+		return true;
+	}
+	if ( _stricmp( what, "lever" ) == 0 ) {
+		LevelLever lever;
+		if ( !ReadLever( words, out, lever ) || out.levers.size() >= MAX_LEVERS ) return false;
+		out.levers.push_back( lever );
 		return true;
 	}
 	if ( _stricmp( what, "effect" ) == 0 ) {

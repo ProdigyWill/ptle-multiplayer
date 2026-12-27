@@ -4,7 +4,7 @@ import random
 
 from kit import CLIMBING, HARRY_ONLY, noise, rough, smooth
 from stonework import *
-from sun_models import heap_places, medallion
+from sun_models import SUNS, SUNS_HIGH, heap_places, medallion
 from temple import *
 
 
@@ -261,19 +261,23 @@ def cistern():
 				a, b   = (vx - wide, vy), (vx + wide, vy)
 			kit.hanging( VINES, ((*a, high - long), (*b, high - long), (*b, high), (*a, high)), normal = (0, 0, 1) )
 	# The game draws and moves this itself, its waves and what floats on it too. It's of the kind that's under current :
-	# who falls in is thrown out again. Lightning runs over its face, and here and there it flashes.
+	# who falls in is thrown out again. Lightning runs over its face, and here and there it flashes, a little way down :
+	# over the water the flashes were a white sheet.
 	lines.append( 'water   0 133 %g 128 126 deadly' % (w + 0.9) )
 	kit.quad( ARCS, (-64, 70, w + 0.95), (64, 70, w + 0.95), (64, 196, w + 0.95), (-64, 196, w + 0.95), scale = 13, glow = (0.8, 0.8, 0.8), stops = 0, solid = False, through = True, cell = 60 )
-	for x, y in ((-34, 134), (22, 126), (36, 172), (-24, 164), (-4, 104), (48, 98)): effect( ELECTRIC, x, y, w + 1.4 )
+	for x, y in ((-34, 134), (22, 126), (36, 172), (-24, 164), (-4, 104), (48, 98)): effect( ELECTRIC, x, y, w + 0.2 )
 	for x, y in ((-14, 130), (14, 130), (-42, 190), (26, 168), (52, 180), (-52, 88), (52, 92)):
 		kit.column( x, y, low, top, 3.1, BRICKS5, ASHLAR, sides = 10, band = GLYPH, under = y != 130 )      # (Those two are where the roof is open.)
 
-	def landing( x0, y0, x1, y1, z1, wade = 11 ):
-		"""Dry ground, its long side y0..y1 : steps go down from its front (-Y) into water he can stand in, that far."""
+	def landing( x0, y0, x1, y1, z1, wade = 11, behind = 0.0 ):
+		"""Dry ground, its long side y0..y1 : steps go down from its front (-Y) into water he can stand in, that far. It all
+		stands on a foot just under the water, that goes round its sides too (and behind it, so far). The raft catches on the
+		low end of the steps' side walls and he gets off it there : beside them he went under before."""
 		kit.box( ASHLAR, (x0, y0, low), (x1, y1, z1), top = FLOOR, camera = True )
 		deep = (z1 - SHALLOW) * 1.3      # (Steeper, and he can't walk up.)
 		kit.stairs( x0 + 1, x1 - 1, y0 - deep, y0, SHALLOW, z1, STEPS2, max( 3, int( (z1 - SHALLOW) / 1.4 ) ), cheeks = ASHLAR, foot = low, wide = 1.0 )
-		kit.box( ASHLAR, (x0 + 1, y0 - deep - wade, low), (x1 - 1, y0 - deep, SHALLOW), top = STEPS2, faces = 'tsew', scale = 11 )
+		aside = 4.5
+		kit.box( ASHLAR, (x0 - aside, y0 - deep - wade, low), (x1 + aside, y1 + behind, SHALLOW), top = STEPS2, faces = 'tnsew' if behind else 'tsew', scale = 11 )
 
 	# Where he comes in.
 	with kit.turned( 0, 76, 0, 180 ): landing( -15, 0, 15, 6, z )
@@ -282,7 +286,7 @@ def cistern():
 	brazier( 12.4, 73, z, 0.8 )
 
 	# In the east an island, and a disc of gold on the wall across from it : too far to reach but with the sling.
-	with kit.turned( 33, 112, 0, -90 ): landing( -8, 0, 8, 16, DRY, 8 )
+	with kit.turned( 33, 112, 0, -90 ): landing( -8, 0, 8, 16, DRY, 8, 4.5 )
 	# (It comes out again as the sluice shuts.)
 	medallion( 63.4, 112, DRY + 11, 270, 'gives sluice' )
 	shot( 'sluice', (4, 106, w + 15), (0, 148, w + 4), 2.4, 'after 0.3 to', numbers( (2, 113, w + 12) ) )
@@ -316,11 +320,11 @@ def cistern():
 
 	# In the north an island before a wall with cracks in it : as far as he throws his TNT. Behind that wall
 	# there are bars, so nobody takes the hole for the way on.
-	with kit.turned( -33, 172, 0, 90 ): landing( -8, 0, 8, 16, DRY, 8 )
+	with kit.turned( -33, 172, 0, 90 ): landing( -8, 0, 8, 16, DRY, 8, 4.5 )
 	piece( 'plug', -63.4, 172, DRY + 6.4, 0, 'by tnt gives dam until dam' )
 	burst( 'dam', [('brick', -63, 172 - 4.1 + 4.1 * i, DRY + 2.0 + 4.4 * j) for i in range( 3 ) for j in range( 3 )], (17, 0), 6, (3, 15), w - 3, 9 )
 	for h in (3, 9): effect( DUST, -62, 172, DRY + h, 'when dam for 0.6' )
-	kit.room( (-78, 166, DRY + 1), (-64, 178, DRY + 13), CAVEFLOOR, CAVEROCK, CAVEROCK, { 'e' : [(166, 178, DRY, DRY + 13)] }, scale = 12 )
+	kit.room( (-78, 166, DRY), (-64, 178, DRY + 13), CAVEFLOOR, CAVEROCK, CAVEROCK, { 'e' : [(166, 178, DRY, DRY + 13)] }, scale = 12 )
 	for i in range( 5 ): kit.box( EDGE2, (-66.6, 167.1 + 2.2 * i, DRY), (-65.6, 168.1 + 2.2 * i, DRY + 13), faces = 'nsew', scale = 4, solid = False )
 	for h in (3.4, 9.2): kit.box( EDGE2, (-66.8, 166, DRY + h), (-65.0, 178, DRY + h + 1.0), faces = 'tbe', scale = 4, solid = False )
 	kit.solid_box( (-66.8, 166, DRY), (-65.4, 178, DRY + 13), HARRY_ONLY )
@@ -401,9 +405,25 @@ def pillar( x, y, low, top, floor, high ):
 		cut_stone( ASHLAR, (-half - 0.6, edge - 0.4, -1.6), (half + 0.6, PILLAR + 0.5, -0.12), 0.25, 'tbnew', 6, solid = False )
 
 
+LEVERS = ((-179.0, 120), in_pillar( -3.4 ), (-140, 159.0))        # In the order one comes to them.
+
+
+def lever_lights( levers ):
+	"""Over the way out of the wheel's room, in its lintel : a sun for each of its levers, that shines while that one is
+	over. (So low that who stands before the door sees them : it goes down behind the lintel.)"""
+	h, y = SUNS_HIGH, -1.0
+	with kit.turned( -115, 80, SHELF, 180 ):
+		cut_stone( ASHLAR, (-11.6, y, h - 2.5), (11.6, 1.0, h + 2.5), 0.3, 'tbnsew', 11 )
+		for z0, z1 in ((h - 2.9, h - 2.3), (h + 2.3, h + 2.9)): cut_stone( GOLDTRIM, (-11.9, y - 0.4, z0), (11.9, 0.4, z1), 0.2, 'tbnsew', 4, solid = False )
+		for x, name in zip( SUNS, levers ):
+			piece( 'sunring', x, y, h, 0, 'aside' )
+			piece( 'sundark', x, y, h, 0, 'until %s aside' % name )
+			piece( 'sunlit',  x, y, h, 0, 'from %s aside' % name )
+
+
 def wheel():
-	"""Down round a pillar, over thorns. The way out has three locks : two of their suns are on ledges of the
-	walls, for who gets off the slabs at the right time, the third is in the pillar itself. They're taken by hand."""
+	"""Down round a pillar, over thorns. The way out has three levers, and a light over it for each : two of them are on
+	ledges of the walls, for who gets off the slabs at the right time, the third is in the pillar itself."""
 	x, y = WHEEL
 	z, low, top = LOWER, LOWER - 62, LOWER + 34
 	bands = ((z - 4, z - 1, ASHLAR, 9), (z - 30, z - 25, GLYPH, 11), (z + 14, z + 19, GLYPH, 11))
@@ -419,24 +439,25 @@ def wheel():
 	idol( 5, x, y, z + 4 )
 	for i, h in enumerate( WHEELS ):
 		for k in range( 2 ): piece( 'slab', x, y, h, 0, 'orbit 21 %d phase %g' % (16 if i % 2 == 0 else -14, (0.5 * k + 0.13 * i) % 1) )
-	# The three locks' suns.
-	def key( name, sx, sy, h, turn, light = (1.6, 1.1, 0.4) ):
-		stand( sx, sy, h, h + 1.9 )
-		piece( 'key', sx, sy, h + 3.4, turn, 'spin 4 grab gives %s aside' % name )
+	# The three levers. (Once the way's open they stay as they are.)
+	def pull( name, sx, sy, h, turn, light = (1.6, 1.1, 0.4) ):
+		lever( sx, sy, h, turn, name, 'until opened' )
 		kit.lamp( (sx, sy, h + 5), light, 0.8, 28, harry = False )
 	def ledge( name, a, b, c, d, h, sx, sy ):
 		kit.box( ASHLAR, (a, b, h - 4), (c, d, h), top = FLOOR, faces = 'tbnsew', scale = 11 )
 		kit.box( GOLDTRIM, (a - 0.3, b - 0.3, h - 3), (c + 0.3, d + 0.3, h - 1.6), faces = 'tbnsew', scale = 4, solid = False )
-		key( name, sx, sy, h, 0 if d - b < 12 else 90 )
-	key( 'keyC', *in_pillar( -3.4 ), WHEELS[2], IN_PILLAR - 90, (0.75, 0.33, 0.08) )
+		pull( name, sx, sy, h, 0 if d - b < 12 else 90 )
+	pull( 'lever2', *LEVERS[1], WHEELS[2], IN_PILLAR + 90, (0.75, 0.33, 0.08) )
 	kit.lamp( (*in_pillar( 1.0 ), WHEELS[2] + 8.5), (0.6, 0.25, 0.06), 1.0, 40 )      # (It shines out of there.)
-	ledge( 'keyA', -182, 112, -172, 128, WHEELS[1], -179.4, 120 )
-	ledge( 'keyB', -148, 152, -132, 162, WHEELS[3], -140, 159.4 )
+	ledge( 'lever1', -182, 112, -172, 128, WHEELS[1], *LEVERS[0] )
+	ledge( 'lever3', -148, 152, -132, 162, WHEELS[3], *LEVERS[2] )
 	for a, b, turn, h in ((-181.7, 120, 90, WHEELS[1]), (-140, 161.7, 0, WHEELS[3])):
 		with kit.turned( a, b, h, turn ): panel( SUNSTONE, (-5, 0), (5, 0), 7.5, 17.5 )
 	kit.box( ASHLAR, (-128, 80, SHELF - 5), (-102, 92, SHELF), top = FLOOR, faces = 'tbnsew', scale = 11 )
-	piece( 'gate', -115, 78.6, SHELF, 0, 'when keyA when keyB when keyC after 1 move 0 0 -17.6 2.5 aside' )
-	shot( 'keyA+keyB+keyC', (-108, 116, SHELF + 16), (-115, 80, SHELF + 7), 2.8, 'after 0.8 to', numbers( (-110, 110, SHELF + 14) ) )
+	lines.append( 'signal  opened when lever1 when lever2 when lever3' )
+	lever_lights( ('lever1', 'lever2', 'lever3') )
+	piece( 'gate', -115, 78.6, SHELF, 0, 'when opened after 1.4 move 0 0 -17.6 2.5 aside' )
+	shot( 'opened', (-107, 121, SHELF + 14), (-115, 80, SHELF + 11), 3.2, 'after 0.8 to', numbers( (-109, 116, SHELF + 13) ) )
 	with kit.model( [(x, y, low, 0)] ) as number:
 		for i in range( 9 ):
 			for j in range( 9 ):
@@ -483,6 +504,7 @@ def boulder():
 		a, b = (y0, y1) if facing > 0 else (y1, y0)      # From left to right.
 		kit.quad( shader, (px, a, slope_z( a )), (px, b, slope_z( b )), (px, b, slope_z( b ) + z_up), (px, a, slope_z( a ) + z_up) )
 	sill( -124, -106, 79.6, SHELF )
+	kit.quad( ASHLAR, (-124, 79.8, SHELF + 16.9), (-106, 79.8, SHELF + 16.9), (-106, 79.8, SHELF + 18), (-124, 79.8, SHELF + 18), scale = 11, solid = False )      # (Its ceiling's a little higher than the door.)
 	side( -106, 36, 80, -1 )
 	side( -124, 55, 80, 1 )
 	kit.quad( BRICKS7, (-106, 36, slope_z( 36 )), (-129, 36, slope_z( 36 )), (-129, 36, slope_z( 36 ) + 18), (-106, 36, slope_z( 36 ) + 18) )
@@ -589,6 +611,12 @@ def crystal_face( wide, z0, z1, y, seed ):
 	out farther than his hands."""
 	wild, deep = random.Random( seed ), 1.9
 	kit.quad( ICE, (-wide, y + deep, z0), (wide, y + deep, z0), (wide, y + deep, z1), (-wide, y + deep, z1), scale = 12, solid = False, tint = (0.35, 0.55, 0.9), stops = 0 )
+	# (One sees through it, and out of the level where nothing's behind : rock, blue as deep ice is, a little farther in on all sides.)
+	low, back, tint = z0 - 0.5, y + deep + 0.3, (0.42, 0.62, 1.05)
+	kit.quad( CAVEROCK, (-wide - 0.2, back, low), (wide + 0.2, back, low), (wide + 0.2, back, z1 - 0.05), (-wide - 0.2, back, z1 - 0.05), scale = 9, solid = False, tint = tint )
+	for side in (-1, 1): kit.quad( CAVEROCK, *(((side * (wide + 0.2), back if (k == 0) == (side < 0) else y - 0.05, h) for k, h in ((0, low), (1, low), (1, z1 - 0.05), (0, z1 - 0.05)))), scale = 9, solid = False, tint = tint, both = True )
+	kit.quad( CAVEROCK, (-wide - 0.2, back, z1 - 0.05), (wide + 0.2, back, z1 - 0.05), (wide + 0.2, y, z1 - 0.05), (-wide - 0.2, y, z1 - 0.05), scale = 9, solid = False, tint = tint )
+	kit.quad( CAVEROCK, (-wide - 0.2, y - 0.05, z0 - 0.02), (wide + 0.2, y - 0.05, z0 - 0.02), (wide + 0.2, back, z0 - 0.02), (-wide - 0.2, back, z0 - 0.02), scale = 9, solid = False, tint = tint )
 	for side in (-1, 1): kit.quad( ICE, *(((side * wide, y + deep * (0 if (k == 0) == (side < 0) else 1), h) for k, h in ((0, z0), (1, z0), (1, z1), (0, z1)))), scale = 12, solid = False, tint = (0.5, 0.75, 1.1), stops = 0 )
 	# (Its top is the floor over it, from y on : two of them in nearly one place flickered.)
 	across, step = round( 2 * wide / 2.5 ), 5.2

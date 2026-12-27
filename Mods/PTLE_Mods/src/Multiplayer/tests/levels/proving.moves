@@ -35,3 +35,7 @@ rain_held 600 -3 0.2 0 14000 item@600+4 u@1500+12400 F@2500+11000 want:past55 wa
 rain_out 600 -3 0.2 0 8000 item@600+4 F@2500+5000 want:!past55 want:state138 want:!state106
 chased 640 12 0.2 0 11000 F@600+2000 want:back
 chase_waits 680 12 0.2 0 11000 F@600+2000 want:!back
+lever_right  713 25.5 0.2 0 5000 r@1200+1500 shot@1800 shot@3000 want:leverA want:!levers
+lever_wrong  713 25.5 0.2 0 5000 l@1200+1500 shot@1800 want:!leverA
+lever_metal  727 25.5 0.2 0 5000 r@1200+1500 shot@1800 shot@3000 want:leverB
+lever_behind 713 30.5 0.2 180 5000 r@1200+1500 l@3000+1000 shot@1800 want:leverA

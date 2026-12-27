@@ -99,6 +99,7 @@
     <ClCompile Include="levels\LevelShare.cpp" />
     <ClCompile Include="levels\LevelCamera.cpp" />
     <ClCompile Include="levels\LevelShots.cpp" />
+    <ClCompile Include="levels\LevelLevers.cpp" />
     <ClCompile Include="levels\LevelLook.cpp" />
     <ClCompile Include="levels\LevelSky.cpp" />
     <ClCompile Include="levels\LevelSignals.cpp" />
@@ -193,6 +194,7 @@
     <ClInclude Include="levels\LevelRace.h" />
     <ClInclude Include="levels\LevelRoom.h" />
     <ClInclude Include="levels\LevelShare.h" />
+    <ClInclude Include="levels\LevelLevers.h" />
     <ClInclude Include="levels\LevelLook.h" />
     <ClInclude Include="levels\LevelSky.h" />
     <ClInclude Include="levels\LevelSignals.h" />

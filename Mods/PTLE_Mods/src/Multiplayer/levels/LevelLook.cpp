@@ -21,6 +21,7 @@
 #include <string.h>
 
 #include <Windows.h>
+#include <d3d9.h>
 
 
 // The game's fog begins at the near plane, and is whole at a quarter of the far one (0x648B20).
@@ -198,6 +199,51 @@ void EndLevelLook()
 
 
 // --------------------------------------------------------------------------------
+// Waves. The game works them out on the graphics card : it draws the height of each point of the
+// water into little pictures, red for high. With fog on, the fog's own color went into them too :
+// water without a wave, over a unit higher than where its mirror image and the raft are.
+// --------------------------------------------------------------------------------
+
+static void* const    MOVE_WAVES      = (void*) 0x682560;
+static const uint32_t MOVE_WAVES_CALL = 0x683F50;
+static void* const    COPY_WAVES      = (void*) 0x6816B0;     // To the picture the water takes its shape from.
+static const uint32_t COPY_WAVES_CALL = 0x68350F;
+static IDirect3DDevice9** const WAVES_DEVICE = (IDirect3DDevice9**) 0x92343C;
+
+static bool StopFog()
+{
+	if ( !PlayingLevel() ) return false;
+	DWORD fog = FALSE;
+	(*WAVES_DEVICE)->GetRenderState( D3DRS_FOGENABLE, &fog );
+	if ( fog ) (*WAVES_DEVICE)->SetRenderState( D3DRS_FOGENABLE, FALSE );
+	return fog != FALSE;
+}
+
+static void __fastcall MoveWavesHook( void* water, void* )
+{
+	typedef void (__thiscall *Func)( void* );
+	const bool fog = StopFog();
+	((Func) MOVE_WAVES)( water );
+	if ( fog ) (*WAVES_DEVICE)->SetRenderState( D3DRS_FOGENABLE, TRUE );
+}
+
+static void __fastcall CopyWavesHook( void* water, void*, void* from, void* to )
+{
+	typedef void (__thiscall *Func)( void*, void*, void* );
+	const bool fog = StopFog();
+	((Func) COPY_WAVES)( water, from, to );
+	if ( fog ) (*WAVES_DEVICE)->SetRenderState( D3DRS_FOGENABLE, TRUE );
+}
+
+static void InstallWavesHooks()
+{
+	if ( !IsCallTo( MOVE_WAVES_CALL, MOVE_WAVES ) || !IsCallTo( COPY_WAVES_CALL, COPY_WAVES ) ) return;
+	injector::MakeCALL( MOVE_WAVES_CALL, &MoveWavesHook );
+	injector::MakeCALL( COPY_WAVES_CALL, &CopyWavesHook );
+}
+
+
+// --------------------------------------------------------------------------------
 // As a level begins. Its data has the CRCs of up to three skies, and of its music : 0x509490 has
 // them made and played. For a place of our own there are none for as long as that call takes, and
 // then we add ours (LevelSky.cpp) : it only takes models that are in the game's files.
@@ -236,4 +282,5 @@ void InstallLookHooks()
 {
 	if ( !IsCallTo( BEGIN_LEVEL_CALL, BEGIN_LEVEL ) || !InstallSkyHook() ) return;
 	injector::MakeCALL( BEGIN_LEVEL_CALL, &BeginLevelHook );
+	InstallWavesHooks();
 }

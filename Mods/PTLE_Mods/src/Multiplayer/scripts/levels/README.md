@@ -73,6 +73,10 @@ numpy and Visual Studio's compiler (for the light).
   change the fog and the music. All of them are in `levels/LevelFile.h`.
 - `mood ... when <signal> called <name>` : a mood that's only there once something has happened, over the one that was there before
   (the way out can have music of its own). Its name is for the music tool, as is that of `music <CRC> called <name>`.
+- `lever x y z turn gives <signal>` : one of the game's levers, flipped with the right stick (Turn 0 : he stands south of it).
+  It gives its signal while it's over, and he can flip it back until its `until` has happened. `signal <name> when <a> when <b>` :
+  a signal that comes by itself once the others are all there. `lever()` in `temple.py`; The Drowned Sun's wheel has three, and a sun
+  over the door for each. Leave 3 free on both sides of it along its turn, and nothing to fall off within 5.
 - A flag he can pass on his way somewhere else takes him on from there : have it wait (`when <signal>`).
 - Give each flag the room it stands in (`room`, a box) : being anywhere in it counts, so nobody who runs past
   the flag is put back a room too far. On a small piece, the box is all of its top (Pusca's climb). `PTLE_MP_NOFLAGS=1` has the robot play with only the boxes.
@@ -125,6 +129,8 @@ back when they leave, and the save never sees the level's.
 - `kit.py`'s `CLIMBING` is what he can climb with the pickaxes, and `water` (deadly to swim in, or not) is what the raft goes on.
   The game draws that water itself, with waves and rings : put no face of your own under it, it hides them (`kit.py`'s
   `water` is for ponds nobody gets to). `kind` picks its look. The raft's ground begins 0.9 under the box's top.
+- Where the raft can land, have ground he can stand on go on under the water round the sides of the steps too, some 4.5 wide
+  (`landing()` in `sun_inside.py`) : the raft catches on a corner, he gets off beside it, and over deep water he went under.
 - Pictures that are carvings (`kit.carved`) are shown whole, and stones of different colors are brought near each other
   (`COLORS` in `temple.py`) : a slice of a frieze, or an orange stone among grey ones, looks like a patch.
 - On a big wall use `ASHLAR` or `MOSS`, which go on without an end : `BLOCK`, `BLOCK2` and `BLOCK3` are pictures of one stone

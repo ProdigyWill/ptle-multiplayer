@@ -25,6 +25,9 @@ void SignalsTick( const CustomLevel& level, EIHarry* harry );
 	/// It happens, or goes on happening. True : it hadn't yet.
 bool GiveSignal( int signal );
 
+	/// It isn't so any more.
+void TakeSignalBack( int signal );
+
 bool SignalIsOn( int signal );
 
 	/// For how many seconds it has been. -1 : it isn't.
