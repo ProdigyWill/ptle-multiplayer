@@ -174,8 +174,8 @@ computer. For that it must be at most 3 MB, be built on Pusca's arena (`CFD2FE10
 (`E411440A`, brighter and open to the sky : good for something tall), use the game's own
 models, shaders and music, and take out only the classes the two levels here do (`WhatsUnsafe` in
 `levels/LevelLibrary.cpp`). A place of its own has limits too (`levels/LevelPlace.h`) : 300,000
-triangles, counting its own models once for each piece of them, and 60,000 solid ones. About 40 KB
-a second go to the players who join : The Drowned Sun takes some 20 seconds.
+triangles, counting its own models once for each piece of them, and 60,000 solid ones. About 28 KB
+a second go to the players who join : The Drowned Sun (1.7 MB) takes about a minute.
 
 Any change to the file makes it another version : the two are
 told apart by the file's CRC, and their players don't see each other.
