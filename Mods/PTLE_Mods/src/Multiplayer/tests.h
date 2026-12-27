@@ -49,6 +49,9 @@ void EnableTests();
 void TestBeforeHarryTick();
 void TestAfterHarryTick( EIHarry* harry );
 
+// The renderer's view : true, the test looks from eye at target instead.
+bool TestCamera( Vector3f* eye, Vector3f* target );
+
 // The puppets.
 bool TestSpawnsPuppet( const Peer* peer );          // The test spawns this one itself (not when its player arrives).
 void TestFiredShot( int player, EIProjectile* shot );   // Another player's shot left their puppet.
@@ -73,6 +76,9 @@ DIJOYSTATE2* TestPollGamepad( int index, DIJOYSTATE2* state );
 void TestSawGamepad( const DIJOYSTATE2* state );
 bool TestMenuInput( MenuInput* in, char* pasted, size_t size );   // True : the test has the mouse.
 
+// As if another mod had changed one of the game's calls before us (PTLE_MP_BLOCKEDCALL : its address).
+void TestBlocksCall();
+
 // Hide and seek.
 void TestHsTick( EIHarry* harry );
 void TestHsHeardCatch( int hider, int seeker );
@@ -85,6 +91,8 @@ static inline void EnableTests() { }
 
 static inline void TestBeforeHarryTick() { }
 static inline void TestAfterHarryTick( EIHarry* ) { }
+
+static inline bool TestCamera( Vector3f*, Vector3f* ) { return false; }
 
 static inline bool TestSpawnsPuppet( const Peer* ) { return false; }
 static inline void TestFiredShot( int, EIProjectile* ) { }
@@ -106,6 +114,8 @@ static inline void TestSawKeys( const uint8_t* ) { }
 static inline DIJOYSTATE2* TestPollGamepad( int, DIJOYSTATE2* state ) { return state; }
 static inline void TestSawGamepad( const DIJOYSTATE2* ) { }
 static inline bool TestMenuInput( MenuInput*, char*, size_t ) { return false; }
+
+static inline void TestBlocksCall() { }
 
 static inline void TestHsTick( EIHarry* ) { }
 static inline void TestHsHeardCatch( int, int ) { }

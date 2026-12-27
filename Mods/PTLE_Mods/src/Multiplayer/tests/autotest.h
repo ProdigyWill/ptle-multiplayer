@@ -69,6 +69,7 @@ extern volatile LONG g_tapLaterAt;        // tick (the test script) doesn't run 
 // Which test (EnableTests, from the PTLE_MP_*TEST variables).
 extern int g_pitTest, g_iceTest, g_pauseTest, g_aimTest, g_distTest, g_hsTest;
 extern int g_roomTest;                     // PTLE_MP_ROOMTEST=1 / 2 : joining another room (two games).
+extern int g_levelTest;                    // PTLE_MP_LEVELTEST : a custom level (PTLE_MP_LEVELFILE).
 extern int g_stallTest;                    // PTLE_MP_STALLTEST=1 : the game's thread stalls, the drawing one takes over the network.
 extern int g_shotTest;                     // PTLE_MP_SHOTTEST=1 / 2 : other players' shots (two games).
 extern int g_fullPart;                     // PTLE_MP_FULLPART=1 / 2 : only the full test's moves, or only its items.
@@ -133,6 +134,20 @@ extern volatile LONG g_netClashes;         // Times a thread came in while the o
 extern volatile LONG g_netDrawingUses;     // Times the drawing thread used it.
 void StepCharacters( int side, DWORD now );
 void StepShots( EIHarry* harry, DWORD now );
+void StepLevel( EIHarry* harry, DWORD now );
+void StepLevelRun( EIHarry* harry, DWORD now );
+void StepLevelRunPaused();   // Every keyboard poll : the native games wait on their first screen, where Harry has no ticks.
+void StepLevelMenu( EIHarry* harry, DWORD now );
+void StepLevelDuo( EIHarry* harry, DWORD now );
+void StepLevelFlags( EIHarry* harry, DWORD now );
+void StepLevelRoom( EIHarry* harry, DWORD now );
+void StepLevelMoves( EIHarry* harry, DWORD now );
+void StepLevelClimb( EIHarry* harry, DWORD now );
+void StepLevelWay( EIHarry* harry, DWORD now );
+void StepLevelSignals( EIHarry* harry, DWORD now );
+void StepLevelMusic( EIHarry* harry, DWORD now );
+void StepLevelBlocked( EIHarry* harry, DWORD now );
+void StepLevelBack( EIHarry* harry, DWORD now );
 void StepSkinView( EIHarry* harry, DWORD now );
 void StepEmotes( EIHarry* harry, DWORD now );
 void StepPlayback( EIHarry* harry, DWORD now );

@@ -17,6 +17,8 @@
 #include "menu.h"
 #include "net/transport.h"
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
+#include "levels/LevelHud.h"
+#include "levels/LevelsMenu.h"
 #include "tests.h"
 
 #include "ptle/EIHarry.h"
@@ -866,6 +868,8 @@ void DrawMenu( float sw, float sh, float h )
 	if ( g_menu.Page("Connection", "Your name, the room you play in, and the server it's on.", ICON_CONNECTION) )
 		ConnectionPage();
 	else g_editLoaded = false;   // (Shown again : what we joined with, not what was left typed.)
+	if ( g_menu.Page(LEVELS_PAGE_NAME, "Obstacle courses. Pick one, and the room can join you in it.", ICON_LEVELS) )
+		LevelsPage();
 	g_menu.End();
 	InterlockedExchange( &g_menuTyping, g_menu.IsTyping() ? 1 : 0 );
 	if ( const char* copy = g_menu.CopyText() )
@@ -900,6 +904,7 @@ void SetMenuOpen( bool open )
 	if ( open == g_menu.IsOpen() ) return;
 	if ( open ) {
 		g_menu.Open();
+		if ( InvitationCardShown() ) g_menu.GoTo( LEVELS_PAGE_NAME );   // Its key was "F1 : join".
 		g_wheelUi.open = false;
 	}
 	else {

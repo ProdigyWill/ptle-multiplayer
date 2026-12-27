@@ -4,6 +4,8 @@
 #include "Network.h"
 #include "Outfits.h"
 #include "Characters.h"
+#include "levels/LevelLibrary.h"
+#include "levels/LevelMusic.h"
 #include "Input.h"
 #include "Emotes.h"
 #include "Render.h"
@@ -95,6 +97,8 @@ static void FindSettingsFile( char (&ini)[MAX_PATH] )
 	bool autotestRun = GetEnvironmentVariableA( "PTLE_MP_AUTOTEST", autotestEnv, sizeof(autotestEnv) ) && autotestEnv[0] == '1';
 	bool ownCopy = instanceLength > 0 && instanceLength < sizeof(instance) && !autotestRun;
 	FindCharacters( dir, autotestRun, ownCopy ? instance : 0 );
+	SetLevelsFolder( dir, autotestRun, ownCopy ? instance : 0 );
+	SetMusicChoicesFile( dir, autotestRun );
 	if ( ownCopy ) {
 		char own[MAX_PATH];
 		sprintf_s( own, "%s\\Multiplayer-%s.ini", dir, instance );

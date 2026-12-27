@@ -1,5 +1,9 @@
 #include "tests/autotest.h"
 
+#include "levels/CustomLevels.h"
+#include "levels/LevelClock.h"
+#include "levels/LevelFile.h"
+
 
 #ifdef PTLE_MP_EMBEDTESTS
 
@@ -100,6 +104,7 @@ static bool EnsureGameFocus( HWND wnd )
 
 
 
+static char g_levelFile[MAX_PATH];                // PTLE_MP_LEVELFILE : the custom level to go to (none : the game's own).
 bool g_autotest = false;                       // PTLE_MP_AUTOTEST=1 (see the autotest section).
 
 // Animation survey (PTLE_MP_ANIMSURVEY=1) : every clip loaded on Harry and on Evil
@@ -289,7 +294,9 @@ static void AutotestStep( EIHarry* harry )
 		if ( now - phaseStart < 1000 ) break;
 		g_firstLevelModel = harry->m_modelCRC;
 		mp_log( "[AT] Going to level 0x%.8X (from level 0x%.8X).\n", AUTOTEST_LEVEL, Gizmod::getCurrentLevelCRC() );
-		ScheduleWorldLoad( (void*) 0x917028, AUTOTEST_LEVEL, false );
+		if ( !g_levelFile[0] ) ScheduleWorldLoad( (void*) 0x917028, AUTOTEST_LEVEL, false );
+		else if ( StartCustomLevel( g_levelFile ) ) AUTOTEST_LEVEL = PlayingLevel()->base;
+		else { InterlockedExchange( &g_autotestDone, 2 ); break; }
 		phase = -2; phaseStart = now; lastLevel = Gizmod::getCurrentLevelCRC();
 		break;
 
@@ -317,6 +324,7 @@ static void AutotestStep( EIHarry* harry )
 			InterlockedExchange( &g_autotestDone, 2 );
 			return;
 		}
+		if ( g_levelTest ) { phase = 2000; phaseStart = now; step = 0; break; }
 		if ( g_animSurvey ) { phase = 200; phaseStart = now; step = 0; break; }
 		if ( g_viewerTest ) { phase = 300; phaseStart = now; step = 0; break; }
 		if ( g_menuTest ) { phase = 600; phaseStart = now; step = 0; break; }
@@ -405,6 +413,9 @@ static void AutotestStep( EIHarry* harry )
 		break;
 	case 1900:
 		StepSkinView( harry, now );
+		break;
+	case 2000:
+		StepLevel( harry, now );
 		break;
 	case 1300:
 		StepEmotes( harry, now );
@@ -646,7 +657,7 @@ void TestAfterHarryTick( EIHarry* harry )
 bool TestSpawnsPuppet( const Peer* peer )
 {
 	// The two-game tests leave it to the game, as in play.
-	return g_autotest && peer == MainPeer() && g_pitTest < 4 && g_distTest < 2 && g_hsTest < 2 && !g_shotTest && !g_characterTest;
+	return g_autotest && peer == MainPeer() && g_pitTest < 4 && g_distTest < 2 && g_hsTest < 2 && !g_shotTest && !g_characterTest && g_levelTest < 11;
 }
 
 void TestMovePuppetTarget( Vector3f* position )
@@ -712,6 +723,7 @@ bool TestPollKeyboard( void (*poll)(), uint8_t* keysNow, uint8_t* keysBefore )
 	memcpy( keysBefore, before, sizeof(before) );   // Not cleared : held keys stay held.
 	for ( int i = 0; i < 256; i++ )
 		keysNow[i] = g_fakeKeys[i];
+	StepLevelRunPaused();
 	return true;
 }
 
@@ -845,6 +857,15 @@ void EnableTests()
 		g_characterTest = env[0] - '0';
 		g_puppetOffset.x = 3.0F;
 	}
+	if ( GetEnvironmentVariableA("PTLE_MP_LEVELTEST", env, sizeof(env)) && atoi( env ) > 0 ) {
+		g_levelTest = atoi( env );
+		AUTOTEST_LEVEL = g_levelTest == 7 || g_levelTest == 21 ? 0x93F89D45 : 0xCFD2FE10;   // Gates of El Dorado (it starts from there, and nobody hurts him), or Pusca's arena.
+		char look[16];
+		if ( g_levelTest == 1 && GetEnvironmentVariableA( "PTLE_MP_LEVEL", look, sizeof(look) ) ) AUTOTEST_LEVEL = strtoul( look, 0, 16 );   // Another of the game's own, to look at (its CRC).
+		GetEnvironmentVariableA( g_levelTest == 8 || g_levelTest == 9 ? "PTLE_MP_COURSE" : "PTLE_MP_LEVELFILE", g_levelFile, sizeof(g_levelFile) );
+		if ( GetEnvironmentVariableA( "PTLE_MP_CLOCKSHIFT", env, sizeof(env) ) ) g_testClockShift = atoi( env );   // As if this computer's clock were that far off (ms).
+		mp_log( "[AT] Custom level test %d (%s).\n", g_levelTest, g_levelFile[0] ? g_levelFile : "the game's own level" );
+	}
 	if ( GetEnvironmentVariableA("PTLE_MP_SKINVIEWTEST", env, sizeof(env)) && env[0] == '1' ) {
 		g_skinViewTest = true;
 		g_showList = false;
@@ -881,6 +902,7 @@ void EnableTests()
 		AUTOTEST_TOTAL_TIMEOUT_MS = 3600000;
 		mp_log( "[AT] Animation survey mode.\n" );
 	}
+	if ( GetEnvironmentVariableA("PTLE_MP_LEVELPART", env, sizeof(env)) && strcmp( env, "0" ) == 0 ) AUTOTEST_TOTAL_TIMEOUT_MS = 900000;   // A whole level.
 	if ( GetEnvironmentVariableA("PTLE_MP_ZONETEST", env, sizeof(env)) && env[0] == '1' ) {
 		g_survey = true;
 		g_zoneTest = true;

@@ -232,6 +232,12 @@ void UiIcon( int icon, float cx, float cy, float s, uint32_t color )
 		OverlayLine( cx - r, cy, cx + r, cy, line, color );
 		break;
 	}
+	case ICON_LEVELS:   // Steps going up.
+		for ( int k = 0; k < 3; k++ ) {
+			const float height = s * (0.28F + 0.26F * k);
+			OverlayRoundRect( cx - s * 0.45F + s * 0.32F * k, cy + s * 0.4F - height, s * 0.26F, height, s * 0.05F, color );
+		}
+		break;
 	case ICON_INFO:
 		OverlayCircleOutline( cx, cy, s * 0.45F, line, color );
 		OverlayCircle( cx, cy - s * 0.2F, s * 0.065F, color );
