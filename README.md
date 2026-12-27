@@ -30,14 +30,16 @@ their own enemies, pickups and story progress.
    This mod doesn't work with Gizmod 0.2.
 2. Download the zip from the [releases](https://github.com/ProdigyWill/ptle-multiplayer/releases)
    and unzip it into the game's `Game` folder (the one with
-   `PITFALL The Lost Expedition.exe`). `Multiplayer.asi` goes in `Game\mods` and
-   `Multiplayer.ini` in `Game\config\Multiplayer`.
+   `PITFALL The Lost Expedition.exe`). `Multiplayer.asi` goes in `Game\mods`,
+   `Multiplayer.ini` in `Game\config\Multiplayer` and the custom levels in
+   `Game\config\Multiplayer\Levels`.
 3. Start the game. **F1** opens the multiplayer menu. On its **Connection** page,
    type your name and the same room name as your friends, then **Join**. (They're
    also `Name` and `Room` in `Game\config\Multiplayer\Multiplayer.ini`.)
 
-Updating? Replace only `mods\Multiplayer.asi` and keep your own
-`Multiplayer.ini` (it has your name, room and emotes). What changed in each
+Updating? Replace `mods\Multiplayer.asi` and the files in
+`config\Multiplayer\Levels`, and keep your own `Multiplayer.ini` (it has your
+name, room and emotes). What changed in each
 version is in [CHANGELOG.md](Mods/PTLE_Mods/src/Multiplayer/CHANGELOG.md).
 
 ## Custom skins
@@ -109,8 +111,11 @@ obstacle course in Pusca's arena, without the fight. *Tower of the Lost* is
 twelve floors of double jumps, Heroic Dashes and Rising Strikes, made for
 speedrunners. *The Drowned Sun* is a place of its own: a sunken jungle temple
 with traps, puzzles for Harry's items, five hidden idols and a flood at the end.
-Touch a flag and falling or hitting a hazard takes you back to it. **Leave**, on the same page, goes
-back to where you were.
+
+Touch a flag, and falling or hitting a hazard takes you back to it. *The Drowned
+Sun* has no flags on the way: it remembers how far you got by itself. The button
+that skips the game's cutscenes skips the ones in a level too. **Start again** and
+**Leave** are on the same page. Leaving takes you back to where you were.
 
 In a custom level everyone has all of Harry's items, ten hearts and his skills,
 whatever their save has. Your own things come back when you leave, and your save

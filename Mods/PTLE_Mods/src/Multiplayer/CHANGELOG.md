@@ -7,90 +7,35 @@ title; players with another version are marked on its Players page.
 
 ### Added
 
-- Custom levels : F1, Custom levels lists the .level files in config\Multiplayer\Levels and
-  starts one. The first, Pusca's climb, is an obstacle course in Pusca's arena, without him or
-  his pillars. Grab a flag and falling, or touching a hazard, takes you back to it.
-- A second custom level, Tower of the Lost, for the fearless : twelve floors up a column of stone
-  and ice in the stadium of Kaboom, with a flag after each. Double jumps, Heroic Dashes and Rising
-  Strikes nearly as far as Harry can go, past crumbling stones, pistons, a mill, spinning
-  crocodiles, snowballs and porcupines.
-- A third custom level, The Drowned Sun, and the first that isn't built inside one of the game's :
-  a jungle canyon, a gorge between waterfalls and a temple sunk around a well, with its own sky and
-  light : a night full of stars in the west, the dawn in the east. Open the eyes of the door with the slingshot, burn your way in, get past blades, presses
-  and a boulder, cross the cistern on the raft, take the golden sun and climb out before the water
-  does, on two vines right across the well. Five hidden idols : those you found are on show at the
-  top. It keeps where you'll be brought back to itself : no flags but the last one.
+- Custom levels : F1, Custom levels lists the .level files in config\Multiplayer\Levels and starts
+  one. In a level you see the players who are in the same one, and what moves in it is at the same
+  place for everyone. Leave takes you back to where you were.
+- Pusca's climb : an obstacle course in Pusca's arena, without him or his pillars.
+- Tower of the Lost, for the fearless : twelve floors up a column of stone and ice in the stadium of
+  Kaboom. Double jumps, Heroic Dashes and Rising Strikes nearly as far as Harry can go, past
+  crumbling stones, pistons, a mill, spinning crocodiles, snowballs and porcupines.
+- The Drowned Sun : a place of its own, not built inside one of the game's levels. Cross a jungle
+  canyon and a gorge between waterfalls to a temple sunk around a well. Open its door with the
+  slingshot, burn your way in, get past coconuts, blades, presses and a boulder, cross electric water
+  on the raft, take the golden sun and climb out before the water does. Five hidden idols : those you
+  found are on show at the top.
+- Invitations : when you pick a level, the others in the room are asked to join you, and nobody is
+  taken along. The list shows who made each level and who's playing it. If you don't have a level, or
+  have another version of it, joining gets it from the players in it. Your own files are never
+  replaced : theirs go in Levels\Downloaded.
+- Race : press Race on the same page and everyone in the level is put at the start for 3, 2, 1, Go!
+  You see who finishes 1st, 2nd... There's no timer.
 - In a custom level everyone has the same things : the slingshot, torch, pickaxes, TNT, shield, raft
   and the rest, ten hearts, and the Heroic Dash, Rising Strike and Smash Strike. Your own come back
   when you leave, and your save isn't touched.
-- Custom levels can use them : targets for the slingshot, webs to burn, rocks to blow up, cracked
-  floors to smash, crystal to climb, and idols you take with your hand.
-- The Drowned Sun shows rather than tells : when something opens far off, the camera has a quick look
-  at it, instead of a text.
-- Webs catch fire and burn away, idols shine and are seen from afar, and what the slingshot is for
-  sticks out of the wall as a button does. Coconuts really hit your shield.
-- Where a piece crumbled or vanished, a mark on the spot shows where and when it comes back.
-- Flags make a sound when you grab them in a custom level, idols too, and the finish has a tune.
-- The camera is where it should be when you're brought back to a flag, even from far below.
-- Once you've reached the finish of a custom level, a fall takes you back to it, not to the last flag.
-- In The Drowned Sun walls that you blow up fly apart, the water comes pouring in when you take the
-  sun, the raft floats on top of the water, and the coconuts on the stairs throw you back up if you
-  come without your shield (they never take a heart). The camera stays inside the walls, and nothing is in the way of its looks.
-- The Drowned Sun's temple has a new front : one great doorway of cut stone under a carved face, with a
-  gold disc and a fire bowl on each side. Its idols, stone heads and guardians are sculpted anew, and
-  its walls and floors go together from room to room.
-- Electric water in a custom level does what it does in the game : it flings Harry into the air, and he
-  lands at his last flag. The cistern's water has the game's own waves.
-- Coconuts that hit the ground on the stairs aren't a drum roll any more, and the door after the
-  swinging blades is gone, with the look at it.
-- The camera's looks in a custom level can be skipped, with the button that skips the game's own
-  cutscenes.
-- In The Drowned Sun nobody can drop past the hall of blades any more : who falls before he has
-  crossed it is brought back to its door. The great waterfalls come out of a hollow in the rock, the
-  stone faces are the right way up, the coconuts fall out of real shafts, the targets are of old
-  carved gold, and the walls' stones go on without hard lines.
-- Custom levels can have the game's own vines, to swing on.
-- The Drowned Sun's coconut stairs are shorter work with the shield, and hardly ever dashed through
-  without it. The coconuts come down at random, and only once the door to the stairs opens. The path at the start is solid, its four statues are all different, the carvings and
-  gold coins are the right way up.
-- The Drowned Sun's wheel has three of the game's levers to flip, one inside its pillar, and a sun over the door
-  lights up for each.
-  The boulder stays where it ends up, a big stone in the way that hurts nobody any more. No more
-  vines in mid-air or water through a ledge, and the logs with the swinging vines are tied down.
-- In The Drowned Sun the wall before the boulder slides down into the floor as a door does, Harry can hold on to
-  the plaza's edge over the ravine, and the rays of the sun at the top are solid. Its vines don't flicker any more.
-- The Drowned Sun's cistern : falling into its water takes you back to its own door, getting off the raft beside the
-  steps doesn't drown you any more. Its water is dark and green, with the waves and mirror images of the game's own
-  electric water, lightning flashes in it, and the raft floats on top of it.
-- The raft makes rings in the cistern's water, as in the jungle's, and so do its oars.
-- The Drowned Sun's boulder keeps rolling as the look at it ends. It doesn't stop and set off again any more.
-- The Drowned Sun has its music : one track up to the bridge, one from the temple's plaza on and all through
-  the temple, one for the way out with the golden sun, and Pitfall Harry's own theme once you've reached the finish.
-- The sound of an idol picked up in a custom level is as loud as it should be, wherever the camera is.
-- Custom levels can have the game's levers.
-- The Drowned Sun's rising water hurries when you get far ahead of it, and stops higher, under the vines. The finish is at the
-  foot of the last stairs, in view of the altar. You can run along the two logs over the well, and walk past their sawn-off
-  ends. No more pillars that are open at the top.
-- On The Drowned Sun's stairs only the shield held over your head keeps the coconuts off, not the shield in your hand.
-- Idols and other things you take with your hand are back in their places after Start again and at the
-  start of a race, not where your hand had held them.
-- Checkpoint flags in a level with a sky of its own aren't drawn as far off as the sky any more : they
-  were missing, but for a giant green sheet in the sky now and then.
-- A custom level's flags don't show up in the middle of the screen any more when the camera is
-  against a wall.
-- Torches and fires light Harry and the things around them in custom levels, and gold shines there.
-- Custom levels can bring their own ground, walls, sky, fog and music, doors and traps that wait for
-  something to happen, and treasures to find.
-- Custom levels can have pieces that circle, turn like a Ferris wheel, come and go, or crumble
-  under your feet. They can be built on Kaboom too.
-- Pick a custom level and the room gets an invitation to join you; nobody is taken along.
-  The list shows who made each level and who's playing it. If you don't have the level, or
-  have another version of it, joining gets it from the players in it. Your own files are
-  never replaced : theirs go in Levels\Downloaded.
-- Race : press Race on the same page and everyone in the level is put at the start for 3, 2,
-  1, Go! You see who finishes 1st, 2nd... There's no timer.
-- In a custom level you see the players in the same one, not those in the normal fight, and
-  its moving pieces are at the same place for everyone.
+- Touch a flag, and falling or touching a hazard takes you back to it. The Drowned Sun remembers how
+  far you got by itself : its only flag is the finish.
+- When something opens far off, the camera has a quick look at it. The button that skips the game's
+  own cutscenes skips these too.
+- For those who make levels : a level is a text file. It can use the game's models, or bring its own
+  ground, walls, sky, light, fog and music, with pieces that move, crumble or hurt, levers, vines,
+  water, things to shoot, burn, blow up, smash and climb, and treasures to find. How to make one is
+  in Mods/PTLE_Mods/src/Multiplayer/scripts/levels/README.md.
 
 ## 0.3.10 (2026-12-24)
 
