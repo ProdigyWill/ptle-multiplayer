@@ -14,7 +14,7 @@ struct LevelPlace;
 // put in. It's a text file, one thing per line, # for comments :
 //
 //	name        Pusca's climb
-//	author      ProdigyWill                 who made it (may be left out)
+//	author      Willster                    who made it (may be left out)
 //	base        CFD2FE10                    the game's level (its CRC)
 //	remove      EIPusca EIPuscaMinion       these classes' objects aren't made
 //	start       x y z turn                  where Harry starts (turn : degrees, 0 faces +Y)

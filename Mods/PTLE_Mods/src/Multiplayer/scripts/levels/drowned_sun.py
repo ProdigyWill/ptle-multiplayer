@@ -295,7 +295,7 @@ def write( path, rays ):
 	for part in parts: part()
 	untangle( (-330, -600, -70), (330, -128, 130) )      # What grows in the canyon and round the ravine.
 	kit.finish( rays )
-	head = ['name    The Drowned Sun', 'author  ProdigyWill', 'base    E411440A', 'sky     20 32 46', 'far     1600']
+	head = ['name    The Drowned Sun', 'author  Willster', 'base    E411440A', 'sky     20 32 46', 'far     1600']
 	text = place.lines()
 	with open( path, 'w', newline = '\n' ) as f: f.write( '\n'.join( head + own_names + lines + pieces + text ) + '\n' )
 	with open( os.path.splitext( path )[0] + '.way', 'w', newline = '\n' ) as f: f.write( '\n'.join( way ) + '\n' )
