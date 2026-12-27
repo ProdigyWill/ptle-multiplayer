@@ -438,6 +438,79 @@ static void CheckAskedDuringUpdate()
 	CancelLevelDownload();
 }
 
+// Another room in the middle of a countdown, still in the same level : the race stays behind.
+static void CheckRaceLeftWithRoom()
+{
+	CustomLevel level;
+	char error[256];
+	Check( "the level can be read", ReadLevelText( GOOD, level, error, sizeof(error) ) );
+	RaceView race;
+	EnterLevel( level, false );
+	Check( "a race holds him at the start", StartRace() && HeldAtStart() );
+	ResetLevelRoom();   // (As JoinRoom does.)
+	Check( "in another room he's free at once", !HeldAtStart() );
+	GetRace( race );
+	Check( "and in no race", !race.on );
+	LeaveRace();
+	LeftLevel();
+}
+
+// The sender, in this level and this race.
+static void SendRace( const CustomLevel& level, const RaceNews& race )
+{
+	uint8_t data[64];
+	MemoryWriter w( data, sizeof(data) );
+	w.write<uint8_t>( LEVEL_STATE );
+	w.write<uint32_t>( level.hash );
+	w.write<uint32_t>( (uint32_t) level.text.size() );
+	w.write<uint8_t>( 1 );      // There.
+	w.write<uint32_t>( 0 );     // No invitation.
+	w.write<uint16_t>( 1 );     // Their clock's rank.
+	w.write<uint8_t>( race.starter );
+	w.write<uint64_t>( race.startsAt );
+	w.write<uint32_t>( race.finishedIn );
+	w.write<uint8_t>( 0 );      // No name, no author.
+	w.write<uint8_t>( 0 );
+	ReceiveLevelPacket( 0, SENDER, data, w.getPtr(), NetNowMs() );
+}
+
+// We finish after 10.1 s and are told we're 1st. Then we hear they took 10.0 s : the packet
+// that said so at the time was lost.
+static void CheckLateFinisher( EIHarry* harry )
+{
+	static const int SETTLED_MS = 1100;
+	CustomLevel level;
+	char error[256];
+	Check( "the level can be read", ReadLevelText( GOOD, level, error, sizeof(error) ) );
+	EnterLevel( level, false );
+	g_players[SENDER].present = true;
+
+	RaceView view;
+	RaceNews race = { SENDER, LevelClockMs() - 10100, 0 };
+	SendRace( level, race );
+	RaceTick( harry );
+	FinishRace();
+	g_testClockShift += SETTLED_MS;
+	RaceTick( harry );
+	GetRace( view );
+	Check( "we're told we finished 1st", view.on && view.finished == 1 && view.myPlace == 1 );
+
+	race.finishedIn = 10000;
+	SendRace( level, race );
+	RaceTick( harry );
+	GetRace( view );
+	mp_log( "[AT] ROOM : %d finished, the last is %s; we're told %s.\n", view.finished, view.order[1], PlaceName( view.myPlace ) );
+	Check( "a faster one heard of late makes us 2nd in the list", view.finished == 2 && strcmp( view.order[1], g_myName ) == 0 );
+	Check( "and in what we're told", view.myPlace == 2 );
+
+	g_testClockShift -= SETTLED_MS;
+	g_players[SENDER].present = false;
+	ForgetLevelPlayer( SENDER );
+	LeaveRace();
+	LeftLevel();
+	ResetLevelRoom();
+}
+
 // Any bytes at all, as each kind of packet : the game has to stay up. Some each tick : when
 // the game's thread is busy for 250 ms, the one that draws reads the network instead. True : done.
 static bool SendNoise()
@@ -462,7 +535,7 @@ static bool SendNoise()
 static const int VISITS = 4;
 static DWORD g_loadedAt = 0;
 
-static void StepRefuse( DWORD now )
+static void StepRefuse( EIHarry* harry, DWORD now )
 {
 	static long loads = 0;
 	const DWORD elapsed = now - g_phaseStart;
@@ -475,6 +548,8 @@ static void StepRefuse( DWORD now )
 			CheckBadChunks();
 			CheckFirstInLevel();
 			CheckAskedDuringUpdate();
+			CheckRaceLeftWithRoom();
+			CheckLateFinisher( harry );
 		}
 		checked = true;
 		if ( !SendNoise() ) return;
@@ -883,7 +958,7 @@ static void StepGuest( EIHarry* harry, DWORD now, DWORD elapsed )
 
 void StepLevelRoom( EIHarry* harry, DWORD now )
 {
-	if ( g_levelTest == 11 ) { StepRefuse( now ); return; }
+	if ( g_levelTest == 11 ) { StepRefuse( harry, now ); return; }
 	if ( g_levelTest == 14 ) { StepModels( now ); return; }
 
 	if ( g_step == 0 ) {

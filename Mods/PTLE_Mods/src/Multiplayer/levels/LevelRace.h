@@ -26,7 +26,7 @@ bool HeldAtStart();
 	/// He's at the finish.
 void FinishRace();
 
-	/// Another level, or he left it.
+	/// Another level, another room, or he left it.
 void LeaveRace();
 
 	/// Where he stands : beside the others, as far as there's ground.
@@ -42,7 +42,7 @@ struct RaceView
 	bool on;            // We're in one.
 	uint64_t startsAt;  // Tells one from the next.
 	int  toStart;       // ms (negative : it began that long ago).
-	int  myPlace;       // 0 : we haven't finished, or it isn't known yet...
+	int  myPlace;       // 0 : we haven't finished, or it isn't known yet (a faster one heard of late changes it)...
 	uint32_t placedAt;  // ...and since when it is (GetTickCount).
 	int  running;       // How many haven't finished.
 	int  finished;

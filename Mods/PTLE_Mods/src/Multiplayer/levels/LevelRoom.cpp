@@ -1,6 +1,7 @@
 #include "LevelRoom.h"
 
 #include "LevelClock.h"
+#include "LevelRace.h"
 #include "LevelShare.h"
 #include "Multiplayer.h"
 #include "Network.h"
@@ -186,9 +187,9 @@ void ResetLevelRoom()
 	for ( Heard& h : g_heard ) h = Heard();
 	g_invitedBy      = -1;
 	g_mine.clockRank = 0;
-	g_mine.race      = RaceNews();
 	g_changed        = true;
 	ReleaseSRWLockExclusive( &g_lock );
+	LeaveRace();   // (Without the lock : it sets g_mine's race too.)
 	ResetLevelClock();
 	ResetLevelShare();
 }

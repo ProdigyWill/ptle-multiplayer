@@ -110,6 +110,14 @@ static bool RaceToJoin( const LevelState& mine, RaceNews& race )
 	return found;
 }
 
+// (With the lock.) Where we came in, for the screen.
+static void TellMyPlace( int place )
+{
+	if ( place == g_myPlace ) return;
+	g_myPlace  = place;
+	g_placedAt = GetTickCount();
+}
+
 // (With the lock.) By time, then by player id : the same order for everyone.
 static void AddFinisher( int player, const char* name, uint32_t finishedIn )
 {
@@ -125,6 +133,10 @@ static void AddFinisher( int player, const char* name, uint32_t finishedIn )
 	std::sort( g_finished, g_finished + g_finishedCount, []( const Racer& a, const Racer& b ) {
 		return a.finishedIn != b.finishedIn ? a.finishedIn < b.finishedIn : a.player < b.player;
 	} );
+
+	// We may have been told ours before we heard of a faster one (a lost packet) : told again.
+	for ( int i = 0; i < g_finishedCount; i++ )
+		if ( g_finished[i].announced && g_finished[i].player == MyId() ) TellMyPlace( i + 1 );
 }
 
 static void HearFinishers( const LevelState& mine, uint64_t now )
@@ -152,10 +164,7 @@ static void AnnounceFinishers( uint64_t now )
 		place = i + 1;
 	}
 	const bool me = place && racer.player == MyId();
-	if ( me ) {
-		g_myPlace  = place;
-		g_placedAt = GetTickCount();
-	}
+	if ( me ) TellMyPlace( place );
 	ReleaseSRWLockExclusive( &g_lock );
 	if ( !place ) return;
 
