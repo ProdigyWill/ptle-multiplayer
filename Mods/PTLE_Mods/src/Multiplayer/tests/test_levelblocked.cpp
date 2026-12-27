@@ -5,6 +5,9 @@
 
 #include "levels/CustomLevels.h"
 #include "levels/LevelGear.h"
+#include "levels/LevelLibrary.h"
+#include "levels/LevelObjects.h"
+#include "levels/PlaceBuild.h"
 
 #include "injector/injector.hpp"
 
@@ -30,6 +33,18 @@ void TestBlocksCall()
 	mp_log( "[AT] The call at 0x%.8X is another mod's now.\n", at );
 }
 
+// Nothing but the other mod may be the reason it isn't started : a file that's missing or bad is refused too.
+static bool GoodLevel( const char* path )
+{
+	CustomLevel level;
+	char error[256];
+	if ( !ReadLevelFile( path, level, error, sizeof(error) ) ) {
+		mp_log( "[AT] BLOCKED : the test's level (%s) can't be read : %s.\n", path, error );
+		return false;
+	}
+	return GameHasModels( level ) && (!level.place || PlaceCanBeMade( *level.place ));
+}
+
 void StepLevelBlocked( EIHarry* harry, DWORD now )
 {
 	static const DWORD LOADS_MS = 25000;
@@ -40,6 +55,13 @@ void StepLevelBlocked( EIHarry* harry, DWORD now )
 	if ( g_step == 0 ) {
 		char course[MAX_PATH] = "";
 		GetEnvironmentVariableA( "PTLE_MP_COURSE", course, sizeof(course) );
+		Check( "(the level is a good one)", GoodLevel( course ) );
+		Check( "(another mod is in the way)", !CustomLevelsWork() );
+		if ( g_wrong ) {
+			mp_log( "[AT] BLOCKED : the test isn't set up right.\n" );
+			InterlockedExchange( &g_autotestDone, 2 );
+			return;
+		}
 		hearts = harry->m_healthValue;
 		most   = harry->m_healthMax;
 		dash   = harry->m_heroicDash != 0;
