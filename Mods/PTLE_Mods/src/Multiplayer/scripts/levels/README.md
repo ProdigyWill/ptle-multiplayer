@@ -57,7 +57,13 @@ numpy and Visual Studio's compiler (for the light).
 - What's solid goes by its shader : `COLLISION` (the default) stops Harry but not the camera, `HARRY_ONLY` is a wall that only
   he bumps into, and what's drawn with the game's own stone stops both. Under stairs and thin floors the camera needs
   something that stops it (`stairs` does it by itself, `box` with `camera = True`).
-- Two faces in one plane flicker : end one floor where the next begins.
+- Two faces in one plane flicker : end one floor where the next begins. From 200 away, two that are 1 apart do too, and a
+  flat curtain of leaves that cuts through a rock at a slant flickers in lines : `creeper` (`temple.py`) drapes one down a
+  rock (`Rock` : the batches it's made of) and stays before it. `untangle`, last of all, moves leaves that still lie in one plane.
+- A floor that ends over a drop needs a face under its edge, or one sees through between it and the rock, and Harry
+  has nothing to hold on to (`plaza` in `sun_outside.py`).
+- `kit.grid` lays its picture by its middle row and column. If those aren't like the others (a cliff that's only rounded
+  at its ends), the picture is smeared : give it `coords`.
 - The shaders in `SHINY` (gold, silver, ice) reflect, and the mod gives them normals. The idols' own gold, `IDOLGOLD`, isn't in the baked
   light : lamps with `harry = True` light it, as they do him. Away from those it's flat.
 - Sides are only seen from their front. A quad's corners go counterclockwise as seen from there. When a
@@ -84,7 +90,8 @@ The Drowned Sun has no texts : its player didn't want them.
 
 - `shot` : a few seconds of camera on what just happened (a gate that opens, a boulder that comes), with black bars,
   once for each player. A line each; the work is finding the view. `then` makes something begin when it's over, so
-  nothing chases him while he can't move. The button that skips the game's cutscenes skips it. Its fog is that of the place it's filmed from.
+  nothing chases him while he can't move. What a door uncovers comes once it's open : `when <signal> after <seconds> until <the shot's then> move ... aside`,
+  so that it's out of the way for who skips the shot, or has seen it (the boulder in `sun_inside.py`). The button that skips the game's cutscenes skips it. Its fog is that of the place it's filmed from.
 - `effect` : the game's own particles (a web on fire, dust, an idol's shine). Their CRCs and looks are in
   `Multiplayer findings.md`. They're made for places of their own size, so take a picture first.
 - `closeup` : a box where the camera stays near him, for when something is right behind him.

@@ -279,6 +279,7 @@ def write( path, rays ):
 	parts = (canyon, canyon_things, ravine, plaza, pyramid, gatehouse, well, sun_chamber, blades, cistern, wheel, boulder, cavern, gallery, last_passage,
 		climb, crossing, flood, summit, jungle_all_round, shared_models, dome, flags, moods, way_outside, way_inside, way_out)
 	for part in parts: part()
+	untangle( (-330, -600, -70), (330, -128, 130) )      # What grows in the canyon and round the ravine.
 	kit.finish( rays )
 	head = ['name    The Drowned Sun', 'author  ProdigyWill', 'base    E411440A', 'sky     20 32 46', 'far     1600']
 	text = place.lines()

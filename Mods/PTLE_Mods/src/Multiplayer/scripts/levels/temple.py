@@ -314,6 +314,126 @@ def halo( r, glow, alpha = 60, flat = False ):
 	kit.batches[-1].colors = [glow] + [(0, 0, 0)] * 20
 
 
+class Rock:
+	"""What was made by these batches, for what grows on it : how far out it stands."""
+	def __init__( self, batches ):
+		t = np.concatenate( [b.points[b.triangles] for b in batches] )
+		self.a, self.ab, self.ac = t[:, 0], t[:, 1] - t[:, 0], t[:, 2] - t[:, 0]
+
+	def out( self, at, way, most = 40.0 ):
+		"""How far from there, that way (level), it still is, seen from most away. None : it isn't there."""
+		eye, look = np.asarray( at, float ) + np.asarray( way ) * most, -np.asarray( way, float )
+		h, q = np.cross( look, self.ac ), eye - self.a
+		with np.errstate( all = 'ignore' ):
+			size = (self.ab * h).sum( 1 )
+			u    = (q * h).sum( 1 ) / size
+			k    = np.cross( q, self.ab )
+			v    = (k @ look) / size
+			far  = (self.ac * k).sum( 1 ) / size
+			far  = far[(u >= 0) & (v >= 0) & (u + v <= 1) & (far > 0)]
+		return most - far.min() if len( far ) else None
+
+
+creepers = 0
+
+
+def creeper( shader, rock, top, way, half, long ):
+	"""A curtain of vines down a rock, from top (in the world), that looks along way (level) : it comes out of the rock and stays
+	before it all the way down, or hangs from where that stands out most. (A flat one cut through the rock at a slant, and
+	flickered there.) Each keeps another distance : two in one plane flicker too."""
+	global creepers
+	creepers += 1
+	top, way = np.asarray( top, float ), np.array( (way[0], way[1], 0.0) ) / math.hypot( way[0], way[1] )
+	aside    = np.array( (-way[1], way[0], 0.0) )
+	stands   = 0.7 + 0.45 * (creepers % 4)
+	columns, downs = max( 3, round( half / 1.2 ) ), (0.0, 0.07, 0.3, 0.53, 0.76, 1.0)
+	seed     = int( abs( top @ (17.3, 31.7, 11.1) ) * 64 )
+	def any_of( k ): return ((seed * 7919 + k * 104729) % 9973) / 9973.0
+	def reach( u, down ):      # (The most of what's round there : it's straight from one of its corners to the next.)
+		found = [rock.out( top + aside * (u + du) - (0, 0, min( long, max( 0.0, down + dz ) )), way ) for du in (-0.9, 0.0, 0.9) for dz in (-0.1 * long, 0.0, 0.1 * long)]
+		return max( (f for f in found if f is not None), default = 0.0 )
+	points, places, wide = [], [], len( downs )
+	for i in range( columns + 1 ):
+		t, most = i / columns, -40.0
+		far = 0.35 + 0.65 * math.sin( math.pi * t ) ** 0.7 * (0.7 + 0.3 * any_of( i + 3 ))
+		u   = (t * 2 - 1) * half
+		for j, s in enumerate( downs ):
+			most = max( most, reach( u, s * far * long ) )
+			points.append( top + aside * u + way * (most + stands if j else most - 1.2) - (0, 0, s * far * long) )
+			places.append( (any_of( 1 ) + t * 2 * half / long, 0.03 + 0.94 * far * (1 - s)) )
+	faces = [t for i in range( columns ) for j in range( wide - 1 ) for k in (i * wide + j,) for t in ((k, k + 1, k + wide + 1), (k, k + wide + 1, k + wide))]
+	was, kit.frame = kit.frame, np.eye( 4 )
+	kit.add( shader, points, places, faces, normals = [(way[0], way[1], 0.6)] * len( points ), lit = [p + (0, 0, 0.6) for p in points], stops = 0.5, through = True, solid = False )
+	kit.frame = was
+
+
+LEAVES = (TREELEAVES, TREELEAVES2, PLANTA, GRASS, FIGLEAF, ELEPHANT, FERN, FERN2, VINES, HANGVINES, MOSSVINE)
+
+
+def untangle( low, high ):
+	"""Leaves in that part of the ground that lie nearly in one plane with something else, over it : they flicker. Each is
+	moved out of it, straight to its front or back, by as little as will do. (The farther from the way, the more : there
+	the game can't tell which of two things is nearer.)"""
+	ways, triangles, owners = [], [], []
+	low, high = np.array( low, float ), np.array( high, float )
+	for i, b in enumerate( kit.batches ):
+		if b.shape is not place or b.shader in (FIRE, BEAM, GLOW, WATERFALL, FOAM): continue
+		t  = b.points[b.triangles]
+		t  = t[(t.min( 1 ) < high).all( 1 ) & (t.max( 1 ) > low).all( 1 )]
+		n  = np.cross( t[:, 1] - t[:, 0], t[:, 2] - t[:, 0] )
+		l  = np.linalg.norm( n, axis = 1 )
+		ok = l > 1e-3
+		triangles.append( t[ok] ); ways.append( n[ok] / l[ok, None] ); owners += [i] * int( ok.sum() )
+	triangles, ways, owners = np.concatenate( triangles ), np.concatenate( ways ), np.array( owners )
+	least, most = triangles.min( 1 ), triangles.max( 1 )
+	first = np.searchsorted( owners, np.arange( len( kit.batches ) + 1 ) )
+	def overlap( p, q ):      # Two triangles in a plane : how much, and the middle of it.
+		def area( p ): return 0.5 * sum( p[i - 1][0] * p[i][1] - p[i][0] * p[i - 1][1] for i in range( len( p ) ) )
+		p = [tuple( v ) for v in p]
+		q = [tuple( v ) for v in (q if area( q ) > 0 else q[::-1])]
+		for a, b in zip( q, q[1:] + q[:1] ):
+			side = [(b[0] - a[0]) * (v[1] - a[1]) - (b[1] - a[1]) * (v[0] - a[0]) for v in p]
+			left = []
+			for i in range( len( p ) ):
+				k = (i + 1) % len( p )
+				if side[i] >= 0: left.append( p[i] )
+				if side[i] * side[k] < 0:
+					f = side[i] / (side[i] - side[k])
+					left.append( (p[i][0] + (p[k][0] - p[i][0]) * f, p[i][1] + (p[k][1] - p[i][1]) * f) )
+			p = left
+			if len( p ) < 3: return 0.0, None
+		return abs( area( p ) ), np.mean( p, 0 )
+	moved = 0
+	for i, b in enumerate( kit.batches ):
+		if b.shader not in LEAVES or b.shape is not place: continue
+		mine = np.arange( first[i], first[i + 1] )
+		if not len( mine ): continue
+		normal = ways[mine].mean( 0 )
+		if np.linalg.norm( normal ) < 0.9: continue      # (A bent one has been fitted to its rock.)
+		apart = 0.15 + max( 0.0, abs( triangles[mine][:, :, 0].mean() ) - 20 ) / 250
+		near  = np.where( abs( ways @ normal ) > 0.985 )[0]
+		near  = near[(least[near] < most[mine].max( 0 ) + 5 * apart).all( 1 ) & (most[near] > least[mine].min( 0 ) - 5 * apart).all( 1 ) & (owners[near] != i)]
+		if not len( near ): continue
+		axis  = int( np.argmax( abs( normal ) ) )
+		flat_ = [a for a in range( 3 ) if a != axis]
+		gaps  = []      # How far each thing in the way is before (or behind) it.
+		for m in mine:
+			for k in near:
+				much, at = overlap( triangles[m][:, flat_], triangles[k][:, flat_] )
+				if much < 0.3: continue
+				high_at = lambda j: (ways[j] @ triangles[j][0] - ways[j][flat_] @ at) / ways[j][axis]
+				gaps.append( (high_at( k ) - high_at( m )) * normal[axis] )
+		if not gaps: continue
+		steps = sorted( (apart * s / 2 for s in range( -10, 11 )), key = abs )
+		best  = max( steps, key = lambda s: (min( apart, min( abs( g - s ) for g in gaps ) ), -abs( s )) )
+		if best == 0.0: continue
+		b.points = b.points + normal * best
+		b.lit    = b.lit + normal * best
+		for known in (triangles, least, most): known[mine] += normal * best
+		moved += 1
+	print( 'untangled %d leaves' % moved )
+
+
 def flat( shader, a, b, c, d = None ):
 	"""A piece of floor (three corners, or four) whose picture lies as on the world, however the frame is turned :
 	floors that meet at an angle are one floor."""

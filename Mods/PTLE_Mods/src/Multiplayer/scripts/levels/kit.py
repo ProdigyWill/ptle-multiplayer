@@ -200,13 +200,15 @@ class Kit:
 		self.add( shader, points, places, triangles, normals = [normal] * len( points ), lit = lit, solid = False, **more )
 		if solid: self._stop( shader, [tuple( p ) for p in self.world( [a, b, c, d] )], [(0, 1, 2), (0, 2, 3)] )
 
-	def grid( self, shader, rows, scale = 14.0, flat = False, shift = (0, 0), **more ):
+	def grid( self, shader, rows, scale = 14.0, flat = False, shift = (0, 0), coords = None, **more ):
 		"""A bent surface : rows of points, each from left to right as seen from the front, the first at
-		the bottom. Smooth."""
+		the bottom. Smooth. coords : where its picture is at each point, in units, if its middle row and column don't tell
+		(one whose columns aren't all as long : the picture is smeared where the middle one stands still)."""
 		rows   = np.asarray( rows, float )
 		nv, nu = rows.shape[0], rows.shape[1]
 		points = rows.reshape( -1, 3 )
-		if flat: places = np.stack( [points[:, 0] / scale, -points[:, 1] / scale], 1 )
+		if coords is not None: places = np.asarray( coords, float ).reshape( -1, 2 ) / scale
+		elif flat: places = np.stack( [points[:, 0] / scale, -points[:, 1] / scale], 1 )
 		else:
 			across = np.zeros( (nv, nu) )
 			up     = np.zeros( (nv, nu) )
@@ -518,7 +520,8 @@ class Kit:
 				left, right = d + (c - d) * p, d + (c - d) * q
 				low_l, low_r = left + (a - d) * far, right + (b - c) * far
 				v     = 0.5 * ((seed + i) % 2)
-				corners = [low_l, low_r, right, left]
+				before  = out * (0.35 * (i % 2) / (np.linalg.norm( out ) + 1e-9))      # (They lie over each other at their sides : not in one plane.)
+				corners = [p + before for p in (low_l, low_r, right, left)]
 				self.add( shader, corners, [(0.97, v + 0.02), (0.97, v + 0.48), (0.04, v + 0.48), (0.04, v + 0.02)], [(0, 1, 2), (0, 2, 3)], normals = [np.cross( b - a, d - a ) if normal is None else np.asarray( normal, float )] * 4,
 					lit = [p + (0, 0, 0.6) for p in corners], stops = 0.5, through = True, solid = False, both = True, **more )
 			return

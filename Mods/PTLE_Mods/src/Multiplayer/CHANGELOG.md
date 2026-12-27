@@ -56,6 +56,8 @@ title; players with another version are marked on its Players page.
 - The Drowned Sun's wheel has a third small sun to find, inside its pillar, and the door needs all three.
   The boulder stays where it ends up, a big stone in the way that hurts nobody any more. No more
   vines in mid-air or water through a ledge, and the logs with the swinging vines are tied down.
+- In The Drowned Sun the wall before the boulder slides down into the floor as a door does, Harry can hold on to
+  the plaza's edge over the ravine, and the rays of the sun at the top are solid. Its vines don't flicker any more.
 - The Drowned Sun's rising water hurries when you get far ahead of it, and stops higher, under the vines. The finish is at the
   foot of the last stairs, in view of the altar. You can run along the two logs over the well, and walk past their sawn-off
   ends. No more pillars that are open at the top.

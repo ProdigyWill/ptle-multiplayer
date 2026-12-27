@@ -293,7 +293,8 @@ def shared_models():
 	own( 'eye', number )
 	with kit.model( [(0, 0, 0, 0)] ) as number:
 		flames( 0, 0, 0, 3.0 )
-		kit.card( GLOW, ((-6, 0, -4), (6, 0, -4), (6, 0, 9), (-6, 0, 9)), glow = (0.52, 0.25, 0.06), stops = 0, alpha = 60 )
+		# (All of its glow is over what it burns on, and none left at its edge : it hung down through the ledge, and stopped there like a cut.)
+		with kit.turned( 0, 0, 4.9, 0 ): halo( 5.0, (0.60, 0.29, 0.07), 70 )
 	own( 'bigfire', number )
 
 	# Webs : over a cold fire, and across a passage.

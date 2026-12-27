@@ -341,8 +341,8 @@ def cistern():
 	shot( 'dam', (-22, 122, z + 13), (-65, 110, z + 10), 3.2, 'after 1.3 to', numbers( (-28, 119, z + 11) ) )
 	for y in (91, 129):
 		with kit.turned( -63.4, y, z + 9.5, 90 ): mask( (0, 0, 0), 9.4, 10.0, 2.4, 22, 0.6 )
-		piece( 'bigfire', -61.5, y, z + 16, 0, 'when dam aside' )
-		kit.box( ASHLAR, (-64, y - 5.5, z + 15), (-59.5, y + 5.5, z + 16), faces = 'tbnse', scale = 5, solid = False )
+		piece( 'bigfire', -61.4, y, z + 16, 90, 'when dam aside' )      # (Its glow along the wall, not into it.)
+		kit.box( ASHLAR, (-64, y - 5.5, z + 15), (-58.8, y + 5.5, z + 16), faces = 'tbnse', scale = 5, solid = False )
 	# The back : a fall of water, and an idol behind it.
 	curtain( -13, 13, 184, w, top, 15 )
 	kit.box( MOSS3, (-9, 187, low), (9, 196, DRY), top = FLOOR, scale = 11 )
@@ -462,6 +462,7 @@ GAPS = ((-8, -17), (-70, -82), (-148, -160), (-206, -223))      # In the corrido
 WALLS = ((-44, -151, -129, 3.4), (-104, -151, -137, 13), (-122, -143, -129, 13), (-182, -151, -138, 13), (-242, -151, -138, 13))   # Across it : where, from, to, how high.
 
 
+DOOR_WAITS, DOOR_TAKES = 0.4, 1.7            # The stone face before it : how long until it goes down, and how long that takes.
 BOULDER_FROM, BOULDER_WAITS = 60, 0.4       # Where it is as he can run again, and how long it stays there.
 BOULDER_TO  = RUN_END + 8.0                 # Where it's stuck in the end : against the two pillars it doesn't fit through.
 CAVERN_ROOM = ((-168, -326, CAVERN - 2), (-84, -264, CAVERN + 30))      # He's past it there.
@@ -530,9 +531,9 @@ def boulder():
 	with kit.model( [(x, 69, slope_z( 69 ) + 9.6, 0)] ) as number:
 		kit.ball( GREYROCK, 0, 0, 0, 9.4, sides = 16, rows = 10, lumps = 0.05, scale = 10 )
 	own( 'boulder', number )
-	# One sees it come out from behind it (shot), then it's after him.
+	# One sees the face go down into the floor and the ball come out from behind it (shot), then it's after him.
 	out = BOULDER_FROM - 69
-	piece( 'boulder', x, 69, slope_z( 69 ) + 9.7, 0, 'until chase when run after 0.5 move 0 %g %g 1.6 rolls 9.4 aside' % (out, out * SLOPE) )
+	piece( 'boulder', x, 69, slope_z( 69 ) + 9.7, 0, 'until chase when run after %g move 0 %g %g 1.6 rolls 9.4 aside' % (DOOR_WAITS + DOOR_TAKES - 0.2, out, out * SLOPE) )
 	far = BOULDER_TO - BOULDER_FROM
 	piece( 'boulder', x, BOULDER_FROM, slope_z( BOULDER_FROM ) + 9.7, 0, 'from chase when chase after %g move 0 %g %g %.2f steady rolls 9.4 deadly spent aside' % (BOULDER_WAITS, far, far * SLOPE, -far / BOULDER_SPEED) )
 	# There it stays, for good once he's in the cavern : only a big stone in the way by then, and what it brought down with it
@@ -544,15 +545,22 @@ def boulder():
 	own( 'wedge', number )
 	piece( 'wedge', x, BOULDER_TO, slope_z( BOULDER_TO ), 0, 'from chase after %.2f aside' % stops )
 	for side_x, h in ((-7, 3), (7, 3), (0, 14)): effect( DUST, x + side_x, BOULDER_TO - 6, slope_z( BOULDER_TO ) + h, 'when chase after %.2f for 0.6' % stops )
-	shot( 'run', (-132, -2, slope_z( -2 ) + 9), (-140, 58, slope_z( 58 ) + 9), 2.1, 'to', numbers( (-133, 4, slope_z( 4 ) + 9) ), 'then chase' )
-	for side_x, h in ((-7, 4), (0, 12), (7, 6), (-5, 18), (6, 19)): effect( DUST, x + side_x, 57, slope_z( 58 ) + h, 'when run for 0.7' )
+	shot( 'run', (-132, -2, slope_z( -2 ) + 9), (-140, 58, slope_z( 58 ) + 9), DOOR_WAITS + DOOR_TAKES + 1.5, 'to', numbers( (-133, 4, slope_z( 4 ) + 9) ), 'then chase' )
+	for side_x in (-9, 9): effect( DUST, x + side_x, 56.5, slope_z( 56.5 ) + 0.5, 'when run after %g for 0.4' % DOOR_WAITS )
 	kit.lamp( (x, 44, slope_z( 44 ) + 17), (3.0, 1.6, 0.6), 2.0, 50 )
 	# (It's nearer to him than the camera likes to be.)
 	lines.append( 'closeup %s 17' % box_of( (-152, RUN_END - 2, -200), (-128, 60, -90) ) )
 	with kit.model( [(x, 59, slope_z( 59 ), 0)] ) as number:
 		kit.box( FACEBLOCK, (-11.1, -1, -1), (11.1, 1, 24.5), fit = (0.5, 0, 1, 1) )
 	own( 'facade', number )
-	piece( 'facade', x, 58.3, slope_z( 58.3 ), 0, 'until run aside' )
+	# (Who has seen it before, or skips it, is chased at once : then it's just not there any more, or the ball would be in it.)
+	piece( 'facade', x, 58.3, slope_z( 58.3 ), 0, 'when run after %g until chase move 0 0 -25.8 %g aside' % (DOOR_WAITS, DOOR_TAKES) )
+	# What it slides in : a slot in the floor between two sills, posts and a lintel before it.
+	low, over = slope_z( 58.3 ), slope_z( 56.4 )
+	kit.quad( WHITE, (x - 11, 57.2, low + 0.12), (x + 11, 57.2, low + 0.12), (x + 11, 59.4, low + 0.12), (x - 11, 59.4, low + 0.12), glow = (0.012, 0.009, 0.006), stops = 0, solid = False, cell = 60 )
+	for ya, yb in ((56.3, 57.2), (59.4, 60.2)): cut_stone( ASHLAR, (x - 11, ya, low - 1), (x + 11, yb, low + 0.3), 0.12, 'tsn', solid = False )
+	for side_x in (-1, 1): cut_stone( ASHLAR, (min( x + side_x * 9.9, x + side_x * 11 ), 55.6, over - 0.5), (max( x + side_x * 9.9, x + side_x * 11 ), 57.2, over + 24), 0.25, 'sew', 9, solid = False )
+	cut_stone( ASHLAR, (x - 11, 55.3, over + 21.6), (x + 11, 57.2, over + 24.6), 0.3, 'bs', 9, solid = False )
 	zone( 'run', (-151, 6, -160), (-129, 33, -100) )
 	# (Back at an earlier flag it all begins again. Not once he has got through.)
 	zone( 'safe', *CAVERN_ROOM )
