@@ -77,6 +77,13 @@ static void PuppetHit( int id, EInstance* source, uint32_t flags )
 	mp_log( "[PH] We hit player %d (\"%s\"), flags 0x%.8X : telling them.\n", id, PlayerName( id ), flags );
 }
 
+void PhForgetHits( int player )
+{
+	g_hitOut[player]       = PhHitOut();
+	g_lastHitAt[player]    = 0;
+	g_lastHitHeard[player] = 0;
+}
+
 void PhReceiveHit( int hunter, int prop, int seq, int me )
 {
 	if ( prop != me ) return;   // (The room hears from the prop, if it's found.)
@@ -91,7 +98,7 @@ void PhReceiveHit( int hunter, int prop, int seq, int me )
 	if ( !PlayingPropHunt() || g_hsMyRole != ROLE_HIDER ) why = "we're not a prop";
 	else if ( !harry || harry->m_healthValue <= 0 ) why = "Harry is dead";
 	else if ( hunterLevel && hunterLevel != ShownLevel() ) why = "they're in another level";
-	else if ( HsArrivalSafe() ) why = "we just arrived";
+	else if ( HsArrivalSafe( harry ) ) why = "we just arrived";
 	if ( why ) {
 		mp_log( "[PH] Hit by player %d (\"%s\"), but %s : nothing happens.\n", hunter, PlayerName( hunter ), why );
 		return;

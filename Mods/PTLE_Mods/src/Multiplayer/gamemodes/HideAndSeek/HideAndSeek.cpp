@@ -129,33 +129,41 @@ uint32_t HsArrivedAt()
 	return g_arrivedAt;
 }
 
-bool HsArrivalSafe()
-{
-	return (int32_t) (g_safeUntil - GetTickCount()) > 0;   // (Signed : GetTickCount wraps.)
-}
+static ERLevel* g_lastWorld = 0;   // As of Harry's last tick.
+static bool g_wasDead = false;
 
-// True for SAFE_ARRIVAL_MS after Harry arrives somewhere : a level loaded (a loadzone,
+// How Harry has arrived somewhere since his last tick, or 0 : a level loaded (a loadzone,
 // or a respawn : the game loads the same level again, and Harry's world may stay the
 // same), his world changed (the load events don't cover every way in), or he's alive
-// again after a death. Counted from his first tick after, so the loading screen
-// doesn't use any of it up.
+// again after a death.
+static const char* HowArrived( const EIHarry* harry )
+{
+	if ( g_levelJustLoaded )                      return "level loaded";
+	if ( harry->m_world != g_lastWorld )          return "new world";
+	if ( g_wasDead && harry->m_healthValue > 0 )  return "alive again";
+	return 0;
+}
+
+// Note : a hit is read before HsUpdate begins the safe time, in the first tick after he arrives.
+bool HsArrivalSafe( const EIHarry* harry )
+{
+	return HowArrived( harry ) || (int32_t) (g_safeUntil - GetTickCount()) > 0;   // (Signed : GetTickCount wraps.)
+}
+
+// True for SAFE_ARRIVAL_MS after Harry arrives. Counted from his first tick after, so the
+// loading screen doesn't use any of it up.
 static bool JustArrived( EIHarry* harry )
 {
-	static ERLevel* lastWorld = 0;
-	static bool wasDead = false;
-
 	const uint32_t now = GetTickCount();
-	const bool dead = harry->m_healthValue <= 0;
-
-	const char* how = g_levelJustLoaded ? "level loaded" : harry->m_world != lastWorld ? "new world" : wasDead && !dead ? "alive again" : 0;
+	const char* how = HowArrived( harry );
 	if ( how ) {
 		g_arrivedAt = now;
 		g_safeUntil = now + SAFE_ARRIVAL_MS;
 		mp_log( "[HS] Arrived (%s) : a hider is safe from seekers for %u ms.\n", how, SAFE_ARRIVAL_MS );
 	}
 	g_levelJustLoaded = false;
-	lastWorld = harry->m_world;
-	wasDead = dead;
+	g_lastWorld = harry->m_world;
+	g_wasDead   = harry->m_healthValue <= 0;
 
 	return (int32_t) (g_safeUntil - now) > 0;   // (Signed : GetTickCount wraps.)
 }

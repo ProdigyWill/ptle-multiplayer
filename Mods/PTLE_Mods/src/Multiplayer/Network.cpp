@@ -283,7 +283,9 @@ void JoinRoom( const char* server, const char* room, const char* name, bool echo
 	for ( int i = 0; i < MAX_PEERS; i++ ) {
 		g_players[i].present = false;
 		g_players[i].name[0] = 0;
+		PhForgetHits( i );
 	}
+	g_caughtOut.left = 0;   // (Who caught us is in the old room.)
 	ResetHistory();
 
 	g_myNameLen = CleanName( name, (int) strlen(name), g_myName );
@@ -441,6 +443,7 @@ static void ReceiveLeave( const Arrival& a )
 	}
 	ForgetTransfer( player );
 	ForgetLevelPlayer( player );
+	PhForgetHits( player );
 	g_players[player].present = false;
 	g_players[player].name[0] = 0;
 }
@@ -751,6 +754,7 @@ static void ForgetLostPlayers( uint32_t now )
 			info.present = false;
 			info.name[0] = 0;
 			ForgetLevelPlayer( i );
+			PhForgetHits( i );
 		}
 	}
 }

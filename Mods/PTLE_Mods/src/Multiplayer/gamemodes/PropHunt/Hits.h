@@ -34,5 +34,9 @@ bool PhPuppetSolid( int id );
 	/// the same number again is ignored). Only the prop's game acts on it.
 void PhReceiveHit( int hunter, int prop, int seq, int me );
 
+	/// That player is gone (or we are, to another room) : what's still to be said about hitting
+	/// them isn't, or whoever has their place next would be hit.
+void PhForgetHits( int player );
+
 	/// Evil Harry P's OnHit : our puppets' hits are ours.
 void InstallPuppetHitHook();

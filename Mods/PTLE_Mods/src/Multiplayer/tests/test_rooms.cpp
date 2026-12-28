@@ -3,6 +3,8 @@
 
 #include "tests/autotest.h"
 
+#include "gamemodes/PropHunt/Hits.h"
+
 #ifdef PTLE_MP_EMBEDTESTS
 
 static const char RENAMED[] = "renamed-b";
@@ -20,6 +22,25 @@ static bool SomeoneNamed( const char* name )
 {
 	for ( int i = 0; i < MAX_PEERS; i++ ) if ( g_players[i].present && strcmp( g_players[i].name, name ) == 0 ) return true;
 	return false;
+}
+
+// Hits still being said, to every place in the room but ours.
+static void QueueHits()
+{
+	const int me = g_transport ? g_transport->PlayerId() : -1;
+	for ( int i = 0; i < MAX_PEERS; i++ ) {
+		if ( i == me ) continue;
+		g_hitOut[i].number   = 1;
+		g_hitOut[i].left     = HIT_SENDS;
+		g_hitOut[i].lastSent = NetNowMs();
+	}
+}
+
+static int HitsQueued()
+{
+	int n = 0;
+	for ( int i = 0; i < MAX_PEERS; i++ ) if ( g_hitOut[i].left > 0 ) n++;
+	return n;
 }
 
 void StepRooms( EIHarry* harry, DWORD now )
@@ -44,8 +65,15 @@ void StepRooms( EIHarry* harry, DWORD now )
 	}
 	if ( g_roomTest == 1 ) {   // Stays : sees 2 leave, then come back renamed.
 		if ( step == 1 ) {
-			if ( Others() == 0 ) { Local::Check( "2 left for another room", true ); Local::Next( step, phaseStart, now ); }
+			static int theirs = -1;
+			for ( int i = 0; i < MAX_PEERS; i++ ) if ( g_players[i].present && i != (g_transport ? g_transport->PlayerId() : -1) ) theirs = i;
+			if ( Others() == 0 ) {
+				Local::Check( "2 left for another room", true );
+				Local::Check( "a hit on 2 isn't said to whoever comes next", theirs >= 0 && g_hitOut[theirs].left == 0 && HitsQueued() > 0 );
+				Local::Next( step, phaseStart, now );
+			}
 			else if ( t > 40000 ) { Local::Check( "2 left for another room", false ); step = 99; }
+			else QueueHits();
 		}
 		else if ( step == 2 ) {
 			if ( SomeoneNamed( RENAMED ) ) { Local::Check( "2 is back, under its new name", true ); step = 99; phaseStart = now; }
@@ -55,7 +83,10 @@ void StepRooms( EIHarry* harry, DWORD now )
 	else {   // 2 : another room, alone; then back, renamed.
 		if ( step == 1 && t >= 15000 ) {   // (Together a while first : the pair's check counts the snapshots received.)
 			mp_log( "[AT] Rooms : joining another room.\n" );
+			QueueHits();
+			const bool queued = HitsQueued() > 0;
 			JoinRoom( g_serverName, "elsewhere", g_myName, false );
+			Local::Check( "hits aren't taken to another room", queued && HitsQueued() == 0 );
 			Local::Next( step, phaseStart, now );
 		}
 		else if ( step == 2 && t >= 8000 ) {

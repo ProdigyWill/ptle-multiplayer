@@ -260,7 +260,9 @@ void StepHits( EIHarry* harry, DWORD now )
 	auto SkinShown = [&]( int slot, int player ) { return TestRemoteTriangles( slot ) == TRIANGLES[player - 1]; };
 
 	if ( g_hitTest == 1 ) {   // The prop.
-		if ( step == 0 && t >= 6000 ) {   // A few steps ahead : in front of the hunter, who starts on the same spot.
+		// (Once the hunter is playing : their game may have loaded much later.)
+		const bool both = other >= 0 && g_players[other].mode == MODE_PROP_HUNT;
+		if ( step == 0 && t >= 6000 && (both || t >= 45000) ) {   // A few steps ahead : in front of the hunter, who starts on the same spot.
 			InterlockedExchange( &g_holdMs, 350 ); InterlockedExchange( &g_holdKey, 'W' );
 			step = 10; phaseStart = now;
 		}
@@ -290,6 +292,16 @@ void StepHits( EIHarry* harry, DWORD now )
 				PhReceiveHit( other, me, 1, me );
 				g_peers[other].lastLevel = level;
 				Local::Check( "a hit from another level does nothing", g_hsMyRole == ROLE_HIDER && harry->m_healthValue > 0 );
+				// Two before the first tick somewhere else would begin the safe time (the hunter's own comes well after it).
+				ERLevel* const world = harry->m_world;
+				Local::Check( "(we arrived a while ago)", !HsArrivalSafe( harry ) );
+				harry->m_world = 0;
+				PhReceiveHit( other, me, 2, me );
+				harry->m_world = world;
+				Local::Check( "nor one as we arrive in another world", g_hsMyRole == ROLE_HIDER && harry->m_healthValue > 0 );
+				HsLevelLoaded();
+				PhReceiveHit( other, me, 3, me );
+				Local::Check( "nor one just after a level has loaded", g_hsMyRole == ROLE_HIDER && harry->m_healthValue > 0 );
 			}
 			if ( skins ) Local::Check( "we know the hunter's skin", other >= 0 && g_players[other].characterPath );
 			RequestSnapshot( "hit_0_prop_view" );
