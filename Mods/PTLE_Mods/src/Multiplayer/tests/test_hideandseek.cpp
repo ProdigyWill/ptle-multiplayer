@@ -120,19 +120,27 @@ void StepHideAndSeek( EIHarry* harry, DWORD now )
 			bool heard = me >= 0 && g_players[me].present && g_players[me].mode == MODE_PROP_HUNT && g_players[me].role == ROLE_HIDER;
 			Local::Check( "the room hears prop hunt and our role", heard );
 			RequestSnapshot( "hs_8_prop_hunt" );
-			g_testPadOn = false;
-			SendKey( VK_LSHIFT, true ); step = 22;
+			g_testPad[PAD_BUTTONS + g_swapButton] = 0x80;   // L1 held as the controller goes : the arrows are the keyboard's again.
+			step = 27;
 		}
+		else if ( step == 27 && t >= 23800 ) { g_testPadOn = false; step = 28; }
+		else if ( step == 28 && t >= 24300 ) { InterlockedExchange( &g_testArrowFrames, 0 ); SendKey( VK_RIGHT, true ); step = 29; }
+		else if ( step == 29 && t >= 24600 ) {
+			SendKey( VK_RIGHT, false );
+			Local::Check( "the controller gone with L1 held : the arrows reach the game", g_testArrowFrames > 0 );
+			step = 30;
+		}
+		else if ( step == 30 && t >= 25000 ) { SendKey( VK_LSHIFT, true ); step = 22; }
 		// The keyboard : Left Shift + Down.
-		else if ( step == 22 && t >= 23800 ) { SendKey( VK_DOWN, true ); step = 23; }
-		else if ( step == 23 && t >= 24100 ) { SendKey( VK_DOWN, false ); step = 24; }
-		else if ( step == 24 && t >= 24400 ) { SendKey( VK_LSHIFT, false ); step = 25; }
-		else if ( step == 25 && t >= 26000 ) {
+		else if ( step == 22 && t >= 25300 ) { SendKey( VK_DOWN, true ); step = 23; }
+		else if ( step == 23 && t >= 25600 ) { SendKey( VK_DOWN, false ); step = 24; }
+		else if ( step == 24 && t >= 25900 ) { SendKey( VK_LSHIFT, false ); step = 25; }
+		else if ( step == 25 && t >= 27500 ) {
 			Local::Check( "prop hunt : Left Shift + Down : a hunter again", g_hsMyRole == ROLE_SEEKER );
 			g_gameMode = MODE_OFF;
 			step = 26;
 		}
-		else if ( step == 26 && t >= 27000 ) {
+		else if ( step == 26 && t >= 28500 ) {
 			Local::Check( "game mode off : the timer and the HUD stop", !PlayingRoles() );
 			InterlockedExchange( &g_autotestDone, failures ? 2 : 1 );
 		}
@@ -152,7 +160,7 @@ void StepHideAndSeek( EIHarry* harry, DWORD now )
 			else if ( now - at >= 3000 ) InterlockedExchange( &g_autotestDone, failures ? 2 : 1 );
 		} };
 		g_puppetOffset.x = 0.0F;   // Puppets where the players are, as in play (not beside them).
-		g_gameMode = g_hsTest == 4 ? MODE_OFF : MODE_HIDE_AND_SEEK;   // 4 : the "seeker" isn't playing.
+		g_gameMode = g_hsTest == 4 ? MODE_PROP_HUNT : MODE_HIDE_AND_SEEK;   // 4 : the "seeker" plays prop hunt (a hunter), not this.
 		bool expectCatch = g_hsTest == 2;
 		struct Local { static void Check( const char* what, bool ok ) { mp_log( "[AT] HS : %s : %s\n", what, ok ? "ok" : "WRONG" ); if ( !ok ) failures++; } };
 		int me = g_transport ? g_transport->PlayerId() : -1;
@@ -280,7 +288,7 @@ void TestHsTick( EIHarry* harry )
 		for ( int i = 0; i < MAX_PEERS; i++ ) {
 			const PlayerInfo& info = g_players[i];
 			const Peer& p = g_peers[i];
-			if ( i == me || !info.present || info.role != ROLE_SEEKER || !p.puppet.beast || PeerInLimbo(&p) || !p.target ) continue;
+			if ( i == me || !info.present || info.mode != MODE_HIDE_AND_SEEK || info.role != ROLE_SEEKER || !p.puppet.beast || PeerInLimbo(&p) || !p.target ) continue;
 
 			const Vector3f& s = p.puppet.beast->EIBeast::m_position;
 			const float dx = s.x - harry->m_position.x, dy = s.y - harry->m_position.y, dz = s.z - harry->m_position.z;

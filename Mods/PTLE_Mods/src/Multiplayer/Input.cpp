@@ -419,11 +419,13 @@ void InstallInputHooks()
 // keys, numpad 5 and an arrow) : while the controller's swap button is in use, those keys
 // are hidden from the game as well.
 static const int KEY_BIND_ITEMS = 18;   // KEY_BINDINGS index (registry k0_18) : the item key, numpad 5.
-static bool g_padSwapMasking = false;   // RoleSwap_Gamepad hides the d-pad now.
+static const DWORD PAD_GONE_MS = 250;   // No poll of it for this long : the controller is gone, and hides nothing.
+static bool g_padSwapMasking = false;   // RoleSwap_Gamepad hides the d-pad now...
+static DWORD g_padSwapAt = 0;           // ...since its last poll (GetTickCount).
 
 static void RoleSwap_Keyboard( uint8_t* keys )
 {
-	if ( g_padSwapMasking ) {
+	if ( g_padSwapMasking && GetTickCount() - g_padSwapAt < PAD_GONE_MS ) {
 		for ( int i = 0; i < 4; i++ )
 			keys[DIK_ARROWS[i]] = 0;
 		const int items = ((const int*) KEY_BINDINGS)[KEY_BIND_ITEMS];
@@ -494,6 +496,7 @@ static void RoleSwap_Gamepad( DIJOYSTATE2* state )
 		else hat = 0xFFFFFFFF;
 	}
 	g_padSwapMasking = masking;
+	g_padSwapAt = GetTickCount();
 }
 
 // The player list key or button : a press shows or hides the list (F1's "Show

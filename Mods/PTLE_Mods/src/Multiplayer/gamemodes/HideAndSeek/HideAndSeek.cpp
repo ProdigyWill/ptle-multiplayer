@@ -187,7 +187,9 @@ static void CheckCaught( EIHarry* harry )
 	for ( int i = 0; i < MAX_PEERS; i++ ) {
 		const PlayerInfo& info = g_players[i];
 		const Peer& p = g_peers[i];
-		if ( i == me || !info.present || info.role != ROLE_SEEKER || !p.puppet.beast || PeerInLimbo(&p) || !p.target ) continue;
+		// (Prop hunt's hunters have the same role, but hit what they find.)
+		if ( i == me || !info.present || info.mode != MODE_HIDE_AND_SEEK || info.role != ROLE_SEEKER ) continue;
+		if ( !p.puppet.beast || PeerInLimbo(&p) || !p.target ) continue;
 
 		const Vector3f& s = p.puppet.beast->EIBeast::m_position;
 		const float dx = s.x - harry->m_position.x, dy = s.y - harry->m_position.y, dz = s.z - harry->m_position.z;

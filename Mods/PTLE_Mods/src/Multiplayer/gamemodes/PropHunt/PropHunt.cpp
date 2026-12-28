@@ -127,6 +127,8 @@ void PhUpdate( EIHarry* harry )
 		SetGameMode( MODE_OFF );
 		Toast( "Prop hunt is off : not in custom levels" );
 	}
+	// He dies in the part of his tick that the lock leaves out.
+	if ( harry->m_healthValue <= 0 ) SetLocked( false, "dead" );
 	PhUpdatePlacement( harry );
 	if ( PhIsProp() ) return;
 

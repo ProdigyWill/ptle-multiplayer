@@ -1,6 +1,8 @@
 // The F1 menu (PTLE_MP_MENUTEST=1) : keys, the mouse, and Harry standing still meanwhile.
 
 #include "tests/autotest.h"
+
+#include "Settings.h"
 #include "Characters.h"
 
 #include "ptle/levels/level_info.h"
@@ -8,6 +10,22 @@
 
 #ifdef PTLE_MP_EMBEDTESTS
 
+
+// Settings from before the emote wheel moved off L1.
+static bool OldWheelButtons()
+{
+	char ini[MAX_PATH];
+	sprintf_s( ini, "%s\\old.ini", g_logDir );
+	DeleteFileA( ini );
+	const bool fresh = ReadWheelButton( ini, -1, 4 ) == 8;
+	WritePrivateProfileStringA( "Keys", "EmoteButton", "4", ini );
+	const bool moved = ReadWheelButton( ini, -1, 4 ) == 8;
+	const bool taken = ReadWheelButton( ini, 8, 4 ) == 4;     // The player list has button 9.
+	WritePrivateProfileStringA( "Keys", "EmoteButton", "6", ini );
+	const bool chosen = ReadWheelButton( ini, -1, 4 ) == 6;
+	WritePrivateProfileStringA( "Keys", "EmoteWheelButton", "4", ini );
+	return fresh && moved && taken && chosen && ReadWheelButton( ini, -1, 4 ) == 4;   // Chosen since.
+}
 
 void StepMenu( EIHarry* harry, DWORD now )
 {
@@ -53,6 +71,7 @@ void StepMenu( EIHarry* harry, DWORD now )
 		case 0:
 			step++; break;
 		case 1:
+			Local::Check( "the wheel's button, from older settings", OldWheelButtons() );
 			InterlockedIncrement( &g_reqMenu ); step++; phaseStart = now; break;
 		case 2:   // Open, on the first page.
 			if ( t < 1000 ) break;

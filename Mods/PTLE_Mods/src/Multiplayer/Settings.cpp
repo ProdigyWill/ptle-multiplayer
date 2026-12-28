@@ -133,6 +133,19 @@ static void FindSettingsFile( char (&ini)[MAX_PATH] )
 	}
 }
 
+// EmoteWheelButton since its default moved off L1 (the role swap's) : an older EmoteButton
+// still counts, but for L1 itself (the old default, nearly always). It stays there if the
+// new one is taken.
+int ReadWheelButton( const char* ini, int listButton, int swapButton )
+{
+	static const int L1 = 4, SELECT = 8;
+	const int button = GetPrivateProfileIntA( "Keys", "EmoteWheelButton", -1, ini );
+	if ( button >= 0 ) return button;
+
+	const int old = GetPrivateProfileIntA( "Keys", "EmoteButton", L1, ini );
+	return old == L1 && listButton != SELECT && swapButton != SELECT ? SELECT : old;
+}
+
 // The menu's settings : the game mode, the keys, the emote wheels, the outfit and Retro
 // Harry's colors, and the display. (Some tests set them with environment variables.)
 static void ReadSettings( const char* ini )
@@ -143,16 +156,10 @@ static void ReadSettings( const char* ini )
 		for ( int i = 0; i < NUM_MODES; i++ ) if ( _stricmp( name, MODE_NAMES[i] ) == 0 ) g_gameMode = i;
 		g_swapButton = GetPrivateProfileIntA( "Keys", "RoleSwapButton", 4, ini );
 		g_swapKey = GetPrivateProfileIntA( "Keys", "RoleSwapKey", 0x2A, ini );
-		// The wheel's button, EmoteWheelButton since its default moved off L1 (the role swap's) :
-		// an older EmoteButton still counts, but for L1 itself (the old default, nearly always).
-		g_emoteButton = GetPrivateProfileIntA( "Keys", "EmoteWheelButton", -1, ini );
-		if ( g_emoteButton < 0 ) {
-			const int old = GetPrivateProfileIntA( "Keys", "EmoteButton", 8, ini );
-			g_emoteButton = old == 4 ? 8 : old;
-		}
+		g_listButton = GetPrivateProfileIntA( "Keys", "PlayerListButton", -1, ini );
+		g_emoteButton = ReadWheelButton( ini, g_listButton, g_swapButton );
 		g_emoteNeedsR1 = GetPrivateProfileIntA( "Keys", "EmoteNeedsR1", 0, ini ) != 0;
 		g_emoteKey = GetPrivateProfileIntA( "Keys", "EmoteKey", 0x14, ini );
-		g_listButton = GetPrivateProfileIntA( "Keys", "PlayerListButton", -1, ini );
 		g_listKey = GetPrivateProfileIntA( "Keys", "PlayerListKey", -1, ini );
 		LoadEmoteWheels( ini );
 		GetPrivateProfileStringA( "Appearance", "Outfit", "Default", name, sizeof(name), ini );

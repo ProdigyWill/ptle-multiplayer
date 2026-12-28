@@ -23,6 +23,8 @@
 #include "ptle/types/types.h"
 #include "ptle/containers/HashMap/HashMap.h"
 
+#include <vector>
+
 #ifdef PTLE_MP_EMBEDTESTS
 
 GET_METHOD( 0x5EBA90, void, ScheduleWorldLoad, void*, uint32_t, bool );
@@ -476,6 +478,52 @@ static bool StepPlacement( EIHarry* harry, DWORD now, int puppetId, int& failure
 	return false;
 }
 
+// The level's objects with that model : true if all of them are broken (they stay in the level).
+static const uint32_t BREAKABLE_BROKEN = 0x2A8;   // EIHavokBreakable : 1 once it's smashed.
+
+static bool AllBroken( uint32_t model )
+{
+	int all = 0, drawable = 0, broken = 0;
+	for ( HashMapEntry* e = Gizmod::getLevel()->m_entitiesByID.m_iterateFirst; e; e = e->m_iterateNext ) {
+		EIStaticModel* m = type_cast<EIStaticModel>( (EInstance*) e->m_ptr );
+		if ( !m || m->m_modelCRC != model ) continue;
+		all++;
+		if ( m->m_modelResource && *(void**) ((uint8_t*) m + 0x158) ) drawable++;
+		if ( *(const uint32_t*) ((const uint8_t*) m + BREAKABLE_BROKEN) ) broken++;
+	}
+	mp_log( "[AT] Disguise : %d objects with model 0x%.8X, %d with render items, %d broken.\n", all, model, drawable, broken );
+	return all > 0 && broken == all;
+}
+
+// Harry hits each of them, as with a charged strike.
+static void SmashObjects( EIHarry* harry, uint32_t model )
+{
+	std::vector<EInstance*> objects;
+	for ( HashMapEntry* e = Gizmod::getLevel()->m_entitiesByID.m_iterateFirst; e; e = e->m_iterateNext ) {
+		EIStaticModel* m = type_cast<EIStaticModel>( (EInstance*) e->m_ptr );
+		if ( m && m->m_modelCRC == model ) objects.push_back( m );
+	}
+	for ( EInstance* object : objects ) {
+		GET_METHOD( (*(void***) object)[0xC8 / 4], void, OnHit, EInstance*, float, EInstance*, uint32_t, Vector3f*, float, void* );
+		Vector3f direction = { 1.0F, 0.0F, 0.0F };
+		OnHit( object, 10.0F, harry, 0x4, &direction, 1.0F, 0 );
+	}
+}
+
+// A line down through the placed copy of our disguise meets it.
+static bool DisguiseIsSolid( EIHarry* harry )
+{
+	GET_METHOD( 0x620240, bool, ModelSegment, EIStaticModel*, uint32_t*, Vector3f*, Vector3f*, void* );
+	bool passable;
+	EIStaticModel* model = PlacedDisguise( MAX_PEERS, *PhMyDisguise(), passable );
+	if ( !model ) return false;
+	const AABB& b = model->m_bounds;
+	Vector3f above = { (b.m_min.x + b.m_max.x) * 0.5F, (b.m_min.y + b.m_max.y) * 0.5F, b.m_max.z + 5.0F };
+	Vector3f below = { above.x, above.y, b.m_min.z - 5.0F };
+	uint8_t hit[128] = {};
+	return ModelSegment( model, &harry->m_collisionFilter, &above, &below, hit );
+}
+
 void StepDisguise( EIHarry* harry, DWORD now )
 {
 	if ( g_disguiseTest >= 2 ) {
@@ -640,6 +688,23 @@ void StepDisguise( EIHarry* harry, DWORD now )
 		HsSetRole( ROLE_HIDER );
 		PhCycleDisguise( 1, "test" );
 		g_testPadOn = false;
+		Local::Check( "(whole crates)", !AllBroken( PhMyDisguise()->model ) );
+		SmashObjects( harry, PhMyDisguise()->model );
+		sub = 0; step = 60; phaseStart = now;
+		break;
+
+	case 60:   // Every object like it smashed : a prop can still pick it.
+		if ( t < 3000 ) break;
+		if ( sub == 0 ) {   // Its copy made anew, from a broken one.
+			Local::Check( "(all of them smashed)", AllBroken( PhMyDisguise()->model ) );
+			ForgetDisguiseCopies();
+			harryDraws = g_disguiseDraws[MAX_PEERS];
+			sub = 1;
+		}
+		if ( t < 3600 ) break;
+		Local::Check( "every crate smashed : still disguised as one", g_disguiseDraws[MAX_PEERS] > harryDraws );
+		Local::Check( "and still solid", DisguiseIsSolid( harry ) );
+		RequestSnapshot( "disguise_12_smashed" );
 		mp_log( "[AT] Disguise : going to Spinja Lair, disguised.\n" );
 		ScheduleWorldLoad( (void*) 0x917028, OTHER_LEVEL, false );
 		step = 8; phaseStart = now;
@@ -746,6 +811,19 @@ void StepDisguise( EIHarry* harry, DWORD now )
 	case 13:
 		if ( t < 500 ) break;
 		g_testDisguiseOn = false;
+		g_gameMode = MODE_PROP_HUNT;
+		HsSetRole( ROLE_HIDER );
+		PhToggleLock( "test" );
+		harry->m_healthValue = 0;   // An enemy's last hit.
+		step = 14; phaseStart = now;
+		break;
+
+	case 14:   // The lock leaves out the part of his tick where he dies.
+		if ( t < 500 ) break;
+		if ( sub != 14 ) { sub = 14; Local::Check( "a locked prop that dies is let go", !g_phLocked ); }
+		if ( t < 10000 ) break;
+		Local::Check( "and comes back", harry->m_healthValue > 0 );
+		g_gameMode = MODE_OFF;
 		InterlockedExchange( &g_autotestDone, failures ? 2 : 1 );
 		break;
 	}

@@ -338,7 +338,7 @@ static LevelFlag Top( const AABB& box )
 
 void StepLevelDuo( EIHarry* harry, DWORD now )
 {
-	static const DWORD WATCH_FROM = 9000, WATCH_TO = 23000, RIDE_TO = 30000;
+	static const DWORD WATCH_FROM = 9000, WATCH_TO = 23000, RIDE_TO = 30000, RIDE_LONGEST = 70000;
 	static int seen = 0, on = 0;
 	static float lowest = 1e9F, highest = -1e9F;
 
@@ -352,7 +352,14 @@ void StepLevelDuo( EIHarry* harry, DWORD now )
 		return;
 	}
 	if ( g_levelTest == 8 ) {
-		if ( elapsed < RIDE_TO ) return;
+		if ( g_step == 1 && elapsed > 2000 ) {   // Again : it moved on while he landed, and he may stand at its edge.
+			PutHarry( harry, Top( box ) );
+			g_step = 2;
+		}
+		// Until the watcher has seen enough and left : their game may have started much later.
+		bool watched = false;
+		for ( int i = 0; i < MAX_PEERS; i++ ) watched |= i != g_transport->PlayerId() && g_players[i].present;
+		if ( elapsed < (watched ? RIDE_LONGEST : RIDE_TO) ) return;
 		Check( "still riding", harry->m_position.z > box.m_max.z - 1.0F );
 		InterlockedExchange( &g_autotestDone, g_wrong ? 2 : 1 );
 		return;

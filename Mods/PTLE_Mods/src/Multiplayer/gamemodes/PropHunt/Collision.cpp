@@ -49,7 +49,7 @@ static_assert( offsetof(Intersection, instance) == 0x28, "PC collision result" )
 
 // Plants and objects without collision geometry use the drawn model's box.
 // Clip the segment against each pair of faces, expanded by the sweep radius.
-static bool HitBounds( const AABB& bounds, const Vector3f& start, const Vector3f& end, float radius, bool passable, Intersection& hit )
+static bool HitBounds( const AABB& bounds, const Vector3f& start, const Vector3f& end, float radius, bool fromInside, Intersection& hit )
 {
 	float enter = 0.0F, leave = 1.0F;
 	int face = -1;
@@ -74,10 +74,10 @@ static bool HitBounds( const AABB& bounds, const Vector3f& start, const Vector3f
 		leave = fminf( leave, last );
 		if ( enter > leave ) return false;
 	}
-	// A hunter can start a swing inside foliage. Use its nearest face for the
-	// normal at time zero. Inside a solid prop, allow movement back out.
+	// A hunter can start a swing inside foliage, or right against a solid prop. Use
+	// its nearest face for the normal at time zero.
 	if ( face < 0 ) {
-		if ( !passable ) return false;
+		if ( !fromInside ) return false;
 		float nearest = 1e30F;
 		for ( int i = 0; i < 3; i++ ) {
 			const float low  = start.data[i] - bounds.m_min.data[i];
@@ -178,7 +178,7 @@ static bool Intersect( EIEvilHarryP* self, uint32_t* filter, Vector3f* start, Ve
 	const uint32_t COLLISION_RESOURCE = 0x15C;
 	bool found;
 	if ( passable || !*(void**) ((uint8_t*) model + COLLISION_RESOURCE) )
-		found = HitBounds( model->m_bounds, *start, *end, radius, passable, *hit );
+		found = HitBounds( model->m_bounds, *start, *end, radius, !movement, *hit );   // (Harry himself can move back out.)
 	else if ( sweep )
 		found = ModelSweep( model, filter, start, end, radius, hit );
 	else

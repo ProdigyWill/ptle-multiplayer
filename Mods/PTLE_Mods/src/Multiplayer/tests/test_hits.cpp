@@ -83,6 +83,16 @@ static int CheckHitboxes( EIHarry* harry, int id )
 	Check( "foliage takes a segment hit", Segment( p, attack, &start, &end, result ) );
 	Vector3f inside = { at.x, at.y, start.z };
 	Check( "a swing starts inside foliage", Sweep( p, attack, &inside, &end, 0.2F, result ) );
+	// A solid one without collision data of its own (the crate's put aside) : its box.
+	d.passable = false;
+	EIStaticModel* boxed = PlaceDisguise( id, d, p->m_transformMatrix, body, info.placement );
+	void*& ownCollision = *(void**) ((uint8_t*) boxed + 0x15C);
+	void* const crateCollision = ownCollision;
+	ownCollision = 0;
+	Check( "a swing starts inside a solid prop's box", Sweep( p, attack, &inside, &end, 0.2F, result ) && *(void**) (result + 0x28) == p );
+	Check( "Harry can move back out of it", !Sweep( p, &harry->m_collisionFilter, &inside, &end, 0.2F, result ) );
+	Check( "but not into it", Sweep( p, &harry->m_collisionFilter, &start, &end, 0.2F, result ) );
+	ownCollision = crateCollision;
 	const int saved = info.disguise;
 	info.disguise = NO_DISGUISE;
 	Check( "back to Harry", Sweep( p, &harry->m_collisionFilter, &start, &end, 0.2F, result ) );
