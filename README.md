@@ -138,7 +138,8 @@ a bit more than Harry's height from where he stands, sideways, up or down.
 Nothing stops it, so it can go into the ground or through a wall: agree with the
 other players on what's fair. Unlocking puts it back on Harry, facing his way.
 
-Custom levels have no disguises, and a prop can't lock itself in place there.
+Prop hunt can't be played in [custom levels](#custom-levels): it turns off when you
+enter one, and you can turn it on again once you're out.
 
 ## Custom levels
 

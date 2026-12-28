@@ -5,6 +5,7 @@
 #include "Placement.h"
 
 #include "AnimViewer.h"
+#include "MenuPages.h"
 #include "Multiplayer.h"
 #include "Network.h"
 #include "Render.h"   // The camera.
@@ -84,15 +85,7 @@ void PhCycleDisguise( int step, const char* how )
 
 void PhToggleLock( const char* how )
 {
-	if ( !PhIsProp() ) return;
-
-	// A custom level moves him itself (its flags, hazards, races), and a locked one would hang
-	// where he is. It has no disguises to hide in anyway.
-	if ( PlayingLevel() ) {
-		Toast( "No locking in a custom level" );
-		return;
-	}
-	SetLocked( !g_phLocked, how );
+	if ( PhIsProp() ) SetLocked( !g_phLocked, how );
 }
 
 const Disguise* PhMyDisguise()
@@ -128,6 +121,12 @@ bool PhDrawPuppetDisguise( int id, const Matrix4f& at, const PlayerSnapshot* bod
 
 void PhUpdate( EIHarry* harry )
 {
+	// Not in custom levels : they have no disguises, and move him themselves (their flags,
+	// hazards, races). The F1 page doesn't offer it there either.
+	if ( PlayingPropHunt() && PlayingLevel() ) {
+		SetGameMode( MODE_OFF );
+		Toast( "Prop hunt is off : not in custom levels" );
+	}
 	PhUpdatePlacement( harry );
 	if ( PhIsProp() ) return;
 

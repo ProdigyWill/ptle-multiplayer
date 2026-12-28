@@ -9,6 +9,7 @@
 #include "levels/LevelGear.h"
 #include "levels/LevelObjects.h"
 #include "levels/LevelSignals.h"
+#include "levels/LevelsMenu.h"
 #include "levels/LevelShots.h"
 #include "Idles.h"
 #include "Render.h"
@@ -518,7 +519,34 @@ void StepLevelMenu( EIHarry* harry, DWORD now )
 	case 6:
 		if ( elapsed < 900 ) return;
 		RequestSnapshot( "level_2_playing" );
+		g_phaseStart = now;
+		g_step = 60;
+		break;
+	case 60:   // Prop hunt's page meanwhile : nothing to turn on.
+		if ( elapsed < 300 ) return;
+		g_menu.GoTo( "Prop hunt" );
+		g_phaseStart = now;
+		g_step = 61;
+		break;
+	case 61: {
+		if ( elapsed < 700 ) return;
+		float x, y;
+		Check( "prop hunt can't be turned on in a custom level", g_menu.CurrentPage() == PROP_HUNT_PAGE && !g_menu.RowCenter( 0, &x, &y ) );
+		RequestSnapshot( "level_2b_prop_hunt" );
+		g_phaseStart = now;
+		g_step = 62;
+		break;
+	}
+	case 62:
+		if ( elapsed < 300 ) return;
+		g_menu.GoTo( LEVELS_PAGE_NAME );
+		g_phaseStart = now;
+		g_step = 63;
+		break;
+	case 63:
+		if ( elapsed < 700 ) return;
 		ClickRow( 1 );   // Race, Start again, Leave.
+		g_step = 6;
 		Next( now );
 		break;
 	case 7:   // The flag he grabbed is forgotten : a fall goes back to the start too.

@@ -44,8 +44,8 @@ title; players with another version are marked on its Players page.
   crates, vases, snowmen...); the F1 page says how many the level you're in
   has. Hunters find props by hitting them with any attack (not torch fire) : a
   hit prop dies and comes back as a hunter, and everyone hears who found whom.
-  A prop can't be hit for 3 seconds after arriving. Custom levels have no disguises, and a
-  prop can't lock itself in place there.
+  A prop can't be hit for 3 seconds after arriving. It can't be played in custom levels :
+  it turns off when you enter one.
 - Prop hunt : place a locked prop precisely. Left and right (the d-pad or the arrows)
   turn it, a tap for about a degree, up and down raise and lower it, and L1 + the left
   stick (or Left Shift + the movement keys) moves it a little. It can go into the ground

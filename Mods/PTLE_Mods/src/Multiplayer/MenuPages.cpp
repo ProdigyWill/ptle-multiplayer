@@ -19,6 +19,7 @@
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
 #include "gamemodes/PropHunt/PropHunt.h"
 #include "gamemodes/PropHunt/Disguises.h"
+#include "levels/CustomLevels.h"
 #include "levels/LevelHud.h"
 #include "levels/LevelsMenu.h"
 #include "tests.h"
@@ -262,7 +263,7 @@ static const char* BindingName( const int* target )
 // The player list's can be none : Backspace while it waits.
 static bool MayBeNone( const int* target ) { return target == &g_listButton || target == &g_listKey; }
 
-static void SetGameMode( int mode )
+void SetGameMode( int mode )
 {
 	if ( mode == g_gameMode ) return;
 	if ( g_gameMode == MODE_HIDE_AND_SEEK ) HsExit();
@@ -595,7 +596,11 @@ static void RolesPage( const RolesPageText& text )
 {
 	g_menu.Section( "Settings" );
 	bool on = g_gameMode == text.mode;
-	if ( g_menu.Toggle( "Enabled", &on, text.enabled ) ) SetGameMode( on ? text.mode : MODE_OFF );
+	if ( text.mode == MODE_PROP_HUNT && PlayingLevel() ) {   // (Turned off there : PhUpdate.)
+		g_menu.Info( "Enabled", "Not in custom levels", Menu::DIM );
+		on = false;
+	}
+	else if ( g_menu.Toggle( "Enabled", &on, text.enabled ) ) SetGameMode( on ? text.mode : MODE_OFF );
 	char hidden[16];
 	if ( on ) {
 		int role = g_hsMyRole;
