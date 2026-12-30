@@ -942,6 +942,7 @@ void DrawMenu( float sw, float sh, float h )
 	else g_editLoaded = false;   // (Shown again : what we joined with, not what was left typed.)
 	if ( g_menu.Page(LEVELS_PAGE_NAME, "Levels made for this mod. Pick one, and the room can join you in it.", ICON_LEVELS) )
 		LevelsPage();
+	else LevelsPageLeft();
 	g_menu.End();
 	InterlockedExchange( &g_menuTyping, g_menu.IsTyping() ? 1 : 0 );
 	if ( const char* copy = g_menu.CopyText() )
@@ -975,6 +976,7 @@ void SetMenuOpen( bool open )
 {
 	if ( open == g_menu.IsOpen() ) return;
 	if ( open ) {
+		LevelsPageLeft();   // (It may be the page shown first, again.)
 		g_menu.Open();
 		if ( InvitationCardShown() ) g_menu.GoTo( LEVELS_PAGE_NAME );   // Its key was "F1 : join".
 		g_wheelUi.open = false;
