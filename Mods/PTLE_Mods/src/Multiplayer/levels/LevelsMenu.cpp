@@ -24,7 +24,7 @@
 static const int PRESS_AGAIN_MS = 4000;
 
 static std::vector<FoundLevel> g_found;   // Ours.
-static DWORD g_shownAt = 0;               // The page, last (GetTickCount).
+static bool g_shown = false;              // The page was, in the menu's last frame.
 static int g_cursor = 0, g_scroll = 0;    // The list's.
 static DWORD g_raceAskedAt = 0;           // Race pressed once while one is on (GetTickCount).
 static bool g_wasGetting = false;         // The page showed a level on its way, the last time it was drawn.
@@ -289,14 +289,21 @@ static float Now()
 	return rows + MusicRows();
 }
 
+void LevelsPageLeft()
+{
+	g_shown      = false;
+	g_wasGetting = false;   // (One that comes while the page isn't shown : he's there already when it is again.)
+}
+
+#ifdef PTLE_MP_EMBEDTESTS
+volatile long g_testSlowPage = 0;
+#endif
+
 void LevelsPage()
 {
 	// Read afresh each time the page is opened : files come and go.
-	if ( GetTickCount() - g_shownAt > 250 ) {
-		ReadLibrary( g_found );
-		g_wasGetting = false;   // (One that came while the page was closed : he's there already.)
-	}
-	g_shownAt = GetTickCount();
+	if ( !g_shown ) ReadLibrary( g_found );
+	g_shown = true;
 
 	static const float PAGE_ROWS = 13.0F, LIST_ROW = 1.05F;   // (A line of the list next to a row, at most.)
 	static const int FEWEST = 3, MOST = 9;
@@ -305,4 +312,7 @@ void LevelsPage()
 	used += Now();
 	const int visible = (int) ((PAGE_ROWS - used - SECTION_ROWS) / LIST_ROW);
 	LevelList( visible < FEWEST ? FEWEST : visible > MOST ? MOST : visible );
+#ifdef PTLE_MP_EMBEDTESTS
+	if ( const long ms = InterlockedExchange( &g_testSlowPage, 0 ) ) Sleep( ms );
+#endif
 }
