@@ -154,7 +154,7 @@ void StepMenu( EIHarry* harry, DWORD now )
 					SkinNameError("../Orbit") && SkinNameError("orbit") && SkinNameError("NUL") && SkinNameError("Off") &&
 					SkinNameError(" Star") && SkinNameError("Star.") && SkinNameError("12345678901234567890123456789012") );
 				char suggested[32];
-				SuggestSkinName( suggested, "Kit" );
+				SuggestSkinName( suggested, "", "Kit" );
 				Local::Check( "Default download name", !strcmp(suggested, "From Kit") );
 			}
 			// Capture the selection before sending the next key.

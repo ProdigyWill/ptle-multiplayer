@@ -30,6 +30,11 @@ title; players with another version are marked on its Players page.
   Share; on an Xbox controller, clicking the left stick), not L1 : L1 is the
   role swap's. If you had L1 for the wheel (the old default), it moves to button
   9, unless your player list already has that one; a button you chose yourself stays. You can change it in F1, Controls.
+- **Custom skins** : a skin you download keeps the name its owner gave it, instead of "From" and
+  their name (with a number if you already have one called that). You see the name in the list
+  before you download, and can still choose your own.
+- **Custom skins** : changing to another copy of the same skin turns sharing off too, as changing
+  skins always did.
 - **Hide and seek** : swap between hider and seeker with L1 (or Left Shift) +
   **down**, as in prop hunt (it was left or right).
 

@@ -39,6 +39,8 @@ bool TestDisclaimerBlocks( int player, bool open );
 bool TestSkinError();
 int TestDownloadBytes();
 bool TestAwaitingConsent();
+const char* TestSkinName();
+void TestShare();
 bool TestInvalidSkins();
 int TestCharacterTriangles();
 int TestRemoteTriangles( int slot );

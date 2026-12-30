@@ -562,6 +562,16 @@ static void ReceiveInfo( const Arrival& a )
 		info.placement.z      = fmaxf( -RISE_MAX, fminf( RISE_MAX, z / PLACEMENT_MOVE_UNITS ) );
 	}
 
+	// What a shared skin is called there. Note : any bytes can come, and only a clean name is kept.
+	char skinName[MAX_SKIN_NAME + 1] = "";
+	if ( r.getPtr() + 5 <= a.length && !memcmp(r.getDataPtr(), "NAM1", 4) ) {
+		r.seek( 4 );
+		int skinLength = 0;
+		r.read<uint8_t>( skinLength );
+		if ( (int) r.getPtr() + skinLength <= a.length ) CleanSkinName( (const char*) r.getDataPtr(), skinLength, skinName );
+	}
+	strcpy_s( info.skinName, info.sharing ? skinName : "" );
+
 	info.lastInfo = a.now;
 
 	// Update presence.
@@ -682,15 +692,15 @@ void SendInfoSoon()
 
 // Who we are and where, once a second. In order : level, name, outfit, retro colors,
 // version, role (and hide time with one), flags, game mode, disguise, prop flags, custom
-// skin (with one), the disguise's placement (if it's turned or moved). Note : new fields go
-// last, so older versions still read the ones they know. The last two start with a tag :
-// a version from before the placement takes it for a skin it doesn't know, or skips it.
+// skin (with one), the disguise's placement (if it's turned or moved), the skin's name (while
+// it's shared). Note : new fields go last, so older versions still read the ones they know. The
+// last three start with a tag : a version that doesn't know one skips it.
 static void SendInfo( int me, uint32_t now, uint32_t level )
 {
 	if ( me < 0 || (now - g_lastInfoSent < INFO_INTERVAL_MS && !g_infoSoon) ) return;
 	g_lastInfoSent = now;
 	g_infoSoon = false;
-	uint8_t info[PACKET_HEADER_SIZE + 5 + MAX_NAME + 1 + sizeof(g_myColors) + 1 + MAX_VERSION + 9 + 4 + CHARACTER_ID_SIZE + 1 + 4 + 8];
+	uint8_t info[PACKET_HEADER_SIZE + 5 + MAX_NAME + 1 + sizeof(g_myColors) + 1 + MAX_VERSION + 9 + 4 + CHARACTER_ID_SIZE + 1 + 4 + 8 + 4 + 1 + MAX_SKIN_NAME];
 	MemoryWriter w(info, sizeof(info));
 
 	const uint32_t where = g_haveLocal ? level : 0;
@@ -733,6 +743,12 @@ static void SendInfo( int me, uint32_t now, uint32_t level )
 		w.write<int16_t>( (int16_t) (placement.x * PLACEMENT_MOVE_UNITS) );
 		w.write<int16_t>( (int16_t) (placement.y * PLACEMENT_MOVE_UNITS) );
 		w.write<int16_t>( (int16_t) (placement.z * PLACEMENT_MOVE_UNITS) );
+	}
+	if ( const char* name = SharedSkinName() ) {
+		const int n = (int) strnlen( name, MAX_SKIN_NAME );
+		w.write( "NAM1", 4 );
+		w.write<uint8_t>( n );
+		w.write( name, n );
 	}
 
 	g_transport->Send( info, w.getPtr() );

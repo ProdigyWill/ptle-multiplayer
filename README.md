@@ -61,8 +61,9 @@ it under **Appearance > Outfits**, where you can also edit Retro Harry's colors.
 
 Stay on **Appearance > Custom skins**. Select
 a skin and turn on **Share with room** to let anyone in the room save the
-model you are wearing. Sharing starts
-off and resets when you switch models or rooms. Only offer files you can distribute.
+model you are wearing. They see the name it has on your PC (not its folder).
+Sharing starts
+off and resets when you switch skins (even to a copy of the same one) or rooms. Only offer files you can distribute.
 Sharing needs a relay that supports it. On an older one, players who already have
 the same file still see it.
 
@@ -74,9 +75,11 @@ Choose **Keep downloads off** to decline. You can review the notice again later.
 **I accept the risks** enables the download buttons for this room only.
 
 To request a skin, select **Download** beside your friend's name.
-Check the sender and short SHA-256 fingerprint. **Save as** suggests a local
-name such as `From Kit`, adding a number if needed. To change it, select
-the field, type a name without the extension and press Enter. Choose
+Check the sender and short SHA-256 fingerprint. **Save as** suggests the name
+your friend gave it, adding a number if you already have one called that. To
+change it, select the field, type a name without the extension and press Enter.
+Only letters, digits, spaces, hyphens and underscores of their name are used,
+and saving never replaces a file. Choose
 **Confirm download** to start.
 Use **Cancel** to stop. You can follow progress on Custom skins. The relay and
 the sender can see the request. The relay carries the file in plain UDP.
@@ -92,7 +95,7 @@ Cancelling or turning off sharing leaves previously saved files in place.
 ### Renaming a skin
 
 Select the skin under **Wearing**, then select **Rename** and type a new name.
-Enter renames the local file. Esc cancels the edit. Names stay on your PC. Changing a name
+Enter renames the local file. Esc cancels the edit. Changing a name
 does not change the model, its sharing status or your friends' copies.
 
 Choose **Off** to return to your regular outfit. The game remembers your
