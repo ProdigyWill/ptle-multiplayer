@@ -62,7 +62,7 @@ void RequestPlayEmote( int id );
 // Emotes.cpp's.
 
 extern int g_wheelCount;
-extern int g_emoteButton;   // DirectInput button held for the wheel : L1 / LB.
+extern int g_emoteButton;   // DirectInput button held for the wheel : Select / Share (button 9).
 extern bool g_emoteNeedsR1;   // ... with R1 / RB too.
 extern int g_emoteKey;   // DirectInput key code : T.
 extern int g_wheelIndex;   // The wheel up in the game (kept between openings).
@@ -99,6 +99,11 @@ extern WheelUi g_wheelUi;
 
 void Emote_Gamepad( DIJOYSTATE2* state );
 void Emote_Keyboard( uint8_t* keys );
+
+	/// What a hold (an emote's ending, a locked prop) leaves to the game : the camera's
+	/// keys and buttons, the wheel's, the function keys, Shift, Ctrl, Alt.
+bool KeyKeepsEmote( int k );
+bool IsCameraButton( int b );
 void DrawWheel( float sw, float sh, float h );
 
 

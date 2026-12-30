@@ -1,0 +1,484 @@
+# Prop hunt's disguises, level by level. scripts/make-disguises.py makes disguises_data.h
+# from this file (run it after editing : python -I scripts/make-disguises.py).
+#
+# A level : [CRC Name] (the CRC and name from shared/ptle/levels/level_info.cpp).
+# A disguise : model CRC, scale, lift, movement, name. The model is one of the level's own objects
+# (EIStaticModel::m_modelCRC; the disguise test's survey lists them). Scale : times the
+# level object's size. Lift : up (or down, below 0) from its lowest point at Harry's feet.
+# Walk through plants marked pass. Both solid and pass disguises take hits.
+# The order here is the order the disguise keys go through them.
+#
+# Levels with no list (too few objects to hide among, or not checked) : see the prop hunt
+# plan doc. Each level's pictures : tools/contact-sheet.py after a ds-<CRC> survey.
+
+[0xEA667977 Abandoned Cavern]
+0x9D10286D  1.0  0.0  solid  Fragile crate
+0xFEC4DF04  1.0  0.0  solid  Metal crate
+0xFA5FE9AB  1.0  0.0  solid  Porcupine crate
+0x62270AD3  1.0  0.0  solid  Stone post
+0xA7A26FCB  1.0  0.0  solid  Stone well
+0x816D97BF  1.0  0.0  solid  Treasure idol
+0xC1C22880  1.0  0.0  solid  Torn rope net
+0x2E0043BE  1.0  0.0  solid  Torn metal net
+0x2AF59383  1.0  0.0  solid  Metal floor grates
+
+[0x70EBFCA3 Altar of Huitaca]
+0x62270AD3  1.0  0.0  solid  Stone post
+0x38B58053  1.0  0.0  pass   Leafy plant
+0xB16C6955  1.0  0.0  pass   Big leafy plant
+0xC69C03AF  1.0  0.0  pass   Grass tuft
+0xBDD790D1  1.0  0.0  solid  Skull vase
+0xA7A26FCB  1.0  0.0  solid  Stone well
+0x816D97BF  1.0  0.0  solid  Treasure idol
+0x841BA6D0  1.0  0.0  solid  Stone blocks
+0x00601490  1.0  0.0  pass   Red-leaf bush
+
+[0x69F0CDE2 Battered Bridge]
+0x62270AD3  1.0  0.0  solid  Stone post
+0x00601490  1.0  0.0  pass   Red-leaf bush
+0xC69C03AF  1.0  0.0  pass   Grass tuft
+0xF1C21B53  1.0  0.0  solid  Coconut
+0x79582320  1.0  0.0  solid  Bird on a post
+0xA7A26FCB  1.0  0.0  solid  Stone well
+0x816D97BF  1.0  0.0  solid  Treasure idol
+0xDF1B2CF4  1.0  0.0  solid  Mossy bridge section
+0xA81C1C62  1.0  0.0  solid  Rope bridge section
+0x8F5070FA  1.0  0.0  solid  Small gold idol
+0x0D5EC528  1.0  0.0  solid  Stone mouth
+0xAF71D87B  1.0  0.0  solid  Bridge deck 1
+0x38B58053  1.0  0.0  pass   Leafy plant
+0x367889C1  1.0  0.0  solid  Bridge deck 2
+0xD876E8ED  1.0  0.0  solid  Bridge deck 3
+0xB16C6955  1.0  0.0  pass   Big leafy plant
+0x46127D4E  1.0  0.0  solid  Bridge deck 4
+0x417FB957  1.0  0.0  solid  Bridge deck 5
+
+[0x0EF63551 Bittenbinder's Camp]
+0x62270AD3  1.0  0.0  solid  Stone post
+0xB16C6955  1.0  0.0  pass   Big leafy plant
+0x38B58053  1.0  0.0  pass   Leafy plant
+0xF1C21B53  1.0  0.0  solid  Coconut
+0x816D97BF  1.0  0.0  solid  Treasure idol
+0xE49689B4  1.0  0.0  solid  Camp tripod and stones
+0xD2AE5994  1.0  0.0  solid  Rising Strike Plank
+0xA1EF43BB  1.0  0.0  solid  Tent
+0xC2FF0291  1.0  0.0  solid  Plane wreck
+0x65D74F9E  1.0  0.0  solid  Plane fragment
+0xA7A26FCB  1.0  0.0  solid  Stone well
+0x1087F528  1.0  0.0  solid  Fallen log
+0x7EC4F637  1.0  0.0  solid  Tank
+0x916F329E  1.0  0.0  solid  Broken temple wall
+0x11D6C3E9  1.0  0.0  solid  Tall dead tree
+
+[0xCD944049 Butterfly Glade]
+0x62270AD3  1.0  0.0  solid  Stone post
+0xC69C03AF  1.0  0.0  pass   Grass tuft
+0xB16C6955  1.0  0.0  pass   Big leafy plant
+0x2E901F07  1.0  0.0  solid  Torch
+0x816D97BF  1.0  0.0  solid  Treasure idol
+0x38B58053  1.0  0.0  pass   Leafy plant
+0xA7A26FCB  1.0  0.0  solid  Stone well
+0x9FF482CA  1.0  0.0  solid  Spiked column
+
+[0x8B372E42 Cavern Lake]
+0x37FA19D6  1.0  0.0  solid  Frosty post
+0x9ADD8452  1.0  0.0  solid  Penguin nest
+0x04ADF9C7  1.0  0.0  solid  Broken spike
+0x5F2D01CC  1.0  0.0  solid  Frozen well
+0x63AF6D31  1.0  0.0  solid  Hanging icicles
+0xB67BF3C1  1.0  0.0  solid  Giant ice crystal
+
+[0x8147EA91 Copacanti Lake]
+0x37FA19D6  1.0  0.0  solid  Frosty post
+0x0C9EA592  1.0  0.0  solid  Stone drum
+0x8D758C1B  1.0  0.0  solid  Ice crystal
+0x5F2D01CC  1.0  0.0  solid  Frozen well
+0x816D97BF  1.0  0.0  solid  Treasure idol
+0xE845D57F  1.0  0.0  solid  Ice wall
+0xBBA5B7F6  1.0  0.0  solid  Large ice crystal
+0x98EBCFCF  1.0  0.0  solid  Stone drum
+0xDD20B31B  1.0  0.0  solid  Stone slab
+0x0AB55F39  1.0  0.0  solid  Stone dais
+0xA79F9E08  1.0  0.0  solid  Carved stone panel
+0x5B3AA1CB  1.0  0.0  solid  Stone face wall
+0x892F6456  1.0  0.0  solid  Stone pavilion
+0x12BE749A  1.0  0.0  solid  Ice sheet
+0x4F81D008  1.0  0.0  solid  Broken carved column
+
+[0xEE8F6900 Crash Site]
+0x62270AD3  1.0  0.0  solid  Stone post
+0x38B58053  1.0  0.0  pass   Leafy plant
+0xC69C03AF  1.0  0.0  pass   Grass tuft
+0xB16C6955  1.0  0.0  pass   Big leafy plant
+0xB77C6CF4  1.0  0.0  solid  Vase rack
+0x00601490  1.0  0.0  pass   Red-leaf bush
+0x69EE0606  1.0  0.0  solid  Bamboo cage
+0xB6E1317D  1.0  0.0  solid  Curved blade
+0xF68E43C6  1.0  0.0  solid  Dead scorpion
+0x816D97BF  1.0  0.0  solid  Treasure idol
+0xA7A26FCB  1.0  0.0  solid  Stone well
+
+[0x0DDE5470 Crystal Cavern]
+0x9D10286D  1.0  0.0  solid  Fragile crate
+0xFEC4DF04  1.0  0.0  solid  Metal crate
+0x62270AD3  1.0  0.0  solid  Stone post
+0xA7A26FCB  1.0  0.0  solid  Stone well
+0x816D97BF  1.0  0.0  solid  Treasure idol
+0xCE99A4AF  1.0  0.0  solid  TNT box
+0xF2555792  1.0  0.0  solid  Dark rock pile
+
+[0xF0F99C58 Fire-bombed Towers]
+0x62270AD3  1.0  0.0  solid  Stone post
+0xB16C6955  1.0  0.0  pass   Big leafy plant
+0xC69C03AF  1.0  0.0  pass   Grass tuft
+0x00601490  1.0  0.0  pass   Red-leaf bush
+0xF1C21B53  1.0  0.0  solid  Coconut
+0x9D10286D  1.0  0.0  solid  Fragile crate
+0xA7A26FCB  1.0  0.0  solid  Stone well
+0x816D97BF  1.0  0.0  solid  Treasure idol
+0xE49689B4  1.0  0.0  solid  Camp tripod and stones
+0x9FF482CA  1.0  0.0  solid  Spiked column
+
+[0xECC9D759 Flooded Courtyard]
+0x62270AD3  1.0  0.0  solid  Stone post
+0xC69C03AF  1.0  0.0  pass   Grass tuft
+0xB16C6955  1.0  0.0  pass   Big leafy plant
+0x00601490  1.0  0.0  pass   Red-leaf bush
+0x38B58053  1.0  0.0  pass   Leafy plant
+0x95CCCD76  1.0  0.0  solid  TNT crate
+0x69EE0606  1.0  0.0  solid  Bamboo cage
+0xA7A26FCB  1.0  0.0  solid  Stone well
+0x816D97BF  1.0  0.0  solid  Treasure idol
+0x7C436D74  1.0  0.0  solid  Mossy stone block
+0xB1AC67E7  1.0  0.0  solid  White pebble
+0x83E44C74  1.0  0.0  solid  Gunpowder
+0x8F436EA3  1.0  0.0  solid  Tall stone beam
+0xF9C8E787  1.0  0.0  solid  Stacked stone blocks
+0x9FF482CA  1.0  0.0  solid  Spiked column
+0x14B4183E  1.0  0.0  solid  Boat
+0x8DE01660  1.0  0.0  solid  Wooden scaffold
+0x0DD123CF  1.0  0.0  solid  Carved stone gate
+
+[0x93F89D45 Gates of El Dorado]
+0x62270AD3  1.0  0.0  solid  Stone post
+0xB16C6955  1.0  0.0  pass   Big leafy plant
+0x38B58053  1.0  0.0  pass   Leafy plant
+0xEB5FF44B  1.0  0.0  solid  Frog
+0xB465B101  1.0  0.0  solid  Skeleton
+0x89212E69  1.0  0.0  solid  Carved gate
+0x49A94D2D  1.0  0.0  solid  Gold gate
+
+[0x3292B6C9 Great Tree]
+0x62270AD3  1.0  0.0  solid  Stone post
+0xC69C03AF  1.0  0.0  pass   Grass tuft
+0xB16C6955  1.0  0.0  pass   Big leafy plant
+0x38B58053  1.0  0.0  pass   Leafy plant
+0xEB5FF44B  1.0  0.0  solid  Frog
+0x4FA1392A  1.0  0.0  solid  Rock arch
+0xA7A26FCB  1.0  0.0  solid  Stone well
+0x816D97BF  1.0  0.0  solid  Treasure idol
+0x752B606F  1.0  0.0  solid  Target
+0xEBDC8B42  1.0  0.0  solid  Carved face slab
+
+[0xDEDA69BC Jungle Canyon]
+0x62270AD3  1.0  0.0  solid  Stone post
+0xC69C03AF  1.0  0.0  pass   Grass tuft
+0xF1C21B53  1.0  0.0  solid  Coconut
+0x10B1C06C  1.0  0.0  solid  Pillar
+0x816D97BF  1.0  0.0  solid  Treasure idol
+0xA7A26FCB  1.0  0.0  solid  Stone well
+0xD2FD8093  1.0  0.0  solid  Cracked stone wall
+0xB16C6955  1.0  0.0  pass   Big leafy plant
+0x38B58053  1.0  0.0  pass   Leafy plant
+
+[0x7A9B3870 Jungle Trail]
+0x62270AD3  1.0  0.0  solid  Stone post
+0xC69C03AF  1.0  0.0  pass   Grass tuft
+0xB16C6955  1.0  0.0  pass   Big leafy plant
+0x38B58053  1.0  0.0  pass   Leafy plant
+0x01AFB0B6  1.0  0.0  pass   Leaf mound
+0x10B1C06C  1.0  0.0  solid  Pillar
+0x816D97BF  1.0  0.0  solid  Treasure idol
+0xA7A26FCB  1.0  0.0  solid  Stone well
+0x71EB20BB  1.0  0.0  solid  Caged monkey
+0x134216C2  1.0  0.0  solid  Leaf cover
+
+[0x619E1126 Ladder of Miles]
+0x62270AD3  1.0  0.0  solid  Stone post
+0xC69C03AF  1.0  0.0  pass   Grass tuft
+0xA7A26FCB  1.0  0.0  solid  Stone well
+0xEB5FF44B  1.0  0.0  solid  Frog
+
+[0x07ECCC35 Mama-Oullo Tower]
+0x62270AD3  1.0  0.0  solid  Stone post
+0x38B58053  1.0  0.0  pass   Leafy plant
+0x00601490  1.0  0.0  pass   Red-leaf bush
+0xA7A26FCB  1.0  0.0  solid  Stone well
+0x816D97BF  1.0  0.0  solid  Treasure idol
+0x016D20D9  1.0  0.0  solid  Mossy platform
+0xC9E459E2  1.0  0.0  solid  Upright shard
+0xB16C6955  1.0  0.0  pass   Big leafy plant
+
+[0x1B8833D3 Mountain Sled Run]
+0x37FA19D6  1.0  0.0  solid  Frosty post
+0x24F72FE6  1.0  0.0  solid  Snowman
+0x888EFF30  1.0  0.0  solid  Stone column
+0x816D97BF  1.0  0.0  solid  Treasure idol
+0x3E8B6070  1.0  0.0  solid  Totem Statue
+0xEA6E4B0C  1.0  0.0  solid  Skull staff
+0xF217F019  1.0  0.0  solid  Stone drum
+0x5F2D01CC  1.0  0.0  solid  Frozen well
+0xA79F9E08  1.0  0.0  solid  Carved stone panel
+0x28B7E3DB  1.0  0.0  solid  Broken trunk
+0xC38058D8  1.0  0.0  solid  Big broken trunk
+0xCFBDE33F  1.0  0.0  solid  Snowball pile
+
+[0xB8D5CE86 Mouth of Inti]
+0x62270AD3  1.0  0.0  solid  Stone post
+0x00601490  1.0  0.0  pass   Red-leaf bush
+0xB16C6955  1.0  0.0  pass   Big leafy plant
+0x38B58053  1.0  0.0  pass   Leafy plant
+0x95CCCD76  1.0  0.0  solid  TNT crate
+0xA7A26FCB  1.0  0.0  solid  Stone well
+0x042B3759  1.0  0.0  solid  Stone crate
+0x32EB54C6  1.0  0.0  solid  Broken planks
+0x6A91480C  1.0  0.0  solid  Split planks
+0x27ED0562  1.0  0.0  solid  Twin planks
+0x816D97BF  1.0  0.0  solid  Treasure idol
+0xB1AC67E7  1.0  0.0  solid  White pebble
+0x83E44C74  1.0  0.0  solid  Gunpowder
+0x687B8977  1.0  0.0  solid  Dark stone
+0xECDBE42C  1.0  0.0  solid  Metal pole
+0xC461B0E2  1.0  0.0  solid  Cracked stone drum 1
+0x2A6FD1CE  1.0  0.0  solid  Cracked stone drum 2
+0x5D68E158  1.0  0.0  solid  Cracked stone drum 3
+0xB40B446D  1.0  0.0  solid  Cracked stone drum 4
+0xC91E77F0  1.0  0.0  solid  Wooden pole
+0xF3238ABB  1.0  0.0  solid  Rock pile
+0x44D0873E  1.0  0.0  solid  Stone idol
+0x6B9877A5  1.0  0.0  solid  Idol on a cart
+
+[0x0AF1CCFF Native Jungle]
+0x62270AD3  1.0  0.0  solid  Stone post
+0xC69C03AF  1.0  0.0  pass   Grass tuft
+0x38B58053  1.0  0.0  pass   Leafy plant
+0xB16C6955  1.0  0.0  pass   Big leafy plant
+0x10B1C06C  1.0  0.0  solid  Pillar
+0xA7A26FCB  1.0  0.0  solid  Stone well
+0x816D97BF  1.0  0.0  solid  Treasure idol
+0x4BAB45DA  1.0  0.0  solid  Leaf bundle
+0xCEC2D0F9  1.0  0.0  solid  Bamboo cart
+0x34CDED9A  1.0  0.0  solid  Tall bamboo cart
+0xFE899404  1.0  0.0  solid  Long log
+
+[0x05AA726C Native Village]
+0x62270AD3  1.0  0.0  solid  Stone post
+0xC69C03AF  1.0  0.0  pass   Grass tuft
+0xB2597D0C  1.0  0.0  solid  Firewood
+0xDD4FA52B  1.0  0.0  solid  Clay pot
+0xACFEED6E  1.0  0.0  solid  Jug
+0x47C9566D  1.0  0.0  solid  Blue vase
+0xEC1FD7B5  1.0  0.0  solid  Fruit bowl
+0x03CB5DF0  1.0  0.0  solid  Straw bundle
+0xA7A26FCB  1.0  0.0  solid  Stone well
+0x1124A158  1.0  0.0  solid  Bamboo cage
+0xB34A6D6E  1.0  0.0  solid  Gong
+0xDE458C31  1.0  0.0  solid  Bamboo post
+0x4D365031  1.0  0.0  solid  Hut door
+0x9FF482CA  1.0  0.0  solid  Spiked column
+0x91BE3FF0  1.0  0.0  solid  Tall bamboo post
+
+[0x1553BBE1 Penguin Den]
+0x37FA19D6  1.0  0.0  solid  Frosty post
+0x9ADD8452  1.0  0.0  solid  Penguin nest
+0xF86A7405  1.0  0.0  solid  Frozen penguin
+0x816D97BF  1.0  0.0  solid  Treasure idol
+0x5F2D01CC  1.0  0.0  solid  Frozen well
+0x0FCAD655  1.0  0.0  solid  Ice formation
+0x3CA8A7A0  1.0  0.0  solid  Frozen ledge
+0x61963BCA  1.0  0.0  solid  Ice wedge
+0xCB6989E4  1.0  0.0  solid  Ice block
+
+[0x38C7AE7D Punchau Shrine]
+0x62270AD3  1.0  0.0  solid  Stone post
+0xB16C6955  1.0  0.0  pass   Big leafy plant
+0x00601490  1.0  0.0  pass   Red-leaf bush
+0xC69C03AF  1.0  0.0  pass   Grass tuft
+0x01E3C0B9  1.0  0.0  solid  Stone pedestal
+0x38B58053  1.0  0.0  pass   Leafy plant
+0xEB2A9277  1.0  0.0  solid  Wooden spikes
+0xA733F7EC  1.0  0.0  solid  Three spikes
+0xE3CB5295  1.0  0.0  solid  Two spikes
+0x5BBBFDF0  1.0  0.0  solid  Floor spike
+0x8031B646  1.0  0.0  solid  Short spike
+0xF73686D0  1.0  0.0  solid  Fallen spike
+0x96E878C2  1.0  0.0  solid  Totem teeth 2
+0x2C96031C  1.0  0.0  solid  Totem teeth
+0x816D97BF  1.0  0.0  solid  Treasure idol
+0xADA699BD  1.0  0.0  solid  Pitfall Cartridge
+0xA7A26FCB  1.0  0.0  solid  Stone well
+0x39C5CF56  1.0  0.0  solid  Stone column
+
+[0x0C1C3E47 Renegade Fort]
+0x62270AD3  1.0  0.0  solid  Stone post
+0xC69C03AF  1.0  0.0  pass   Grass tuft
+0xB16C6955  1.0  0.0  pass   Big leafy plant
+0x38B58053  1.0  0.0  pass   Leafy plant
+0x00601490  1.0  0.0  pass   Red-leaf bush
+0xF1C21B53  1.0  0.0  solid  Coconut
+0xA7A26FCB  1.0  0.0  solid  Stone well
+0x816D97BF  1.0  0.0  solid  Treasure idol
+0xEB5FF44B  1.0  0.0  solid  Frog
+0x9FF482CA  1.0  0.0  solid  Spiked column
+0x9C7C16BB  1.0  0.0  solid  Spiked log gate
+
+[0x1CB1432D Renegade Headquarters]
+0x62270AD3  1.0  0.0  solid  Stone post
+0xB16C6955  1.0  0.0  pass   Big leafy plant
+0xC69C03AF  1.0  0.0  pass   Grass tuft
+0xBDD790D1  1.0  0.0  solid  Skull vase
+0x10B1C06C  1.0  0.0  solid  Pillar
+0xF9614960  1.0  0.0  solid  Boulder
+0xA7A26FCB  1.0  0.0  solid  Stone well
+0x85B90335  1.0  0.0  solid  Gas Mask
+0x816D97BF  1.0  0.0  solid  Treasure idol
+0xB2597D0C  1.0  0.0  solid  Firewood
+0x9D10286D  1.0  0.0  solid  Fragile crate
+0x0159F00F  1.0  0.0  solid  Skull banner
+0xB77C6CF4  1.0  0.0  solid  Vase rack
+0x00601490  1.0  0.0  pass   Red-leaf bush
+0xAC6BC918  1.0  0.0  solid  Log palisade
+0x363114DA  1.0  0.0  solid  Spiked pillar
+0x22596D13  1.0  0.0  solid  Tall spiked pillar
+0xF3238ABB  1.0  0.0  solid  Rock pile
+
+[0xBA9370DF St. Claire's Excavation Camp (Day)]
+0x62270AD3  1.0  0.0  solid  Stone post
+0xC69C03AF  1.0  0.0  pass   Grass tuft
+0x00601490  1.0  0.0  pass   Red-leaf bush
+0x38B58053  1.0  0.0  pass   Leafy plant
+0xF1C21B53  1.0  0.0  solid  Coconut
+0xFEC4DF04  1.0  0.0  solid  Metal crate
+0x95CCCD76  1.0  0.0  solid  TNT crate
+0xB45B1F6A  1.0  0.0  solid  Ventilated box
+0x816D97BF  1.0  0.0  solid  Treasure idol
+0xA7A26FCB  1.0  0.0  solid  Stone well
+0xB79DE8BD  1.0  0.0  solid  Tnt
+0xE49689B4  1.0  0.0  solid  Camp tripod and stones
+0x97B514AA  1.0  0.0  solid  Iron bars
+0xE0B2243C  1.0  0.0  solid  Wooden beam
+0x7ED6B19F  1.0  0.0  solid  Broken beam
+0x09D18109  1.0  0.0  solid  Upright beam
+0x90D8D0B3  1.0  0.0  solid  Iron gate
+0xDC037C32  1.0  0.0  solid  Carved pillar
+0x801F7DA7  1.0  0.0  solid  Wire cage
+0x15F36407  1.0  0.0  solid  Large wooden crate
+0x50F3AF16  1.0  0.0  solid  Metal grate
+0xC9FAFEAC  1.0  0.0  solid  Iron post
+0xB16C6955  1.0  0.0  pass   Big leafy plant
+0x758BE0AB  1.0  0.0  solid  Floor grate
+0x236B9A76  1.0  0.0  solid  Wooden mast
+
+[0x72AD42FA St. Claire's Excavation Camp (Night)]
+0x00601490  1.0  0.0  pass   Red-leaf bush
+0xC69C03AF  1.0  0.0  pass   Grass tuft
+0xB16C6955  1.0  0.0  pass   Big leafy plant
+0x38B58053  1.0  0.0  pass   Leafy plant
+0xF1C21B53  1.0  0.0  solid  Coconut
+0x9D10286D  1.0  0.0  solid  Fragile crate
+0xFEC4DF04  1.0  0.0  solid  Metal crate
+0x95CCCD76  1.0  0.0  solid  TNT crate
+0xB45B1F6A  1.0  0.0  solid  Ventilated box
+0x50F3AF16  1.0  0.0  solid  Metal grate
+0x5DA0408B  1.0  0.0  solid  Raft
+0xE49689B4  1.0  0.0  solid  Camp tripod and stones
+0x4D06748E  1.0  0.0  solid  Wooden post
+0xC9FAFEAC  1.0  0.0  solid  Iron post
+0x15F36407  1.0  0.0  solid  Large wooden crate
+0x801F7DA7  1.0  0.0  solid  Wire cage
+0x816D97BF  1.0  0.0  solid  Treasure idol
+0xC02A375A  1.0  0.0  solid  Crown
+0x34AF5059  1.0  0.0  solid  Spiked ball
+0x34F68DDD  1.0  0.0  solid  Slingshot
+0x914C77EA  1.0  0.0  solid  Pickaxe
+0x850149EE  1.0  0.0  solid  Dark panel
+0xDC037C32  1.0  0.0  solid  Carved pillar
+0x85B90335  1.0  0.0  solid  Gas Mask
+0xA101D16E  1.0  0.0  solid  Torch
+0x1EB77F70  1.0  0.0  solid  Relic 2
+0x05D4D6E5  1.0  0.0  solid  Canvas panel
+0x87BE2ECA  1.0  0.0  solid  Relic 3
+0xF0B91E5C  1.0  0.0  solid  Relic 4
+0xAF6C8584  1.0  0.0  solid  Canteen
+0xA7A26FCB  1.0  0.0  solid  Stone well
+0x6EDD8BFF  1.0  0.0  solid  Relic 1
+
+[0xA85A2793 Statues of Ayar]
+0x62270AD3  1.0  0.0  solid  Stone post
+0xC69C03AF  1.0  0.0  pass   Grass tuft
+0xA7A26FCB  1.0  0.0  solid  Stone well
+0x816D97BF  1.0  0.0  solid  Treasure idol
+0x286EFEEC  1.0  0.0  solid  Snake
+0x7475AF92  1.0  0.0  solid  Gold medallion slab
+0x00601490  1.0  0.0  pass   Red-leaf bush
+0x43D0085C  1.0  0.0  solid  Giant stone disc
+
+[0x239A2165 Turtle Monument]
+0x62270AD3  1.0  0.0  solid  Stone post
+0xBDD790D1  1.0  0.0  solid  Skull vase
+0x95CCCD76  1.0  0.0  solid  TNT crate
+0x83E44C74  1.0  0.0  solid  Gunpowder
+0xB1AC67E7  1.0  0.0  solid  White pebble
+0x816D97BF  1.0  0.0  solid  Treasure idol
+0x25DC89C4  1.0  0.0  solid  Giant skull vase
+0x69EE0606  1.0  0.0  solid  Bamboo cage
+0x01E3C0B9  1.0  0.0  solid  Stone pedestal
+0xA7A26FCB  1.0  0.0  solid  Stone well
+0xFBD0E155  1.0  0.0  solid  Mossy pillar
+0x02D8DCE6  1.0  0.0  solid  Vine-wrapped pillar
+0xF3238ABB  1.0  0.0  solid  Rock pile
+0x16265450  1.0  0.0  solid  Ruined stone ring
+
+[0xE6B9138A Twin Outposts]
+0x62270AD3  1.0  0.0  solid  Stone post
+0xC69C03AF  1.0  0.0  pass   Grass tuft
+0x38B58053  1.0  0.0  pass   Leafy plant
+0xB16C6955  1.0  0.0  pass   Big leafy plant
+0xBDD790D1  1.0  0.0  solid  Skull vase
+0xA7A26FCB  1.0  0.0  solid  Stone well
+0x3567C528  1.0  0.0  solid  Vase cluster
+0xEA6E4B0C  1.0  0.0  solid  Skull staff
+0x0159F00F  1.0  0.0  solid  Skull banner
+0x10E69830  1.0  0.0  solid  Red wood section
+0x89696E39  1.0  0.0  solid  Clay pot
+0xD2489B25  1.0  0.0  solid  Thin pole
+0xD2F501A1  1.0  0.0  solid  Broken rack
+0xE3039237  1.0  0.0  solid  Large red jar
+0xCEDB0279  1.0  0.0  solid  Totem pole
+0x972F9423  1.0  0.0  solid  Ground hog
+0x816D97BF  1.0  0.0  solid  Treasure idol
+
+[0x9D6149E1 Underground Dam]
+0x62270AD3  1.0  0.0  solid  Stone post
+0x9D10286D  1.0  0.0  solid  Fragile crate
+0xFEC4DF04  1.0  0.0  solid  Metal crate
+0x95CCCD76  1.0  0.0  solid  TNT crate
+0x83E44C74  1.0  0.0  solid  Gunpowder
+0xB1AC67E7  1.0  0.0  solid  White pebble
+0x8853B8AC  1.0  0.0  solid  Black shard
+0x816D97BF  1.0  0.0  solid  Treasure idol
+0xFD5B5CE5  1.0  0.0  solid  Broken grate
+0xA7A26FCB  1.0  0.0  solid  Stone well
+0xF2555792  1.0  0.0  solid  Dark rock pile
+
+[0x08E3C641 Valley of the Spirits]
+0x37FA19D6  1.0  0.0  solid  Frosty post
+0x9ADD8452  1.0  0.0  solid  Penguin nest
+0xEBD7F4BC  1.0  0.0  solid  Ice boulder
+0x1E3DF943  1.0  0.0  solid  Stone block
+0x816D97BF  1.0  0.0  solid  Treasure idol
+0x5F2D01CC  1.0  0.0  solid  Frozen well
+0x3B00B021  1.0  0.0  solid  Large ice crystal
+0xF0CB21E1  1.0  0.0  solid  Ice shard
+0xD78884CE  1.0  0.0  solid  Stone door
+0xB67BF3C1  1.0  0.0  solid  Giant ice crystal

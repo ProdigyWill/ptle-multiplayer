@@ -27,6 +27,11 @@ bool PlayingHs()
 	return g_gameMode == MODE_HIDE_AND_SEEK;
 }
 
+bool PlayingRoles()
+{
+	return g_gameMode == MODE_HIDE_AND_SEEK || g_gameMode == MODE_PROP_HUNT;
+}
+
 static uint32_t g_catchNumber = 0;             // Ours (a random start : another session's don't look the same).
 static uint32_t g_lastCatchHeard[MAX_PEERS];   // Each hider's last catch number heard.
 
@@ -97,20 +102,22 @@ void HsReceiveCaught( int player, int seeker, int seq, int me )
 
 	const char* playerName = PlayerName( player );
 	const char* seekerName = PlayerName( seeker );
+	const char* caught = g_gameMode == MODE_PROP_HUNT ? "found" : "caught";
 
-	mp_log( "[HS] Player %d (\"%s\") was caught by player %d (\"%s\").\n", player, playerName, seeker, seekerName );
+	mp_log( "[HS] Player %d (\"%s\") was %s by player %d (\"%s\").\n", player, playerName, caught, seeker, seekerName );
 	if ( player == me ) { }
 	else if ( seeker == me )
-		Toast( "You caught %s!", playerName );
+		Toast( "You %s %s!", caught, playerName );
 	else {
 		char hider[MAX_NAME + 1];
 		strcpy_s( hider, playerName );
-		Toast( "%s caught %s", seekerName, hider );
+		Toast( "%s %s %s", seekerName, caught, hider );
 	}
 }
 
 static bool g_levelJustLoaded = false;
 static uint32_t g_arrivedAt = 0;   // GetTickCount when the last safe time began.
+static uint32_t g_safeUntil = 0;   // ... and when it ends.
 
 void HsLevelLoaded()
 {
@@ -122,31 +129,57 @@ uint32_t HsArrivedAt()
 	return g_arrivedAt;
 }
 
-// True for SAFE_ARRIVAL_MS after Harry arrives somewhere : a level loaded (a loadzone,
+static ERLevel* g_lastWorld = 0;   // As of Harry's last tick.
+static bool g_wasDead = false;
+
+// How Harry has arrived somewhere since his last tick, or 0 : a level loaded (a loadzone,
 // or a respawn : the game loads the same level again, and Harry's world may stay the
 // same), his world changed (the load events don't cover every way in), or he's alive
-// again after a death. Counted from his first tick after, so the loading screen
-// doesn't use any of it up.
+// again after a death.
+static const char* HowArrived( const EIHarry* harry )
+{
+	if ( g_levelJustLoaded )                      return "level loaded";
+	if ( harry->m_world != g_lastWorld )          return "new world";
+	if ( g_wasDead && harry->m_healthValue > 0 )  return "alive again";
+	return 0;
+}
+
+// Note : a hit is read before HsUpdate begins the safe time, in the first tick after he arrives.
+bool HsArrivalSafe( const EIHarry* harry )
+{
+	return HowArrived( harry ) || (int32_t) (g_safeUntil - GetTickCount()) > 0;   // (Signed : GetTickCount wraps.)
+}
+
+// True for SAFE_ARRIVAL_MS after Harry arrives. Counted from his first tick after, so the
+// loading screen doesn't use any of it up.
 static bool JustArrived( EIHarry* harry )
 {
-	static ERLevel* lastWorld = 0;
-	static bool wasDead = false;
-	static uint32_t safeUntil = 0;
-
 	const uint32_t now = GetTickCount();
-	const bool dead = harry->m_healthValue <= 0;
-
-	const char* how = g_levelJustLoaded ? "level loaded" : harry->m_world != lastWorld ? "new world" : wasDead && !dead ? "alive again" : 0;
+	const char* how = HowArrived( harry );
 	if ( how ) {
 		g_arrivedAt = now;
-		safeUntil = now + SAFE_ARRIVAL_MS;
+		g_safeUntil = now + SAFE_ARRIVAL_MS;
 		mp_log( "[HS] Arrived (%s) : a hider is safe from seekers for %u ms.\n", how, SAFE_ARRIVAL_MS );
 	}
 	g_levelJustLoaded = false;
-	lastWorld = harry->m_world;
-	wasDead = dead;
+	g_lastWorld = harry->m_world;
+	g_wasDead   = harry->m_healthValue <= 0;
 
-	return (int32_t) (safeUntil - now) > 0;   // (Signed : GetTickCount wraps.)
+	return (int32_t) (g_safeUntil - now) > 0;   // (Signed : GetTickCount wraps.)
+}
+
+void HsCaughtBy( EIHarry* harry, int seeker )
+{
+	const char* caught = g_gameMode == MODE_PROP_HUNT ? "found" : "caught";
+	Toast( "%s %s you!", PlayerName( seeker ), caught );
+	if ( !g_catchNumber )
+		g_catchNumber = GetTickCount() | 1;
+	g_caughtOut.seeker = seeker;
+	g_caughtOut.number = ++g_catchNumber;
+	g_caughtOut.left = CAUGHT_SENDS;
+	g_caughtOut.lastSent = 0;
+	SetMyRole( ROLE_SEEKER );
+	harry->m_healthValue = 0;
 }
 
 // A hider touched by a seeker (their puppet, as we show it) : Harry dies the game's
@@ -162,7 +195,9 @@ static void CheckCaught( EIHarry* harry )
 	for ( int i = 0; i < MAX_PEERS; i++ ) {
 		const PlayerInfo& info = g_players[i];
 		const Peer& p = g_peers[i];
-		if ( i == me || !info.present || info.role != ROLE_SEEKER || !p.puppet.beast || PeerInLimbo(&p) || !p.target ) continue;
+		// (Prop hunt's hunters have the same role, but hit what they find.)
+		if ( i == me || !info.present || info.mode != MODE_HIDE_AND_SEEK || info.role != ROLE_SEEKER ) continue;
+		if ( !p.puppet.beast || PeerInLimbo(&p) || !p.target ) continue;
 
 		const Vector3f& s = p.puppet.beast->EIBeast::m_position;
 		const float dx = s.x - harry->m_position.x, dy = s.y - harry->m_position.y, dz = s.z - harry->m_position.z;
@@ -170,15 +205,7 @@ static void CheckCaught( EIHarry* harry )
 		if ( d >= CATCH_DISTANCE ) continue;
 
 		mp_log( "[HS] Caught by player %d (\"%s\"), %.2f away : Harry dies.\n", i, info.name, d );
-		Toast( "%s caught you!", info.name );
-		if ( !g_catchNumber )
-			g_catchNumber = GetTickCount() | 1;
-		g_caughtOut.seeker = i;
-		g_caughtOut.number = ++g_catchNumber;
-		g_caughtOut.left = CAUGHT_SENDS;
-		g_caughtOut.lastSent = 0;
-		SetMyRole( ROLE_SEEKER );
-		harry->m_healthValue = 0;
+		HsCaughtBy( harry, i );
 		return;
 	}
 }
@@ -195,7 +222,7 @@ static void HideTick()
 
 	if ( g_hsMyRole != ROLE_HIDER ) return;
 
-	if ( PlayingHs() && dt < 250 )
+	if ( PlayingRoles() && dt < 250 )
 		g_hsMyHideMs += dt;
 	if ( g_hsMyHideMs - g_hideSavedMs >= 5000 )
 		SaveHideTime();   // Every 5 s while hiding.
@@ -263,7 +290,8 @@ void SaveHideTime()
 
 
 // Hide and seek : a hider's name tag and whereabouts are hidden from everyone else
-// (other hiders too : they'd know where to look once they're seekers).
+// (other hiders too : they'd know where to look once they're seekers). Prop hunt's
+// props likewise.
 bool HiddenFromMe( int id )
 {
 	int me = g_transport ? g_transport->PlayerId() : -1;

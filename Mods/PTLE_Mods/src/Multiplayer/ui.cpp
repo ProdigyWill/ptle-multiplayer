@@ -155,6 +155,15 @@ void UiAvatar( float cx, float cy, float radius, int id, const char* name )
 // --------------------------------------------------------------------------------
 // Icons, from simple shapes, size pixels across.
 // --------------------------------------------------------------------------------
+void UiPadlock( float cx, float cy, float size )
+{
+	const float r = floorf( size * 0.24F );
+	OverlayCircleOutline( cx, cy - r, r, ceilf( size * 0.11F ), UI_ACCENT );
+	OverlayRoundRect( cx - size * 0.40F, cy - size * 0.10F, size * 0.80F, size * 0.60F, size * 0.10F, UI_ACCENT );
+	OverlayCircle( cx, cy + size * 0.17F, size * 0.09F, UI_ON_ACCENT );
+	OverlayRect( cx - size * 0.05F, cy + size * 0.17F, size * 0.10F, size * 0.19F, UI_ON_ACCENT );
+}
+
 void UiChevron( float cx, float cy, float size, int direction, float thickness, uint32_t color )
 {
 	float a = size * 0.25F, b = size * 0.5F;

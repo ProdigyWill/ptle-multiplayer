@@ -36,6 +36,8 @@ static inline bool IsMenuOpen() { return g_menu.IsOpen(); }
 void DrawMenu( float sw, float sh, float h );
 void SyncMenuOpen();
 void SetMenuOpen( bool open );
+	/// MODE_OFF, or the one to play (saved) : the one before ends.
+void SetGameMode( int mode );
 
 
 #ifdef PTLE_MP_EMBEDTESTS   // For the tests (tests/).

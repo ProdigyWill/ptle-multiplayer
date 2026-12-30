@@ -33,3 +33,7 @@ struct NetConfig
 void ReadSettingsFile( NetConfig* c );
 	/// The server, room and name, for the next start ([Network] in Multiplayer.ini).
 void SaveConnection( const char* server, const char* room, const char* name );
+
+	/// The emote wheel's controller button in the settings file ini, an older version's
+	/// included. listButton, swapButton : the player list's and the role swap's.
+int ReadWheelButton( const char* ini, int listButton, int swapButton );

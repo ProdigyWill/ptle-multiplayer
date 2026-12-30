@@ -68,6 +68,10 @@ Do NOT remove them, I use these to Ctrl+F locations that require my attention.
 #include "tests.h"
 
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
+#include "gamemodes/PropHunt/PropHunt.h"
+#include "gamemodes/PropHunt/Disguises.h"
+#include "gamemodes/PropHunt/Hits.h"
+#include "gamemodes/PropHunt/DisguiseBrowser.h"
 #include "levels/CustomLevels.h"
 #include "levels/LevelObjects.h"
 #include "levels/LevelPieces.h"
@@ -78,6 +82,8 @@ typedef void (__thiscall *TickFunc)( EInstance* );
 typedef void (__thiscall *RenderFunc)( EInstance* self, void* context, void* arg );
 
 GET_METHOD( 0x4B2CD0, void, EIHarry_Tick, EIHarry* );
+GET_METHOD( 0x4B0950, void, EIHarry_ReadControls, EIHarry* );   // Harry's tick's first two calls : the controls read
+GET_METHOD( 0x4B11A0, void, EIHarry_KeepControls, EIHarry* );   // (+0xB7C), then copied for the camera (+0x34C).
 
 int g_gameMode = MODE_OFF;   // F1 -> Gamemodes; Multiplayer.ini, [Gamemodes] Mode.
 
@@ -267,6 +273,7 @@ static LONG CALLBACK CrashLogger( EXCEPTION_POINTERS* e )
 
 static void HandleHotkeys( EIHarry* harry )
 {
+	HandleDisguiseBrowser( harry );   // (First : [ and ] are its while it's open.)
 	HandleAnimViewer( harry );
 	EmotePreviewTick( harry );
 }
@@ -293,11 +300,36 @@ static __declspec(naked) void __stdcall CallHarryTick( EIHarry* harry )
 	}
 }
 
+// Only the start of Harry's tick : his controls read and kept for the rest of the game
+// (his +0x34C .. +0x36F, which the camera reads), so L2 and R2 still turn the camera
+// while the rest of him is held.
+static __declspec(naked) void __stdcall CallHarryControls( EIHarry* harry )
+{
+	__asm {
+		push ebx
+		push esi
+		push edi
+		push ebp
+		mov  ecx, [esp + 20]
+		call dword ptr EIHarry_ReadControls
+		mov  ecx, [esp + 20]
+		call dword ptr EIHarry_KeepControls
+		pop  ebp
+		pop  edi
+		pop  esi
+		pop  ebx
+		ret  4
+	}
+}
+
 static void __stdcall _EIHarry_Tick_Hook( EIHarry* self )
 {
 	TestBeforeHarryTick();
 
-	CallHarryTick( self );
+	// Prop hunt's lock : only the start of the game's tick (his controls), so Harry stays
+	// exactly as he is, in the air or mid-animation, and the camera still turns.
+	if ( self != Gizmod::getHarry() || !PhHoldsHarry() ) CallHarryTick( self );
+	else CallHarryControls( self );
 
 	HookGameWindowProc();
 
@@ -326,6 +358,7 @@ static void __stdcall _EIHarry_Tick_Hook( EIHarry* self )
 
 		ForgetPuppets();
 		CheckMyOutfit();
+		PhLevelLoaded();
 	}
 	DropLostPuppets();
 	ReplaceStalledPuppets();
@@ -341,6 +374,7 @@ static void __stdcall _EIHarry_Tick_Hook( EIHarry* self )
 	NetUpdate();
 	FireShots( NetNowMs() );   // Other players' shots, as their puppets fire them.
 	HsUpdate( self );
+	PhUpdate( self );
 	CustomLevelTick( self );
 	// Another player in this level : show them (Evil Harry appears on his own).
 	// (The autotest spawns the main peer's itself, when its steps need it.)
@@ -462,6 +496,9 @@ public:
 		InstallItemDrawHooks();
 		InstallPuppetRenderHook();
 		InstallShotHooks();
+		InstallHarryRenderHook();
+		InstallDisguiseVisibilityHooks();
+		InstallPuppetHitHook();
 		InstallPitHooks();
 		InstallFadeHooks();
 		InstallNoIdleVariations();
@@ -519,12 +556,14 @@ public:
 		ForgetRetroTextures();
 		ForgetPuppets();
 		ForgetShots();
+		ForgetDisguiseCopies();
 	}
 
 	virtual void onLevelLoaded( LevelLoadedEvent& e )
 	{
 		ForgetPuppets();
 		HsLevelLoaded();
+		PhLevelLoaded();
 	}
 };
 

@@ -9,6 +9,7 @@
 #include "levels/LevelGear.h"
 #include "levels/LevelObjects.h"
 #include "levels/LevelSignals.h"
+#include "levels/LevelsMenu.h"
 #include "levels/LevelShots.h"
 #include "Idles.h"
 #include "Render.h"
@@ -337,7 +338,7 @@ static LevelFlag Top( const AABB& box )
 
 void StepLevelDuo( EIHarry* harry, DWORD now )
 {
-	static const DWORD WATCH_FROM = 9000, WATCH_TO = 23000, RIDE_TO = 30000;
+	static const DWORD WATCH_FROM = 9000, WATCH_TO = 23000, RIDE_TO = 30000, RIDE_LONGEST = 70000;
 	static int seen = 0, on = 0;
 	static float lowest = 1e9F, highest = -1e9F;
 
@@ -351,7 +352,14 @@ void StepLevelDuo( EIHarry* harry, DWORD now )
 		return;
 	}
 	if ( g_levelTest == 8 ) {
-		if ( elapsed < RIDE_TO ) return;
+		if ( g_step == 1 && elapsed > 2000 ) {   // Again : it moved on while he landed, and he may stand at its edge.
+			PutHarry( harry, Top( box ) );
+			g_step = 2;
+		}
+		// Until the watcher has seen enough and left : their game may have started much later.
+		bool watched = false;
+		for ( int i = 0; i < MAX_PEERS; i++ ) watched |= i != g_transport->PlayerId() && g_players[i].present;
+		if ( elapsed < (watched ? RIDE_LONGEST : RIDE_TO) ) return;
 		Check( "still riding", harry->m_position.z > box.m_max.z - 1.0F );
 		InterlockedExchange( &g_autotestDone, g_wrong ? 2 : 1 );
 		return;
@@ -518,7 +526,34 @@ void StepLevelMenu( EIHarry* harry, DWORD now )
 	case 6:
 		if ( elapsed < 900 ) return;
 		RequestSnapshot( "level_2_playing" );
+		g_phaseStart = now;
+		g_step = 60;
+		break;
+	case 60:   // Prop hunt's page meanwhile : nothing to turn on.
+		if ( elapsed < 300 ) return;
+		g_menu.GoTo( "Prop hunt" );
+		g_phaseStart = now;
+		g_step = 61;
+		break;
+	case 61: {
+		if ( elapsed < 700 ) return;
+		float x, y;
+		Check( "prop hunt can't be turned on in a custom level", g_menu.CurrentPage() == PROP_HUNT_PAGE && !g_menu.RowCenter( 0, &x, &y ) );
+		RequestSnapshot( "level_2b_prop_hunt" );
+		g_phaseStart = now;
+		g_step = 62;
+		break;
+	}
+	case 62:
+		if ( elapsed < 300 ) return;
+		g_menu.GoTo( LEVELS_PAGE_NAME );
+		g_phaseStart = now;
+		g_step = 63;
+		break;
+	case 63:
+		if ( elapsed < 700 ) return;
 		ClickRow( 1 );   // Race, Start again, Leave.
+		g_step = 6;
 		Next( now );
 		break;
 	case 7:   // The flag he grabbed is forgotten : a fall goes back to the start too.

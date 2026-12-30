@@ -15,6 +15,8 @@
 #include "Input.h"
 #include "Network.h"
 #include "Puppets.h"
+#include "gamemodes/HideAndSeek/HideAndSeek.h"
+#include "gamemodes/PropHunt/PropHunt.h"
 #include "menu.h"
 #include "MenuPages.h"
 
@@ -530,6 +532,30 @@ static bool SendNoise()
 	return true;
 }
 
+// A locked prop comes into the level : its lock leaves out most of Harry's tick, so the level
+// couldn't move him any more, nor a race let him go.
+static void CheckPropHuntEnds( EIHarry* harry )
+{
+	const int mode = g_gameMode;
+	g_gameMode = MODE_PROP_HUNT;
+	HsSetRole( ROLE_HIDER );
+	PhToggleLock( "test" );
+	const bool held = PhHoldsHarry();
+	PhUpdate( harry );
+	Check( "prop hunt ends in a custom level", held && g_gameMode == MODE_OFF && g_hsMyRole == ROLE_SEEKER && !g_phLocked && !PhHoldsHarry() );
+	SetGameMode( mode );
+}
+
+// (In the game's own arena.)
+static void CheckPropHuntStays( EIHarry* harry )
+{
+	const int mode = g_gameMode;
+	g_gameMode = MODE_PROP_HUNT;
+	PhUpdate( harry );
+	Check( "but not in the game's own levels", !PlayingLevel() && PlayingPropHunt() );
+	SetGameMode( mode );
+}
+
 // The same level again and again, with another player's puppet in it each time : the new level
 // has the old one's CRC and its address too. The puppet goes with the old one, at once.
 static const int VISITS = 4;
@@ -550,6 +576,7 @@ static void StepRefuse( EIHarry* harry, DWORD now )
 			CheckAskedDuringUpdate();
 			CheckRaceLeftWithRoom();
 			CheckLateFinisher( harry );
+			CheckPropHuntStays( harry );
 		}
 		checked = true;
 		if ( !SendNoise() ) return;
@@ -564,6 +591,7 @@ static void StepRefuse( EIHarry* harry, DWORD now )
 		if ( !g_loadedAt ) { TooLong( "the level loads", elapsed, 20000 ); return; }
 		if ( now - g_loadedAt < 2500 ) return;
 		Check( "the good one can be played", PlayingLevel() && CountPieces() == 1 );
+		CheckPropHuntEnds( harry );
 		Check( "and that puppet is gone", !MainPeer()->puppet.beast );
 	}
 	if ( g_step == VISITS ) { Done(); return; }
