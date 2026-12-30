@@ -201,7 +201,7 @@ void SetMenuOpen( bool open )
 	if ( open == g_menu.IsOpen() ) return;
 	if ( open ) {
 		LevelsPageLeft();   // (It may be the page shown first, again.)
-		g_menu.Open();
+		g_menu.Open( MenuUsedByPad() );
 		if ( InvitationCardShown() ) g_menu.GoTo( LEVELS_PAGE_NAME );   // Its key was "F1 : join".
 		g_wheelUi.open = false;
 	}

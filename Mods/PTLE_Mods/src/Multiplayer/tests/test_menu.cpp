@@ -47,7 +47,7 @@ void StepMenu( EIHarry* harry, DWORD now )
 		static const int START_DELAY = g_delayIndex;
 		static const int START_FADE = g_tagFadeFrom;
 		static uint8_t shirtBefore[3];
-		static int downs = 0, fadeWas = 0, wheelWas = 0;
+		static int downs = 0, fadeWas = 0, wheelWas = 0, walked = 0;
 		static const int LONG_NAME_SLOT = MAX_PEERS - 2;
 		DWORD t = now - phaseStart;
 		struct Local {
@@ -460,7 +460,6 @@ void StepMenu( EIHarry* harry, DWORD now )
 			if ( t < 1000 ) break;
 			Local::Check( "The player list button hides it", !g_showList );
 			g_listKey = g_listButton = -1;
-			g_menu.GoTo( "Display" );
 			// Then the menu with the controller. First with L1 for the emote wheel too (R1 + L1) : Select's still free.
 			wheelWas      = g_emoteButton;
 			g_emoteButton = g_swapButton;
@@ -474,8 +473,45 @@ void StepMenu( EIHarry* harry, DWORD now )
 		case 141:
 			if ( t < 600 ) break;
 			Local::Check( "L1 + Select opens it with L1 for the emote wheel too", g_menu.IsOpen() && !g_wheelUi.open && MenuUsedByPad() );
-			Local::Pad( g_swapButton );
-			step = 142; phaseStart = now; break;
+			Local::Check( "on the page list", g_menu.OnPageList() );
+			Local::Pad();
+			g_menu.GoTo( "Players" );
+			walked = 0;
+			step = 148; phaseStart = now; break;
+		case 148:   // From Players, which has nothing to select, through the pages : into Display, and back.
+		case 149: {
+			static const struct { int hat, button; int page, row; bool list; const char* what; } WALK[] = {
+				{ 18000, -1, 1, 0, true,  "the d-pad down on Players : the next page" },
+				{ 18000, -1, 2, 0, true,  "down again : the one after" },
+				{ 0,     -1, 1, 0, true,  "up : the page before" },
+				{ 18000, -1, 2, 0, true,  "down" },
+				{ 18000, -1, 3, 0, true,  "down" },
+				{ 18000, -1, 4, 0, true,  "down" },
+				{ 18000, -1, 5, 0, true,  "down : Display" },
+				{ 9000,  -1, 5, 0, false, "right : on its first row" },
+				{ 18000, -1, 5, 1, false, "down : its second row" },
+				{ -1,    11, 5, 1, true,  "run : back to the page list" },
+				{ 18000, -1, 6, 0, true,  "down : Emotes" },
+				{ -1,     8, 6, 0, false, "jump : into it" },
+				{ -1,    11, 6, 0, true,  "run : back to the page list again" },
+			};
+			if ( step == 148 ) {
+				if ( t < 250 ) break;
+				Local::Pad( WALK[walked].button >= 0 ? Local::Bound( WALK[walked].button ) : -1, -1, WALK[walked].hat );
+				step = 149; phaseStart = now; break;
+			}
+			if ( t < 100 ) break;
+			Local::Pad();
+			if ( t < 250 ) break;
+			Local::Check( WALK[walked].what, g_menu.IsOpen() && g_menu.CurrentPage() == WALK[walked].page && g_menu.CurrentRow() == WALK[walked].row && g_menu.OnPageList() == WALK[walked].list );
+			if ( walked == 6 ) RequestSnapshot( "menu_7_page_list" );
+			if ( ++walked < countof(WALK) ) step = 148;
+			else {
+				Local::Pad( g_swapButton );
+				step = 142;
+			}
+			phaseStart = now; break;
+		}
 		case 142:
 			if ( t < 300 ) break;
 			Local::Pad( g_swapButton, 8 );
@@ -609,7 +645,14 @@ void StepMenu( EIHarry* harry, DWORD now )
 			if ( t < 200 ) break;
 			Local::Pad();
 			if ( t < 500 ) break;
-			Local::Check( "run closes it", !g_menu.IsOpen() );
+			Local::Check( "run goes to the page list", g_menu.IsOpen() && g_menu.OnPageList() );
+			Local::Pad( Local::Bound( 11 ) );
+			step = 137; phaseStart = now; break;
+		case 137:
+			if ( t < 200 ) break;
+			Local::Pad();
+			if ( t < 500 ) break;
+			Local::Check( "run again closes it", !g_menu.IsOpen() );
 			g_testPadOn = false;
 			g_tagFadeFrom = START_FADE;
 			InterlockedExchange( &g_autotestDone, failures ? 2 : 1 );

@@ -160,7 +160,7 @@ void ControlsPage()
 	char opens[80];
 	MenuButtonName( opens );
 	if ( g_menu.Button( "Open or close : controller", Waiting( &g_menuButton ) ? BoundPad( &g_menuButton ) : opens,
-		"In the menu : the d-pad or the left stick moves, jump selects, run goes back, L1 and R1 change pages. "
+		"In the menu : the d-pad or the left stick moves, jump goes into a page and selects, run goes back, L1 and R1 change pages. "
 		"Enter, then press a button to open it with that one alone (Backspace : the two buttons again).", Waiting( &g_menuButton ) ) ) StartBinding( BIND_BUTTON, &g_menuButton );
 #ifdef PTLE_MP_DEVTOOLS
 	g_menu.Shortcut( "Animation viewer ([ ] \\ ' and F11 inside it)", "F10" );

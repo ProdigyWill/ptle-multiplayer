@@ -72,8 +72,8 @@ title; players with another version are marked on its Players page.
 - **The F1 menu with a controller** : hold L1 and press Select to open or close it (on an Xbox
   controller, LB and click the left stick), or choose one button for it in F1, Controls. If you
   changed the buttons that swap roles and open the emote wheel, it's those two. The d-pad or the
-  left stick moves, your jump button selects, your run button goes back, L1 and R1 change pages.
-  Names are still typed on the keyboard.
+  left stick goes through the pages, your jump button goes into one and selects, your run button
+  goes back, L1 and R1 change pages. Names are still typed on the keyboard.
 - Invitations : when you pick a level, the others in the room are asked to join you, and nobody is
   taken along. The list shows who made each level and who's playing it. If you don't have a level, or
   have another version of it, joining gets it from the players in it. Your own files are never

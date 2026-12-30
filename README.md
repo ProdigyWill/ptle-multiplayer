@@ -23,8 +23,8 @@ their own enemies, pickups and story progress.
   a very hard tower to climb, and a whole new jungle temple.
 - An in-game menu on **F1** for all the settings. On a controller, hold **L1 / LB** and
   press **controller button 9** (or choose one button in **F1 > Controls**, which also
-  shows yours if you changed the bindings). The d-pad moves, jump selects and run
-  goes back.
+  shows yours if you changed the bindings). The d-pad goes through the pages,
+  jump goes into one and selects, run goes back.
 
 ## Install
 

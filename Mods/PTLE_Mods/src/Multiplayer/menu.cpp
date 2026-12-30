@@ -19,12 +19,18 @@ static const char DEFAULT_KEYS[] = OVERLAY_UP OVERLAY_DOWN " : move    " OVERLAY
 static const char COLOUR_KEYS[] = "Type a color    Enter : set it    Esc : leave it    Ctrl + V : paste";
 static const char TEXT_KEYS[] = "Type    Enter : done    Esc : done    Ctrl + V : paste";
 
-static const char DEFAULT_PAD_KEYS[] = OVERLAY_UP OVERLAY_DOWN " : move    " OVERLAY_LEFT OVERLAY_RIGHT " : change    Jump : select    Run : close    L1 / R1 : page";
-static const char TYPING_PAD_KEYS[]  = "Type on the keyboard    Jump : done    Run : done";
+static const char DEFAULT_PAD_KEYS[] = OVERLAY_UP OVERLAY_DOWN " : move    " OVERLAY_LEFT OVERLAY_RIGHT " : change    Jump : select    Run : back    L1 / R1 : page";
+static const char LIST_KEYS[]        = OVERLAY_UP OVERLAY_DOWN " : page    Enter : open    Esc : close";
+static const char LIST_PAD_KEYS[]    = OVERLAY_UP OVERLAY_DOWN " : page    Jump : open    Run : close";
+// On a page with nothing to select.
+static const char SHOWN_KEYS[]       = OVERLAY_UP OVERLAY_DOWN " : page    Esc : close";
+static const char SHOWN_PAD_KEYS[]   = OVERLAY_UP OVERLAY_DOWN " : page    Run : close";
+static const char TYPING_PAD_KEYS[]   = "Type on the keyboard    Jump : done    Run : done";
 
-void Menu::Open()
+void Menu::Open( bool onPageList )
 {
 	m_open = true;
+	m_onPageList = onPageList;
 	m_row = 0;
 	m_scroll = m_scrollTo = 0.0F;
 	m_editing = false;
@@ -64,6 +70,21 @@ float Menu::Ease( int index, float target )
 	return v;
 }
 
+// While the page list has the keys, Up and Down go through the pages. It gets them on a page
+// with nothing to select, too (once that has scrolled as far as it goes).
+void Menu::PageListKeys()
+{
+	const bool scrolls = (m_in.down && m_scrollTo < m_scrollMax) || (m_in.up && m_scrollTo > 0.0F);
+	if ( (m_in.up || m_in.down) && m_rowCount == 0 && !scrolls ) m_onPageList = true;
+	if ( m_in.mouseClicked ) m_onPageList = false;
+	if ( !m_onPageList ) return;
+
+	m_in.nextPage += m_in.down;
+	m_in.prevPage += m_in.up;
+	if ( (m_in.accept || m_in.right) && m_rowCount > 0 ) m_onPageList = false;
+	m_in.up = m_in.down = m_in.left = m_in.right = m_in.accept = m_in.del = m_in.shiftLeft = m_in.shiftRight = 0;
+}
+
 void Menu::Begin( const MenuInput& input, float screenW, float screenH, float textHeight, const char* title, const char* version,
 	const char* status, uint32_t statusColor )
 {
@@ -77,6 +98,8 @@ void Menu::Begin( const MenuInput& input, float screenW, float screenH, float te
 	m_captureNext = -1;
 	m_listKeys = m_capture >= 0 && m_capture == m_row;
 	if ( m_editing ) m_in.up = m_in.down = m_in.left = m_in.right = m_in.nextPage = m_in.prevPage = 0;   // Typing : the keys are the text's.
+
+	PageListKeys();
 
 	DWORD now = GetTickCount();
 	m_dt = m_lastTick ? (now - m_lastTick) / 1000.0F : 0.0F;
@@ -265,6 +288,7 @@ void Menu::DrawTab( const Rect& tab, const char* name, int icon, bool current, b
 	if ( current ) {
 		OverlayRoundRect( tab.x, tab.y + 1.0F, tab.w, tab.h - 2.0F, r, UI_ACCENT_SOFT );
 		OverlayRoundRect( tab.x, mid - tab.h * 0.25F, 3.0F, tab.h * 0.5F, 1.5F, UI_ACCENT );
+		if ( m_onPageList ) OverlayRoundRectOutline( tab.x, tab.y + 1.0F, tab.w, tab.h - 2.0F, r, 1.5F, UI_ACCENT );
 	}
 	else if ( Hit( tab ) ) OverlayRoundRect( tab.x, tab.y + 1.0F, tab.w, tab.h - 2.0F, r, 0x0DFFFFFF );
 	if ( m_narrow ) {   // Icons only (a dot for a page that has none).
@@ -334,6 +358,7 @@ bool Menu::Page( const char* name, const char* description, int icon )
 	bool inGroup = m_group >= 0;
 	if ( m_goTo && strcmp( m_goTo, name ) == 0 ) {
 		m_goTo = 0;
+		m_onPageList = false;
 		ShowPage( index );
 	}
 	if ( !inGroup || m_groupShown[m_group] ) {   // (In a closed group : no tab.)
@@ -556,9 +581,12 @@ bool Menu::Selectable( const char* hint, Rect* row, bool* clicked, float height,
 	const float middle = row->y + row->h * 0.5F;
 	if ( index < MAX_ANIMS && middle >= m_body.y && middle < m_body.y + m_body.h ) m_nextRowY[index] = middle;
 	bool over = Hit( *row );
-	if ( over && (m_in.mouseMoved || m_in.mouseClicked) ) m_row = index;   // The mouse selects what it points at.
+	if ( over && (m_in.mouseMoved || m_in.mouseClicked) ) {   // The mouse selects what it points at.
+		m_row = index;
+		m_onPageList = false;
+	}
 	*clicked = over && m_in.mouseClicked;
-	bool selected = index == m_row;
+	bool selected = index == m_row && !m_onPageList;
 	if ( selected && m_follow ) {   // With the title over it, and the card's edge under it.
 		const float top = row->y - m_body.y + m_offset, bottom = top + row->h;
 		if ( top - m_h * 2.0F < m_scrollTo ) m_scrollTo = index ? top - m_h * 2.0F : 0.0F;
@@ -1128,7 +1156,8 @@ void Menu::DrawHint()
 
 void Menu::DrawFooter()
 {
-	const char* usual = m_editing ? (m_byPad ? TYPING_PAD_KEYS : COLOUR_KEYS) : (m_byPad ? DEFAULT_PAD_KEYS : DEFAULT_KEYS);
+	const char* list  = m_rowCount == 0 ? (m_byPad ? SHOWN_PAD_KEYS : SHOWN_KEYS) : (m_byPad ? LIST_PAD_KEYS : LIST_KEYS);
+	const char* usual = m_onPageList ? list : m_editing ? (m_byPad ? TYPING_PAD_KEYS : COLOUR_KEYS) : (m_byPad ? DEFAULT_PAD_KEYS : DEFAULT_KEYS);
 	const char* keys  = m_keys ? m_keys : usual;
 	const float mid = floorf( m_foot.y + m_foot.h * 0.5F );
 	float w = UiKeysWidth( keys );
@@ -1161,5 +1190,8 @@ void Menu::End()
 	m_snap = false;
 	OverlaySetAlpha( 1.0F );
 
-	if ( m_in.back && !m_keepOpen ) Close();
+	if ( m_in.back && !m_keepOpen ) {
+		if ( m_byPad && !m_onPageList && m_rowCount > 0 ) m_onPageList = true;
+		else Close();
+	}
 }

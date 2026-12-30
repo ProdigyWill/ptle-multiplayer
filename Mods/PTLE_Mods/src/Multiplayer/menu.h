@@ -52,6 +52,9 @@ public:
 	bool IsOpen() const { return m_open; }
 	int CurrentPage() const { return m_page; }
 	int CurrentRow() const { return m_row; }   // Among the page's selectable rows.
+	// The page list has the keys : Up and Down go through the pages, Right or Enter goes into
+	// one. With a controller, back comes here from a page, and closes the menu from here.
+	bool OnPageList() const { return m_onPageList; }
 	// Where a page's tab (or a group's heading) was drawn last frame, for the tests to
 	// click; false : not shown (in a closed group).
 	bool TabCenter( int page, float* x, float* y ) const { return Center( page >= 0 && page < MAX_PAGES ? m_tabY[page] : -1.0F, x, y ); }
@@ -81,7 +84,8 @@ public:
 	}
 	// How much of the current page is still below what's shown (pixels; 0 : its end shows).
 	float BelowView() const { return m_scrollMax - m_scrollTo; }
-	void Open();
+	// onPageList : the page list has the keys first (a controller's way in).
+	void Open( bool onPageList = false );
 	void Close();
 	// Shows this page from the next frame on (its name, as given to Page).
 	void GoTo( const char* page ) { m_goTo = page; }
@@ -108,7 +112,7 @@ public:
 	void EndGroup();
 
 	// Select a row when switching between a page and its confirmation.
-	void FocusRow( int row ) { m_row = row; m_snap = m_follow = true; }
+	void FocusRow( int row ) { m_row = row; m_onPageList = false; m_snap = m_follow = true; }
 	void FocusNextRow() { FocusRow( m_declSelectable ); }
 
 	// Rows that only show something. A long right side is cut short ("...") rather
@@ -195,6 +199,7 @@ private:
 	// The mouse is over it (a page's rows : where the page shows them).
 	bool Hit( const Rect& r ) const;
 	void ShowPage( int page );            // (-1 : none.)
+	void PageListKeys();
 	void ScrollBy( float pixels );
 	void MoveScroll();                    // The wheel and Page Up / Down, then a part of the way there.
 	void EndRows();                       // The current page is all declared : how long it is, and its scroll bar.
@@ -207,6 +212,7 @@ private:
 	const char* m_goTo = 0;               // GoTo's page, until it's declared.
 	int m_page = 0, m_row = 0;            // Current page; selected row among its selectable ones.
 	int m_pageCount = 0, m_rowCount = 0;  // As declared last frame.
+	bool m_onPageList = false;
 
 	// This frame.
 	MenuInput m_in;

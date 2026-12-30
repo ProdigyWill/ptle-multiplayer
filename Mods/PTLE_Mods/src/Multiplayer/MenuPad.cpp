@@ -141,6 +141,8 @@ static bool GiveDirection( int dir, bool shift )
 	g_dirAt[dir] = now;
 	if ( !begins && (int) (now - next) < 0 ) return false;
 	next = now + (begins ? REPEAT_AFTER : REPEAT_EVERY);
+	static const char* NAMES[4] = { "up", "down", "left", "right" };
+	if ( begins ) mp_log( "[MP] Menu : controller %s.\n", NAMES[dir] );
 	if ( begins && g_arrowAt[dir] && now - g_arrowAt[dir] < SAME_PRESS ) {   // (Its arrow key came first.)
 		InterlockedExchange( &g_byPad, 1 );
 		return false;
@@ -183,6 +185,9 @@ void MenuPad( DIJOYSTATE2* pad )
 	if ( hidden >= 0 && !down[hidden] ) hidden = -1;
 	if ( hidden >= 0 ) pad->rgbButtons[hidden] = 0;
 	if ( single ) pad->rgbButtons[g_menuButton] = 0;   // (Never the game's.)
+
+	for ( int b = 0; b < NUM_BUTTONS && g_menuOpen; b++ )
+		if ( pressed[b] ) mp_log( "[MP] Menu : controller button %d.\n", b + 1 );
 
 	const bool swapHeld = g_swapButton >= 0 && g_swapButton < NUM_BUTTONS && down[g_swapButton];
 	if ( !g_menuOpen || waitRelease || hidden >= 0 ) {
