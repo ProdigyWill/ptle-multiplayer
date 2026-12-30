@@ -18,7 +18,7 @@
 static const int MAX_CHARACTERS = 64;
 struct CharacterFile
 {
-	char name[32];
+	char name[MAX_SKIN_NAME + 1];
 	char path[MAX_PATH];
 	uint8_t id[CHARACTER_ID_SIZE];
 	bool hashed;
@@ -31,7 +31,8 @@ static int g_count = 0;
 static int g_choice = 0;
 static char g_folder[MAX_PATH];
 
-// Match the complete SKN1 file, including its texture. No filenames on the wire.
+// Match the complete SKN1 file, including its texture. Its name doesn't count : a shared skin's
+// is only sent to suggest one (SuggestSkinName).
 static bool SkinHash( const uint8_t* data, int size, uint8_t* id )
 {
 	BCRYPT_ALG_HANDLE sha = 0;
@@ -95,6 +96,15 @@ static bool NameTaken( const char* name )
 	return GetFileAttributesA( path ) != INVALID_FILE_ATTRIBUTES;
 }
 
+// Names Windows or the menu keeps for itself.
+static bool IsReserved( const char* name )
+{
+	static const char* const NAMES[] = { "Off", "CON", "PRN", "AUX", "NUL" };
+	for ( const char* reserved : NAMES )
+		if ( !_stricmp(name, reserved) ) return true;
+	return strlen(name) == 4 && (!_strnicmp(name, "COM", 3) || !_strnicmp(name, "LPT", 3)) && name[3] >= '0' && name[3] <= '9';
+}
+
 // A local filename, never a path from another player.
 static const char* LocalNameError( const char* name )
 {
@@ -102,10 +112,7 @@ static const char* LocalNameError( const char* name )
 	if ( !n || n >= sizeof(g_files[0].name) ) return "Use 1 to 31 characters";
 	if ( strspn(name, NAME_CHARS) != n ) return "Use letters, numbers, spaces, - or _";
 	if ( name[0] == ' ' || name[n - 1] == ' ' ) return "Remove spaces at either end";
-	if ( !_stricmp(name, "Off") || !_stricmp(name, "CON") || !_stricmp(name, "PRN") ||
-		!_stricmp(name, "AUX") || !_stricmp(name, "NUL") ||
-		(n == 4 && (!_strnicmp(name, "COM", 3) || !_strnicmp(name, "LPT", 3)) && name[3] >= '0' && name[3] <= '9') )
-		return "That name is reserved";
+	if ( IsReserved(name) ) return "That name is reserved";
 	if ( NameTaken(name) ) return "Already in your library";
 	return 0;
 }
@@ -132,20 +139,40 @@ const char* SkinNameError( const char* name )
 	return 0;
 }
 
-void SuggestSkinName( char (&name)[32], const char* player )
+void CleanSkinName( const char* in, int length, char (&out)[MAX_SKIN_NAME + 1] )
 {
-	char who[22] = {};
 	int n = 0;
-	for ( const char* c = player; *c && n < 21; c++ )
-		if ( strchr(NAME_CHARS, *c) ) who[n++] = *c;
-	while ( n && who[n - 1] == ' ' ) who[--n] = 0;
-	char base[28];
-	if ( n ) sprintf_s( base, "From %s", who );
-	else strcpy_s( base, "Shared skin" );
+	for ( int i = 0; i < length && n < MAX_SKIN_NAME; i++ ) {
+		// (A zero is in no name, but strchr finds the one that ends the list.)
+		if ( !in[i] || !strchr(NAME_CHARS, in[i]) || (in[i] == ' ' && !n) ) continue;
+		out[n++] = in[i];
+	}
+	while ( n && out[n - 1] == ' ' ) n--;
+	out[n] = 0;
+}
+
+// Note : theirs and player come from another player's game. Only what CleanSkinName leaves of
+// them gets into the name : never a folder, an extension or a name Windows keeps for itself.
+// And it's only a suggestion : they can change it, and no file is ever replaced.
+void SuggestSkinName( char (&name)[MAX_SKIN_NAME + 1], const char* theirs, const char* player )
+{
+	char base[MAX_SKIN_NAME + 1];
+	CleanSkinName( theirs, (int) strlen(theirs), base );
+	if ( !base[0] || IsReserved(base) ) {
+		char who[MAX_SKIN_NAME + 1];
+		CleanSkinName( player, (int) strlen(player), who );
+		if ( who[0] ) _snprintf_s( base, _TRUNCATE, "From %s", who );
+		else strcpy_s( base, "Shared skin" );
+	}
+
 	strcpy_s( name, base );
-	for ( int i = 2; NameTaken(name) || PartialFileExists(name); i++ ) {
-		if ( i > 999 ) break;
-		sprintf_s( name, "%s %d", base, i );
+	for ( int i = 2; i <= 999 && (NameTaken(name) || PartialFileExists(name)); i++ ) {
+		char number[8];
+		sprintf_s( number, " %d", i );
+		int keep = MAX_SKIN_NAME - (int) strlen( number );   // Cut short, if both don't fit.
+		if ( keep > (int) strlen(base) ) keep = (int) strlen( base );
+		while ( keep && base[keep - 1] == ' ' ) keep--;
+		sprintf_s( name, "%.*s%s", keep, base, number );
 	}
 }
 
@@ -352,6 +379,58 @@ void CharacterMenu()
 }
 
 #ifdef PTLE_MP_EMBEDTESTS
+// Whatever a player calls their skin, what's suggested is a plain file name we can save under.
+static bool TestSentNames()
+{
+	static const struct { const char* sent; int length; const char* suggested; } NAMES[] = {
+		{ "Space Cat", 9, "Space Cat" },
+		{ "..\\..\\mods\\evil.asi", 20, "modsevilasi" },
+		{ "C:/Windows/x", 12, "CWindowsx" },
+		{ "\\\\server\\share", 14, "servershare" },
+		{ "cat.skin\0.asi", 13, "catskinasi" },
+		{ "%s%n%s", 6, "sns" },
+		{ "  padded  ", 10, "padded" },
+		{ "CON", 3, "From Kit" },
+		{ "com1", 4, "From Kit" },
+		{ "Off", 3, "From Kit" },
+		{ "N:U:L", 5, "From Kit" },
+		{ "\xE9\xFF\n\t", 4, "From Kit" },
+		{ "", 0, "From Kit" },
+		{ "a name that is much too long to be one of ours", 46, "a name that is much too long to" },
+	};
+	bool ok = true;
+	for ( const auto& n : NAMES ) {
+		char clean[MAX_SKIN_NAME + 1], name[MAX_SKIN_NAME + 1];
+		CleanSkinName( n.sent, n.length, clean );
+		SuggestSkinName( name, clean, "Kit" );
+		const bool right = !strcmp( name, n.suggested ) && !SkinNameError( name );
+		if ( !right ) mp_log( "[AT] Characters : sent \"%s\", suggested \"%s\" : WRONG\n", n.sent, name );
+		ok = ok && right;
+	}
+	// Nobody has a name to go by.
+	char name[MAX_SKIN_NAME + 1];
+	SuggestSkinName( name, "", "\xE9" );
+	if ( strcmp(name, "Shared skin") ) ok = false;
+	mp_log( "[AT] Characters : names from other players : %s\n", ok ? "ok" : "WRONG" );
+	return ok;
+}
+
+// A long name that's taken still gets its number.
+static bool TestTakenName()
+{
+	static const char LONG_NAME[] = "Thirty-one letters is the most_";
+	char path[MAX_PATH], suggestion[MAX_SKIN_NAME + 1];
+	sprintf_s( path, "%s\\%s.skin", g_folder, LONG_NAME );
+	HANDLE file = CreateFileA( path, GENERIC_WRITE, 0, 0, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, 0 );
+	if ( file == INVALID_HANDLE_VALUE ) return false;
+	CloseHandle( file );
+	SuggestSkinName( suggestion, LONG_NAME, "Kit" );
+	const bool ok = !strcmp( suggestion, "Thirty-one letters is the mos 2" ) && !SkinNameError( suggestion );
+	DeleteFileA( path );
+	mp_log( "[AT] Characters : a taken name of 31 letters : %s\n", ok ? "ok" : "WRONG" );
+	return ok;
+}
+
 static bool TestDownloadNames()
 {
 	// Only remove the temporary file this test created.
@@ -361,7 +440,7 @@ static bool TestDownloadNames()
 	if ( file == INVALID_HANDLE_VALUE ) return false;
 	CloseHandle( file );
 	char suggestion[32];
-	SuggestSkinName( suggestion, "Kit" );
+	SuggestSkinName( suggestion, "", "Kit" );
 	bool taken = SkinNameError( "From Kit" ) && !strcmp(suggestion, "From Kit 2");
 	if ( !DeleteFileA(path) ) return false;
 	mp_log( "[AT] Characters : unfinished download name : %s\n", taken ? "ok" : "WRONG" );
@@ -410,6 +489,6 @@ bool TestInvalidSkins()
 	fclose( file );
 	if ( !SkinNameError("Added later") ) ok = false;
 	DeleteFileA( path );
-	return TestDownloadNames() && ok;
+	return TestDownloadNames() && TestSentNames() && TestTakenName() && ok;
 }
 #endif

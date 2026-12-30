@@ -72,6 +72,7 @@ struct PlayerInfo
 	uint8_t outfit;
 	bool hasCharacter, sharing;
 	uint8_t characterId[32];
+	char skinName[32];           // What they call the skin they share (cleaned; empty : none, or not said).
 	const char* characterPath;   // A match in our own startup list, or 0 for the regular outfit.
 	uint8_t colors[RETRO_PARTS][3];
 	char version[16];    // Their mod's (MP_VERSION); empty : a build from before versions.

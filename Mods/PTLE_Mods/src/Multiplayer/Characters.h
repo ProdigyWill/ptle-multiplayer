@@ -7,9 +7,13 @@ struct IDirect3DDevice9;
 struct IDirect3DTexture9;
 
 static const int CHARACTER_ID_SIZE = 32;
+static const int MAX_SKIN_NAME = 31;   // Without .skin.
 
 bool ReadSkin( const char* path, const uint8_t* id, uint8_t* data, int* size );
-void SuggestSkinName( char (&name)[32], const char* player );
+	/// What a skin's name may have (letters, numbers, spaces, - and _), out of any bytes.
+void CleanSkinName( const char* in, int length, char (&out)[MAX_SKIN_NAME + 1] );
+	/// A free name for a download : what its owner calls it (theirs), else "From <player>".
+void SuggestSkinName( char (&name)[MAX_SKIN_NAME + 1], const char* theirs, const char* player );
 const char* SkinNameError( const char* name );
 const char* LibraryError();
 const char* InstallSkin( const uint8_t* data, int size, const uint8_t* id, const char* name );

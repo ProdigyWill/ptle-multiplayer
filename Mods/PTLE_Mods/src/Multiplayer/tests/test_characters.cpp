@@ -123,6 +123,11 @@ static bool TestSharing( int side, int other, uint32_t elapsed )
 	case 11:
 		if ( !TestAwaitingConsent() ) return false;
 		mp_log( "[AT] Characters : no requests before consent.\n" );
+		if ( strcmp(TestSkinName(), "OnlyHere") ) {
+			mp_log( "[AT] Characters : suggests \"%s\", not its owner's name for it : WRONG.\n", TestSkinName() );
+			InterlockedExchange( &g_autotestDone, 2 );
+			return false;
+		}
 		if ( g_menu.CurrentRow() != 0 ) {
 			mp_log( "[AT] Characters : the review page starts on row %d, not on Save as : WRONG.\n", g_menu.CurrentRow() );
 			InterlockedExchange( &g_autotestDone, 2 );
@@ -283,6 +288,12 @@ static bool TestExchange( int other, uint32_t elapsed )
 			captured = true;
 			return false;
 		}
+		// Both call theirs Extra : ours stays, and theirs gets a number.
+		if ( strcmp(TestSkinName(), "Extra 2") ) {
+			mp_log( "[AT] Characters : suggests \"%s\" beside our own Extra : WRONG.\n", TestSkinName() );
+			InterlockedExchange( &g_autotestDone, 2 );
+			return false;
+		}
 		InterlockedExchange( &g_menuKeys[MK_DOWN], 2 );
 		break;
 	case 6:
@@ -290,6 +301,11 @@ static bool TestExchange( int other, uint32_t elapsed )
 		break;
 	case 7:
 		if ( !g_players[other].characterPath ) return false;
+		if ( !strstr(g_players[other].characterPath, "\\Extra 2.skin") ) {
+			mp_log( "[AT] Characters : saved under another name : WRONG.\n" );
+			InterlockedExchange( &g_autotestDone, 2 );
+			return false;
+		}
 		InterlockedIncrement( &g_menuKeys[MK_BACK] );
 		break;
 	default:

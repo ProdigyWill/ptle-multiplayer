@@ -5,6 +5,7 @@
 #include "Outfits.h"
 #include "MenuPages.h"
 #include "menu.h"
+#include "overlay.h"
 #include "ui.h"
 #include "net/transport.h"
 #include "tests.h"
@@ -103,7 +104,7 @@ struct Download
 {
 	DownloadState state;
 	int player;
-	char name[32];
+	char name[MAX_SKIN_NAME + 1];
 	const char* nameError;
 	uint8_t id[CHARACTER_ID_SIZE];
 	uint32_t serial;
@@ -184,7 +185,7 @@ static void Ask( int player )
 	memset( &d, 0, sizeof(d) );
 	d.state = CONFIRM;
 	d.player = player;
-	SuggestSkinName( d.name, PlayerName(player) );
+	SuggestSkinName( d.name, g_players[player].skinName, PlayerName(player) );
 	d.nameError = SkinNameError( d.name );
 	memcpy( d.id, g_players[player].characterId, CHARACTER_ID_SIZE );
 }
@@ -408,7 +409,7 @@ static void TransferMenu()
 	g_menu.Info( "Skin ID", id );
 	if ( d.state == CONFIRM ) {
 		g_menu.Info( "File size", "Up to 2.25 MB" );
-		const char* name = g_menu.NameField( "Save as", d.name, "Choose a local name without .skin, or keep the suggested name. Enter saves your edit." );
+		const char* name = g_menu.NameField( "Save as", d.name, "Your name for it, without .skin. The suggested one is what its owner calls it. Enter saves your edit." );
 		if ( name ) {
 			d.nameError = SkinNameError( name );
 			if ( !d.nameError ) strcpy_s( d.name, name );
@@ -442,7 +443,7 @@ static void MySkin( bool online )
 		g_menu.Info( "Friends without this skin see", OUTFITS[g_myWornOutfit].name );
 	if ( !online ) return;
 	bool on = SharingCharacter();
-	if ( g_menu.Toggle("Share with room", &on, "Anyone in this room can save the skin you wear. Only share files you can distribute.") )
+	if ( g_menu.Toggle("Share with room", &on, "Anyone in this room can save the skin you wear, and sees its name. Only share files you can distribute.") )
 		AskFor( on ? ACTION_SHARE : ACTION_STOP_SHARING );
 }
 
@@ -499,9 +500,15 @@ void SkinMenu()
 	for ( int i = 0; i < MAX_PEERS; i++ ) {
 		const PlayerInfo& p = g_players[i];
 		if ( i == me || !p.present || !p.hasCharacter ) continue;
+		char label[MAX_NAME + MAX_SKIN_NAME + 8];
+		strcpy_s( label, p.name );
+		if ( p.sharing && p.skinName[0] ) {
+			strcat_s( label, "  " OVERLAY_DOT "  " );
+			strcat_s( label, p.skinName );
+		}
 		if ( p.characterPath ) g_menu.PlayerStatus( i, p.name, "Installed", UI_GOOD );
-		else if ( !p.sharing ) g_menu.PlayerStatus( i, p.name, "Not shared", UI_TEXT_DIM );
-		else if ( g_menu.PlayerStatus(i, p.name, "Download", UI_ACCENT, "Review this player's skin before saving it.") ) {
+		else if ( !p.sharing ) g_menu.PlayerStatus( i, label, "Not shared", UI_TEXT_DIM );
+		else if ( g_menu.PlayerStatus(i, label, "Download", UI_ACCENT, "Review this player's skin before saving it.") ) {
 			AskFor( ACTION_ASK, i );
 			return;
 		}
@@ -530,6 +537,12 @@ bool TestSkinError()
 int TestDownloadBytes()
 {
 	return g_download.state == RECEIVING ? g_download.bytes : -1;
+}
+
+// The name the review page suggests.
+const char* TestSkinName()
+{
+	return g_download.name;
 }
 
 bool TestAwaitingConsent()
