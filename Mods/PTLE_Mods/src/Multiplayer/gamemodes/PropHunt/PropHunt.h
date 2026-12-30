@@ -40,6 +40,10 @@ void PhCycleDisguise( int step, const char* how );
 	/// Locked in place, or free again. Props only.
 void PhToggleLock( const char* how );
 
+	/// Whether they use the controller for those, to name its buttons (the last one used; none
+	/// yet : if there is one).
+bool PhUsesController();
+
 	/// Our disguise now (the test's, if it set one), or 0.
 const Disguise* PhMyDisguise();
 	/// Locked : only the start of Harry's tick runs (his controls, for the camera; main.cpp),

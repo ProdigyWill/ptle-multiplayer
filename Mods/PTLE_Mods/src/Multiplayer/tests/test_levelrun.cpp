@@ -9,6 +9,7 @@
 #include "levels/LevelGear.h"
 #include "levels/LevelObjects.h"
 #include "levels/LevelSignals.h"
+#include "levels/LevelShare.h"
 #include "levels/LevelsMenu.h"
 #include "levels/LevelShots.h"
 #include "Idles.h"
@@ -572,6 +573,53 @@ void StepLevelMenu( EIHarry* harry, DWORD now )
 		if ( elapsed < 9000 ) return;
 		Check( "Leave : back where he came from", !PlayingLevel() && Gizmod::getCurrentLevelCRC() == OTHER_LEVEL );
 		RequestSnapshot( "level_3_left" );
+		Next( now );
+		break;
+	case 12:   // A level on its way, that comes in the middle of a slow frame : the menu closes all the same.
+		if ( elapsed < 1500 ) return;
+		TestDownload( "A slow one", 0x12345678, 100000 );
+		InterlockedIncrement( &g_reqMenu );
+		Next( now );
+		break;
+	case 13:
+		if ( elapsed < 900 ) return;
+		Check( "the page shows it", g_menu.IsOpen() && g_menu.CurrentPage() == LEVELS_PAGE );
+		InterlockedExchange( &g_testSlowPage, 500 );
+		Next( now );
+		break;
+	case 14:
+		if ( g_testSlowPage && elapsed < 2000 ) return;
+		CancelLevelDownload();   // (For the page it's the same as having come.)
+		Next( now );
+		break;
+	case 15:
+		if ( elapsed < 1500 ) return;
+		Check( "a level that comes in a slow frame closes the menu", !g_menu.IsOpen() );
+		if ( g_menu.IsOpen() ) InterlockedIncrement( &g_reqMenu );
+		Next( now );
+		break;
+	case 16:   // The menu closed, the level here, and F1 again, all in a moment : it stays open.
+		if ( elapsed < 500 ) return;
+		TestDownload( "A quick one", 0x12345678, 100000 );
+		InterlockedIncrement( &g_reqMenu );
+		Next( now );
+		break;
+	case 17:
+		if ( elapsed < 900 ) return;
+		Check( "the page shows that one", g_menu.IsOpen() );
+		InterlockedIncrement( &g_reqMenu );
+		Next( now );
+		break;
+	case 18:
+		if ( g_menu.IsOpen() && elapsed < 2000 ) return;
+		CancelLevelDownload();
+		InterlockedIncrement( &g_reqMenu );
+		mp_log( "[AT] RUN : F1 again %u ms after it closed.\n", now - g_phaseStart );
+		Next( now );
+		break;
+	case 19:
+		if ( elapsed < 900 ) return;
+		Check( "opened again right after, the menu stays open", g_menu.IsOpen() );
 		Next( now );
 		break;
 	default:

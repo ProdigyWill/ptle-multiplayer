@@ -28,6 +28,8 @@ int BuildPlayerRows( PlayerRow* rows );
 // color of its dot. ping : the round trip (-1 : not known).
 const char* RoomStatus( uint32_t* color, int* ping );
 const char* KeyName( int dik );
+	/// A controller button in a word or two ("L1 / LB", "Select", "Button 3").
+void ButtonShortName( int button, char (&out)[40] );
 
 extern Menu g_menu;
 

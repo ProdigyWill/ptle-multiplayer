@@ -71,6 +71,7 @@ extern volatile LONG g_tapLaterAt;        // tick (the test script) doesn't run 
 extern int g_pitTest, g_iceTest, g_pauseTest, g_aimTest, g_distTest, g_hsTest, g_disguiseTest, g_hitTest;
 extern int g_roomTest;                     // PTLE_MP_ROOMTEST=1 / 2 : joining another room (two games).
 extern int g_levelTest;                    // PTLE_MP_LEVELTEST : a custom level (PTLE_MP_LEVELFILE).
+extern int g_soakTest;                     // PTLE_MP_SOAKTEST=1 : prop hunt at random (two games or more).
 extern int g_stallTest;                    // PTLE_MP_STALLTEST=1 : the game's thread stalls, the drawing one takes over the network.
 extern int g_shotTest;                     // PTLE_MP_SHOTTEST=1 / 2 : other players' shots (two games).
 extern int g_fullPart;                     // PTLE_MP_FULLPART=1 / 2 : only the full test's moves, or only its items.
@@ -126,6 +127,7 @@ void StepDisguise( EIHarry* harry, DWORD now );
 void StepHits( EIHarry* harry, DWORD now );
 void StepPause( EIHarry* harry, DWORD now );
 void StepRooms( EIHarry* harry, DWORD now );
+void StepSoak( EIHarry* harry, DWORD now );
 void StepStall( EIHarry* harry, DWORD now );
 
 // Watches for two threads in the network at once (tests/test_stall.cpp), from the game's

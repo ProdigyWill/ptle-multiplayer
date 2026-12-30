@@ -58,7 +58,7 @@ void HsCaughtBy( EIHarry* harry, int seeker );
 	/// Each of Harry's ticks : the hide time goes on, and a hider touched by a seeker is caught.
 void HsUpdate( EIHarry* context );
 void HsLevelLoaded();     // A level has loaded : a hider is safe for a moment, from Harry's next tick.
-uint32_t HsArrivedAt();   // When Harry last arrived (GetTickCount; for the autotest).
+uint32_t HsArrivedAt();   // When Harry last arrived : a level, or back from a death (GetTickCount).
 bool HsArrivalSafe( const EIHarry* harry );   // Within SAFE_ARRIVAL_MS of arriving, or about to : not to be caught (or hit) yet.
 
 	/// The game mode ends (another one chosen in F1) : we're a seeker again. HsEnter is for its start,

@@ -18,8 +18,10 @@
 #include "LevelSignals.h"
 #include "LevelSounds.h"
 #include "Multiplayer.h"
+#include "Network.h"
 #include "PlaceBuild.h"
 #include "PuppetAnims.h"
+#include "gamemodes/HideAndSeek/HideAndSeek.h"
 
 #include "gizmod/Gizmod.h"
 #include "ptle/EICameraFollow.h"
@@ -385,9 +387,20 @@ void AskForLevel( LevelRequest request, const char* path )
 	ReleaseSRWLockExclusive( &g_requestLock );
 }
 
-// True : something was.
-static bool DoWhatWasAsked()
+// Whether he can be sent to another level now. Just back from a death (or in from another level) the
+// game drops it : it says he's in the new level, and he stays where he is, unseen by the others. His next
+// death was for good then. So what's asked for waits, as it does while he's dying.
+static bool CanGoNow( const EIHarry* harry )
 {
+	static const uint32_t SETTLED_MS = 1000;
+	return harry->m_healthValue > 0 && !g_levelLeaving && GetTickCount() - HsArrivedAt() >= SETTLED_MS;
+}
+
+// True : something was.
+static bool DoWhatWasAsked( const EIHarry* harry )
+{
+	if ( !CanGoNow( harry ) ) return false;
+
 	AcquireSRWLockExclusive( &g_requestLock );
 	const LevelRequest request = g_request;
 	const std::string path     = g_requestPath;
@@ -508,7 +521,7 @@ static bool WaterTick( EIHarry* harry )
 void CustomLevelTick( EIHarry* harry )
 {
 	// Not the rest too : his position is still the old one, he'd grab the flag he stood at.
-	if ( DoWhatWasAsked() || !g_loaded ) return;
+	if ( DoWhatWasAsked( harry ) || !g_loaded ) return;
 
 	if ( !g_placed ) {
 		g_placed = true;

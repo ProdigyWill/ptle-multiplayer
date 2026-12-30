@@ -228,7 +228,7 @@ static bool LedgeQuery( ERLevel* world, uint32_t* filter, Vector3f* start, Vecto
 	for ( int id = 0; id < MAX_PEERS; id++ ) {
 		EIEvilHarryP* puppet = g_peers[id].puppet.beast;
 		bool passable = false;
-		if ( !puppet || !HitModel( puppet, passable ) ) continue;
+		if ( !puppet || PeerInLimbo( &g_peers[id] ) || !HitModel( puppet, passable ) ) continue;   // (In limbo : the last level's, maybe freed.)
 
 		Intersection prop = {};
 		prop.fraction = 1.0F;

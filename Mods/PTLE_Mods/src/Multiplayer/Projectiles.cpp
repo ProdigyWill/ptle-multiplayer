@@ -206,7 +206,7 @@ static void Fire( const ShotIn& s )
 	EIHarry* harry = Gizmod::getHarry();
 	const Peer& peer = g_peers[s.player];
 	EIEvilHarryP* puppet = peer.puppet.beast;
-	if ( !harry || !puppet || !peer.target || puppet->m_world != harry->m_world ) return;
+	if ( !harry || !puppet || PeerInLimbo( &peer ) || !peer.target || puppet->m_world != harry->m_world ) return;
 
 	Vector3f position = s.position;
 	TestMovePuppetTarget( &position );   // Beside us, as the tests show their puppet.

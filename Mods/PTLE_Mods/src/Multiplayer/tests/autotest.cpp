@@ -124,6 +124,7 @@ static int g_emoteTest = 0;                       // PTLE_MP_EMOTETEST=1 : emote
 int g_roomTest = 0;                        // PTLE_MP_ROOMTEST=1 / 2 : joining another room (two games).
 static int g_characterTest = 0;
 static bool g_skinViewTest = false;               // PTLE_MP_SKINVIEWTEST=1 : a custom skin, running, aiming and in the Great Tree's opening.
+int g_soakTest = 0;                        // PTLE_MP_SOAKTEST=1 : prop hunt played at random (two games or more).
 int g_stallTest = 0;                       // PTLE_MP_STALLTEST=1 : the game's thread stalls, the drawing one takes over the network.
 int g_shotTest = 0;                        // PTLE_MP_SHOTTEST=1 : fires a sling rock and a TNT; 2 : sees them, unhurt (two games).
 int g_fullPart = 0;                        // PTLE_MP_FULLPART=1 : the full test's moves only; 2 : its items only (two games at once : quicker).
@@ -333,6 +334,7 @@ static void AutotestStep( EIHarry* harry )
 		if ( g_skinTest ) { phase = 700; phaseStart = now; step = 0; break; }
 		if ( g_hsTest ) { phase = g_hsTest >= 2 ? 1210 : 1200; phaseStart = now; step = 0; break; }
 		if ( g_roomTest ) { phase = 1230; phaseStart = now; step = 0; break; }
+		if ( g_soakTest ) { phase = 1250; phaseStart = now; step = 0; break; }
 		if ( g_stallTest ) { phase = 1240; phaseStart = now; step = 0; break; }
 		if ( g_characterTest ) { phase = 1800; phaseStart = now; step = 0; break; }
 		if ( g_skinViewTest ) { phase = 1900; phaseStart = now; step = 0; break; }
@@ -408,6 +410,9 @@ static void AutotestStep( EIHarry* harry )
 		break;
 	case 1240:
 		StepStall( harry, now );
+		break;
+	case 1250:
+		StepSoak( harry, now );
 		break;
 	case 1800:
 		StepCharacters( g_characterTest, now );
@@ -667,7 +672,7 @@ void TestAfterHarryTick( EIHarry* harry )
 bool TestSpawnsPuppet( const Peer* peer )
 {
 	// The two-game tests leave it to the game, as in play.
-	return g_autotest && peer == MainPeer() && g_pitTest < 4 && g_distTest < 2 && g_hsTest < 2 && !g_hitTest && !g_shotTest && !g_characterTest && g_levelTest < 11;
+	return g_autotest && peer == MainPeer() && g_pitTest < 4 && g_distTest < 2 && g_hsTest < 2 && !g_hitTest && !g_shotTest && !g_soakTest && !g_characterTest && g_levelTest < 11;
 }
 
 void TestMovePuppetTarget( Vector3f* position )
@@ -858,6 +863,11 @@ void EnableTests()
 	if ( GetEnvironmentVariableA("PTLE_MP_ROOMTEST", env, sizeof(env)) && (env[0] == '1' || env[0] == '2') ) {
 		g_roomTest = env[0] - '0';
 		mp_log( "[AT] Room test %d.\n", g_roomTest );
+	}
+	if ( GetEnvironmentVariableA("PTLE_MP_SOAKTEST", env, sizeof(env)) && env[0] == '1' ) {
+		g_soakTest = 1;
+		AUTOTEST_LEVEL = 0xEA667977;   // Abandoned Cavern : it has disguises.
+		mp_log( "[AT] Soak test.\n" );
 	}
 	if ( GetEnvironmentVariableA("PTLE_MP_STALLTEST", env, sizeof(env)) && env[0] == '1' ) {
 		g_stallTest = 1;

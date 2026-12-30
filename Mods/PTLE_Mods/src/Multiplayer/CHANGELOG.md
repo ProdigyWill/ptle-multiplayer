@@ -24,6 +24,8 @@ title; players with another version are marked on its Players page.
   a real one, so a ledge grab no longer gives a prop away.
 - The coconut disguise is now called **Coconut** in all seven levels where it
   was labelled **Rock**.
+- When you become a prop, the controls you haven't used yet show under the timer for a few
+  seconds : choosing a disguise, locking in place, then turning and moving it.
 - The **emote wheel** opens with **button 9** on a controller now (Select or
   Share; on an Xbox controller, clicking the left stick), not L1 : L1 is the
   role swap's. If you had L1 for the wheel (the old default), it moves to button
@@ -90,6 +92,16 @@ title; players with another version are marked on its Players page.
   too when JoyToKey (or the like) maps the d-pad to the keyboard's item keys.
 - Prop hunt : a prop that leaves the level no longer leaves an invisible hitbox behind.
   You could run into it, and hitting it killed the prop wherever they were.
+- Prop hunt : a prop locked in place no longer crashes the game when it goes to another level,
+  for instance by joining a friend's custom level from F1.
+- Custom levels : picking or leaving one just as you come back from a death no longer leaves you
+  stuck : unseen by the others, and gone for good the next time you died.
+- Prop hunt : choosing a disguise in a level that has none says so.
+- Custom levels : when a level couldn't be downloaded, Join is still there to try again.
+- Custom levels : if you closed the menu while a level was on its way, the next F1 after you got
+  there opened the menu and shut it again at once.
+- Custom levels : after a level with hazards that start over, a platform of the next one could let
+  you fall through it. (None of the levels that come with the mod did this.)
 
 ## 0.3.10 (2026-12-24)
 
