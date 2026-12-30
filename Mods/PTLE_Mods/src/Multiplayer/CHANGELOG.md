@@ -121,8 +121,13 @@ title; players with another version are marked on its Players page.
 - A full room says so, instead of "Connecting" for good, and you get in once someone leaves.
 - The player list (on screen while playing) shows a level's whole name when there's room for it.
 - Your own relay on Windows : a player's game crashing no longer cuts everyone off.
-- What comes from another player's game is checked better : a changed game could send a pose that
-  crashed yours.
+
+## 0.3.11 (2026-12-30)
+
+### Fixed
+
+- Security : a player with a modified game could send yours something it didn't check, and crash
+  it or possibly do worse. Your game now ignores it. Everyone should update.
 
 ## 0.3.10 (2026-12-24)
 
