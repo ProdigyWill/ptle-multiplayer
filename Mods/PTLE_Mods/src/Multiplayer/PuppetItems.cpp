@@ -84,6 +84,7 @@ static const struct { int item; uint32_t vtable; uint32_t anim; uint32_t shown; 
 	{ InventoryItem::PICKAXES,   0x88ED70, 0,    0     },
 };
 static const int NUM_DRAWN_ITEMS = sizeof(DRAWN_ITEMS) / sizeof(DRAWN_ITEMS[0]);
+static_assert( NUM_DRAWN_ITEMS == NUM_ITEM_SLOTS, "DecodeSnapshot checks the slot against NUM_ITEM_SLOTS" );
 static ItemDrawFunc g_origItemDraw[NUM_DRAWN_ITEMS];
 
 int g_puppetItemDraws = 0;            // For the autotest.

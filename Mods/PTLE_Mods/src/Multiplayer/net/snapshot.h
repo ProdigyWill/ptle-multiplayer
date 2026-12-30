@@ -10,6 +10,7 @@
 
 static const int MAX_CHAR_BONES = 80;   // Harry's skeleton has 76 bones.
 static const int MAX_ITEM_BONES = 64;
+static const int NUM_ITEM_SLOTS = 9;    // The items that can be drawn on a puppet (DRAWN_ITEMS, PuppetItems.cpp).
 
 struct PlayerSnapshot
 {

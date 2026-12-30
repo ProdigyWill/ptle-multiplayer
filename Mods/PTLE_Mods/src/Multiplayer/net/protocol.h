@@ -60,7 +60,8 @@ void EncodeHeader( uint8_t type, uint8_t player, uint32_t sequence, uint8_t* out
 // Reads a packet's header. False if it isn't one of ours (or another version).
 bool DecodeHeader( const uint8_t* in, int length, PacketHeader* header );
 
-// Reads a snapshot packet. False if it's malformed.
+// Reads a snapshot packet. False if it's malformed, or its player is nowhere a player can be.
+// An item this version doesn't know is left out (drawnSlot -1).
 bool DecodeSnapshot( const uint8_t* in, int length, PlayerSnapshot* s );
 
 // Largest difference between a matrix element and its packed-unpacked copy
