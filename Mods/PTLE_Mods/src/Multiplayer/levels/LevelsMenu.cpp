@@ -27,6 +27,7 @@ static std::vector<FoundLevel> g_found;   // Ours.
 static DWORD g_shownAt = 0;               // The page, last (GetTickCount).
 static int g_cursor = 0, g_scroll = 0;    // The list's.
 static DWORD g_raceAskedAt = 0;           // Race pressed once while one is on (GetTickCount).
+static bool g_wasGetting = false;         // The page showed a level on its way, the last time it was drawn.
 
 // A line of the list : a level we have, one others are in, or both.
 struct ListedLevel
@@ -190,17 +191,16 @@ static const float SECTION_ROWS = 1.4F;   // A section's title and the room roun
 
 static float Download()
 {
-	static bool getting = false;
 	LevelDownload download;
 	GetLevelDownload( download );
-	if ( getting && !download.on && !download.error[0] ) g_menu.Close();   // It's here : we're on our way.
-	getting = download.on;
+	if ( g_wasGetting && !download.on && !download.error[0] ) g_menu.Close();   // It's here : we're on our way.
+	g_wasGetting = download.on;
 	if ( download.on ) {
 		g_menu.Section( "Getting a level" );
 		g_menu.Progress( download.name, download.percent );
 		if ( g_menu.Action( "Cancel", "You go there by itself once it's all here." ) ) {
 			CancelLevelDownload();
-			getting = false;
+			g_wasGetting = false;
 		}
 		return SECTION_ROWS + 2.6F;
 	}
@@ -292,7 +292,10 @@ static float Now()
 void LevelsPage()
 {
 	// Read afresh each time the page is opened : files come and go.
-	if ( GetTickCount() - g_shownAt > 250 ) ReadLibrary( g_found );
+	if ( GetTickCount() - g_shownAt > 250 ) {
+		ReadLibrary( g_found );
+		g_wasGetting = false;   // (One that came while the page was closed : he's there already.)
+	}
 	g_shownAt = GetTickCount();
 
 	static const float PAGE_ROWS = 13.0F, LIST_ROW = 1.05F;   // (A line of the list next to a row, at most.)

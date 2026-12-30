@@ -90,6 +90,10 @@ title; players with another version are marked on its Players page.
   too when JoyToKey (or the like) maps the d-pad to the keyboard's item keys.
 - Prop hunt : a prop that leaves the level no longer leaves an invisible hitbox behind.
   You could run into it, and hitting it killed the prop wherever they were.
+- Custom levels : if you closed the menu while a level was on its way, the next F1 after you got
+  there opened the menu and shut it again at once.
+- Custom levels : after a level with hazards that start over, a platform of the next one could let
+  you fall through it. (None of the levels that come with the mod did this.)
 
 ## 0.3.10 (2026-12-24)
 

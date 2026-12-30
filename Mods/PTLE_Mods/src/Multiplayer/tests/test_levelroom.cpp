@@ -8,6 +8,7 @@
 #include "levels/LevelHud.h"
 #include "levels/LevelLibrary.h"
 #include "levels/LevelObjects.h"
+#include "levels/LevelPieces.h"
 #include "levels/LevelPlace.h"
 #include "levels/LevelRace.h"
 #include "levels/LevelRoom.h"
@@ -114,6 +115,13 @@ static const char GOOD[] =
 static std::string With( const char* line )
 {
 	return std::string( GOOD ) + line + "\n";
+}
+
+// Its first piece loops and hurts, so it lets him through. The good one's first is its start.
+static std::string Looping()
+{
+	std::string text = GOOD;
+	return text.insert( text.find( "piece" ), "piece disc 60 -40 40 0 move 0 0 -20 4 loop hurts\n" );
 }
 
 static std::string TooManySignals()
@@ -557,7 +565,8 @@ static void CheckPropHuntStays( EIHarry* harry )
 }
 
 // The same level again and again, with another player's puppet in it each time : the new level
-// has the old one's CRC and its address too. The puppet goes with the old one, at once.
+// has the old one's CRC and its address too. The puppet goes with the old one, at once. (The
+// first visit is to the looping one : nothing of it may be left in the next.)
 static const int VISITS = 4;
 static DWORD g_loadedAt = 0;
 
@@ -581,6 +590,7 @@ static void StepRefuse( EIHarry* harry, DWORD now )
 		checked = true;
 		if ( !SendNoise() ) return;
 		Sent( GOOD, NameCRC( GOOD ) );
+		WriteText( g_library + "\\looping.level", Looping() );
 	}
 	else {
 		if ( loads != g_levelsLoaded ) {   // Its first tick.
@@ -590,7 +600,9 @@ static void StepRefuse( EIHarry* harry, DWORD now )
 		}
 		if ( !g_loadedAt ) { TooLong( "the level loads", elapsed, 20000 ); return; }
 		if ( now - g_loadedAt < 2500 ) return;
-		Check( "the good one can be played", PlayingLevel() && CountPieces() == 1 );
+		const CustomLevel* const level = PlayingLevel();
+		Check( g_step == 1 ? "the looping one can be played" : "the good one can be played", level && CountPieces() == (g_step == 1 ? 2 : 1) );
+		Check( "its start is solid", level && GroundBelow( *level, harry, level->start.position ) );
 		CheckPropHuntEnds( harry );
 		Check( "and that puppet is gone", !MainPeer()->puppet.beast );
 	}
@@ -599,8 +611,8 @@ static void StepRefuse( EIHarry* harry, DWORD now )
 	Check( "a puppet to leave behind", MainPeer()->puppet.beast != 0 );
 	loads      = g_levelsLoaded;
 	g_loadedAt = 0;
-	char name[32];
-	sprintf_s( name, "\\Downloaded\\%.8X.level", NameCRC( GOOD ) );
+	char name[32] = "\\looping.level";
+	if ( g_step > 0 ) sprintf_s( name, "\\Downloaded\\%.8X.level", NameCRC( GOOD ) );
 	AskForLevel( LEVEL_JOIN, (g_library + name).c_str() );
 	g_phaseStart = now;
 	g_step++;
@@ -969,6 +981,7 @@ static void StepGuest( EIHarry* harry, DWORD now, DWORD elapsed )
 			mp_log( "[AT] ROOM : %d%% of it.\n", download.percent );
 			Check( "it's on its way", download.on && download.percent > 0 && download.percent < 100 );
 			RequestSnapshot( "room_8_getting" );
+			InterlockedExchange( &g_reqMenu, 1 );   // He closes the menu, and plays on until it's here.
 		}
 		if ( !There( BIG_LEVEL ) || !SeesOther() ) { TooLong( "in the other level with the host", elapsed, 90000 ); return; }
 		if ( elapsed < 1300 ) return;
@@ -978,8 +991,14 @@ static void StepGuest( EIHarry* harry, DWORD now, DWORD elapsed )
 		Check( "both levels are kept", CountFiles( g_library + "\\Downloaded" ) == 2 );
 		Go( 12, now );
 		break;
-	default:
-		if ( elapsed < 1500 ) return;
+	default:   // The menu again, for the first time since : it stays open.
+		if ( elapsed < 500 ) return;
+		if ( Once() ) {
+			Check( "the menu is still closed", !g_menu.IsOpen() );
+			InterlockedExchange( &g_reqMenu, 1 );
+		}
+		if ( elapsed < 1700 ) return;
+		Check( "F1 opens on the levels again, and stays open", g_menu.IsOpen() && g_menu.CurrentPage() == LEVELS_PAGE );
 		Done();
 	}
 }

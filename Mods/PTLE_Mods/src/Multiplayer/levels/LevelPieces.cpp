@@ -266,6 +266,7 @@ void ForgetPieces()
 {
 	memset( g_taken, 0, sizeof(g_taken) );
 	memset( g_inHand, 0, sizeof(g_inHand) );
+	memset( g_passes, 0, sizeof(g_passes) );
 	memset( g_went, 0, sizeof(g_went) );
 	memset( g_haste, 0, sizeof(g_haste) );
 	g_treasures = 0;
