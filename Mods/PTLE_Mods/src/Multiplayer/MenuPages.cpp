@@ -15,6 +15,7 @@
 #include "emotes_data.h"
 #include "overlay.h"
 #include "menu.h"
+#include "net/protocol.h"
 #include "net/transport.h"
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
 #include "gamemodes/PropHunt/PropHunt.h"
@@ -234,7 +235,10 @@ const char* RoomStatus( uint32_t* color, int* ping )
 	}
 	if ( me < 0 ) {
 		*color = UI_WARN;
-		return "Connecting" OVERLAY_ELLIPSIS;
+		const int refusal = g_transport ? g_transport->Refusal() : 0;
+		if ( refusal == REJECT_ROOM_FULL )        return "Room full, waiting for a place";
+		if ( refusal == REJECT_TOO_MANY_FROM_IP ) return "Too many players from your connection";
+		return refusal ? "The server turned you down" : "Connecting" OVERLAY_ELLIPSIS;
 	}
 	int count = 1;
 	for ( int i = 0; i < MAX_PEERS; i++ ) if ( g_players[i].present && i != me ) count++;
@@ -565,16 +569,16 @@ static void PlayersPage()
 {
 	uint32_t color;
 	int ping;
-	RoomStatus( &color, &ping );
+	const char* status = RoomStatus( &color, &ping );
 	char latency[48];
 	if ( ping >= 0 ) sprintf_s( latency, "%d ms", ping );
-	else strcpy_s( latency, "Connecting" OVERLAY_ELLIPSIS );
+	else strcpy_s( latency, status );
 
 	static PlayerRow rows[MAX_LIST_ROWS];
 	const int count = BuildPlayerRows( rows );
 	if ( count <= 6 ) {
 		g_menu.Section( "Connection" );
-		if ( !g_networked ) g_menu.Info( "Not online", "No Server in Multiplayer.ini", Menu::DIM );
+		if ( !g_networked ) g_menu.Info( "Not online", "No server on the Connection page", Menu::DIM );
 		else g_menu.Info( g_roomName, latency );
 	}
 	g_menu.Section( "Players" );
@@ -583,7 +587,7 @@ static void PlayersPage()
 		char detail[96], tag[24] = "";
 		if ( r.delayMs > 0 ) sprintf_s( detail, "%s  " OVERLAY_DOT "  shown %d ms behind", r.where, r.delayMs );
 		else strcpy_s( detail, r.where );
-		if ( r.version[0] ) sprintf_s( tag, "Version %s", r.version );
+		if ( r.version[0] ) sprintf_s( tag, strcmp( r.version, "older" ) ? "Version %s" : "Older version", r.version );
 		g_menu.Person( r.id, r.name, r.me ? "You" : tag, r.me ? UI_GOOD : UI_WARN, detail, count > 6 && r.me && g_networked ? latency : 0 );
 	}
 }
@@ -807,11 +811,11 @@ static void ControlsPage()
 	g_menu.Section( "Game modes" );
 	if ( g_menu.Button( "Swap roles : controller, hold", BoundPad( &g_swapButton ),
 		"Hold it and press down on the d-pad to switch roles. A prop : left or right, a disguise; up, locked in place. "
-		"Locked : the left stick moves it, the d-pad alone turns, raises and lowers it. "
+		"Locked : the left stick moves it while you hold this, the d-pad alone turns, raises and lowers it. "
 		"Enter, then press the button to use.", Waiting( &g_swapButton ) ) ) StartBinding( BIND_BUTTON, &g_swapButton );
 	if ( g_menu.Button( "Swap roles : keyboard, hold", BoundKey( &g_swapKey ),
 		"Hold it and press the down arrow to switch roles. A prop : left or right, a disguise; up, locked in place. "
-		"Locked : the movement keys move it, the arrows alone turn, raise and lower it. "
+		"Locked : the movement keys move it while you hold this, the arrows alone turn, raise and lower it. "
 		"Enter, then press the key to use.", Waiting( &g_swapKey ) ) ) StartBinding( BIND_KEY, &g_swapKey );
 	g_menu.Section( "Emote wheel" );
 	if ( g_menu.Button( "Controller : hold", BoundPad( &g_emoteButton ),

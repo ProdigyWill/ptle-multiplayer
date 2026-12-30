@@ -79,6 +79,8 @@ public:
 		*y = m_list.y + m_list.h * 0.5F;
 		return m_list.h > 0.0F;
 	}
+	// How much of the current page is still below what's shown (pixels; 0 : its end shows).
+	float BelowView() const { return m_scrollMax - m_scrollTo; }
 	void Open();
 	void Close();
 	// Shows this page from the next frame on (its name, as given to Page).
@@ -102,7 +104,7 @@ public:
 	void EndGroup();
 
 	// Select a row when switching between a page and its confirmation.
-	void FocusRow( int row ) { m_row = row; m_snap = true; }
+	void FocusRow( int row ) { m_row = row; m_snap = m_follow = true; }
 	void FocusNextRow() { FocusRow( m_declSelectable ); }
 
 	// Rows that only show something. A long right side is cut short ("...") rather
@@ -185,7 +187,12 @@ private:
 	Rect NextRow( float height = 0.0F );   // (0 : a row's height.) Inside the card, which it opens if none is.
 	void OpenCard();
 	void CloseCard();
+	// The mouse is over it (a page's rows : where the page shows them).
 	bool Hit( const Rect& r ) const;
+	void ShowPage( int page );            // (-1 : none.)
+	void ScrollBy( float pixels );
+	void MoveScroll();                    // The wheel and Page Up / Down, then a part of the way there.
+	void EndRows();                       // The current page is all declared : how long it is, and its scroll bar.
 	void Label( const Rect& row, const char* label, uint32_t color = WHITE );
 	float Ease( int index, float target );   // A value easing towards target (an animation), per selectable row.
 	void DrawHint();
@@ -204,8 +211,14 @@ private:
 	Rect m_list = { 0, 0, 0, 0 };         // The last List's.
 	int m_declPage, m_declSelectable, m_declTab, m_declGroup;
 	float m_declY;                        // Where the next row goes, below the body's top.
-	bool m_onPage;
+	bool m_onPage = false;                // Its rows are being declared.
 	int m_group = -1;                     // The group being declared (-1 : none).
+	// A page longer than the body scrolls : the selected row always shows.
+	float m_scroll = 0.0F, m_scrollTo = 0.0F;   // Where it is, on its way to where it's going (pixels).
+	float m_scrollMax = 0.0F;             // As far as it goes (last frame's; 0 : it all fits).
+	float m_offset = 0.0F;                // m_scroll in whole pixels : the rows are drawn this much higher.
+	bool m_follow = false;                // Another row was selected with the keys : bring it into view.
+	bool m_listShown = false;             // A List was declared (it takes the wheel over it).
 	bool m_cardOpen = false;              // Rows are going into a card.
 	size_t m_cardMark = 0;                // Where its drawing began (its background goes behind).
 	float m_cardTop = 0.0F;

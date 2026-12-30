@@ -27,6 +27,8 @@ static bool OldWheelButtons()
 	return fresh && moved && taken && chosen && ReadWheelButton( ini, -1, 4 ) == 4;   // Chosen since.
 }
 
+static const char TYPED_ROOM[] = "Test_room:1 @2";   // With characters a US layout's letters and digits don't make.
+
 void StepMenu( EIHarry* harry, DWORD now )
 {
 	// The step state the tests share (autotest.h).
@@ -42,6 +44,7 @@ void StepMenu( EIHarry* harry, DWORD now )
 		static const int START_DELAY = g_delayIndex;
 		static const int START_FADE = g_tagFadeFrom;
 		static uint8_t shirtBefore[3];
+		static int downs = 0;
 		static const int LONG_NAME_SLOT = MAX_PEERS - 2;
 		DWORD t = now - phaseStart;
 		struct Local {
@@ -55,16 +58,21 @@ void StepMenu( EIHarry* harry, DWORD now )
 			}
 			static void HoldW() { InterlockedExchange( &g_holdMs, 1200 ); InterlockedExchange( &g_holdKey, 'W' ); }
 			// Someone in the hide and seek table (only for its picture : nobody's online).
-			static void AddPlayer( int slot, const char* name, uint32_t level, uint32_t hideMs ) {
+			static void AddPlayer( int slot, const char* name, uint32_t level, uint32_t hideMs, int mode = MODE_HIDE_AND_SEEK ) {
 				PlayerInfo& p = g_players[slot];
 				memset( &p, 0, sizeof(p) );
 				strcpy_s( p.name, name );
 				strcpy_s( p.version, MP_VERSION );
 				p.level    = level;
 				p.role     = ROLE_SEEKER;
+				p.mode     = mode;
 				p.hideMs   = hideMs;
 				p.lastInfo = NetNowMs();
 				p.present  = true;
+			}
+			// As Windows sends them to the game's window.
+			static void Type( const char* text ) {
+				for ( const char* c = text; *c; c++ ) SendMessageA( *HWND_GAME_WINDOW, WM_CHAR, (unsigned char) *c, 0 );
 			}
 		};
 		switch ( step ) {
@@ -109,7 +117,45 @@ void StepMenu( EIHarry* harry, DWORD now )
 			if ( t < 400 ) break;
 			Local::Check( "Right on the role : a prop", g_hsMyRole == ROLE_HIDER );
 			RequestSnapshot( "menu_1a_prop_hunt" );
+			step = 110; phaseStart = now; break;
+		case 110:   // A full room : more than the page holds.
+			if ( t < 400 ) break;
+			Local::Check( "alone, the page fits", g_menu.BelowView() == 0.0F );
+			for ( int i = 1; i < MAX_PEERS; i++ ) {
+				char name[16];
+				sprintf_s( name, "Player %d", i + 1 );
+				Local::AddPlayer( i, name, levelCRC::BITTENBINDER_CAMP, i * 61000, MODE_PROP_HUNT );
+			}
+			step = 111; phaseStart = now; break;
+		case 111:   // Down : the last row (Reset my timer), then the players under it.
+			if ( t < 400 ) break;
+			Local::Check( "8 players : there's more below", g_menu.BelowView() > 0.0F );
+			RequestSnapshot( "menu_1a2_prop_hunt_full" );
+			downs = 0;
+			step = 112; phaseStart = now; break;
+		case 112:
+			if ( t < 300 ) break;
+			if ( g_menu.BelowView() > 0.0F && downs < 10 ) {
+				InterlockedIncrement( &g_menuKeys[MK_DOWN] );
+				downs++;
+				phaseStart = now;
+				break;
+			}
+			Local::Check( "Down goes on to the last player, the last row still selected", g_menu.BelowView() == 0.0F && downs > 1 && g_menu.CurrentRow() == 2 );
+			RequestSnapshot( "menu_1a3_prop_hunt_end" );
+			step = 113; phaseStart = now; break;
+		case 113:
+			if ( t < 400 ) break;
+			InterlockedIncrement( &g_menuKeys[MK_DOWN] );
+			step = 114; phaseStart = now; break;
+		case 114: {
+			if ( t < 600 ) break;
+			float x, y;
+			Local::Check( "Down again : the first row, in view", g_menu.CurrentRow() == 0 && g_menu.RowCenter( 0, &x, &y ) && g_menu.BelowView() > 0.0F );
+			for ( int i = 1; i < MAX_PEERS; i++ ) memset( &g_players[i], 0, sizeof(g_players[i]) );
+			InterlockedIncrement( &g_menuKeys[MK_DOWN] );   // Back on the role.
 			step = 18; phaseStart = now; break;
+		}
 		case 18:   // Up to Enabled, Enter : off, and a hunter again.
 			if ( t < 400 ) break;
 			InterlockedIncrement( &g_menuKeys[MK_UP] ); InterlockedIncrement( &g_menuKeys[MK_ACCEPT] ); step = 19; phaseStart = now; break;
@@ -333,8 +379,8 @@ void StepMenu( EIHarry* harry, DWORD now )
 			g_testMouse.down = false;
 			if ( t < 500 ) break;
 			Local::Check( "Clicking the Room field starts typing", g_menu.IsTyping() );
-			for ( int i = 0; i < 20; i++ ) AddTyped( '\b' );
-			for ( const char* c = "test room"; *c; c++ ) AddTyped( *c );
+			for ( int i = 0; i < 20; i++ ) Local::Type( "\b" );
+			Local::Type( TYPED_ROOM );
 			step = 92; phaseStart = now; break;
 		case 92:   // Enter, then Join (the fifth row : Name, Room, Server, Use the default server, Join).
 			if ( t < 400 ) break;
@@ -349,7 +395,7 @@ void StepMenu( EIHarry* harry, DWORD now )
 			if ( t < 300 ) break;
 			g_testMouse.down = false;
 			if ( t < 800 ) break;
-			Local::Check( "Join : in the room typed, still offline", strcmp( g_roomName, "test room" ) == 0 && !g_networked && g_transport );
+			Local::Check( "Join : in the room typed, still offline", strcmp( g_roomName, TYPED_ROOM ) == 0 && !g_networked && g_transport );
 			g_testMouse.active = false;
 			SendKey( VK_ESCAPE, true );   // Still held as the menu closes : the game mustn't take it (the pause book).
 			InterlockedIncrement( &g_menuKeys[MK_BACK] ); step = 12; phaseStart = now; break;

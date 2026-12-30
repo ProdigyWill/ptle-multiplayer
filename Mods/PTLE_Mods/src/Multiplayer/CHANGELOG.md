@@ -107,6 +107,13 @@ title; players with another version are marked on its Players page.
   there opened the menu and shut it again at once.
 - Custom levels : after a level with hazards that start over, a platform of the next one could let
   you fall through it. (None of the levels that come with the mod did this.)
+- F1 menu : a page longer than the menu scrolls now, with the arrows, Page Up / Down or the mouse
+  wheel. With six players or more, prop hunt's list of players ran over the text under it.
+- F1 menu : text fields take every character your keyboard makes (the ":" of a server's address,
+  Caps Lock, any keyboard layout).
+- A full room says so, instead of "Connecting" for good, and you get in once someone leaves.
+- The player list (on screen while playing) shows a level's whole name when there's room for it.
+- Your own relay on Windows : a player's game crashing no longer cuts everyone off.
 - What comes from another player's game is checked better : a changed game could send a pose that
   crashed yours.
 
