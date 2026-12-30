@@ -304,8 +304,8 @@ const char* KeyName( int dik )
 
 void ButtonShortName( int button, char (&out)[40] )
 {
-	if ( button == 4 )      strcpy_s( out, "L1" );
-	else if ( button == 5 ) strcpy_s( out, "R1" );
+	if ( button == 4 )      strcpy_s( out, "L1 / LB" );
+	else if ( button == 5 ) strcpy_s( out, "R1 / RB" );
 	else if ( button == 8 ) strcpy_s( out, "Select" );
 	else sprintf_s( out, "Button %d", button + 1 );
 }

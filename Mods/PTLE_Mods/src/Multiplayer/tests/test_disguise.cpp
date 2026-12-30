@@ -11,6 +11,7 @@
 #include "gamemodes/PropHunt/Disguises.h"
 #include "gamemodes/PropHunt/PropHunt.h"
 #include "gamemodes/PropHunt/Placement.h"
+#include "gamemodes/PropHunt/PropHelp.h"
 #include "gamemodes/PropHunt/DisguiseBrowser.h"
 
 #include "Input.h"
@@ -563,6 +564,24 @@ void StepDisguise( EIHarry* harry, DWORD now )
 		memset( g_testPad, 0, sizeof(g_testPad) );
 		for ( int i = 0; i < 4; i++ ) *(DWORD*) (g_testPad + PAD_HAT + 4 * i) = 0xFFFFFFFF;
 		g_testPadOn = true;
+		sub = 0; step = 90; phaseStart = now;
+		break;
+
+	case 90:   // His controls on the screen : the controller's, and whichever button the swap is on.
+		if ( sub == 0 && t >= 1500 ) {
+			mp_log( "[AT] Disguise : the help says \"%s\".\n", TestPropHelp() );
+			Local::Check( "the help names the controller's button", strncmp( TestPropHelp(), "L1 / LB + ", 10 ) == 0 );
+			RequestSnapshot( "disguise_0_help" );
+			sub = 1;
+		}
+		if ( sub == 1 && t >= 2200 ) { g_swapButton = 6; sub = 2; }
+		if ( sub == 2 && t >= 4000 ) {   // (A picture stops the game for a moment, and the help fades in again.)
+			Local::Check( "bound to another button, it names that one", strncmp( TestPropHelp(), "Button 7 + ", 11 ) == 0 );
+			RequestSnapshot( "disguise_0_help_rebound" );
+			sub = 3;
+		}
+		if ( sub < 3 || t < 5200 ) break;
+		g_swapButton = 4;
 		sub = 0; step = 1; phaseStart = now;
 		break;
 
@@ -590,19 +609,31 @@ void StepDisguise( EIHarry* harry, DWORD now )
 
 	case 2:   // Left Shift + Left : back to Harry; again : the last one.
 		if ( t == 0 ) break;
-		if ( t >= 100 && t < 200 ) SendKey( VK_LSHIFT, true );
-		if ( t >= 300 && t < 400 ) SendKey( VK_LEFT, true );
-		if ( t >= 600 && t < 700 ) SendKey( VK_LEFT, false );
-		if ( t < 1500 ) break;
+		{   // Each in its turn, and a while after the one before, however long a frame takes (a busy computer).
+			static const struct { WORD key; bool down; } KEYS[] = { { VK_LSHIFT, true }, { VK_LEFT, true }, { VK_LEFT, false }, { VK_LEFT, true }, { VK_LEFT, false }, { VK_LSHIFT, false } };
+			static int next = 0;
+			static DWORD changedAt = 0;
+			const int most = sub == 0 ? 3 : _countof( KEYS );   // (Checked after the first Left.)
+			if ( next < most && now - changedAt >= 250 ) {
+				SendKey( KEYS[next].key, KEYS[next].down );
+				next++;
+				changedAt = now;
+			}
+			if ( next < most || now - changedAt < 600 ) break;
+		}
 		if ( sub == 0 ) {
 			Local::Check( "a prop can't emote", !g_emoteState.active );
 			Local::Check( "Left Shift + Left : back to Harry", g_phDisguise == NO_DISGUISE );
+			// (Never locked yet : that's what the help is about.)
+			const int swapKey = g_swapKey;
+			const bool named = strncmp( TestPropHelp(), "Left Shift + ", 13 ) == 0;
+			g_swapKey = 0x2F;
+			const bool renamed = strncmp( TestPropHelp(), "V + ", 4 ) == 0;
+			g_swapKey = swapKey;
+			Local::Check( "the help names the keyboard's key once that's used, and another it's bound to", named && renamed );
 			sub = 1;
+			break;
 		}
-		if ( t >= 1600 && t < 1700 ) SendKey( VK_LEFT, true );
-		if ( t >= 1900 && t < 2000 ) SendKey( VK_LEFT, false );
-		if ( t >= 2200 && t < 2300 ) SendKey( VK_LSHIFT, false );
-		if ( t < 3000 ) break;
 		Local::Check( "and Left again : the last one", g_phDisguise == NumDisguises( Gizmod::getCurrentLevelCRC() ) - 1 );
 		RequestSnapshot( "disguise_2_last" );
 		sub = 0; step = 3; phaseStart = now;

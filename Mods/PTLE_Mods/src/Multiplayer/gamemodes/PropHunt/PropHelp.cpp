@@ -24,7 +24,8 @@ static const float IN_MS = 200.0F, OUT_MS = 800.0F;
 // What the player has done since the game started.
 static bool g_disguised = false, g_locked = false, g_placed = false;
 
-// What's worth saying now, a "keys : what" each. Returns how many.
+// What's worth saying now, a "keys : what" each. Returns how many. (The arrows are the d-pad's
+// on a controller, as in most games : the user's choice. A stick is called one.)
 static int HelpRows( char (&rows)[MAX_ROWS][96] )
 {
 	char hold[40];
@@ -46,6 +47,15 @@ static int HelpRows( char (&rows)[MAX_ROWS][96] )
 	}
 	return count;
 }
+
+#ifdef PTLE_MP_EMBEDTESTS
+// The first of them now.
+const char* TestPropHelp()
+{
+	static char rows[MAX_ROWS][96];
+	return HelpRows( rows ) ? rows[0] : "";
+}
+#endif
 
 static void NoteWhatIsKnown()
 {
