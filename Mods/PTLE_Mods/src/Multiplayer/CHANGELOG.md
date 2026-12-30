@@ -3,6 +3,13 @@
 What's new in each build given to players. The version shows in the F1 menu's
 title; players with another version are marked on its Players page.
 
+## 0.3.11 (2026-12-30)
+
+### Fixed
+
+- Security : a player with a modified game could send yours something it didn't check, and crash
+  it or possibly do worse. Your game now ignores it. Everyone should update.
+
 ## 0.3.10 (2026-12-24)
 
 ### Changed

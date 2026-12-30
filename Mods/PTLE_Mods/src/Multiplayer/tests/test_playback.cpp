@@ -1,6 +1,7 @@
 // The Auto playback delay (PTLE_MP_DELAYTEST=1) : first made-up arrivals given to a
 // RemotePlayer (no network), then the puppet over a jittery connection
 // (PTLE_MP_NETSIM, set by the suite) : Auto covers it, and the puppet rarely stops.
+// Before those, poses no real game sends (CheckBadPoses).
 
 #include "tests/autotest.h"
 
@@ -82,6 +83,46 @@ static void CheckAutoDelayRules()
 	CheckPlayback( "one snapshot 2 s late : no further than the longest (500 ms)", g_fake.AutoDelayMs( g_fakeNow ) == AUTO_DELAY_MAX_MS );
 }
 
+// Poses as a changed game could send them : what comes out can be used as it is.
+static bool SendPose( const PlayerSnapshot& pose, PlayerSnapshot* out )
+{
+	uint8_t packet[MAX_PACKET];
+	const int length = EncodeSnapshot( pose, 1, 1, packet, sizeof(packet) );
+	return length > 0 && DecodeSnapshot( packet, length, out );
+}
+
+static void CheckBadPoses()
+{
+	static PlayerSnapshot good, bad, out;   // (Static : big, and 16-byte aligned.)
+	ZeroMemory( &good, sizeof(good) );
+	for ( int i = 0; i < 4; i++ ) good.transform.data[i][i] = good.itemLocal.data[i][i] = 1.0F;
+	good.drawnSlot = NUM_ITEM_SLOTS - 1;
+	CheckPlayback( "a good pose comes through, with its item", SendPose( good, &out ) && out.drawnSlot == NUM_ITEM_SLOTS - 1 );
+
+	static const int SLOTS[] = { NUM_ITEM_SLOTS, 127, -2, -128 };
+	for ( int slot : SLOTS ) {
+		bad = good;
+		bad.drawnSlot = slot;
+		bad.itemBones = 1;
+		CheckPlayback( "an item slot there isn't : shown without an item", SendPose( bad, &out ) && out.drawnSlot == -1 && !out.itemBones );
+	}
+	const float nan = sqrtf( -1.0F ), values[] = { nan, HUGE_VALF, -1.0e9F };
+	for ( float value : values ) {
+		bad = good; bad.itemLocal.data[3][1] = value;
+		CheckPlayback( "an item nowhere : shown without it", SendPose( bad, &out ) && out.drawnSlot == -1 );
+		bad = good; bad.transform.data[3][2] = value;
+		CheckPlayback( "a matrix nowhere : refused", !SendPose( bad, &out ) );
+		bad = good; bad.transform.data[1][1] = value;
+		CheckPlayback( "a matrix that isn't one : refused", !SendPose( bad, &out ) );
+		bad = good; bad.position.x = value;
+		CheckPlayback( "a position nowhere : refused", !SendPose( bad, &out ) );
+		bad = good; bad.rotationEuler.z = value;
+		CheckPlayback( "an angle that isn't one : refused", !SendPose( bad, &out ) );
+		bad = good; bad.lift = value;
+		CheckPlayback( "a height that isn't one : refused", !SendPose( bad, &out ) );
+	}
+}
+
 void StepPlayback( EIHarry* harry, DWORD now )
 {
 	// The step state the tests share (autotest.h).
@@ -95,6 +136,7 @@ void StepPlayback( EIHarry* harry, DWORD now )
 		DWORD t = now - phaseStart;
 		Peer* p = MainPeer();
 		if ( step == 0 ) {
+			CheckBadPoses();
 			CheckAutoDelayRules();
 			step = 1;
 		}
