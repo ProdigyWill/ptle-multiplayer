@@ -47,7 +47,7 @@ void StepMenu( EIHarry* harry, DWORD now )
 		static const int START_DELAY = g_delayIndex;
 		static const int START_FADE = g_tagFadeFrom;
 		static uint8_t shirtBefore[3];
-		static int downs = 0, fadeWas = 0;
+		static int downs = 0, fadeWas = 0, wheelWas = 0;
 		static const int LONG_NAME_SLOT = MAX_PEERS - 2;
 		DWORD t = now - phaseStart;
 		struct Local {
@@ -461,7 +461,32 @@ void StepMenu( EIHarry* harry, DWORD now )
 			Local::Check( "The player list button hides it", !g_showList );
 			g_listKey = g_listButton = -1;
 			g_menu.GoTo( "Display" );
-			Local::Pad( g_swapButton );   // Then the menu with the controller : L1 held...
+			// Then the menu with the controller. First with L1 for the emote wheel too (R1 + L1) : Select's still free.
+			wheelWas      = g_emoteButton;
+			g_emoteButton = g_swapButton;
+			g_emoteNeedsR1 = true;
+			Local::Pad( g_swapButton );
+			step = 140; phaseStart = now; break;
+		case 140:
+			if ( t < 300 ) break;
+			Local::Pad( g_swapButton, 8 );
+			step = 141; phaseStart = now; break;
+		case 141:
+			if ( t < 600 ) break;
+			Local::Check( "L1 + Select opens it with L1 for the emote wheel too", g_menu.IsOpen() && !g_wheelUi.open && MenuUsedByPad() );
+			Local::Pad( g_swapButton );
+			step = 142; phaseStart = now; break;
+		case 142:
+			if ( t < 300 ) break;
+			Local::Pad( g_swapButton, 8 );
+			step = 143; phaseStart = now; break;
+		case 143:
+			if ( t < 600 ) break;
+			Local::Check( "and closes it", !g_menu.IsOpen() );
+			g_emoteButton  = wheelWas;
+			g_emoteNeedsR1 = false;
+			g_menu.GoTo( "Display" );
+			Local::Pad( g_swapButton );   // The usual buttons : L1 held...
 			step = 120; phaseStart = now; break;
 		case 120:   // ...and Select.
 			if ( t < 300 ) break;
@@ -504,6 +529,7 @@ void StepMenu( EIHarry* harry, DWORD now )
 			Local::Pad();
 			if ( t < 400 ) break;
 			Local::Check( "the arrow key, then the d-pad : one row", g_menu.CurrentRow() == 2 );
+			Local::Check( "and the footer still says the controller's buttons", MenuUsedByPad() );
 			Local::Pad( -1, -1, -1, 1000 );   // The left stick.
 			step = 128; phaseStart = now; break;
 		case 128:
@@ -512,6 +538,25 @@ void StepMenu( EIHarry* harry, DWORD now )
 			if ( t < 400 ) break;
 			Local::Check( "the left stick down : one row", g_menu.CurrentRow() == 3 );
 			RequestSnapshot( "menu_8_pad" );
+			Local::Pad();
+			((DIJOYSTATE2*) g_testPad)->lRz = -1000;   // The right stick up, and the arrow key JoyToKey makes of it.
+			step = 144; phaseStart = now; break;
+		case 144:
+			if ( t < 60 ) break;
+			Local::Arrow( VK_UP );
+			step = 145; phaseStart = now; break;
+		case 145:
+			if ( t < 100 ) break;
+			Local::Check( "the right stick's arrow key : one row, the footer still the controller's", g_menu.CurrentRow() == 2 && MenuUsedByPad() );
+			Local::Pad();
+			step = 146; phaseStart = now; break;
+		case 146:
+			if ( t < 400 ) break;
+			Local::Arrow( VK_DOWN );
+			step = 147; phaseStart = now; break;
+		case 147:
+			if ( t < 200 ) break;
+			Local::Check( "an arrow key of the keyboard's : one row, the footer the keyboard's", g_menu.CurrentRow() == 3 && !MenuUsedByPad() );
 			g_showList = false;
 			Local::Pad( Local::Bound( 8 ) );
 			step = 129; phaseStart = now; break;

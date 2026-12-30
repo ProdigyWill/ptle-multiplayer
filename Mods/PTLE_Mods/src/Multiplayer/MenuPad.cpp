@@ -15,7 +15,7 @@
 int g_menuButton = -1;
 
 static const int NUM_BUTTONS = 32;
-static const int BUTTON_L1 = 4, BUTTON_R1 = 5;
+static const int BUTTON_L1 = 4, BUTTON_R1 = 5, BUTTON_SELECT = 8;
 
 // PAD_BINDINGS indices (registry gp0_N), as on the keyboard : numpad 2, 4, 6, 7, 9 and Esc.
 static const int BIND_JUMP = 8, BIND_ATTACK = 10, BIND_RUN = 11, BIND_CAMERA = 14, BIND_PAUSE = 16;
@@ -29,6 +29,7 @@ static volatile LONG g_byPad = 0;
 static volatile LONG g_dir = -1;               // The direction held now (MK_UP to MK_RIGHT, -1 : none).
 static volatile DWORD g_dirAt[4]   = { 0, };   // When the controller last gave each (GetTickCount)...
 static volatile DWORD g_arrowAt[4] = { 0, };   // ...and the arrow keys.
+static volatile DWORD g_rightStickAt = 0;      // The right stick was last away from its middle.
 
 
 // The button the game has for something, or another if it has none (an axis, nothing).
@@ -43,22 +44,28 @@ int MenuBackButton()
 	return GameButton( BIND_RUN, 2 );
 }
 
-static bool HasCombination()
+// Without a button of its own, the menu opens with two : the role swap's held, then the emote
+// wheel's. The same one for both (R1 + L1 can open the wheel) : Select, or L1 if it's Select.
+static bool Combination( int* hold, int* press )
 {
-	return g_swapButton >= 0 && g_emoteButton >= 0 && g_swapButton != g_emoteButton;
+	*hold  = g_swapButton;
+	*press = g_emoteButton;
+	if ( *press == *hold ) *press = *hold == BUTTON_SELECT ? BUTTON_L1 : BUTTON_SELECT;
+	return *hold >= 0 && *hold < NUM_BUTTONS && *press >= 0 && *press < NUM_BUTTONS;
 }
 
 void MenuButtonName( char (&out)[80] )
 {
-	char name[40], hold[40];
+	char name[40], holdName[40];
+	int hold, press;
 	if ( g_menuButton >= 0 ) {
 		ButtonShortName( g_menuButton, name );
 		strcpy_s( out, name );
 	}
-	else if ( HasCombination() ) {
-		ButtonShortName( g_swapButton, hold );
-		ButtonShortName( g_emoteButton, name );
-		sprintf_s( out, "%s + %s", hold, name );
+	else if ( Combination( &hold, &press ) ) {
+		ButtonShortName( hold, holdName );
+		ButtonShortName( press, name );
+		sprintf_s( out, "%s + %s", holdName, name );
 	}
 	else strcpy_s( out, "None" );
 }
@@ -71,6 +78,8 @@ bool PadGivesArrow( int slot )
 void NoteMenuArrow( int slot )
 {
 	g_arrowAt[slot] = GetTickCount();
+	const bool stick = g_rightStickAt && GetTickCount() - g_rightStickAt < SAME_PRESS;   // (JoyToKey : the right stick's.)
+	InterlockedExchange( &g_byPad, stick ? 1 : 0 );
 }
 
 bool MenuUsedByPad()
@@ -107,6 +116,18 @@ static int Direction( const DIJOYSTATE2& pad )
 	return y > 0.0F ? MK_DOWN : MK_UP;
 }
 
+// The right stick doesn't move in the menu, but JoyToKey can make arrow keys of it : those are
+// the controller's too, whichever of the two comes first.
+static void NoteRightStick( const DIJOYSTATE2& pad )
+{
+	if ( !RightStickLeans( pad ) ) return;
+
+	const DWORD now = GetTickCount();
+	g_rightStickAt = now;
+	for ( int slot = 0; slot < 4; slot++ )
+		if ( g_arrowAt[slot] && now - g_arrowAt[slot] < SAME_PRESS ) InterlockedExchange( &g_byPad, 1 );
+}
+
 // A direction : once as it's pressed, then again and again while it's held. shift : as with
 // the Shift key (a wheel's slot moves round). True : one was given.
 static bool GiveDirection( int dir, bool shift )
@@ -120,7 +141,10 @@ static bool GiveDirection( int dir, bool shift )
 	g_dirAt[dir] = now;
 	if ( !begins && (int) (now - next) < 0 ) return false;
 	next = now + (begins ? REPEAT_AFTER : REPEAT_EVERY);
-	if ( begins && g_arrowAt[dir] && now - g_arrowAt[dir] < SAME_PRESS ) return false;   // (Its arrow key came first.)
+	if ( begins && g_arrowAt[dir] && now - g_arrowAt[dir] < SAME_PRESS ) {   // (Its arrow key came first.)
+		InterlockedExchange( &g_byPad, 1 );
+		return false;
+	}
 
 	if ( shift && dir == MK_LEFT )       Press( MK_SLEFT );
 	else if ( shift && dir == MK_RIGHT ) Press( MK_SRIGHT );
@@ -148,8 +172,8 @@ void MenuPad( DIJOYSTATE2* pad )
 	else if ( !any )             waitRelease = false;
 
 	const bool single = g_menuButton >= 0 && g_menuButton < NUM_BUTTONS;
-	const int  opener = single ? g_menuButton : HasCombination() ? g_emoteButton : -1;
-	const bool ready  = opener >= 0 && opener < NUM_BUTTONS && (single || down[g_swapButton]);
+	int hold = -1, opener = g_menuButton;
+	const bool ready = single || (Combination( &hold, &opener ) && down[hold]);
 	if ( ready && pressed[opener] && !waitRelease ) {
 		InterlockedExchange( &g_byPad, 1 );
 		InterlockedIncrement( &g_reqMenu );
@@ -170,6 +194,7 @@ void MenuPad( DIJOYSTATE2* pad )
 		return;
 	}
 
+	NoteRightStick( *pad );
 	const int dir = Direction( *pad );
 	if ( dir < 0 ) centred = true;
 	if ( centred ) swapUsed |= GiveDirection( dir, swapHeld );

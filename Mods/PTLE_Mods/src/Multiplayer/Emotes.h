@@ -98,6 +98,8 @@ struct WheelUi
 extern WheelUi g_wheelUi;
 
 void Emote_Gamepad( DIJOYSTATE2* state );
+	/// The right stick is away from where it rests (known once it has been let go for a second).
+bool RightStickLeans( const DIJOYSTATE2& state );
 void Emote_Keyboard( uint8_t* keys );
 
 	/// What a hold (an emote's ending, a locked prop) leaves to the game : the camera's

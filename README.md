@@ -22,8 +22,9 @@ their own enemies, pickups and story progress.
 - **Custom levels** to race through together: an obstacle course in Pusca's arena,
   a very hard tower to climb, and a whole new jungle temple.
 - An in-game menu on **F1** for all the settings. On a controller, hold **L1 / LB** and
-  press the emote wheel's button (or choose one in **F1 > Controls**). The d-pad
-  moves, jump selects and run goes back.
+  press **controller button 9** (or choose one button in **F1 > Controls**, which also
+  shows yours if you changed the bindings). The d-pad moves, jump selects and run
+  goes back.
 
 ## Install
 

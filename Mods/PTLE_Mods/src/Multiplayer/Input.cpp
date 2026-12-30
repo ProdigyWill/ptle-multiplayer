@@ -233,7 +233,7 @@ static void ProcessMenuKey( int vk, bool repeat )
 			if ( PadGivesArrow( slot ) ) continue;   // (JoyToKey : the d-pad's, counted already.)
 			NoteMenuArrow( slot );
 		}
-		NoteMenuKeyboard();
+		else NoteMenuKeyboard();
 		if ( shift && slot == MK_NEXT ) slot = MK_PREV;
 		if ( shift && slot == MK_LEFT ) slot = MK_SLEFT;
 		if ( shift && slot == MK_RIGHT ) slot = MK_SRIGHT;
