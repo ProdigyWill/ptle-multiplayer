@@ -47,7 +47,8 @@ void StepMenu( EIHarry* harry, DWORD now )
 		static const int START_DELAY = g_delayIndex;
 		static const int START_FADE = g_tagFadeFrom;
 		static uint8_t shirtBefore[3];
-		static int downs = 0, fadeWas = 0, wheelWas = 0, walked = 0;
+		static int downs = 0, fadeWas = 0, wheelWas = 0, walked = 0, jumpWas = 0;
+		static int& JUMP_BINDING = ((int*) PAD_BINDINGS)[8];   // (As MenuPad.cpp's BIND_JUMP.)
 		static const int LONG_NAME_SLOT = MAX_PEERS - 2;
 		DWORD t = now - phaseStart;
 		struct Local {
@@ -178,10 +179,41 @@ void StepMenu( EIHarry* harry, DWORD now )
 			if ( t < 600 ) break;
 			float x, y;
 			Local::Check( "Down again : the first row, in view", g_menu.CurrentRow() == 0 && g_menu.RowCenter( 0, &x, &y ) && g_menu.BelowView() > 0.0F );
-			for ( int i = 1; i < MAX_PEERS; i++ ) memset( &g_players[i], 0, sizeof(g_players[i]) );
-			InterlockedIncrement( &g_menuKeys[MK_DOWN] );   // Back on the role.
-			step = 18; phaseStart = now; break;
+			InterlockedIncrement( &g_menuKeys[MK_PGDN] );   // Enabled goes out of view.
+			step = 115; phaseStart = now; break;
 		}
+		case 115:
+		case 117: {
+			if ( t < 600 ) break;
+			const bool wheel = step == 117;
+			float x, y;
+			Local::Check( wheel ? "the wheel : Enabled is out of view" : "Page Down : Enabled is out of view", !g_menu.RowCenter( 0, &x, &y ) );
+			Local::Check( "and the row selected is one that shows", g_menu.RowCenter( g_menu.CurrentRow(), &x, &y ) );
+			g_testMouse.active = false;
+			InterlockedIncrement( &g_menuKeys[wheel ? MK_RIGHT : MK_ACCEPT] );
+			step++; phaseStart = now; break;
+		}
+		case 116:
+		case 118:
+			if ( t < 400 ) break;
+			Local::Check( step == 116 ? "Enter doesn't change it there" : "nor does Right", g_gameMode == MODE_PROP_HUNT );
+			g_gameMode = MODE_PROP_HUNT;
+			if ( step == 116 ) {   // The same with the mouse's wheel, over the page list.
+				g_menu.FocusRow( 0 );
+				Local::PointAtPage( "Players" );
+				g_testMouse.active = true;
+				step = 119;
+			}
+			else {
+				for ( int i = 1; i < MAX_PEERS; i++ ) memset( &g_players[i], 0, sizeof(g_players[i]) );
+				g_menu.FocusRow( 1 );   // Back on the role.
+				step = 18;
+			}
+			phaseStart = now; break;
+		case 119:
+			if ( t < 400 ) break;
+			InterlockedExchangeAdd( &g_menuWheel, -5 * WHEEL_DELTA );
+			step = 117; phaseStart = now; break;
 		case 18:   // Up to Enabled, Enter : off, and a hunter again.
 			if ( t < 400 ) break;
 			InterlockedIncrement( &g_menuKeys[MK_UP] ); InterlockedIncrement( &g_menuKeys[MK_ACCEPT] ); step = 19; phaseStart = now; break;
@@ -628,8 +660,35 @@ void StepMenu( EIHarry* harry, DWORD now )
 			Local::Pad();
 			if ( t < 400 ) break;
 			Local::Check( "L1 : the page before", Local::On( "Display" ) );
-			g_menu.GoTo( "Controls" );
-			step = 132; phaseStart = now; break;
+			g_menu.GoTo( "Hide and seek" );   // Then with jump on R1, and on L1.
+			g_gameMode = MODE_OFF;
+			jumpWas = JUMP_BINDING;
+			step = 150; phaseStart = now; break;
+		case 150:
+		case 152:
+			if ( t < 400 ) break;
+			JUMP_BINDING = (step == 150 ? 5 : 4) + 11;
+			Local::Pad( step == 150 ? 5 : 4 );
+			step++; phaseStart = now; break;
+		case 151:
+		case 153:
+			if ( t < 100 ) break;
+			Local::Pad();
+			if ( t < 400 ) break;
+			JUMP_BINDING = jumpWas;
+			Local::Check( step == 151 ? "jump on R1 : it selects, and stays on the page" : "jump on L1 : the same",
+				Local::On( "Hide and seek" ) && g_gameMode == (step == 151 ? MODE_HIDE_AND_SEEK : MODE_OFF) );
+			if ( step == 151 ) {
+				g_menu.GoTo( "Hide and seek" );
+				g_gameMode = MODE_HIDE_AND_SEEK;
+				step = 152;
+			}
+			else {
+				g_gameMode = MODE_OFF;
+				g_menu.GoTo( "Controls" );
+				step = 132;
+			}
+			phaseStart = now; break;
 		case 132:   // Its first row that changes : what opens the menu. Jump, then a button for it.
 			if ( t < 400 ) break;
 			Local::Pad( Local::Bound( 8 ) );

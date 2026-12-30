@@ -207,20 +207,31 @@ void MenuPad( DIJOYSTATE2* pad )
 	if ( dir < 0 ) centred = true;
 	if ( centred ) swapUsed |= GiveDirection( dir, swapHeld );
 	else g_dirAt[dir] = GetTickCount();   // (Nor the arrow key JoyToKey makes of it.)
-	const int select = GameButton( BIND_JUMP, 1 ), back = MenuBackButton();
-	if ( pressed[select] )                    Press( MK_ACCEPT );
-	if ( pressed[back] && back != select )    Press( MK_BACK );
-	const int remove = GameButton( BIND_ATTACK, -1 ), up = GameButton( BIND_CAMERA, -1 ), down2 = GameButton( BIND_CAMERA + 1, -1 ), pause = GameButton( BIND_PAUSE, -1 );
-	if ( remove >= 0 && pressed[remove] )     Press( MK_DELETE );
-	if ( up >= 0 && pressed[up] )             Press( MK_PGUP );
-	if ( down2 >= 0 && pressed[down2] )       Press( MK_PGDN );
-	if ( pause >= 0 && pressed[pause] )       InterlockedIncrement( &g_reqMenu );
+
+	// A button does one thing, the first of these it's for : the game may have jump on R1.
+	const struct { int button, key; } ACTIONS[] = {
+		{ GameButton( BIND_JUMP, 1 ),         MK_ACCEPT },
+		{ MenuBackButton(),                   MK_BACK },
+		{ GameButton( BIND_ATTACK, -1 ),      MK_DELETE },
+		{ GameButton( BIND_CAMERA, -1 ),      MK_PGUP },
+		{ GameButton( BIND_CAMERA + 1, -1 ),  MK_PGDN },
+		{ GameButton( BIND_PAUSE, -1 ),       MK_COUNT },   // (No key : it closes the menu.)
+	};
+	bool used[NUM_BUTTONS] = { false, };
+	for ( const auto& action : ACTIONS ) {
+		if ( action.button < 0 || used[action.button] ) continue;
+		used[action.button] = true;
+		if ( !pressed[action.button] ) continue;
+		if ( action.key == MK_COUNT ) InterlockedIncrement( &g_reqMenu );
+		else                          Press( action.key );
+	}
 
 	// The pages. The role swap's button (L1) goes to its page when it's let go : it may have
 	// been held for something else.
 	static const int PAGE_BUTTONS[2] = { BUTTON_L1, BUTTON_R1 }, PAGE_KEYS[2] = { MK_PREV, MK_NEXT };
 	for ( int i = 0; i < 2; i++ ) {
 		const int b = PAGE_BUTTONS[i];
+		if ( used[b] ) continue;
 		if ( b == g_swapButton ? released[b] && !swapUsed : pressed[b] ) Press( PAGE_KEYS[i] );
 	}
 	if ( !swapHeld ) swapUsed = false;

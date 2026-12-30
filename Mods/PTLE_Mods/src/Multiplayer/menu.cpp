@@ -32,6 +32,7 @@ void Menu::Open( bool onPageList )
 	m_open = true;
 	m_onPageList = onPageList;
 	m_row = 0;
+	m_rowInView = true;
 	m_scroll = m_scrollTo = 0.0F;
 	m_editing = false;
 	m_openedAt = GetTickCount();
@@ -47,6 +48,7 @@ void Menu::ShowPage( int page )
 {
 	m_page = page;
 	m_row = m_rowCount = 0;
+	m_rowInView = true;
 	m_scroll = m_scrollTo = m_scrollMax = 0.0F;
 	m_snap = true;
 }
@@ -100,6 +102,7 @@ void Menu::Begin( const MenuInput& input, float screenW, float screenH, float te
 	if ( m_editing ) m_in.up = m_in.down = m_in.left = m_in.right = m_in.nextPage = m_in.prevPage = 0;   // Typing : the keys are the text's.
 
 	PageListKeys();
+	KeepRowInView();
 
 	DWORD now = GetTickCount();
 	m_dt = m_lastTick ? (now - m_lastTick) / 1000.0F : 0.0F;
@@ -172,6 +175,8 @@ void Menu::Begin( const MenuInput& input, float screenW, float screenH, float te
 	m_foot.h = footH;
 
 	m_onPage = false;
+	m_firstInView = m_lastInView = -1;
+	m_rowInView = true;
 	MoveScroll();
 
 	// The panel : over the game darkened (a little, when it's to show beside it).
@@ -231,6 +236,22 @@ void Menu::Begin( const MenuInput& input, float screenW, float screenH, float te
 // --------------------------------------------------------------------------------
 // Scrolling.
 // --------------------------------------------------------------------------------
+// Page Up / Down and the wheel leave the selected row where it is. Out of view, the nearest one
+// that shows is selected instead. If none does, its keys don't change it : they bring it back.
+void Menu::KeepRowInView()
+{
+	if ( m_scrolled && !m_rowInView && !m_editing && m_firstInView >= 0 ) {
+		m_row = m_row < m_firstInView ? m_firstInView : m_lastInView;
+		m_rowInView = true;
+	}
+	m_scrolled = false;
+	if ( m_rowInView || m_editing || m_onPageList ) return;
+	if ( !m_in.accept && !m_in.left && !m_in.right && !m_in.del && !m_in.shiftLeft && !m_in.shiftRight ) return;
+
+	m_in.accept = m_in.left = m_in.right = m_in.del = m_in.shiftLeft = m_in.shiftRight = 0;
+	m_follow = true;
+}
+
 void Menu::ScrollBy( float pixels )
 {
 	m_scrollTo += pixels;
@@ -240,9 +261,11 @@ void Menu::ScrollBy( float pixels )
 
 void Menu::MoveScroll()
 {
+	const float to = m_scrollTo;
 	const bool overList = m_listShown && Hit( m_list );   // (Last frame's : it scrolls itself.)
 	if ( m_in.wheel && Hit( m_panel ) && !overList ) ScrollBy( m_in.wheel * m_rowH * -3.0F );
 	if ( m_capture != m_row ) ScrollBy( (m_in.pageDown - m_in.pageUp) * m_body.h * 0.8F );
+	m_scrolled = m_scrollTo != to;
 
 	const float before = m_offset;
 	const float k = m_dt * 18.0F;
@@ -602,6 +625,14 @@ bool Menu::Selectable( const char* hint, Rect* row, bool* clicked, float height,
 		if ( bottom + m_h > m_scrollTo + m_body.h ) m_scrollTo = bottom + m_h - m_body.h;
 		m_follow = false;
 	}
+	// In view, once the page is where it's scrolling to.
+	const float shownAt = middle + m_offset - m_scrollTo;
+	const bool inView = shownAt >= m_body.y && shownAt < m_body.y + m_body.h;
+	if ( inView ) {
+		if ( m_firstInView < 0 ) m_firstInView = index;
+		m_lastInView = index;
+	}
+	if ( index == m_row ) m_rowInView = inView;
 	if ( selected ) {
 		m_hint = 0;
 		if ( hint ) {

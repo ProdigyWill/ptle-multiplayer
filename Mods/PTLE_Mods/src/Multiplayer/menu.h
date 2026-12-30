@@ -206,6 +206,7 @@ private:
 	void PageListKeys();
 	void ScrollBy( float pixels );
 	void MoveScroll();                    // The wheel and Page Up / Down, then a part of the way there.
+	void KeepRowInView();                 // After scrolling, and before the selected row gets its keys.
 	void EndRows();                       // The current page is all declared : how long it is, and its scroll bar.
 	void Label( const Rect& row, const char* label, uint32_t color = WHITE );
 	float Ease( int index, float target );   // A value easing towards target (an animation), per selectable row.
@@ -233,6 +234,9 @@ private:
 	float m_scrollMax = 0.0F;             // As far as it goes (last frame's; 0 : it all fits).
 	float m_offset = 0.0F;                // m_scroll in whole pixels : the rows are drawn this much higher.
 	bool m_follow = false;                // Another row was selected with the keys : bring it into view.
+	bool m_scrolled = false;              // The page was scrolled : if the selected row went out of view, another is selected.
+	int m_firstInView = -1, m_lastInView = -1;   // The selectable rows in view (-1 : none).
+	bool m_rowInView = true;              // The selected one is among them (last frame's, for its keys).
 	bool m_listShown = false;             // A List was declared (it takes the wheel over it).
 	bool m_cardOpen = false;              // Rows are going into a card.
 	size_t m_cardMark = 0;                // Where its drawing began (its background goes behind).
