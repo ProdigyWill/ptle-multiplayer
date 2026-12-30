@@ -89,6 +89,10 @@ public:
 	// Narrow : the menu keeps to the left of the screen (the game shows at the right). Before Begin.
 	void SetNarrow( bool narrow ) { m_narrow = narrow; }
 
+	// The menu is used with a controller : the footer names its buttons, by what they do in
+	// the game (which ones they are is the player's choice). Before Begin.
+	void SetPad( bool pad ) { m_byPad = pad; }
+
 	// title, version : at the top left. status : at the top right, after a dot of
 	// statusColor (may be 0).
 	void Begin( const MenuInput& input, float screenW, float screenH, float textHeight, const char* title, const char* version,
@@ -161,7 +165,8 @@ public:
 	// Esc, this frame : taken by the page (back out of something), the menu stays open.
 	bool Back();
 	// The footer's keys, this frame (0 : the usual) : "Enter : choose    Esc : back".
-	void SetKeys( const char* keys ) { m_keys = keys; }
+	// padKeys : the same for a controller (0 : keys).
+	void SetKeys( const char* keys, const char* padKeys = 0 ) { m_keys = m_byPad ? (padKeys ? padKeys : keys) : keys; }
 
 	// Text for the clipboard (Ctrl + C on a row that has some), this frame; 0 : none.
 	const char* CopyText() const { return m_copy[0] ? m_copy : 0; }
@@ -251,6 +256,7 @@ private:
 	bool m_keepOpen = false;              // Esc ended the typing, not the menu.
 	char m_copy[32] = { 0, };
 	bool m_narrow = false;
+	bool m_byPad = false;
 	int m_capture = -1, m_captureNext = -1;   // The list that has Up / Down (this frame, the next).
 	bool m_listKeys = false;                  // ... and it was selected as the frame began.
 	const char* m_keys = 0;

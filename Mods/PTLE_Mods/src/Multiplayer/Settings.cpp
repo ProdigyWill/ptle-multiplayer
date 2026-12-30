@@ -7,6 +7,7 @@
 #include "levels/LevelLibrary.h"
 #include "levels/LevelMusic.h"
 #include "Input.h"
+#include "MenuPad.h"
 #include "Emotes.h"
 #include "Render.h"
 #include "tests.h"
@@ -157,6 +158,7 @@ static void ReadSettings( const char* ini )
 		g_swapButton = GetPrivateProfileIntA( "Keys", "RoleSwapButton", 4, ini );
 		g_swapKey = GetPrivateProfileIntA( "Keys", "RoleSwapKey", 0x2A, ini );
 		g_listButton = GetPrivateProfileIntA( "Keys", "PlayerListButton", -1, ini );
+		g_menuButton = GetPrivateProfileIntA( "Keys", "MenuButton", -1, ini );
 		g_emoteButton = ReadWheelButton( ini, g_listButton, g_swapButton );
 		g_emoteNeedsR1 = GetPrivateProfileIntA( "Keys", "EmoteNeedsR1", 0, ini ) != 0;
 		g_emoteKey = GetPrivateProfileIntA( "Keys", "EmoteKey", 0x14, ini );
@@ -261,6 +263,7 @@ void SaveSettings()
 		WritePrivateProfileStringA( "Keys", "EmoteButton", 0, g_iniPath );   // (The old key, gone.)
 		WritePrivateProfileStringA( "Keys", "EmoteNeedsR1", g_emoteNeedsR1 ? "1" : "0", g_iniPath );
 		sprintf_s( n, "%d", g_emoteKey );   WritePrivateProfileStringA( "Keys", "EmoteKey", n, g_iniPath );
+		sprintf_s( n, "%d", g_menuButton ); WritePrivateProfileStringA( "Keys", "MenuButton", n, g_iniPath );
 		sprintf_s( n, "%d", g_listButton ); WritePrivateProfileStringA( "Keys", "PlayerListButton", n, g_iniPath );
 		sprintf_s( n, "%d", g_listKey );    WritePrivateProfileStringA( "Keys", "PlayerListKey", n, g_iniPath );
 	}

@@ -36,6 +36,8 @@ extern Menu g_menu;
 static inline bool IsMenuOpen() { return g_menu.IsOpen(); }
 
 void DrawMenu( float sw, float sh, float h );
+	/// The Controls page waits for a key or a button : the menu gets none.
+bool MenuWaitsForBinding();
 void SyncMenuOpen();
 void SetMenuOpen( bool open );
 	/// MODE_OFF, or the one to play (saved) : the one before ends.

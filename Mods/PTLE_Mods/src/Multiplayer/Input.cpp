@@ -1,6 +1,7 @@
 #include "Input.h"
 
 #include "Multiplayer.h"
+#include "MenuPad.h"
 #include "MenuPages.h"
 #include "Render.h"
 
@@ -217,7 +218,7 @@ static void ProcessMenuKey( int vk, bool repeat )
 	static const int MENU_VK[NUM_MENU_VK] = { VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_RETURN, VK_ESCAPE, VK_TAB, VK_DELETE, VK_PRIOR, VK_NEXT };
 	static const int MENU_SLOT[NUM_MENU_VK] = { MK_UP, MK_DOWN, MK_LEFT, MK_RIGHT, MK_ACCEPT, MK_BACK, MK_NEXT, MK_DELETE, MK_PGUP, MK_PGDN };
 
-	if ( !g_menuOpen || !GameHasFocus() ) return;
+	if ( !g_menuOpen || !(GameHasFocus() || TestInBackground()) ) return;
 
 	const bool shift = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
 	for ( int i = 0; i < NUM_MENU_VK; i++ ) {
@@ -228,6 +229,11 @@ static void ProcessMenuKey( int vk, bool repeat )
 			continue;
 
 		int slot = MENU_SLOT[i];
+		if ( i < 4 ) {
+			if ( PadGivesArrow( slot ) ) continue;   // (JoyToKey : the d-pad's, counted already.)
+			NoteMenuArrow( slot );
+		}
+		NoteMenuKeyboard();
 		if ( shift && slot == MK_NEXT ) slot = MK_PREV;
 		if ( shift && slot == MK_LEFT ) slot = MK_SLEFT;
 		if ( shift && slot == MK_RIGHT ) slot = MK_SRIGHT;
@@ -352,6 +358,7 @@ static DIJOYSTATE2* __cdecl PollGamepad_Hook( int index )
 
 	memcpy( &g_gamepadSeen, state, sizeof(DIJOYSTATE2) );
 	g_padSeenAny = true;
+	MenuPad( state );
 
 	static bool buttonsWereBlocked = false;
 	HideHeldKeys( state->rgbButtons, g_buttonHeldBlocked, (int) sizeof(state->rgbButtons), &buttonsWereBlocked );

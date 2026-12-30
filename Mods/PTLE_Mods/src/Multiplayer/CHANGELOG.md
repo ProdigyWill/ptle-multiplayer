@@ -69,6 +69,10 @@ title; players with another version are marked on its Players page.
   slingshot, burn your way in, get past coconuts, blades, presses and a boulder, cross electric water
   on the raft, take the golden sun and climb out before the water does. Five hidden idols : those you
   found are on show at the top.
+- **The F1 menu with a controller** : hold L1 and press Select to open or close it (on an Xbox
+  controller, LB and click the left stick; whichever buttons swap roles and open the emote wheel), or
+  choose one button for it in F1, Controls. The d-pad or the left stick moves, your jump button
+  selects, your run button goes back, L1 and R1 change pages. Names are still typed on the keyboard.
 - Invitations : when you pick a level, the others in the room are asked to join you, and nobody is
   taken along. The list shows who made each level and who's playing it. If you don't have a level, or
   have another version of it, joining gets it from the players in it. Your own files are never

@@ -19,6 +19,9 @@ static const char DEFAULT_KEYS[] = OVERLAY_UP OVERLAY_DOWN " : move    " OVERLAY
 static const char COLOUR_KEYS[] = "Type a color    Enter : set it    Esc : leave it    Ctrl + V : paste";
 static const char TEXT_KEYS[] = "Type    Enter : done    Esc : done    Ctrl + V : paste";
 
+static const char DEFAULT_PAD_KEYS[] = OVERLAY_UP OVERLAY_DOWN " : move    " OVERLAY_LEFT OVERLAY_RIGHT " : change    Jump : select    Run : close    L1 / R1 : page";
+static const char TYPING_PAD_KEYS[]  = "Type on the keyboard    Jump : done    Run : done";
+
 void Menu::Open()
 {
 	m_open = true;
@@ -865,7 +868,7 @@ const char* Menu::NameField( const char* label, const char* current, const char*
 	TextField( label, m_name, sizeof(m_name), "Enter a new name", hint );
 	if ( m_editing && m_editRow == row ) {
 		if ( !typing ) m_name[0] = 0;
-		m_keys = "Type a name    Enter : save    Esc : cancel";
+		SetKeys( "Type a name    Enter : save    Esc : cancel", "Type a name on the keyboard    Jump : save    Run : cancel" );
 	}
 	return typing && m_in.accept && !m_in.back && m_row == row && m_name[0] ? m_name : 0;
 }
@@ -897,7 +900,7 @@ bool Menu::TextField( const char* label, char* text, int size, const char* place
 	if ( selected && m_in.copy && text[0] ) strncpy_s( m_copy, text, _TRUNCATE );
 	if ( editing ) {
 		m_editDrawn = true;
-		m_keys = TEXT_KEYS;
+		SetKeys( TEXT_KEYS, TYPING_PAD_KEYS );
 	}
 
 	Label( r, label );
@@ -1125,7 +1128,8 @@ void Menu::DrawHint()
 
 void Menu::DrawFooter()
 {
-	const char* keys = m_keys ? m_keys : m_editing ? COLOUR_KEYS : DEFAULT_KEYS;
+	const char* usual = m_editing ? (m_byPad ? TYPING_PAD_KEYS : COLOUR_KEYS) : (m_byPad ? DEFAULT_PAD_KEYS : DEFAULT_KEYS);
+	const char* keys  = m_keys ? m_keys : usual;
 	const float mid = floorf( m_foot.y + m_foot.h * 0.5F );
 	float w = UiKeysWidth( keys );
 	float x = m_panel.x + m_pad;

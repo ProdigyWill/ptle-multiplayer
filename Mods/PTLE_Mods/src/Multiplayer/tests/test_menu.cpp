@@ -1,9 +1,12 @@
-// The F1 menu (PTLE_MP_MENUTEST=1) : keys, the mouse, and Harry standing still meanwhile.
+// The F1 menu (PTLE_MP_MENUTEST=1) : keys, the mouse, a controller, and Harry standing still
+// meanwhile.
 
 #include "tests/autotest.h"
 
 #include "Settings.h"
 #include "Characters.h"
+#include "Emotes.h"
+#include "MenuPad.h"
 
 #include "ptle/levels/level_info.h"
 #include "version.h"
@@ -44,7 +47,7 @@ void StepMenu( EIHarry* harry, DWORD now )
 		static const int START_DELAY = g_delayIndex;
 		static const int START_FADE = g_tagFadeFrom;
 		static uint8_t shirtBefore[3];
-		static int downs = 0;
+		static int downs = 0, fadeWas = 0;
 		static const int LONG_NAME_SLOT = MAX_PEERS - 2;
 		DWORD t = now - phaseStart;
 		struct Local {
@@ -70,6 +73,19 @@ void StepMenu( EIHarry* harry, DWORD now )
 				p.lastInfo = NetNowMs();
 				p.present  = true;
 			}
+			// The controller : these buttons (-1 : none), the d-pad (-1 : let go) and the left stick.
+			static void Pad( int a = -1, int b = -1, int hat = -1, LONG stickY = 0 ) {
+				memset( g_testPad, 0, sizeof(g_testPad) );
+				for ( int i = 0; i < 4; i++ ) *(DWORD*) (g_testPad + PAD_HAT + 4 * i) = 0xFFFFFFFF;
+				if ( hat >= 0 ) *(DWORD*) (g_testPad + PAD_HAT) = (DWORD) hat;
+				((DIJOYSTATE2*) g_testPad)->lY = stickY;
+				if ( a >= 0 ) g_testPad[PAD_BUTTONS + a] = 0x80;
+				if ( b >= 0 ) g_testPad[PAD_BUTTONS + b] = 0x80;
+			}
+			// The game's button for something (as MenuPad.cpp's).
+			static int Bound( int bind ) { return ((const int*) PAD_BINDINGS)[bind] - 11; }
+			// The arrow key JoyToKey makes of the d-pad.
+			static void Arrow( int vk ) { SendMessageA( *HWND_GAME_WINDOW, WM_KEYDOWN, vk, 0 ); }
 			// As Windows sends them to the game's window.
 			static void Type( const char* text ) {
 				for ( const char* c = text; *c; c++ ) SendMessageA( *HWND_GAME_WINDOW, WM_CHAR, (unsigned char) *c, 0 );
@@ -443,8 +459,114 @@ void StepMenu( EIHarry* harry, DWORD now )
 			g_testPad[PAD_BUTTONS + 9] = 0;
 			if ( t < 1000 ) break;
 			Local::Check( "The player list button hides it", !g_showList );
-			g_testPadOn = false;
 			g_listKey = g_listButton = -1;
+			g_menu.GoTo( "Display" );
+			Local::Pad( g_swapButton );   // Then the menu with the controller : L1 held...
+			step = 120; phaseStart = now; break;
+		case 120:   // ...and Select.
+			if ( t < 300 ) break;
+			Local::Pad( g_swapButton, g_emoteButton );
+			step = 121; phaseStart = now; break;
+		case 121:
+			if ( t < 600 ) break;
+			Local::Check( "L1 + Select opens it, without the emote wheel", g_menu.IsOpen() && !g_wheelUi.open && MenuUsedByPad() );
+			Local::Pad();
+			step = 122; phaseStart = now; break;
+		case 122:   // The d-pad down, and the arrow key JoyToKey makes of it.
+			if ( t < 300 ) break;
+			Local::Check( "letting go of them changes nothing (Display, its first row)", g_menu.CurrentPage() == 5 && g_menu.CurrentRow() == 0 );
+			Local::Pad( -1, -1, 18000 );
+			step = 123; phaseStart = now; break;
+		case 123:
+			if ( t < 60 ) break;
+			Local::Arrow( VK_DOWN );
+			step = 124; phaseStart = now; break;
+		case 124:
+			if ( t < 100 ) break;
+			Local::Pad();
+			if ( t < 400 ) break;
+			Local::Check( "the d-pad down and its arrow key : one row", g_menu.CurrentRow() == 1 );
+			fadeWas = g_tagFadeFrom;
+			Local::Pad( -1, -1, 9000 );   // Right, held : the slider goes on.
+			step = 125; phaseStart = now; break;
+		case 125:
+			if ( t < 900 ) break;
+			Local::Pad();
+			Local::Check( "Right held goes on and on", g_tagFadeFrom >= fadeWas + 4 * TAG_FADE_STEP );
+			step = 126; phaseStart = now; break;
+		case 126:   // The arrow key first, this time.
+			if ( t < 400 ) break;
+			Local::Arrow( VK_DOWN );
+			Local::Pad( -1, -1, 18000 );
+			step = 127; phaseStart = now; break;
+		case 127:
+			if ( t < 100 ) break;
+			Local::Pad();
+			if ( t < 400 ) break;
+			Local::Check( "the arrow key, then the d-pad : one row", g_menu.CurrentRow() == 2 );
+			Local::Pad( -1, -1, -1, 1000 );   // The left stick.
+			step = 128; phaseStart = now; break;
+		case 128:
+			if ( t < 100 ) break;
+			Local::Pad();
+			if ( t < 400 ) break;
+			Local::Check( "the left stick down : one row", g_menu.CurrentRow() == 3 );
+			RequestSnapshot( "menu_8_pad" );
+			g_showList = false;
+			Local::Pad( Local::Bound( 8 ) );
+			step = 129; phaseStart = now; break;
+		case 129:
+			if ( t < 100 ) break;
+			Local::Pad();
+			if ( t < 400 ) break;
+			Local::Check( "jump selects", g_showList );
+			g_showList = false;
+			Local::Pad( 5 );
+			step = 130; phaseStart = now; break;
+		case 130:
+			if ( t < 100 ) break;
+			Local::Pad();
+			if ( t < 400 ) break;
+			Local::Check( "R1 : the next page", g_menu.CurrentPage() == 6 );
+			Local::Pad( 4 );
+			step = 131; phaseStart = now; break;
+		case 131:
+			if ( t < 100 ) break;
+			Local::Pad();
+			if ( t < 400 ) break;
+			Local::Check( "L1 : the page before", g_menu.CurrentPage() == 5 );
+			g_menu.GoTo( "Controls" );
+			step = 132; phaseStart = now; break;
+		case 132:   // Its first row that changes : what opens the menu. Jump, then a button for it.
+			if ( t < 400 ) break;
+			Local::Pad( Local::Bound( 8 ) );
+			step = 133; phaseStart = now; break;
+		case 133:
+			if ( t < 100 ) break;
+			Local::Pad();
+			if ( t < 400 ) break;
+			Local::Check( "jump on what opens the menu : it waits for a button", MenuWaitsForBinding() );
+			Local::Pad( Local::Bound( 11 ) );   // The button that goes back.
+			step = 134; phaseStart = now; break;
+		case 134:
+			if ( t < 200 ) break;
+			Local::Pad();
+			if ( t < 500 ) break;
+			Local::Check( "run chosen for it, and the menu doesn't go back with it", g_menuButton == Local::Bound( 11 ) && g_menu.IsOpen() );
+			g_menuButton = -1;
+			RequestSnapshot( "menu_9_pad_controls" );
+			step = 135; phaseStart = now; break;
+		case 135:
+			if ( t < 400 ) break;
+			Local::Pad( Local::Bound( 11 ) );
+			step = 136; phaseStart = now; break;
+		case 136:
+			if ( t < 200 ) break;
+			Local::Pad();
+			if ( t < 500 ) break;
+			Local::Check( "run closes it", !g_menu.IsOpen() );
+			g_testPadOn = false;
+			g_tagFadeFrom = START_FADE;
 			InterlockedExchange( &g_autotestDone, failures ? 2 : 1 );
 			break;
 		}

@@ -9,6 +9,7 @@
 #include "Outfits.h"
 #include "Characters.h"
 #include "Input.h"
+#include "MenuPad.h"
 #include "AnimViewer.h"
 
 #include "version.h"
@@ -254,6 +255,8 @@ static bool g_bindArmed = false;   // Everything was let go since (the Enter tha
 
 static int* g_bindTarget = 0;      // The setting it goes in (g_swapButton, g_emoteKey, ...).
 
+bool MenuWaitsForBinding() { return g_binding != BIND_NONE; }
+
 static void StartBinding( int what, int* target ) { g_binding = what; g_bindTarget = target; g_bindArmed = false; }
 
 // What a binding is for, in the log.
@@ -261,11 +264,12 @@ static const char* BindingName( const int* target )
 {
 	if ( target == &g_swapButton || target == &g_swapKey ) return "Role swap";
 	if ( target == &g_listButton || target == &g_listKey ) return "Player list";
+	if ( target == &g_menuButton ) return "Menu";
 	return "Emote wheel";
 }
 
-// The player list's can be none : Backspace while it waits.
-static bool MayBeNone( const int* target ) { return target == &g_listButton || target == &g_listKey; }
+// The player list's can be none, and the menu's its usual two buttons : Backspace while it waits.
+static bool MayBeNone( const int* target ) { return target == &g_listButton || target == &g_listKey || target == &g_menuButton; }
 
 void SetGameMode( int mode )
 {
@@ -346,6 +350,7 @@ static void PollBinding()
 			if ( GetAsyncKeyState( vk ) & 0x8000 ) { down = vk; break; }
 		}
 		if ( !g_bindArmed ) { g_bindArmed = down < 0; return; }
+		if ( g_padSeenAny && (g_gamepadSeen.rgbButtons[MenuBackButton()] & 0x80) ) { g_binding = BIND_NONE; return; }   // (Started with the controller by mistake.)
 		if ( down < 0 ) return;
 		if ( down == VK_ESCAPE ) { g_binding = BIND_NONE; return; }
 		if ( down == VK_LEFT || down == VK_RIGHT || down == VK_UP || down == VK_DOWN ) return;   // They're the directions.
@@ -415,7 +420,8 @@ static void EmotesPage()
 		for ( int i = 0; i < WHEEL_SLOTS; i++ ) slots[i] = wheel.slot[i] >= 0 ? EMOTES[wheel.slot[i]].name : 0;
 		int from = 0;
 		switch ( g_menu.Ring( slots, &g_ringSlot, wheel.name, &from,
-			"Enter or a click : choose the emote for this slot. Left / Right : go round. Delete : empty it. Shift + Left / Right : move it round." ) ) {
+			MenuUsedByPad() ? "Jump : choose the emote for this slot. Left / Right : go round. Attack : empty it. L1 + Left / Right : move it round."
+			                : "Enter or a click : choose the emote for this slot. Left / Right : go round. Delete : empty it. Shift + Left / Right : move it round." ) ) {
 		case Menu::RING_CHOOSE:
 			OpenChooser();
 			break;
@@ -468,7 +474,8 @@ static void EmotesPage()
 	}
 
 	// Choosing : the menu at the left, the preview at the right.
-	g_menu.SetKeys( "Enter : choose    Esc : back    " OVERLAY_UP OVERLAY_DOWN " : move    PgUp PgDn : faster" );
+	g_menu.SetKeys( "Enter : choose    Esc : back    " OVERLAY_UP OVERLAY_DOWN " : move    PgUp PgDn : faster",
+		"Jump : choose    Run : back    " OVERLAY_UP OVERLAY_DOWN " : move    L2 / R2 : faster" );
 	char title[64];
 	sprintf_s( title, "%s, slot %d", wheel.name, g_ringSlot + 1 );
 	g_menu.Info( "Choosing for", title, Menu::GOLD );
@@ -553,6 +560,7 @@ static bool ReadMenuInput( MenuInput& in, float sw, float sh )
 	static bool lastDown = false;
 	in.mouseMoved = in.mouseInside && (in.mouseX != lastX || in.mouseY != lastY);
 	in.mouseClicked = in.mouseDown && !lastDown;
+	if ( in.mouseClicked ) NoteMenuKeyboard();
 	lastX = in.mouseX; lastY = in.mouseY; lastDown = in.mouseDown;
 
 	// The wheel : whole notches (smaller steps add up).
@@ -805,6 +813,11 @@ static void ControlsPage()
 {
 	g_menu.Section( "Menu" );
 	g_menu.Shortcut( "Open or close this menu", "F1" );
+	char opens[80];
+	MenuButtonName( opens );
+	if ( g_menu.Button( "Open or close : controller", Waiting( &g_menuButton ) ? BoundPad( &g_menuButton ) : opens,
+		"In the menu : the d-pad or the left stick moves, jump selects, run goes back, L1 and R1 change pages. "
+		"Enter, then press a button to open it with that one alone (Backspace : the two buttons again).", Waiting( &g_menuButton ) ) ) StartBinding( BIND_BUTTON, &g_menuButton );
 #ifdef PTLE_MP_DEVTOOLS
 	g_menu.Shortcut( "Animation viewer ([ ] \\ ' and F11 inside it)", "F10" );
 #endif
@@ -915,8 +928,9 @@ void DrawMenu( float sw, float sh, float h )
 	int ping;
 	const char* status = RoomStatus( &statusColor, &ping );
 	g_menu.SetNarrow( g_chooser );
+	g_menu.SetPad( MenuUsedByPad() );
 	g_menu.Begin( in, sw, sh, h, "Multiplayer", MP_VERSION, status, statusColor );
-	if ( g_binding != BIND_NONE ) g_menu.SetKeys( "Esc : cancel" );
+	if ( g_binding != BIND_NONE ) g_menu.SetKeys( "Esc : cancel", g_binding == BIND_KEY ? "Run : cancel" : "Esc : cancel" );
 	if ( g_menu.Page( "Players", "See who's in the room and where they are.", ICON_PLAYERS ) )
 		PlayersPage();
 	// Game modes : one page each, under a heading. One on at a time (g_gameMode); each
