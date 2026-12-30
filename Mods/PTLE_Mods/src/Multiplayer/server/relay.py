@@ -42,6 +42,7 @@ import argparse
 import asyncio
 import ipaddress
 import logging
+import random
 import struct
 import time
 
@@ -88,9 +89,22 @@ class Player:
         self.window_count = 0
 
 
+class BadLine:
+    """Tests only (--loss, --late) : what the relay sends is lost now and then, or late, and
+    so out of order too, as over a poor connection."""
+    def __init__(self, transport, loss, late):
+        self.transport, self.loss, self.late = transport, loss, late
+
+    def sendto(self, data, addr):
+        if random.random() < self.loss:
+            return
+        asyncio.get_running_loop().call_later(random.uniform(self.late / 3, self.late), self.transport.sendto, bytes(data), addr)
+
+
 class Relay(asyncio.DatagramProtocol):
-    def __init__(self):
+    def __init__(self, loss=0.0, late=0.0):
         self.transport = None
+        self.loss, self.late = loss, late   # A part of all packets, and seconds (0 : a line without faults).
         self.pong_delay = 0.0   # Seconds (--pong-delay, tests : a server far away). 0 : at once.
         self.players = {}   # addr -> Player.
         self.rooms = {}     # (version, room name) -> {player id: Player}.
@@ -102,7 +116,7 @@ class Relay(asyncio.DatagramProtocol):
         self.drop_warning_time = float('-inf')
 
     def connection_made(self, transport):
-        self.transport = transport
+        self.transport = BadLine(transport, self.loss, self.late) if self.loss or self.late else transport
 
     def datagram_received(self, data, addr):
         if len(data) < HEADER.size or len(data) > MAX_PACKET:
@@ -231,11 +245,13 @@ async def main():
     parser.add_argument('--host', default='0.0.0.0')
     parser.add_argument('--port', type=int, default=27777)
     parser.add_argument('--pong-delay', type=float, default=0.0, help='milliseconds before each PONG (tests)')
+    parser.add_argument('--loss', type=float, default=0.0, help='percent of the packets sent that get lost (tests)')
+    parser.add_argument('--late', type=float, default=0.0, help='milliseconds they take at the most, a third of it at the least (tests)')
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format='%(asctime)s %(message)s')
 
     loop = asyncio.get_running_loop()
-    _, relay = await loop.create_datagram_endpoint(Relay, local_addr=(args.host, args.port))
+    _, relay = await loop.create_datagram_endpoint(lambda: Relay(args.loss / 100.0, args.late / 1000.0), local_addr=(args.host, args.port))
     relay.pong_delay = args.pong_delay / 1000.0
     log.info('Relay listening on %s:%d (UDP).', args.host, args.port)
     await relay.reap()

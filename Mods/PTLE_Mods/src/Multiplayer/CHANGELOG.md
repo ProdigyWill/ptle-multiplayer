@@ -94,6 +94,8 @@ title; players with another version are marked on its Players page.
   You could run into it, and hitting it killed the prop wherever they were.
 - Prop hunt : a prop locked in place no longer crashes the game when it goes to another level,
   for instance by joining a friend's custom level from F1.
+- Custom levels : picking or leaving one just as you come back from a death no longer leaves you
+  stuck : unseen by the others, and gone for good the next time you died.
 - Prop hunt : choosing a disguise in a level that has none says so.
 - Custom levels : when a level couldn't be downloaded, Join is still there to try again.
 - Custom levels : if you closed the menu while a level was on its way, the next F1 after you got

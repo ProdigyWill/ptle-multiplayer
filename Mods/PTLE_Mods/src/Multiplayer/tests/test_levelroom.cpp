@@ -570,9 +570,32 @@ static void CheckPropHuntStays( EIHarry* harry )
 static const int VISITS = 4;
 static DWORD g_loadedAt = 0;
 
+static long g_loadsThen = 0;
+
+static void GoToTheGoodOne( DWORD now )
+{
+	g_loadsThen = g_levelsLoaded;
+	g_loadedAt  = 0;
+	char name[32];
+	sprintf_s( name, "\\Downloaded\\%.8X.level", NameCRC( GOOD ) );
+	AskForLevel( LEVEL_JOIN, (g_library + name).c_str() );
+	g_phaseStart = now;
+	g_step++;
+}
+
 static void StepRefuse( EIHarry* harry, DWORD now )
 {
-	static long loads = 0;
+	// Once he dies, and asks for the level in his first tick back : asked for right then, the game
+	// dropped it, and he was nowhere for the others and never came back from his next death.
+	static bool dying = false, died = false;
+	if ( dying ) {
+		if ( harry->m_healthValue <= 0 ) return;
+		dying = false;
+		GoToTheGoodOne( now );
+		return;
+	}
+
+	long& loads = g_loadsThen;
 	const DWORD elapsed = now - g_phaseStart;
 	if ( g_step == 0 ) {
 		static bool checked = false;
@@ -610,16 +633,20 @@ static void StepRefuse( EIHarry* harry, DWORD now )
 	if ( g_step == VISITS ) { Done(); return; }
 	if ( !MainPeer()->puppet.beast ) SpawnPuppet( MainPeer() );
 	Check( "a puppet to leave behind", MainPeer()->puppet.beast != 0 );
+	if ( g_step == 2 && !died ) {
+		died = dying = true;
+		harry->m_healthValue = 0;
+		return;
+	}
+	if ( g_step > 0 ) { GoToTheGoodOne( now ); return; }
+
 	loads      = g_levelsLoaded;
 	g_loadedAt = 0;
-	if ( g_step == 0 ) {   // From the game's own arena as a locked prop : his first tick in the level has to be a whole one (it crashed).
-		g_gameMode = MODE_PROP_HUNT;
-		HsSetRole( ROLE_HIDER );
-		PhToggleLock( "test" );
-	}
-	char name[32] = "\\looping.level";
-	if ( g_step > 0 ) sprintf_s( name, "\\Downloaded\\%.8X.level", NameCRC( GOOD ) );
-	AskForLevel( LEVEL_JOIN, (g_library + name).c_str() );
+	// From the game's own arena as a locked prop : his first tick in the level has to be a whole one (it crashed).
+	g_gameMode = MODE_PROP_HUNT;
+	HsSetRole( ROLE_HIDER );
+	PhToggleLock( "test" );
+	AskForLevel( LEVEL_JOIN, (g_library + "\\looping.level").c_str() );
 	g_phaseStart = now;
 	g_step++;
 }
