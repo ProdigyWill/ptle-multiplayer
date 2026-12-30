@@ -12,6 +12,7 @@
 #include "levels/LevelPlace.h"
 #include "levels/LevelRace.h"
 #include "levels/LevelRoom.h"
+#include "levels/LevelsMenu.h"
 #include "levels/LevelShare.h"
 #include "Input.h"
 #include "Network.h"
@@ -926,7 +927,7 @@ static void StepGuest( EIHarry* harry, DWORD now, DWORD elapsed )
 		if ( elapsed < 800 ) return;
 		if ( Once() ) InterlockedExchange( &g_reqMenu, 1 );
 		if ( elapsed < 1800 ) return;
-		Check( "F1 opens on the levels", g_menu.IsOpen() && g_menu.CurrentPage() == LEVELS_PAGE );
+		Check( "F1 opens on the levels", g_menu.IsOpen() && g_menu.CurrentPage() == g_menu.PageIndex( LEVELS_PAGE_NAME ) );
 		RequestSnapshot( "room_2_page" );
 		Go( 4, now );
 		break;
@@ -1031,7 +1032,7 @@ static void StepGuest( EIHarry* harry, DWORD now, DWORD elapsed )
 			InterlockedExchange( &g_reqMenu, 1 );
 		}
 		if ( elapsed < 1700 ) return;
-		Check( "F1 opens on the levels again, and stays open", g_menu.IsOpen() && g_menu.CurrentPage() == LEVELS_PAGE );
+		Check( "F1 opens on the levels again, and stays open", g_menu.IsOpen() && g_menu.CurrentPage() == g_menu.PageIndex( LEVELS_PAGE_NAME ) );
 		Done();
 	}
 }

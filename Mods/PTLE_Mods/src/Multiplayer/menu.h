@@ -59,6 +59,9 @@ public:
 	// click; false : not shown (in a closed group).
 	bool TabCenter( int page, float* x, float* y ) const { return Center( page >= 0 && page < MAX_PAGES ? m_tabY[page] : -1.0F, x, y ); }
 	bool GroupCenter( int group, float* x, float* y ) const { return Center( group >= 0 && group < MAX_GROUPS ? m_groupY[group] : -1.0F, x, y ); }
+	// A page's (or a group's) place in the list, by its name, for the tests (-1 : none).
+	int PageIndex( const char* name ) const { return IndexOf( m_pageNames, MAX_PAGES, name ); }
+	int GroupIndex( const char* name ) const { return IndexOf( m_groupNames, MAX_GROUPS, name ); }
 	bool GroupOpen( int group ) const { return group >= 0 && group < MAX_GROUPS && m_groupShown[group]; }
 	// Where a selectable row of the current page was drawn last frame, for the tests to
 	// click; false : not shown.
@@ -188,6 +191,7 @@ private:
 		*outY = y;
 		return y > 0.0F;
 	}
+	static int IndexOf( const char* const* names, int count, const char* name );
 	Rect NextTab();
 	void DrawTab( const Rect& tab, const char* name, int icon, bool current, bool child );
 	// Starts a row the player can select (height 0 : a row's; highlight : drawn when
@@ -247,6 +251,8 @@ private:
 	// middle (0 : not shown) and the groups.
 	float m_tabY[MAX_PAGES] = { 0, }, m_groupY[MAX_GROUPS] = { 0, };
 	float m_nextTabY[MAX_PAGES] = { 0, }, m_nextGroupY[MAX_GROUPS] = { 0, };
+	const char* m_pageNames[MAX_PAGES] = { 0, };
+	const char* m_groupNames[MAX_GROUPS] = { 0, };
 	bool m_groupOpened[MAX_GROUPS] = { false, };   // Opened by a click (and not closed since).
 	bool m_groupShown[MAX_GROUPS] = { false, };    // Showing its pages this frame.
 	int m_groupFirst[MAX_GROUPS] = { 0, }, m_groupCount[MAX_GROUPS] = { 0, };

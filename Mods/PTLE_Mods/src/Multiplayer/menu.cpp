@@ -274,6 +274,13 @@ void Menu::EndRows()
 // --------------------------------------------------------------------------------
 // The page list.
 // --------------------------------------------------------------------------------
+int Menu::IndexOf( const char* const* names, int count, const char* name )
+{
+	for ( int i = 0; i < count; i++ )
+		if ( names[i] && strcmp( names[i], name ) == 0 ) return i;
+	return -1;
+}
+
 Menu::Rect Menu::NextTab()
 {
 	const float tabH = floorf( m_h * 2.05F ), margin = floorf( m_h * 0.45F );
@@ -319,6 +326,7 @@ void Menu::Group( const char* name, int icon )
 	if ( m_group >= 0 ) EndGroup();
 	if ( m_declGroup >= MAX_GROUPS ) return;
 	int g = m_group = m_declGroup++;
+	m_groupNames[g] = name;
 	int first = m_groupFirst[g] = m_declPage;
 	int count = m_groupCount[g];   // (Last frame's.)
 	bool holdsCurrent = m_page >= first && m_page < first + count;
@@ -356,6 +364,7 @@ bool Menu::Page( const char* name, const char* description, int icon )
 	EndRows();
 	int index = m_declPage++;
 	bool inGroup = m_group >= 0;
+	if ( index < MAX_PAGES ) m_pageNames[index] = name;
 	if ( m_goTo && strcmp( m_goTo, name ) == 0 ) {
 		m_goTo = 0;
 		m_onPageList = false;

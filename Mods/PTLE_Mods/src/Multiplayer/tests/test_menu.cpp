@@ -60,6 +60,16 @@ void StepMenu( EIHarry* harry, DWORD now )
 				if ( !ok ) failures++;
 			}
 			static void HoldW() { InterlockedExchange( &g_holdMs, 1200 ); InterlockedExchange( &g_holdKey, 'W' ); }
+			// A page showing, by its name; Tab (or Shift + Tab) as often as it takes to get to one.
+			static bool On( const char* page ) { return g_menu.CurrentPage() >= 0 && g_menu.CurrentPage() == g_menu.PageIndex( page ); }
+			static void TabTo( const char* page ) {
+				const int presses = g_menu.PageIndex( page ) - g_menu.CurrentPage();
+				InterlockedExchangeAdd( &g_menuKeys[presses > 0 ? MK_NEXT : MK_PREV], abs( presses ) );
+			}
+			static bool ModesOpen() { return g_menu.GroupOpen( g_menu.GroupIndex( "Game modes" ) ); }
+			static bool LooksOpen() { return g_menu.GroupOpen( g_menu.GroupIndex( "Appearance" ) ); }
+			static void PointAtPage( const char* page ) { g_menu.TabCenter( g_menu.PageIndex( page ), &g_testMouse.x, &g_testMouse.y ); }
+			static bool TabShown( const char* page ) { float x, y; return g_menu.TabCenter( g_menu.PageIndex( page ), &x, &y ); }
 			// Someone in the hide and seek table (only for its picture : nobody's online).
 			static void AddPlayer( int slot, const char* name, uint32_t level, uint32_t hideMs, int mode = MODE_HIDE_AND_SEEK ) {
 				PlayerInfo& p = g_players[slot];
@@ -99,13 +109,13 @@ void StepMenu( EIHarry* harry, DWORD now )
 			InterlockedIncrement( &g_reqMenu ); step++; phaseStart = now; break;
 		case 2:   // Open, on the first page.
 			if ( t < 1000 ) break;
-			Local::Check( "F1 opens it", g_menu.IsOpen() && g_menu.CurrentPage() == 0 );
+			Local::Check( "F1 opens it", g_menu.IsOpen() && Local::On( "Players" ) );
 			RequestSnapshot( "menu_1_players" );
-			InterlockedIncrement( &g_menuKeys[MK_NEXT] ); step = 20; phaseStart = now; break;
-		case 20:   // Tab : Gamemodes opens, on Hide and seek. Enter : enabled.
+			Local::TabTo( "Hide and seek" ); step = 20; phaseStart = now; break;
+		case 20:   // Game modes opened, on Hide and seek. Enter : enabled.
 			if ( t < 700 ) break;
 			g_gameMode = MODE_OFF;
-			Local::Check( "Tab goes to the next page (Hide and seek, under Gamemodes)", g_menu.CurrentPage() == 1 && g_menu.GroupOpen( 0 ) );
+			Local::Check( "Tab goes on to Hide and seek, under Game modes", Local::On( "Hide and seek" ) && Local::ModesOpen() );
 			InterlockedIncrement( &g_menuKeys[MK_ACCEPT] ); step = 24; phaseStart = now; break;
 		case 24:   // Down to the role, right : a hider.
 			if ( t < 400 ) break;
@@ -121,9 +131,9 @@ void StepMenu( EIHarry* harry, DWORD now )
 			Local::Check( "Left Shift's key code and name", VkToDik( VK_LSHIFT ) == 0x2A && strcmp( KeyName( 0x2A ), "Left Shift" ) == 0 && VkToDik( VK_RCONTROL ) == 0x9D );
 			g_gameMode = MODE_OFF;
 			InterlockedIncrement( &g_menuKeys[MK_NEXT] ); step = 21; phaseStart = now; break;
-		case 21:   // Tab : Prop hunt, still under Gamemodes. Enter : enabled.
+		case 21:   // Tab : Prop hunt, still under Game modes. Enter : enabled.
 			if ( t < 700 ) break;
-			Local::Check( "Tab goes to Prop hunt (still under Gamemodes)", g_menu.CurrentPage() == 2 && g_menu.GroupOpen( 0 ) );
+			Local::Check( "Tab goes to Prop hunt (still under Game modes)", Local::On( "Prop hunt" ) && Local::ModesOpen() );
 			InterlockedIncrement( &g_menuKeys[MK_ACCEPT] ); step = 22; phaseStart = now; break;
 		case 22:   // Down to the role, right : a prop.
 			if ( t < 400 ) break;
@@ -178,16 +188,14 @@ void StepMenu( EIHarry* harry, DWORD now )
 		case 19:
 			if ( t < 400 ) break;
 			Local::Check( "Enabled off : prop hunt off, a hunter again", g_gameMode == MODE_OFF && g_hsMyRole == ROLE_SEEKER );
-			InterlockedIncrement( &g_menuKeys[MK_NEXT] ); step = 3; phaseStart = now; break;
+			Local::TabTo( "Outfits" ); step = 3; phaseStart = now; break;
 		case 3:   // Appearance opens on Outfits. Visit Custom skins before editing Retro Harry.
 			if ( t < 100 ) { g_myOutfit = RETRO_OUTFIT; break; }
 			if ( t < 700 ) break;
-			{
-				float x, y;
-				Local::Check( "Tab opens Outfits under Appearance", g_menu.CurrentPage() == 3 && g_menu.GroupOpen( 1 ) && !g_menu.GroupOpen( 0 ) && !g_menu.TabCenter( 1, &x, &y ) && !g_menu.TabCenter( 2, &x, &y ) );
-			}
+			Local::Check( "Shift + Tab opens Outfits under Appearance, and closes Game modes", Local::On( "Outfits" ) && Local::LooksOpen() && !Local::ModesOpen()
+				&& Local::TabShown( "Custom skins" ) && !Local::TabShown( "Hide and seek" ) && !Local::TabShown( "Prop hunt" ) );
 			if ( GetEnvironmentVariableA("PTLE_MP_CHARACTERDIR", 0, 0) ) {
-				InterlockedIncrement( &g_menuKeys[MK_NEXT] );
+				Local::TabTo( "Custom skins" );
 				step = 100;
 			}
 			else {
@@ -206,7 +214,7 @@ void StepMenu( EIHarry* harry, DWORD now )
 			static const char* names[] = { "Off", "Orbit", "Scout", "Truncated", "Off" };
 			static const int triangles[] = { 0, 6640, 3880, 0, 0 };
 			int i = step - 100;
-			if ( !i ) Local::Check( "Custom skins is under Appearance", g_menu.CurrentPage() == 4 && g_menu.GroupOpen( 1 ) );
+			if ( !i ) Local::Check( "Custom skins is under Appearance", Local::On( "Custom skins" ) && Local::LooksOpen() );
 			Local::Check( names[i], !strcmp(CharacterName(), names[i]) && TestCharacterTriangles() == triangles[i]
 				&& CharacterLoadFailed() == (i == 3) );
 			if ( i == 1 ) {
@@ -240,7 +248,7 @@ void StepMenu( EIHarry* harry, DWORD now )
 		}
 		case 105:
 			if ( t < 350 ) break;
-			Local::Check( "Back to Outfits", g_menu.CurrentPage() == 3 );
+			Local::Check( "Back to Outfits", Local::On( "Outfits" ) );
 			for ( int j = 0; j < 3; j++ ) InterlockedIncrement( &g_menuKeys[MK_DOWN] );
 			step = 30; phaseStart = now; break;
 		case 30:
@@ -282,10 +290,10 @@ void StepMenu( EIHarry* harry, DWORD now )
 			step = 33; phaseStart = now; break;
 		case 33:
 			if ( t < 300 ) break;
-			InterlockedExchange( &g_menuKeys[MK_NEXT], 2 ); step = 32; phaseStart = now; break;
+			Local::TabTo( "Display" ); step = 32; phaseStart = now; break;
 		case 32:
 			if ( t < 700 ) break;
-			Local::Check( "Two tabs go to Display", g_menu.CurrentPage() == 5 );
+			Local::Check( "Tab goes on to Display", Local::On( "Display" ) );
 			InterlockedIncrement( &g_menuKeys[MK_ACCEPT] ); step = 4; phaseStart = now; break;
 		case 4:   // Down four times, right : the next playback delay.
 			if ( t < 600 ) break;
@@ -311,22 +319,22 @@ void StepMenu( EIHarry* harry, DWORD now )
 		case 7:   // The mouse : click Controls' tab.
 			if ( t < 1800 ) break;
 			Local::Check( "Harry stays put while it's open", Local::Moved( harry, from ) < 0.5F );
-			g_menu.TabCenter( 7, &g_testMouse.x, &g_testMouse.y );
+			Local::PointAtPage( "Controls" );
 			g_testMouse.active = true; g_testMouse.down = true; step++; phaseStart = now; break;
 		case 8:   // Then the first row of the second page (name tags back on).
 			if ( t < 500 ) break;
 			g_testMouse.down = false;
-			Local::Check( "Clicking a tab opens its page", g_menu.CurrentPage() == 7 );
+			Local::Check( "Clicking a tab opens its page", Local::On( "Controls" ) );
 			RequestSnapshot( "menu_3_keys" );
 			step = 80; phaseStart = now; break;
-		case 80:   // Click Gamemodes : it opens, on Hide and seek.
+		case 80:   // Click Game modes : it opens, on Hide and seek.
 			if ( t < 500 ) break;
-			g_menu.GroupCenter( 0, &g_testMouse.x, &g_testMouse.y ); g_testMouse.down = true; step = 81; phaseStart = now; break;
+			g_menu.GroupCenter( g_menu.GroupIndex( "Game modes" ), &g_testMouse.x, &g_testMouse.y ); g_testMouse.down = true; step = 81; phaseStart = now; break;
 		case 81:
 			if ( t < 300 ) break;
 			g_testMouse.down = false;
 			if ( t < 600 ) break;
-			Local::Check( "Clicking Gamemodes opens it, on Hide and seek", g_menu.GroupOpen( 0 ) && g_menu.CurrentPage() == 1 );
+			Local::Check( "Clicking Game modes opens it, on Hide and seek", Local::ModesOpen() && Local::On( "Hide and seek" ) );
 			g_gameMode = MODE_HIDE_AND_SEEK;   // For the picture : the whole page,
 			Local::AddPlayer( LONG_NAME_SLOT, "Somebody With A Very Long Name", levelCRC::ST_CLAIRE_EXCAVATION_CAMP_NIGHT, 0 );   // and long names, cut short
 			Local::AddPlayer( LONG_NAME_SLOT + 1, "Blupee", levelCRC::BITTENBINDER_CAMP, 3723000 );                               // or not.
@@ -337,7 +345,7 @@ void StepMenu( EIHarry* harry, DWORD now )
 			step = 87; phaseStart = now; break;
 		case 87:   // (The picture is taken a few frames later.)
 			if ( t < 500 ) break;
-			g_menu.TabCenter( 0, &g_testMouse.x, &g_testMouse.y ); g_testMouse.down = true;   // The players too.
+			Local::PointAtPage( "Players" ); g_testMouse.down = true;   // The players too.
 			step = 85; phaseStart = now; break;
 		case 85:
 			if ( t < 300 ) break;
@@ -347,7 +355,7 @@ void StepMenu( EIHarry* harry, DWORD now )
 			step = 88; phaseStart = now; break;
 		case 88:
 			if ( t < 300 ) break;
-			g_menu.TabCenter( 1, &g_testMouse.x, &g_testMouse.y ); g_testMouse.down = true;   // Back to Hide and seek.
+			Local::PointAtPage( "Hide and seek" ); g_testMouse.down = true;   // Back to Hide and seek.
 			step = 86; phaseStart = now; break;
 		case 86:
 			if ( t < 300 ) break;
@@ -358,17 +366,17 @@ void StepMenu( EIHarry* harry, DWORD now )
 			if ( t < 400 ) break;
 			g_gameMode = MODE_OFF;
 			for ( int i = LONG_NAME_SLOT; i < LONG_NAME_SLOT + 2; i++ ) memset( &g_players[i], 0, sizeof(g_players[i]) );
-			g_menu.GroupCenter( 0, &g_testMouse.x, &g_testMouse.y ); g_testMouse.down = true; step = 84; phaseStart = now; break;
+			g_menu.GroupCenter( g_menu.GroupIndex( "Game modes" ), &g_testMouse.x, &g_testMouse.y ); g_testMouse.down = true; step = 84; phaseStart = now; break;
 		case 84:
 			if ( t < 300 ) break;
 			g_testMouse.down = false;
 			if ( t < 600 ) break;
-			Local::Check( "Clicking Gamemodes again closes it, no page showing", !g_menu.GroupOpen( 0 ) && g_menu.CurrentPage() < 0 );
+			Local::Check( "Clicking Game modes again closes it, no page showing", !Local::ModesOpen() && g_menu.CurrentPage() < 0 );
 			RequestSnapshot( "menu_1j_no_page" );
 			step = 9; phaseStart = now; break;
 		case 9:
 			if ( t < 500 ) break;
-			g_menu.TabCenter( 5, &g_testMouse.x, &g_testMouse.y ); g_testMouse.down = true; step++; phaseStart = now; break;   // Display.
+			Local::PointAtPage( "Display" ); g_testMouse.down = true; step++; phaseStart = now; break;
 		case 10:
 			if ( t < 300 ) break;
 			g_testMouse.down = false;
@@ -381,13 +389,13 @@ void StepMenu( EIHarry* harry, DWORD now )
 			if ( t < 600 ) break;
 			Local::Check( "Clicking a row changes it (name tags back on)", g_showTags );
 			RequestSnapshot( "menu_4_mouse" );
-			g_menu.TabCenter( 8, &g_testMouse.x, &g_testMouse.y ); g_testMouse.down = true;   // (After Prop hunt's page and Custom skins : the ninth.)
+			Local::PointAtPage( "Connection" ); g_testMouse.down = true;
 			step = 90; phaseStart = now; break;
 		case 90:   // Its Room field (the second row) : clicked, emptied, typed.
 			if ( t < 300 ) break;
 			g_testMouse.down = false;
 			if ( t < 600 ) break;
-			Local::Check( "Clicking Connection opens it", g_menu.CurrentPage() == 8 );
+			Local::Check( "Clicking Connection opens it", Local::On( "Connection" ) );
 			g_menu.RowCenter( 1, &g_testMouse.x, &g_testMouse.y ); g_testMouse.down = true;
 			step = 91; phaseStart = now; break;
 		case 91:
@@ -480,20 +488,24 @@ void StepMenu( EIHarry* harry, DWORD now )
 			step = 148; phaseStart = now; break;
 		case 148:   // From Players, which has nothing to select, through the pages : into Display, and back.
 		case 149: {
-			static const struct { int hat, button; int page, row; bool list; const char* what; } WALK[] = {
-				{ 18000, -1, 1, 0, true,  "the d-pad down on Players : the next page" },
-				{ 18000, -1, 2, 0, true,  "down again : the one after" },
-				{ 0,     -1, 1, 0, true,  "up : the page before" },
-				{ 18000, -1, 2, 0, true,  "down" },
-				{ 18000, -1, 3, 0, true,  "down" },
-				{ 18000, -1, 4, 0, true,  "down" },
-				{ 18000, -1, 5, 0, true,  "down : Display" },
-				{ 9000,  -1, 5, 0, false, "right : on its first row" },
-				{ 18000, -1, 5, 1, false, "down : its second row" },
-				{ -1,    11, 5, 1, true,  "run : back to the page list" },
-				{ 18000, -1, 6, 0, true,  "down : Emotes" },
-				{ -1,     8, 6, 0, false, "jump : into it" },
-				{ -1,    11, 6, 0, true,  "run : back to the page list again" },
+			static const struct { int hat, button; const char* page; int row; bool list; const char* what; } WALK[] = {
+				{ 18000, -1, "Connection",    0, true,  "the d-pad down on Players : Connection" },
+				{ 18000, -1, "Outfits",       0, true,  "down again : Outfits" },
+				{ 0,     -1, "Connection",    0, true,  "up : the page before" },
+				{ 18000, -1, "Outfits",       0, true,  "down : Outfits" },
+				{ 18000, -1, "Custom skins",  0, true,  "down : Custom skins" },
+				{ 18000, -1, "Hide and seek", 0, true,  "down : Hide and seek" },
+				{ 18000, -1, "Prop hunt",     0, true,  "down : Prop hunt" },
+				{ 18000, -1, "Emotes",        0, true,  "down : Emotes" },
+				{ 18000, -1, "Display",       0, true,  "down : Display" },
+				{ 9000,  -1, "Display",       0, false, "right : on its first row" },
+				{ 18000, -1, "Display",       1, false, "down : its second row" },
+				{ -1,    11, "Display",       1, true,  "run : back to the page list" },
+				{ 18000, -1, "Controls",      0, true,  "down : Controls" },
+				{ -1,     8, "Controls",      0, false, "jump : into it" },
+				{ -1,    11, "Controls",      0, true,  "run : back to the page list again" },
+				{ 18000, -1, "Custom levels", 0, true,  "down : Custom levels, the last" },
+				{ 18000, -1, "Players",       0, true,  "down : round to Players" },
 			};
 			if ( step == 148 ) {
 				if ( t < 250 ) break;
@@ -503,8 +515,8 @@ void StepMenu( EIHarry* harry, DWORD now )
 			if ( t < 100 ) break;
 			Local::Pad();
 			if ( t < 250 ) break;
-			Local::Check( WALK[walked].what, g_menu.IsOpen() && g_menu.CurrentPage() == WALK[walked].page && g_menu.CurrentRow() == WALK[walked].row && g_menu.OnPageList() == WALK[walked].list );
-			if ( walked == 6 ) RequestSnapshot( "menu_7_page_list" );
+			Local::Check( WALK[walked].what, g_menu.IsOpen() && Local::On( WALK[walked].page ) && g_menu.CurrentRow() == WALK[walked].row && g_menu.OnPageList() == WALK[walked].list );
+			if ( walked == 8 ) RequestSnapshot( "menu_7_page_list" );
 			if ( ++walked < countof(WALK) ) step = 148;
 			else {
 				Local::Pad( g_swapButton );
@@ -535,7 +547,7 @@ void StepMenu( EIHarry* harry, DWORD now )
 			step = 122; phaseStart = now; break;
 		case 122:   // The d-pad down, and the arrow key JoyToKey makes of it.
 			if ( t < 300 ) break;
-			Local::Check( "letting go of them changes nothing (Display, its first row)", g_menu.CurrentPage() == 5 && g_menu.CurrentRow() == 0 );
+			Local::Check( "letting go of them changes nothing (Display, its first row)", Local::On( "Display" ) && g_menu.CurrentRow() == 0 );
 			Local::Pad( -1, -1, 18000 );
 			step = 123; phaseStart = now; break;
 		case 123:
@@ -608,14 +620,14 @@ void StepMenu( EIHarry* harry, DWORD now )
 			if ( t < 100 ) break;
 			Local::Pad();
 			if ( t < 400 ) break;
-			Local::Check( "R1 : the next page", g_menu.CurrentPage() == 6 );
+			Local::Check( "R1 : the next page", g_menu.CurrentPage() == g_menu.PageIndex( "Display" ) + 1 );
 			Local::Pad( 4 );
 			step = 131; phaseStart = now; break;
 		case 131:
 			if ( t < 100 ) break;
 			Local::Pad();
 			if ( t < 400 ) break;
-			Local::Check( "L1 : the page before", g_menu.CurrentPage() == 5 );
+			Local::Check( "L1 : the page before", Local::On( "Display" ) );
 			g_menu.GoTo( "Controls" );
 			step = 132; phaseStart = now; break;
 		case 132:   // Its first row that changes : what opens the menu. Jump, then a button for it.

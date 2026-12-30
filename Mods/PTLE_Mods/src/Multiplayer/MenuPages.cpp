@@ -139,6 +139,15 @@ void DrawMenu( float sw, float sh, float h )
 	if ( MenuWaitsForBinding() ) BindingFooter();
 	if ( g_menu.Page( "Players", "See who's in the room and where they are.", ICON_PLAYERS ) )
 		PlayersPage();
+	if ( g_menu.Page("Connection", "Your name, the room you play in, and the server it's on.", ICON_CONNECTION) )
+		ConnectionPage();
+	else ConnectionPageLeft();   // (Shown again : what we joined with, not what was left typed.)
+	g_menu.Group( "Appearance", ICON_APPEARANCE );
+	if ( g_menu.Page("Outfits", CharacterId() ? "Friends without your custom skin see this outfit." : "Choose your outfit and customize Retro Harry's colors.") )
+		OutfitsPage();
+	if ( g_menu.Page("Custom skins", "Choose a skin and share it with your room.") )
+		SkinMenu();
+	g_menu.EndGroup();
 	// Game modes : one page each, under a heading. One on at a time (g_gameMode); each
 	// page's Enabled turns its own on, or all off.
 	g_menu.Group( "Game modes", ICON_MODES );
@@ -147,23 +156,15 @@ void DrawMenu( float sw, float sh, float h )
 	if ( g_menu.Page("Prop hunt", "Props hide as things in the level, hunters find them. Their hide time adds up meanwhile.") )
 		PropHuntPage();
 	g_menu.EndGroup();
-	g_menu.Group( "Appearance", ICON_APPEARANCE );
-	if ( g_menu.Page("Outfits", CharacterId() ? "Friends without your custom skin see this outfit." : "Choose your outfit and customize Retro Harry's colors.") )
-		OutfitsPage();
-	if ( g_menu.Page("Custom skins", "Choose a skin and share it with your room.") )
-		SkinMenu();
-	g_menu.EndGroup();
-	if ( g_menu.Page("Display", "Name tags, the player list, and how the others move.", ICON_DISPLAY) )
-		DisplayPage();
 	bool emotes = g_menu.Page( "Emotes", ChoosingEmote() ? "Choose an emote for the slot." : "Your emote wheels : hold the wheel's key or button in the game, point, let go.", ICON_EMOTES );
 	if ( emotes )
 		EmotesPage();
 	else EmotesPageLeft();
+	if ( g_menu.Page("Display", "Name tags, the player list, and how the others move.", ICON_DISPLAY) )
+		DisplayPage();
 	if ( g_menu.Page("Controls", "Keys and buttons. Enter on one, then press the one to use.", ICON_CONTROLS) )
 		ControlsPage();
-	if ( g_menu.Page("Connection", "Your name, the room you play in, and the server it's on.", ICON_CONNECTION) )
-		ConnectionPage();
-	else ConnectionPageLeft();   // (Shown again : what we joined with, not what was left typed.)
+	// Last : the levels aren't only for playing together, and may become a mod of their own.
 	if ( g_menu.Page(LEVELS_PAGE_NAME, "Levels made for this mod. Pick one, and the room can join you in it.", ICON_LEVELS) )
 		LevelsPage();
 	else LevelsPageLeft();

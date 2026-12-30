@@ -23,6 +23,7 @@ static const int BIND_FIRST_BUTTON = 11;       // A binding is a button's number
 
 static const float STICK_MIN    = 0.6F;        // Closer to the middle, the left stick rests.
 static const DWORD REPEAT_AFTER = 400, REPEAT_EVERY = 80;   // A direction held (ms).
+static const DWORD SLOW_FRAME   = 200;         // The game stood still this long (a page reading its files, ms).
 static const DWORD SAME_PRESS   = 120;         // An arrow key and the d-pad this close are one press (ms).
 
 static volatile LONG g_byPad = 0;
@@ -132,8 +133,10 @@ static void NoteRightStick( const DIJOYSTATE2& pad )
 // the Shift key (a wheel's slot moves round). True : one was given.
 static bool GiveDirection( int dir, bool shift )
 {
-	static DWORD next = 0;
+	static DWORD next = 0, lastPoll = 0;
 	const DWORD now = GetTickCount();
+	if ( now - lastPoll > SLOW_FRAME ) next = now + REPEAT_AFTER;   // (That time isn't one of holding it : nothing showed yet.)
+	lastPoll = now;
 	const bool begins = dir != g_dir;
 	InterlockedExchange( &g_dir, dir );
 	if ( dir < 0 ) return false;
