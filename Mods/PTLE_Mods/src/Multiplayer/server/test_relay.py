@@ -212,6 +212,19 @@ async def run_limits():
     check(welcome(await c.recv()), 'once one leaves, another gets in')
     relay.limited = lambda ip: False
 
+    # A player whose game is gone without a word : the others still hear each other.
+    gone, still, other = Client(port), Client(port), Client(port)
+    for c in (gone, still, other):
+        c.send(join_packet('p', 'crash'))
+        await c.recv()
+    gone.sock.close()
+    for i in range(5):
+        still.send(snapshot_packet(i))
+        await asyncio.sleep(0.02)
+    await other.recv_all(0.1)
+    still.send(snapshot_packet(9))
+    check(await other.recv(0.5) is not None, 'a closed game does not deafen the relay')
+
     # New players per second : the extra ones get no answer, then get in a second later.
     relay.MAX_NEW_PLAYERS_PER_SECOND = 3
     await asyncio.sleep(1.1)
@@ -237,7 +250,7 @@ async def run_limits():
     transport.close()
 
 
-asyncio.run(run())
-asyncio.run(run_limits())
+relay.run(run())
+relay.run(run_limits())
 print('%d failure(s)' % failures)
 sys.exit(1 if failures else 0)
