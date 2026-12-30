@@ -317,6 +317,13 @@ const char* CharacterName()
 	return g_labels[g_choice];
 }
 
+const char* CharacterNameAt( const char* path )
+{
+	for ( int i = 0; i < g_count; i++ )
+		if ( g_files[i].path == path ) return g_files[i].name;
+	return 0;
+}
+
 const char* CharacterPath()
 {
 	return g_paths[g_choice];
@@ -454,6 +461,16 @@ static bool TestDownloadNames()
 	strcpy_s( g_folder, saved );
 	mp_log( "[AT] Characters : download path boundary : %s\n", fits ? "ok" : "WRONG" );
 	return taken && fits;
+}
+
+bool TestCopySkin( const char* name )
+{
+	uint8_t* data = (uint8_t*) malloc( SkinFile::MAX_BYTES );
+	if ( !data ) return false;
+	int size = 0;
+	const bool ok = CharacterId() && ReadSkin( CharacterPath(), CharacterId(), data, &size ) && !InstallSkin( data, size, CharacterId(), name );
+	free( data );
+	return ok;
 }
 
 // A bad mesh must fail even if its sender advertises the correct hash for it.

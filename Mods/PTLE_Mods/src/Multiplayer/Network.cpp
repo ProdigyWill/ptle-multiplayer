@@ -744,8 +744,7 @@ static void SendInfo( int me, uint32_t now, uint32_t level )
 		w.write<int16_t>( (int16_t) (placement.y * PLACEMENT_MOVE_UNITS) );
 		w.write<int16_t>( (int16_t) (placement.z * PLACEMENT_MOVE_UNITS) );
 	}
-	if ( character && SharingCharacter() ) {
-		const char* name = CharacterName();
+	if ( const char* name = SharedSkinName() ) {
 		const int n = (int) strnlen( name, MAX_SKIN_NAME );
 		w.write( "NAM1", 4 );
 		w.write<uint8_t>( n );

@@ -63,7 +63,7 @@ Stay on **Appearance > Custom skins**. Select
 a skin and turn on **Share with room** to let anyone in the room save the
 model you are wearing. They see the name it has on your PC (not its folder).
 Sharing starts
-off and resets when you switch models or rooms. Only offer files you can distribute.
+off and resets when you switch skins (even to a copy of the same one) or rooms. Only offer files you can distribute.
 Sharing needs a relay that supports it. On an older one, players who already have
 the same file still see it.
 

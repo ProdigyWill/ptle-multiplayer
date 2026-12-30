@@ -20,6 +20,8 @@ const char* InstallSkin( const uint8_t* data, int size, const uint8_t* id, const
 void SkinMenu();
 void DoSkinAction();   // What SkinMenu's last button asked for. Called holding the network's lock.
 bool SharingCharacter();
+	/// The name of the skin we share, or 0 : not the one chosen, which may have just changed.
+const char* SharedSkinName();
 void ResetSharing();
 void ForgetTransfer( int player );
 void ReceiveSkin( int me, int player, uint32_t serial, const uint8_t* data, int size, uint32_t now );
@@ -37,9 +39,11 @@ bool SetModelTexture( IDirect3DDevice9* dev, IDirect3DTexture9* texture );
 
 const char* CharacterPath();
 const char* CharacterName();
+const char* CharacterNameAt( const char* path );   // path : CharacterPath's, as it was given.
 void ChooseCharacter( const char* name );
 
 #ifdef PTLE_MP_EMBEDTESTS
+bool TestCopySkin( const char* name );   // The one worn, saved again under another name.
 void ResetCharacterPasses();
 void LogCharacterPasses( const char* level );
 #endif

@@ -316,6 +316,38 @@ static bool TestExchange( int other, uint32_t elapsed )
 	return false;
 }
 
+// The last thing : the same model twice, under two names. Sharing one says nothing of the other.
+static bool TestSecondName( int side, uint32_t elapsed )
+{
+	static int  stage = 0;
+	static bool ok = true;
+	if ( side == 2 ) {   // The other one : it may never hear it.
+		for ( const PlayerInfo& p : g_players ) if ( p.present && strstr( p.skinName, "Private" ) ) ok = false;
+		if ( stage == 0 && elapsed > 4500 ) {
+			stage = 1;
+			mp_log( "[AT] Characters : the name of another copy isn't heard : %s\n", ok ? "ok" : "WRONG" );
+		}
+		return ok;
+	}
+	if ( stage == 0 && elapsed > 300 ) {
+		ChooseCharacter( "OnlyHere" );
+		ok = TestCopySkin( "Private copy" );
+		TestShare();
+		stage = 1;
+	}
+	if ( stage == 1 && elapsed > 1300 ) {
+		if ( !SharingCharacter() ) ok = false;
+		ChooseCharacter( "Private copy" );
+		stage = 2;
+	}
+	if ( stage == 2 && elapsed > 3300 ) {
+		if ( SharingCharacter() || strcmp( CharacterName(), "Private copy" ) ) ok = false;
+		mp_log( "[AT] Characters : another copy of the shared skin isn't shared : %s\n", ok ? "ok" : "WRONG" );
+		stage = 3;
+	}
+	return ok;
+}
+
 void StepCharacters( int side, DWORD now )
 {
 	struct Stage
@@ -342,6 +374,7 @@ void StepCharacters( int side, DWORD now )
 	watching = true;
 	DWORD elapsed = now - g_phaseStart;
 	if ( g_step > _countof(stages) ) {
+		if ( !TestSecondName( side, elapsed ) ) failed = true;
 		if ( elapsed > 5000 ) {
 			ResetSharing();
 			if ( TestDownloadsAllowed() ) failed = true;

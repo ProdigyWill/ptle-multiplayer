@@ -39,13 +39,16 @@ static bool Supported()
 	return g_transport && g_transport->RoutesSkins();
 }
 
-// Consent applies to this one model in this room. Cache the checked bytes so
+// Consent applies to this one file in this room : not to a copy of it under another name,
+// which the room would hear. Renamed, it stays shared (it keeps its path's place).
+// Cache the checked bytes so
 // a player asking for more chunks can't make us repeatedly read the file.
 static bool g_share;
 static bool g_downloadsAllowed;
 static bool g_reviewing;
 static bool g_returnToOffers;
 static uint8_t g_sharedId[CHARACTER_ID_SIZE];
+static const char* g_sharedPath;
 static uint8_t g_source[SkinFile::MAX_BYTES];
 static int g_sourceSize;
 static uint32_t g_lastReply;
@@ -85,7 +88,12 @@ void TestHoldSkinAction( int frames )
 
 bool SharingCharacter()
 {
-	return g_share && Supported() && Same(g_sharedId, CharacterId());
+	return g_share && Supported() && CharacterPath() == g_sharedPath && Same(g_sharedId, CharacterId());
+}
+
+const char* SharedSkinName()
+{
+	return SharingCharacter() ? CharacterNameAt( g_sharedPath ) : 0;
 }
 
 static void SetSharing( bool on )
@@ -94,7 +102,8 @@ static void SetSharing( bool on )
 	memset( g_waiting, 0, sizeof(g_waiting) );
 	if ( on && Supported() && CharacterId() ) {
 		memcpy( g_sharedId, CharacterId(), CHARACTER_ID_SIZE );
-		g_share = ReadSkin( CharacterPath(), g_sharedId, g_source, &g_sourceSize );
+		g_sharedPath = CharacterPath();
+		g_share = ReadSkin( g_sharedPath, g_sharedId, g_source, &g_sourceSize );
 	}
 	g_lastInfoSent = 0;
 }
@@ -537,6 +546,12 @@ bool TestSkinError()
 int TestDownloadBytes()
 {
 	return g_download.state == RECEIVING ? g_download.bytes : -1;
+}
+
+// As the page's Share with room.
+void TestShare()
+{
+	AskFor( ACTION_SHARE );
 }
 
 // The name the review page suggests.
