@@ -302,6 +302,14 @@ const char* KeyName( int dik )
 	return out;
 }
 
+void ButtonShortName( int button, char (&out)[40] )
+{
+	if ( button == 4 )      strcpy_s( out, "L1" );
+	else if ( button == 5 ) strcpy_s( out, "R1" );
+	else if ( button == 8 ) strcpy_s( out, "Select" );
+	else sprintf_s( out, "Button %d", button + 1 );
+}
+
 static const char* PadButtonName( int button )
 {
 	static char name[4][40];
@@ -663,7 +671,7 @@ static void HideAndSeekPage()
 		"On : you're playing. You get a role, your hide time adds up while you're a hider, and seekers can catch you. "
 		"Everyone who plays turns it on. Off : you just see each other.",
 		{ "Seeker", "Hider" },
-		"Also without the menu : hold %s (controller) or %s (keyboard) and press down. "
+		"Hold %s or %s and press down : the other role. "
 		"Caught : you're a seeker. Only seekers see name tags.",
 		0,
 	};
@@ -692,9 +700,8 @@ static void PropHuntPage()
 		"On : you're playing. You get a role : props hide and their hide time adds up, hunters find them. "
 		"Everyone who plays turns it on. Off : you just see each other.",
 		{ "Hunter", "Prop" },
-		"Also without the menu : hold %s (controller) or %s (keyboard) and press down. "
-		"A prop : left or right, a disguise; up, locked in place. Locked : the d-pad or arrows alone turn, raise and lower it. "
-		"Only hunters see name tags.",
+		"Hold %s or %s and press down for the other role. A prop : left or right for a disguise, "
+		"up to lock it in place.",
 		PropHuntRows,
 	};
 	RolesPage( TEXT );
@@ -933,7 +940,7 @@ void DrawMenu( float sw, float sh, float h )
 	if ( g_menu.Page("Connection", "Your name, the room you play in, and the server it's on.", ICON_CONNECTION) )
 		ConnectionPage();
 	else g_editLoaded = false;   // (Shown again : what we joined with, not what was left typed.)
-	if ( g_menu.Page(LEVELS_PAGE_NAME, "Obstacle courses. Pick one, and the room can join you in it.", ICON_LEVELS) )
+	if ( g_menu.Page(LEVELS_PAGE_NAME, "Levels made for this mod. Pick one, and the room can join you in it.", ICON_LEVELS) )
 		LevelsPage();
 	g_menu.End();
 	InterlockedExchange( &g_menuTyping, g_menu.IsTyping() ? 1 : 0 );

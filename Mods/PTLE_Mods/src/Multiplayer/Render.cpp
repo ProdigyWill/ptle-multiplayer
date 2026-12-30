@@ -14,6 +14,7 @@
 #include "util/MatrixUtils.h"
 #include "gamemodes/HideAndSeek/HideAndSeek.h"
 #include "gamemodes/PropHunt/PropHunt.h"
+#include "gamemodes/PropHunt/PropHelp.h"
 #include "gamemodes/PropHunt/Disguises.h"
 #include "gamemodes/PropHunt/DisguiseBrowser.h"
 #include "levels/FlagDraw.h"
@@ -763,6 +764,7 @@ static void DrawHideAndSeekBox( float sw, float sh, float h )
 	const size_t panel = OverlayMark();
 	UiPanel( x, mid - half, tx - x + floorf( h * 0.75F ), half * 2, half, true );
 	OverlayMoveBehind( mark, panel );
+	if ( role == ROLE_ICON_PROP ) DrawPropHelp( x, mid + half + gap, h );
 }
 
 // The animation viewer (F10, developer builds), bottom left : the clip and its notes.

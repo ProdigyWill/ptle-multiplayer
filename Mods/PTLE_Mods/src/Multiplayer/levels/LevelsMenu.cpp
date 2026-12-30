@@ -301,7 +301,7 @@ void LevelsPage()
 	static const float PAGE_ROWS = 13.0F, LIST_ROW = 1.05F;   // (A line of the list next to a row, at most.)
 	static const int FEWEST = 3, MOST = 9;
 	float used = Download();
-	if ( !used ) used = InvitationRow();
+	if ( !g_wasGetting ) used += InvitationRow();   // (Still there when it couldn't be got : to try again.)
 	used += Now();
 	const int visible = (int) ((PAGE_ROWS - used - SECTION_ROWS) / LIST_ROW);
 	LevelList( visible < FEWEST ? FEWEST : visible > MOST ? MOST : visible );

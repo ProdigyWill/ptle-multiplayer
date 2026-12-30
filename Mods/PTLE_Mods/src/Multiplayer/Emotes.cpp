@@ -823,10 +823,8 @@ void DrawWheel( float sw, float sh, float h )
 	// What to do, under it.
 	char hint[200];
 	if ( g_wheelUi.byPad ) {
-		char button[24];
-		if ( g_emoteButton == 4 ) strcpy_s( button, "L1" );
-		else if ( g_emoteButton == 8 ) strcpy_s( button, "Select" );
-		else sprintf_s( button, "Button %d", g_emoteButton + 1 );
+		char button[40];
+		ButtonShortName( g_emoteButton, button );
 		sprintf_s( hint, "Right stick : choose    %s : let go to play%s", button, g_wheelCount > 1 ? (g_emoteNeedsR1 ? "    R1 : again, next wheel" : "    R1 : next wheel") : "" );
 	}
 	else sprintf_s( hint, "1 - 8 : choose    %s : let go to play%s", KeyName( g_emoteKey ), g_wheelCount > 1 ? "    Tab : next wheel" : "" );

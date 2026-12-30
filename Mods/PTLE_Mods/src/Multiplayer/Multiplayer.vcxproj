@@ -81,6 +81,7 @@
   </ItemDefinitionGroup>
   <ItemGroup>
     <ClCompile Include="gamemodes\HideAndSeek\HideAndSeek.cpp" />
+    <ClCompile Include="gamemodes\PropHunt\PropHelp.cpp" />
     <ClCompile Include="gamemodes\PropHunt\PropHunt.cpp" />
     <ClCompile Include="gamemodes\PropHunt\Disguises.cpp" />
     <ClCompile Include="gamemodes\PropHunt\Hits.cpp" />
@@ -169,8 +170,8 @@
     <ClCompile Include="tests\test_playback.cpp" />
     <ClCompile Include="tests\test_raft.cpp" />
     <ClCompile Include="tests\test_rooms.cpp" />
-    <ClCompile Include="tests\test_characters.cpp" />
     <ClCompile Include="tests\test_soak.cpp" />
+    <ClCompile Include="tests\test_characters.cpp" />
     <ClCompile Include="tests\test_shots.cpp" />
     <ClCompile Include="tests\test_skinview.cpp" />
     <ClCompile Include="tests\test_stall.cpp" />
@@ -185,6 +186,7 @@
     <ClInclude Include="emotes_data.h" />
     <ClInclude Include="Idles.h" />
     <ClInclude Include="gamemodes\HideAndSeek\HideAndSeek.h" />
+    <ClInclude Include="gamemodes\PropHunt\PropHelp.h" />
     <ClInclude Include="gamemodes\PropHunt\PropHunt.h" />
     <ClInclude Include="gamemodes\PropHunt\Disguises.h" />
     <ClInclude Include="gamemodes\PropHunt\Hits.h" />

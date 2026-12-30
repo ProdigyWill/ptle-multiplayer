@@ -5,6 +5,7 @@
 #include "Placement.h"
 
 #include "AnimViewer.h"
+#include "Input.h"
 #include "MenuPages.h"
 #include "Multiplayer.h"
 #include "Network.h"
@@ -37,8 +38,22 @@ bool PhIsProp()
 	return PlayingPropHunt() && g_hsMyRole == ROLE_HIDER;
 }
 
+static int g_usedController = -1;   // What the last of a prop's controls came from (-1 : none yet).
+
+static void NoteControl( const char* how )
+{
+	if ( strcmp( how, "controller" ) == 0 ) g_usedController = 1;
+	if ( strcmp( how, "keyboard" ) == 0 )   g_usedController = 0;
+}
+
+bool PhUsesController()
+{
+	return g_usedController < 0 ? g_padSeenAny : g_usedController == 1;
+}
+
 void PhToggleRole( const char* how )
 {
+	NoteControl( how );
 	HsSetRole( g_hsMyRole == ROLE_HIDER ? ROLE_SEEKER : ROLE_HIDER );
 	mp_log( "[PH] Role swapped (%s) : now a %s.\n", how, g_hsMyRole == ROLE_HIDER ? "prop" : "hunter" );
 	Toast( g_hsMyRole == ROLE_HIDER ? "You are now a prop" : "You are now a hunter" );
@@ -74,8 +89,12 @@ void PhCycleDisguise( int step, const char* how )
 {
 	if ( !PhIsProp() ) return;
 
+	NoteControl( how );
 	const int count = NumDisguises( Gizmod::getCurrentLevelCRC() );
-	if ( count == 0 ) return;   // (The F1 page says this level has none.)
+	if ( count == 0 ) {
+		Toast( "No disguises in this level" );
+		return;
+	}
 
 	// Harry, then each disguise : count + 1 places in the loop, Harry at the end.
 	int at = g_phDisguise == NO_DISGUISE ? count : g_phDisguise;
@@ -85,7 +104,10 @@ void PhCycleDisguise( int step, const char* how )
 
 void PhToggleLock( const char* how )
 {
-	if ( PhIsProp() ) SetLocked( !g_phLocked, how );
+	if ( !PhIsProp() ) return;
+
+	NoteControl( how );
+	SetLocked( !g_phLocked, how );
 }
 
 const Disguise* PhMyDisguise()
