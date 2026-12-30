@@ -21,7 +21,8 @@ chain_far    440 14 0.2 0 5500 item@600+0 u@2500+300 want:!done
 swim 240 -5 0.2 0 8000 F@600+3000 want:back want:state125 want:state126 want:hit
 swim_last 240 -5 0.2 0 6000 hearts:1 F@600+3000 want:back want:!state125
 wade 240 4 -2.3 0 5000 want:!back
-raft 240 4 -2.3 0 9500 item@600+5 F@3600+500 u@4100+500 F@4600+500 u@5100+500 F@5600+500 u@6100+500 F@6600+500 u@7100+500 F@7600+500 shot@5500 want:!back want:state109 want:past42
+# (Both oars, straight up the middle. One at a time, the raft scraped along the wall and stopped short of the far shallows now and then.)
+raft 240 4 -2.3 0 9500 item@600+5 F@3600+5000 u@3600+5000 shot@5000 want:!back want:state109 want:past42
 frozen 480 5 0.2 0 9000 F@600+2500 want:state125 want:state126 want:state128 want:hit want:!past34
 snow_hurts 520 5 0.2 0 4500 F@600+2500 want:hit want:state138 want:!state125
 vines        44 -565 40.2 270 9500 F@600+7500 J@1700+120 J@2050+120 J@3300+120 J@3650+120 J@5100+120 J@5450+120 want:state84 want:state57 want:over
