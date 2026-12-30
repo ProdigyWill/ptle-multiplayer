@@ -51,7 +51,7 @@ foreach ($name in $names) {
 	try {
 		$procs[$name] = Start-Process -FilePath $gameExe -WorkingDirectory $gameDir -PassThru
 	} finally {
-		foreach ($k in $vars.Keys) { Remove-Item "Env:$k" }
+		foreach ($k in $vars.Keys) { Remove-Item "Env:$k" -ErrorAction SilentlyContinue }   # (An empty one was never set.)
 	}
 	# A test suite stopping early stops these. (Other runners may be writing it at the same moment : a few tries.)
 	if ($env:PTLE_MP_PIDFILE) { for ($i = 0; $i -lt 10; $i++) { try { Add-Content -Path $env:PTLE_MP_PIDFILE -Value $procs[$name].Id; break } catch { Start-Sleep -Milliseconds 100 } } }

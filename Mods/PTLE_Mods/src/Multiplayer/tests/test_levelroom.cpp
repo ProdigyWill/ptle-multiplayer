@@ -603,6 +603,7 @@ static void StepRefuse( EIHarry* harry, DWORD now )
 		const CustomLevel* const level = PlayingLevel();
 		Check( g_step == 1 ? "the looping one can be played" : "the good one can be played", level && CountPieces() == (g_step == 1 ? 2 : 1) );
 		Check( "its start is solid", level && GroundBelow( *level, harry, level->start.position ) );
+		if ( g_step == 1 ) Check( "a locked prop comes in free, and prop hunt is off", !PlayingPropHunt() && !g_phLocked );
 		CheckPropHuntEnds( harry );
 		Check( "and that puppet is gone", !MainPeer()->puppet.beast );
 	}
@@ -611,6 +612,11 @@ static void StepRefuse( EIHarry* harry, DWORD now )
 	Check( "a puppet to leave behind", MainPeer()->puppet.beast != 0 );
 	loads      = g_levelsLoaded;
 	g_loadedAt = 0;
+	if ( g_step == 0 ) {   // From the game's own arena as a locked prop : his first tick in the level has to be a whole one (it crashed).
+		g_gameMode = MODE_PROP_HUNT;
+		HsSetRole( ROLE_HIDER );
+		PhToggleLock( "test" );
+	}
 	char name[32] = "\\looping.level";
 	if ( g_step > 0 ) sprintf_s( name, "\\Downloaded\\%.8X.level", NameCRC( GOOD ) );
 	AskForLevel( LEVEL_JOIN, (g_library + name).c_str() );

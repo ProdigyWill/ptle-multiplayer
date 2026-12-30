@@ -322,9 +322,23 @@ static __declspec(naked) void __stdcall CallHarryControls( EIHarry* harry )
 	}
 }
 
+// The level at Harry's last tick.
+static ERLevel* g_tickedWorld = 0;
+static uint32_t g_tickedCRC = 0;
+static long g_tickedLoads = 0;   // From the arena to a custom level built on it, the other two stay the same.
+
+static bool InAnotherLevel( const EIHarry* harry )
+{
+	return g_tickedWorld != harry->m_world || g_tickedCRC != Gizmod::getCurrentLevelCRC() || g_tickedLoads != g_levelsLoaded;
+}
+
 static void __stdcall _EIHarry_Tick_Hook( EIHarry* self )
 {
 	TestBeforeHarryTick();
+
+	// A lock doesn't come along to another level : the first tick there is what gives him a pose.
+	// Without it we crashed reading the pose (a locked prop who joined a custom level).
+	if ( self == Gizmod::getHarry() && InAnotherLevel( self ) ) PhLevelLoaded();
 
 	// Prop hunt's lock : only the start of the game's tick (his controls), so Harry stays
 	// exactly as he is, in the air or mid-animation, and the camera still turns.
@@ -348,13 +362,10 @@ static void __stdcall _EIHarry_Tick_Hook( EIHarry* self )
 	// Another level since the puppet was spawned. The load events don't cover every
 	// way of changing levels (the "Go to" menu, loading a save), this does.
 	// TODO: Gizmod 0.4 gotta get on top of this.
-	static ERLevel* currentWorld = 0;
-	static uint32_t currentCRC = 0;
-	static long loads = 0;   // From the arena to a custom level built on it, the other two stay the same.
-	if ( currentWorld != world || currentCRC != Gizmod::getCurrentLevelCRC() || loads != g_levelsLoaded ) {
-		currentWorld = world;   // So this change isn't seen again.
-		currentCRC = Gizmod::getCurrentLevelCRC();
-		loads = g_levelsLoaded;
+	if ( InAnotherLevel( self ) ) {
+		g_tickedWorld = world;   // So this change isn't seen again.
+		g_tickedCRC   = Gizmod::getCurrentLevelCRC();
+		g_tickedLoads = g_levelsLoaded;
 
 		ForgetPuppets();
 		CheckMyOutfit();
