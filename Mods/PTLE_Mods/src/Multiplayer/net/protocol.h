@@ -25,7 +25,7 @@ enum PacketType : uint8_t
 	PACKET_SNAPSHOT = 1,
 	PACKET_JOIN     = 2,   // u8 flags (JOIN_ECHO), u8 name length, name, u8 room length, room.
 	PACKET_WELCOME  = 3,   // Our player id in the header, u8 max players.
-	PACKET_REJECT   = 4,   // u8 reason (REJECT_ROOM_FULL).
+	PACKET_REJECT   = 4,   // u8 reason (REJECT_*).
 	PACKET_LEAVE    = 5,   // To the server : we leave. From it : that player left.
 	PACKET_PING     = 6,   // Payload sent back as is in a PONG.
 	PACKET_PONG     = 7,
@@ -43,6 +43,7 @@ static const int MAX_NAME = 31;   // Display names, in bytes.
 
 static const uint8_t JOIN_ECHO = 1;          // The server sends our packets back to us too.
 static const uint8_t REJECT_ROOM_FULL = 1;
+static const uint8_t REJECT_TOO_MANY_FROM_IP = 2;   // Too many players from our address already.
 
 struct PacketHeader
 {
@@ -60,7 +61,8 @@ void EncodeHeader( uint8_t type, uint8_t player, uint32_t sequence, uint8_t* out
 // Reads a packet's header. False if it isn't one of ours (or another version).
 bool DecodeHeader( const uint8_t* in, int length, PacketHeader* header );
 
-// Reads a snapshot packet. False if it's malformed.
+// Reads a snapshot packet. False if it's malformed, or its player is nowhere a player can be.
+// An item this version doesn't know is left out (drawnSlot -1).
 bool DecodeSnapshot( const uint8_t* in, int length, PlayerSnapshot* s );
 
 // Largest difference between a matrix element and its packed-unpacked copy

@@ -75,6 +75,16 @@ bool IsSaneMatrix( const Matrix4f& m )
 	return true;
 }
 
+static bool IsSaneValue( float v )
+{
+	return fabsf( v ) < MAX_SANE_VALUE;   // Also false for NaN.
+}
+
+static bool IsSaneVector( const Vector3f& v )
+{
+	return IsSaneValue( v.x ) && IsSaneValue( v.y ) && IsSaneValue( v.z );
+}
+
 static uint16_t PackScale( float scale )
 {
 	float sq = scale / SCALE_STEP + 0.5F;
@@ -242,6 +252,21 @@ int EncodeSnapshot( const PlayerSnapshot& s, uint8_t player, uint32_t sequence, 
 	return w.ok ? (int) (w.p - out) : 0;
 }
 
+// Any bytes can come from another player's game, and the puppet uses these as they are : its
+// matrix and position go to the game, and the slot chooses the draw function to call.
+static bool CheckSnapshot( PlayerSnapshot* s )
+{
+	if ( !IsSaneMatrix( s->transform ) || !IsSaneVector( s->position ) || !IsSaneVector( s->rotationEuler ) ) return false;
+	if ( !IsSaneValue( s->lift ) || !IsSaneValue( s->clipWeight ) ) return false;
+
+	const bool item = s->drawnSlot >= 0 && s->drawnSlot < NUM_ITEM_SLOTS && IsSaneMatrix( s->itemLocal );
+	if ( !item ) {   // None, or one from a newer version : they're shown without it.
+		s->drawnSlot = -1;
+		s->itemBones = 0;
+	}
+	return true;
+}
+
 bool DecodeSnapshot( const uint8_t* in, int length, PlayerSnapshot* s )
 {
 	Reader r = { in + HEADER_SIZE, in + length, length >= HEADER_SIZE };
@@ -265,5 +290,5 @@ bool DecodeSnapshot( const uint8_t* in, int length, PlayerSnapshot* s )
 	GetMatrix( r, &s->handL, false );
 	if ( s->drawnSlot >= 0 ) GetFullMatrix( r, &s->itemLocal );
 	for ( int i = 0; i < s->itemBones; i++ ) GetMatrix( r, &s->itemPose[i], true );
-	return r.ok;
+	return r.ok && CheckSnapshot( s );
 }

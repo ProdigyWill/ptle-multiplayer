@@ -19,6 +19,7 @@
 
 
 static const uint32_t JOIN_RETRY_MS = 500;
+static const uint32_t REFUSED_RETRY_MS = 5000;   // Turned down (the room is full) : asked again after this long.
 static const uint32_t PING_EVERY_MS = 1000;
 static const uint32_t SERVER_SILENT_MS = 5000;   // Then : join again.
 static const uint32_t PONG_LATE_MS = 50;         // A pong read this long after the socket was last emptied may have waited
@@ -81,14 +82,17 @@ public:
 
 	void Update() override
 	{
-		if ( m_socket == INVALID_SOCKET || m_state == WAITING_FOR_ADDRESS || m_state == REJECTED ) {
-			if ( m_state == WAITING_FOR_ADDRESS && m_resolved ) m_state = JOINING;
-			else return;
-		}
+		if ( m_socket == INVALID_SOCKET || (m_state == WAITING_FOR_ADDRESS && !m_resolved) ) return;
+		if ( m_state == WAITING_FOR_ADDRESS ) m_state = JOINING;
 		uint32_t now = NetNowMs();
+		if ( m_state == REJECTED ) {
+			if ( now - m_lastJoin < REFUSED_RETRY_MS ) return;
+			m_state = JOINING;
+		}
 		if ( m_state == JOINED && now - m_lastHeard > SERVER_SILENT_MS ) {
 			g_netLog( "[NET] No news from the server for %u s : joining again.\n", SERVER_SILENT_MS / 1000 );
 			m_state = JOINING;
+			m_rtt   = -1;
 		}
 		if ( m_state == JOINING && now - m_lastJoin >= JOIN_RETRY_MS ) {
 			m_lastJoin = now;
@@ -143,10 +147,13 @@ public:
 				m_routesSkins = length == PACKET_HEADER_SIZE + 5 && !memcmp(buffer + PACKET_HEADER_SIZE + 1, "SKN1", 4);
 				m_state = JOINED;
 				m_id = h.player;
+				m_refusal = 0;
 				continue;
 			case PACKET_REJECT:
-				g_netLog( "[NET] The server turned us down (%s).\n",
-					length > PACKET_HEADER_SIZE && buffer[PACKET_HEADER_SIZE] == REJECT_ROOM_FULL ? "room full" : "unknown reason" );
+				// (An answer to a JOIN sent before we got in, or to another room's : not ours.)
+				if ( h.sequence != m_nonce || m_state != JOINING || length <= PACKET_HEADER_SIZE ) continue;
+				if ( m_refusal != buffer[PACKET_HEADER_SIZE] ) g_netLog( "[NET] The server turned us down (reason %d) : asking again every %u s.\n", buffer[PACKET_HEADER_SIZE], REFUSED_RETRY_MS / 1000 );
+				m_refusal = buffer[PACKET_HEADER_SIZE];
 				m_state = REJECTED;
 				continue;
 			case PACKET_PONG:
@@ -163,6 +170,7 @@ public:
 
 	bool RoutesSkins() const override { return m_state == JOINED && m_routesSkins; }
 	int PlayerId() const override { return m_state == JOINED ? m_id : -1; }
+	int Refusal() const override { return m_refusal; }
 	int RoundTripMs() const override { return m_rtt; }
 	bool Echoes() const override { return m_echo; }
 
@@ -227,6 +235,7 @@ private:
 	volatile LONG m_resolved;
 	State m_state;
 	int m_id;
+	int m_refusal = 0;            // The last answer, until we're in.
 	bool m_echo;
 	uint32_t m_nonce;
 	uint32_t m_lastJoin, m_lastPing, m_lastHeard;

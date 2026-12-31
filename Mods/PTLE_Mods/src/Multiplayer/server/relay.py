@@ -44,6 +44,7 @@ import ipaddress
 import logging
 import random
 import struct
+import sys
 import time
 
 MAGIC = 0x4D50
@@ -240,6 +241,16 @@ class Relay(asyncio.DatagramProtocol):
                 self.remove(player, 'timed out')
 
 
+def run(coroutine):
+    """asyncio.run, but for Windows' usual event loop : there, sending to a player whose game is
+    gone (its port closed) makes the next read fail, and that loop never reads again."""
+    loop = asyncio.SelectorEventLoop() if sys.platform == 'win32' else asyncio.new_event_loop()
+    try:
+        return loop.run_until_complete(coroutine)
+    finally:
+        loop.close()
+
+
 async def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument('--host', default='0.0.0.0')
@@ -259,6 +270,6 @@ async def main():
 
 if __name__ == '__main__':
     try:
-        asyncio.run(main())
+        run(main())
     except KeyboardInterrupt:
         pass

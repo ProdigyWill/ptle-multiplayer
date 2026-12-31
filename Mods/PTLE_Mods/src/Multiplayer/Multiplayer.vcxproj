@@ -122,7 +122,14 @@
     <ClCompile Include="Emotes.cpp" />
     <ClCompile Include="Idles.cpp" />
     <ClCompile Include="Input.cpp" />
+    <ClCompile Include="MenuPad.cpp" />
     <ClCompile Include="MenuPages.cpp" />
+    <ClCompile Include="pages\ConnectionPage.cpp" />
+    <ClCompile Include="pages\ControlsPage.cpp" />
+    <ClCompile Include="pages\EmotesPage.cpp" />
+    <ClCompile Include="pages\GameModesPages.cpp" />
+    <ClCompile Include="pages\OutfitsPage.cpp" />
+    <ClCompile Include="pages\PlayersPage.cpp" />
     <ClCompile Include="Network.cpp" />
     <ClCompile Include="Outfits.cpp" />
     <ClCompile Include="PuppetAnims.cpp" />
@@ -230,7 +237,9 @@
     <ClInclude Include="Multiplayer.h" />
     <ClInclude Include="AnimViewer.h" />
     <ClInclude Include="Input.h" />
+    <ClInclude Include="MenuPad.h" />
     <ClInclude Include="MenuPages.h" />
+    <ClInclude Include="pages\Pages.h" />
     <ClInclude Include="Network.h" />
     <ClInclude Include="Characters.h" />
     <ClInclude Include="SkinFile.h" />

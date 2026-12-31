@@ -314,6 +314,7 @@ bool OverlayBegin( IDirect3DDevice9* dev, float textHeight )
 	g_dev = dev;
 	g_font = FONT_BODY;
 	g_alpha = 1.0F;
+	OverlaySetClip();
 	g_verts.clear();
 	return true;
 }
@@ -359,10 +360,69 @@ static DWORD Tint( uint32_t color, float alpha = 1.0F )
 	return (color & 0x00FFFFFF) | ((uint32_t) (a + 0.5F) << 24);
 }
 
+static uint32_t Lerp( uint32_t a, uint32_t b, float t );
+
+// What's cut off (OverlaySetClip) : each triangle as it's drawn, so that moving them about
+// (OverlayMoveBehind) still works.
+static float g_clipTop = 0.0F, g_clipBottom = 0.0F;
+
+void OverlaySetClip( float top, float bottom )
+{
+	g_clipTop    = top;
+	g_clipBottom = bottom;
+}
+
+// The part of a shape (count corners) on one side of a line across the screen. Returns its corners.
+static int CutAt( const Vertex* in, int count, float line, bool below, Vertex* out )
+{
+	int n = 0;
+	for ( int i = 0; i < count; i++ ) {
+		const Vertex& a = in[i];
+		const Vertex& b = in[(i + 1) % count];
+		const bool aIn = below ? a.y >= line : a.y <= line;
+		const bool bIn = below ? b.y >= line : b.y <= line;
+		if ( aIn ) out[n++] = a;
+		if ( aIn == bIn ) continue;
+
+		const float t = (line - a.y) / (b.y - a.y);
+		Vertex& v = out[n++];
+		v       = a;
+		v.x     = a.x + (b.x - a.x) * t;
+		v.y     = line;
+		v.u     = a.u + (b.u - a.u) * t;
+		v.v     = a.v + (b.v - a.v) * t;
+		v.color = Lerp( a.color, b.color, t );
+	}
+	return n;
+}
+
+// Cuts the triangle just added.
+static void ClipTriangle()
+{
+	Vertex tri[3], half[4], cut[5];
+	const size_t first = g_verts.size() - 3;
+	bool inside = true;
+	for ( int i = 0; i < 3; i++ ) {
+		tri[i] = g_verts[first + i];
+		inside &= tri[i].y >= g_clipTop && tri[i].y <= g_clipBottom;
+	}
+	if ( inside ) return;
+
+	g_verts.resize( first );
+	int count = CutAt( tri, 3, g_clipTop, true, half );
+	count = CutAt( half, count, g_clipBottom, false, cut );
+	for ( int i = 2; i < count; i++ ) {
+		g_verts.push_back( cut[0] );
+		g_verts.push_back( cut[i - 1] );
+		g_verts.push_back( cut[i] );
+	}
+}
+
 static void Vert( float x, float y, DWORD color, float u, float v )
 {
 	Vertex vx = { x - 0.5F, y - 0.5F, 0.0F, 1.0F, color, u, v };   // Texels onto pixels.
 	g_verts.push_back( vx );
+	if ( g_clipBottom > g_clipTop && g_verts.size() % 3 == 0 ) ClipTriangle();
 }
 
 static void Tri( float x0, float y0, DWORD c0, float x1, float y1, DWORD c1, float x2, float y2, DWORD c2 )
@@ -426,7 +486,7 @@ void OverlayTextMid( float x, float y, const char* text, uint32_t color )
 struct Pt { float x, y; };
 static const int MAX_OUTLINE = 256;
 
-static DWORD Lerp( uint32_t a, uint32_t b, float t )
+static uint32_t Lerp( uint32_t a, uint32_t b, float t )
 {
 	if ( t <= 0.0F ) return a;
 	if ( t >= 1.0F ) return b;

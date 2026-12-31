@@ -21,7 +21,10 @@ their own enemies, pickups and story progress.
 - **Hide and seek** and **Prop hunt**. See [Game modes](#game-modes) below.
 - **Custom levels** to race through together: an obstacle course in Pusca's arena,
   a very hard tower to climb, and a whole new jungle temple.
-- An in-game menu on **F1** for all the settings.
+- An in-game menu on **F1** for all the settings. On a controller, hold **L1 / LB** and
+  press **controller button 9** (or choose one button in **F1 > Controls**, which also
+  shows yours if you changed the bindings). The d-pad goes through the pages,
+  jump goes into one and selects, run goes back.
 
 ## Install
 
@@ -168,8 +171,8 @@ isn't touched. You may need:
   slingshot, holds up the shield and climbs with the pickaxes.
 - **The raft**: each stick is an oar. Both together go straight.
 
-When you pick a level, the others in your room get an invitation: they press
-**F1** and choose **Join**, or carry on with what they were doing. The list
+When you pick a level, the others in your room get an invitation: they open
+the menu (**F1**) and choose **Join**, or carry on with what they were doing. The list
 shows who's playing what, so you can also join someone later. If you don't have
 their level, or have another version of it, joining gets it from them first.
 In a custom level you see the players in the same one, and nobody else.

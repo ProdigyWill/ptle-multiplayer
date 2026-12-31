@@ -1,7 +1,7 @@
 #pragma once
 
 // How packets leave and arrive. Used by one thread at a time (NetLock, in Network.cpp),
-// except where it says otherwise : reading PlayerId() or RoundTripMs() is fine from any.
+// except where it says otherwise : reading PlayerId(), Refusal() or RoundTripMs() is fine from any.
 
 #include <stdint.h>
 
@@ -32,6 +32,9 @@ public:
 
 	// Our player id, or -1 while not in a room yet.
 	virtual int PlayerId() const = 0;
+
+	// Why the server turned us down (protocol.h, REJECT_*), or 0. It's asked again now and then.
+	virtual int Refusal() const { return 0; }
 
 	// Round trip to the server (ms), or -1 if unknown.
 	virtual int RoundTripMs() const { return -1; }

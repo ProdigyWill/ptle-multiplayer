@@ -551,6 +551,7 @@ static LONG     g_axisRest[8];
 static bool     g_axisRestKnown[8];
 static LONG     g_axisSteadyAt[8];
 static uint32_t g_axisSteadySince[8];
+static bool     g_axisBig[8];   // It goes 0 .. 65535 (or so), not -1000 .. 1000.
 
 static void LearnAxisRests( const LONG* axes, const bool* big )
 {
@@ -580,6 +581,14 @@ static void CentreOnRest( const bool* big )
 	}
 }
 
+bool RightStickLeans( const DIJOYSTATE2& state )
+{
+	const LONG* axes = (const LONG*) &state;
+	for ( int i = 2; i < 6; i++ )
+		if ( g_axisRestKnown[i] && fabsf( (axes[i] - g_axisRest[i]) / (g_axisBig[i] ? 32767.0F : 1000.0F) ) > 0.15F ) return true;
+	return false;
+}
+
 // The slot a direction points at (dy : down), the first at the top, clockwise.
 static int WedgeAt( float dx, float dy )
 {
@@ -592,7 +601,7 @@ void Emote_Gamepad( DIJOYSTATE2* state )
 {
 	LONG* axes = (LONG*) state;
 	uint8_t* buttons = state->rgbButtons;
-	static bool big[8] = { false, };   // The axis goes 0 .. 65535 (or so), not -1000 .. 1000.
+	bool* const big = g_axisBig;
 	for ( int i = 0; i < 8; i++ ) if ( axes[i] > 1100 || axes[i] < -1100 ) big[i] = true;
 	DWORD hat = state->rgdwPOV[0];
 	bool hatCentred = LOWORD( hat ) == 0xFFFF;

@@ -42,6 +42,9 @@ int OverlayGetFont();
 // Every color drawn from now on has its alpha multiplied by this (1 : as given).
 void OverlaySetAlpha( float alpha );
 
+// Nothing is drawn above top or below bottom from now on (no arguments : anywhere again).
+void OverlaySetClip( float top = 0.0F, float bottom = 0.0F );
+
 // Width of a text in pixels, in the current font.
 float OverlayTextWidth( const char* text );
 // The current font's size (pixels), and the height of a line of it.

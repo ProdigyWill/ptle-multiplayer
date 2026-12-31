@@ -419,7 +419,7 @@ static bool StepPlacement( EIHarry* harry, DWORD now, int puppetId, int& failure
 		if ( sub == -1 && t >= 500 ) { InterlockedIncrement( &g_reqMenu ); sub = 1; }
 		if ( sub == 1 && t >= 1000 ) {
 			kept = PhMyPlacement().yaw;
-			for ( int i = g_menu.CurrentPage(); i < 2; i++ ) InterlockedIncrement( &g_menuKeys[MK_NEXT] );
+			for ( int i = g_menu.CurrentPage(); i < g_menu.PageIndex( "Prop hunt" ); i++ ) InterlockedIncrement( &g_menuKeys[MK_NEXT] );
 			sub = 2;
 		}
 		if ( sub == 2 && t >= 1500 ) {
@@ -429,7 +429,7 @@ static bool StepPlacement( EIHarry* harry, DWORD now, int puppetId, int& failure
 		if ( t < 2300 ) break;
 		if ( sub == 3 ) {
 			mp_log( "[AT] Placement : the menu open : turned %.2f degrees since.\n", DegreesApart( PhMyPlacement().yaw, kept ) );
-			Check( "the menu shows Prop hunt's page", g_menu.IsOpen() && g_menu.CurrentPage() == 2 );
+			Check( "the menu shows Prop hunt's page", g_menu.IsOpen() && g_menu.CurrentPage() == g_menu.PageIndex( "Prop hunt" ) );
 			Check( "the menu open : the d-pad doesn't turn the prop", PhMyPlacement().turned && PhMyPlacement().yaw == kept );
 			RequestSnapshot( "disguise_10_menu" );
 			sub = 4;

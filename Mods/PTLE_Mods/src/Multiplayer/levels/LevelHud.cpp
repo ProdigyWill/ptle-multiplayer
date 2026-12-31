@@ -2,6 +2,8 @@
 
 #include "LevelRace.h"
 #include "LevelRoom.h"
+#include "Input.h"
+#include "MenuPad.h"
 #include "MenuPages.h"
 #include "Multiplayer.h"
 
@@ -12,6 +14,7 @@
 
 #include <math.h>
 #include <stdio.h>
+#include <string.h>
 
 
 static const uint32_t CARD_MS  = 12000;
@@ -63,8 +66,10 @@ static void DrawInvitation( float sw, float h, float listEnd )
 	float textW = OverlayTextWidth( title );
 	OverlaySetFont( FONT_SMALL );
 	if ( OverlayTextWidth( detail ) > textW ) textW = OverlayTextWidth( detail );
-	static const char KEYS[] = "F1 : join";
-	const float w = floorf( pad + 2.0F * avatar + pad + textW + 2.0F * pad + UiKeysWidth( KEYS ) + pad );
+	char button[80], keys[96] = "F1 : join";
+	MenuButtonName( button );
+	if ( g_padSeenAny && strcmp( button, "None" ) != 0 ) sprintf_s( keys, "F1 or %s : join", button );
+	const float w = floorf( pad + 2.0F * avatar + pad + textW + 2.0F * pad + UiKeysWidth( keys ) + pad );
 	const float x = listEnd > 0.0F ? floorf( sw - w - h ) : floorf( (sw - w) * 0.5F );
 	const float y = floorf( listEnd > 0.0F ? listEnd + h * 0.5F : h * 1.2F ), mid = floorf( y + ph * 0.5F );
 
@@ -76,7 +81,7 @@ static void DrawInvitation( float sw, float h, float listEnd )
 	OverlayTextMid( textX, floorf( mid - h * 0.62F ), title, UI_TEXT );
 	OverlaySetFont( FONT_SMALL );
 	OverlayTextMid( textX, floorf( mid + h * 0.68F ), detail, UI_TEXT_DIM );
-	UiKeys( x + w - pad - UiKeysWidth( KEYS ), mid, KEYS, UI_TEXT_DIM );
+	UiKeys( x + w - pad - UiKeysWidth( keys ), mid, keys, UI_TEXT_DIM );
 	OverlaySetFont( FONT_BODY );
 	OverlaySetAlpha( 1.0F );
 }

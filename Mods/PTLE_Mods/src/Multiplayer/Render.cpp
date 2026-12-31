@@ -631,7 +631,7 @@ static float DrawPlayerList( float sw, float h )
 		if ( radius * 2.0F + h * 0.6F + a + gap + b > widest ) widest = radius * 2.0F + h * 0.6F + a + gap + b;
 	}
 	float most = floorf( sw * 0.4F );
-	float w = floorf( widest + 2.0F * pad );
+	float w = ceilf( widest + 2.0F * pad ) + 1.0F;   // (A pixel short, the longest row was cut.)
 	if ( w > most ) w = most;
 	if ( w < h * 14.0F ) w = floorf( h * 14.0F );
 	const float ph = headH + count * rowH + footH + (count ? pad * 0.4F : 0.0F);
@@ -660,7 +660,10 @@ static float DrawPlayerList( float sw, float h )
 		const float nx = x + pad + radius * 2.0F + h * 0.6F, right = x + w - pad;
 		OverlaySetFont( FONT_SMALL );
 		char where[64];
-		float whereMax = (right - nx) * 0.5F;
+		// (Half the row at least, and what a short name leaves.)
+		OverlaySetFont( FONT_BODY );
+		const float whereMax = fmaxf( (right - nx) * 0.5F, right - nx - gap - OverlayTextWidth( r.name ) );
+		OverlaySetFont( FONT_SMALL );
 		OverlayFitText( r.where, whereMax, where, sizeof(where) );
 		const float ww = OverlayTextWidth( where );
 		OverlayTextMid( right - ww, mid, where, strcmp( r.where, "Here" ) == 0 ? UI_GOOD : UI_TEXT_DIM );

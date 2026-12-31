@@ -1,6 +1,7 @@
 #include "Input.h"
 
 #include "Multiplayer.h"
+#include "MenuPad.h"
 #include "MenuPages.h"
 #include "Render.h"
 
@@ -19,10 +20,10 @@
 #include <string.h>
 
 
-// Swapping roles without the menu : hold the controller button or the key, then
-// either direction of the d-pad or either arrow key (Multiplayer.ini, [Keys]
-// RoleSwapButton, RoleSwapKey). While it's held, the d-pad and the arrows don't
-// reach the game : no item comes out.
+// Swapping roles without the menu : hold the controller button or the key, then press
+// down on the d-pad or the arrows (Multiplayer.ini, [Keys] RoleSwapButton, RoleSwapKey;
+// the other directions are a prop's : RoleSwap_Keyboard). While it's held, the d-pad and
+// the arrows don't reach the game : no item comes out.
 int g_swapButton = 4;            // DirectInput button : the fifth, L1 / LB.
 int g_swapKey = 0x2A;            // DirectInput key code : Left Shift.
 
@@ -42,7 +43,7 @@ volatile LONG g_reqMenu = 0;
 volatile LONG g_menuKeys[MK_COUNT];          // Presses, counted as they come (ProcessMenuKey).
 volatile LONG g_menuOpen = 0;                // For the key messages and the keyboard poll.
 
-// Typing into the menu (a name, a colour) : characters from the key messages (PollTyping).
+// Typing into the menu (a name, a colour) : characters from the window's messages (WM_CHAR).
 static SRWLOCK g_typedLock = SRWLOCK_INIT;
 static char g_typedChars[64];
 volatile LONG g_menuTyping = 0, g_menuPaste = 0, g_menuCopy = 0;
@@ -66,14 +67,13 @@ void TakeTyped( char* out, size_t size )
 
 static WNDPROC g_gameWndProc = 0;
 
-static bool PollTyping( int vk );
 static bool RecordMenuMouseWheel( short delta );
 
 static void Keydown( int vk, bool repeat );
 static bool MouseWheel( short delta );
 
-// The game window's messages : key presses go to the hotkeys, the menu and its typing
-// (and not to the game while the menu is open); the mouse wheel scrolls the menu.
+// The game window's messages : key presses go to the hotkeys and the menu, the characters they
+// make to its typing (and not to the game while the menu is open); the mouse wheel scrolls the menu.
 static LRESULT CALLBACK GameWndProc_Hook( HWND wnd, UINT msg, WPARAM wp, LPARAM lp )
 {
 	switch ( msg )
@@ -83,6 +83,13 @@ static LRESULT CALLBACK GameWndProc_Hook( HWND wnd, UINT msg, WPARAM wp, LPARAM 
 		if ( g_menuOpen )
 			return 0;   // The menu has the keyboard.
 		break;
+
+	// Windows makes these from the keys (every message loop of the game's asks it to), by the
+	// player's own keyboard layout, Shift and Caps Lock.
+	case WM_CHAR:
+		if ( !g_menuOpen ) break;
+		if ( g_menuTyping && (wp == '\b' || (wp >= ' ' && wp <= '~')) ) AddTyped( (char) wp );
+		return 0;
 
 	case WM_MOUSEWHEEL:
 		if ( MouseWheel(GET_WHEEL_DELTA_WPARAM(wp)) )
@@ -153,46 +160,13 @@ void WriteClipboard( const char* text )
 
 
 
-// The keys that type : digits, letters (Shift : capitals), space, , . - ' # ( ) !, backspace.
-static inline bool TypingAcceptedKey( int vk )
+// Ctrl + V / C, while the menu is open : paste and copy.
+static void ProcessClipboardKey( int vk )
 {
-	return
-		(vk >= '0' && vk <= '9') || (vk >= 'A' && vk <= 'Z') || (vk >= VK_NUMPAD0 && vk <= VK_NUMPAD9)
-		|| vk == VK_SPACE || vk == VK_OEM_COMMA || vk == VK_OEM_PERIOD || vk == VK_OEM_MINUS || vk == VK_OEM_7 || vk == VK_BACK;
-}
+	if ( !IsMenuOpen() || !GameHasFocus() || !(GetAsyncKeyState(VK_CONTROL) & 0x8000) ) return;
 
-// A key pressed while the menu is open : Ctrl + V / C paste and copy; otherwise, when a
-// text field is being typed in, the character it makes (a US layout). True if it's a
-// key that types.
-static bool PollTyping( int vk )
-{
-	if ( !IsMenuOpen() || !GameHasFocus() ) return false;
-
-	const bool ctrl = (GetAsyncKeyState(VK_CONTROL) & 0x8000) != 0, shift = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
-
-	if ( !TypingAcceptedKey(vk) ) return false;
-
-	if ( ctrl ) {
-		if ( vk == 'V' ) InterlockedIncrement( &g_menuPaste );
-		if ( vk == 'C' ) InterlockedIncrement( &g_menuCopy );
-	}
-	else if ( g_menuTyping ) {
-		char c = 0;
-		if      ( vk == VK_OEM_COMMA )  c = ',';
-		else if ( vk == VK_OEM_PERIOD ) c = '.';
-		else if ( vk == VK_OEM_MINUS )  c = '-';
-		else if ( vk == VK_OEM_7 )      c = '\'';
-		else if ( vk == '1' && shift )  c = '!';
-		else if ( vk >= VK_NUMPAD0 && vk <= VK_NUMPAD9 ) c = (char) ('0' + vk - VK_NUMPAD0);
-		else if ( vk == '3' && shift )  c = '#';
-		else if ( vk == '9' && shift )  c = '(';
-		else if ( vk == '0' && shift )  c = ')';
-		else if ( vk >= 'A' && vk <= 'Z' ) c = (char) (vk - 'A' + (shift ? 'A' : 'a'));
-		else c = (char) vk;
-		AddTyped( c );
-	}
-
-	return true;
+	if ( vk == 'V' ) InterlockedIncrement( &g_menuPaste );
+	if ( vk == 'C' ) InterlockedIncrement( &g_menuCopy );
 }
 
 // In-game hotkeys.
@@ -244,7 +218,7 @@ static void ProcessMenuKey( int vk, bool repeat )
 	static const int MENU_VK[NUM_MENU_VK] = { VK_UP, VK_DOWN, VK_LEFT, VK_RIGHT, VK_RETURN, VK_ESCAPE, VK_TAB, VK_DELETE, VK_PRIOR, VK_NEXT };
 	static const int MENU_SLOT[NUM_MENU_VK] = { MK_UP, MK_DOWN, MK_LEFT, MK_RIGHT, MK_ACCEPT, MK_BACK, MK_NEXT, MK_DELETE, MK_PGUP, MK_PGDN };
 
-	if ( !g_menuOpen || !GameHasFocus() ) return;
+	if ( !g_menuOpen || !(GameHasFocus() || TestInBackground()) ) return;
 
 	const bool shift = (GetAsyncKeyState(VK_SHIFT) & 0x8000) != 0;
 	for ( int i = 0; i < NUM_MENU_VK; i++ ) {
@@ -255,6 +229,11 @@ static void ProcessMenuKey( int vk, bool repeat )
 			continue;
 
 		int slot = MENU_SLOT[i];
+		if ( i < 4 ) {
+			if ( PadGivesArrow( slot ) ) continue;   // (JoyToKey : the d-pad's, counted already.)
+			NoteMenuArrow( slot );
+		}
+		else NoteMenuKeyboard();
 		if ( shift && slot == MK_NEXT ) slot = MK_PREV;
 		if ( shift && slot == MK_LEFT ) slot = MK_SLEFT;
 		if ( shift && slot == MK_RIGHT ) slot = MK_SRIGHT;
@@ -280,7 +259,7 @@ static void Keydown( int vk, bool repeat )
 	if ( !repeat && !IsMenuOpen() && GameHasFocus() )
 		MusicToolKey( vk );
 	ProcessMenuKey( vk, repeat );
-	PollTyping( vk );
+	ProcessClipboardKey( vk );
 }
 static bool MouseWheel( short delta )
 {
@@ -379,6 +358,7 @@ static DIJOYSTATE2* __cdecl PollGamepad_Hook( int index )
 
 	memcpy( &g_gamepadSeen, state, sizeof(DIJOYSTATE2) );
 	g_padSeenAny = true;
+	MenuPad( state );
 
 	static bool buttonsWereBlocked = false;
 	HideHeldKeys( state->rgbButtons, g_buttonHeldBlocked, (int) sizeof(state->rgbButtons), &buttonsWereBlocked );

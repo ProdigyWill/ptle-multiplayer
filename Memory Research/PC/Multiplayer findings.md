@@ -65,6 +65,9 @@ The game uses several threads. A reset request (a lost fullscreen device) parks 
   (read, verified by blocking them)
 - The focus handler `0x6982A0` calls `SetFocus` and `ShowWindow` again on activation (`0x698383`, `0x698392`). (read)
 - Keyboard poll: `call 0x6E8A80` at `0x663BBE`. It fills 256 DirectInput key states at `0x940EC0`, with the previous frame's at `0x940C90`. Overwriting them after the poll drives the game with no real key presses. (verified)
+- Typed characters: the game's message loops (`0x68EC5D`, `0x68EF6F`, `0x68EFF8`, `0x68F155`, `0x6E83B9`) all call `TranslateMessage`, so its window gets `WM_CHAR` for the player's own keyboard layout. The menu's text fields take those. (loops read in the exe; `WM_CHAR` tested by sending it, not yet with a non-US keyboard)
+- Controller bindings `0x941020` (registry `gp0_N`, the same order as the keys' `k0_N`): a button is its DirectInput number + 11, less is an axis or nothing. 8 jump, 9 what numpad 8 is on the keyboard, 10 attack, 11 run, 14 and 15 the camera (L2, R2), 16 pause. The F1 menu selects with the button bound to 8 and goes back with 11's, whatever controller it is. (8, 10, 11 and 16 matched by their keyboard twins; jump and run tested on one set of bindings, a DualShock's)
+- With the usual bindings the game itself uses neither L1 (button 4) nor Select (button 8). (read, in this computer's settings)
 
 ## Projectiles (`EIProjectile`, vtable `0x893210`)
 

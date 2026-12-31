@@ -69,6 +69,13 @@ title; players with another version are marked on its Players page.
   slingshot, burn your way in, get past coconuts, blades, presses and a boulder, cross electric water
   on the raft, take the golden sun and climb out before the water does. Five hidden idols : those you
   found are on show at the top.
+- **The F1 menu with a controller** : hold L1 and press Select to open or close it (on an Xbox
+  controller, LB and click the left stick), or choose one button for it in F1, Controls. If you
+  changed the buttons that swap roles and open the emote wheel, it's those two. The d-pad or the
+  left stick goes through the pages, your jump button goes into one and selects, your run button
+  goes back, L1 and R1 change pages. Names are still typed on the keyboard.
+- The F1 menu's pages are in another order : Connection comes right after Players, then Appearance,
+  Game modes, Emotes, Display and Controls. Custom levels are last.
 - Invitations : when you pick a level, the others in the room are asked to join you, and nobody is
   taken along. The list shows who made each level and who's playing it. If you don't have a level, or
   have another version of it, joining gets it from the players in it. Your own files are never
@@ -107,6 +114,20 @@ title; players with another version are marked on its Players page.
   there opened the menu and shut it again at once.
 - Custom levels : after a level with hazards that start over, a platform of the next one could let
   you fall through it. (None of the levels that come with the mod did this.)
+- F1 menu : a page longer than the menu scrolls now, with the arrows, Page Up / Down or the mouse
+  wheel. With six players or more, prop hunt's list of players ran over the text under it.
+- F1 menu : text fields take every character your keyboard makes (the ":" of a server's address,
+  Caps Lock, any keyboard layout).
+- A full room says so, instead of "Connecting" for good, and you get in once someone leaves.
+- The player list (on screen while playing) shows a level's whole name when there's room for it.
+- Your own relay on Windows : a player's game crashing no longer cuts everyone off.
+
+## 0.3.11 (2026-12-30)
+
+### Fixed
+
+- Security : a player with a modified game could send yours something it didn't check, and crash
+  it or possibly do worse. Your game now ignores it. Everyone should update.
 
 ## 0.3.10 (2026-12-24)
 

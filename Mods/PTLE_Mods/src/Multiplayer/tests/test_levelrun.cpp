@@ -486,7 +486,7 @@ void ClickItem( int item )
 void OpenPage()
 {
 	float x = 0.0F, y = 0.0F;
-	Check( "the tab is there", g_menu.TabCenter( LEVELS_PAGE, &x, &y ) );
+	Check( "the tab is there", g_menu.TabCenter( g_menu.PageIndex( LEVELS_PAGE_NAME ), &x, &y ) );
 	Click( x, y );
 }
 
@@ -539,7 +539,7 @@ void StepLevelMenu( EIHarry* harry, DWORD now )
 	case 61: {
 		if ( elapsed < 700 ) return;
 		float x, y;
-		Check( "prop hunt can't be turned on in a custom level", g_menu.CurrentPage() == PROP_HUNT_PAGE && !g_menu.RowCenter( 0, &x, &y ) );
+		Check( "prop hunt can't be turned on in a custom level", g_menu.CurrentPage() == g_menu.PageIndex( "Prop hunt" ) && !g_menu.RowCenter( 0, &x, &y ) );
 		RequestSnapshot( "level_2b_prop_hunt" );
 		g_phaseStart = now;
 		g_step = 62;
@@ -583,7 +583,7 @@ void StepLevelMenu( EIHarry* harry, DWORD now )
 		break;
 	case 13:
 		if ( elapsed < 900 ) return;
-		Check( "the page shows it", g_menu.IsOpen() && g_menu.CurrentPage() == LEVELS_PAGE );
+		Check( "the page shows it", g_menu.IsOpen() && g_menu.CurrentPage() == g_menu.PageIndex( LEVELS_PAGE_NAME ) );
 		InterlockedExchange( &g_testSlowPage, 500 );
 		Next( now );
 		break;
